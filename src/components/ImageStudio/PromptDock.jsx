@@ -21,6 +21,7 @@ export default function PromptDock() {
     currentSize,
     currentRatio,
     cfgScale,
+    setCfgScale,
     seed,
     batchCount,
     referenceImage,
@@ -55,8 +56,8 @@ export default function PromptDock() {
     { label: '3D Render', style: '3D isometric render, smooth blender clay, studio lighting' },
     { label: 'Cyberpunk', style: 'Cyberpunk aesthetic, neon glow, intricate high-tech details' },
     { label: 'Anime', style: 'Anime visual novel style, vibrant colors, clean linework by Makoto Shinkai' },
-    { label: 'Ölgemälde', style: 'Oil painting masterpiece, visible brushstrokes, textured canvas, classical art' },
-    { label: 'Aquarell', style: 'Watercolor dreamscape, soft color bleeding, textured paper' },
+    { label: 'Oil Painting', style: 'Oil painting masterpiece, visible brushstrokes, textured canvas, classical art' },
+    { label: 'Watercolor', style: 'Watercolor dreamscape, soft color bleeding, textured paper' },
     { label: 'Vector / Icon', style: 'Minimalist vector illustration, clean lines, flat design, icon badge' },
     { label: 'Fantasy', style: 'Fantasy concept art, digital painting, dramatic atmosphere, ArtStation trending' },
     { label: 'Pixel Art', style: 'Retro 16-bit pixel art, nostalgic arcade aesthetic, sharp pixels' },
@@ -125,7 +126,7 @@ export default function PromptDock() {
     }
 
     setIsGeneratingImage(true);
-    setImageLoadingMsg(`Generiere ${batchCount > 1 ? batchCount + ' Bilder' : 'Bild'} mit ${settings.defaultImgModel}...`);
+    setImageLoadingMsg(`Generating ${batchCount > 1 ? batchCount + ' images' : 'image'} with ${settings.defaultImgModel}...`);
 
     const endpoint = getEffectiveImageEndpoint();
     const canvas = document.querySelector('canvas.cursor-crosshair');
@@ -203,7 +204,7 @@ export default function PromptDock() {
         }
 
         if (generatedItems.length === 0) {
-          throw new Error('Keine Bilddaten vom Provider erhalten.');
+          throw new Error('No image data received from provider.');
         }
 
         if (generatedItems.length > 1) {
@@ -214,7 +215,7 @@ export default function PromptDock() {
           setActiveImageItem(generatedItems[0]);
         }
       } catch (err) {
-        alert(`Bilderstellung fehlgeschlagen: ${err.message}`);
+        alert(`Image generation failed: ${err.message}`);
       } finally {
         setIsGeneratingImage(false);
       }
@@ -222,11 +223,11 @@ export default function PromptDock() {
   };
 
   const getButtonLabel = () => {
-    if (isGeneratingImage) return 'Generiere Bilder...';
-    if (studioMode === 'inpaint') return 'Inpaint Mask (Bereich neu generieren)';
-    if (studioMode === 'clothes') return 'Swap Outfit (Kleider wechseln)';
+    if (isGeneratingImage) return 'Generating images...';
+    if (studioMode === 'inpaint') return 'Inpaint Mask (Regenerate area)';
+    if (studioMode === 'clothes') return 'Swap Outfit';
     if (referenceImage) return 'Transform Image (Img2Img)';
-    return 'Text to Image Generieren';
+    return 'Generate Text to Image';
   };
 
   return (
@@ -315,7 +316,7 @@ export default function PromptDock() {
                 handleGenerate();
               }
             }}
-            placeholder="Beschreibe, was erstellt oder transformiert werden soll... (Strg + Enter zum Generieren)"
+            placeholder="Describe what you want to create or transform... (Ctrl + Enter to generate)"
             rows={2}
             className="w-full bg-transparent text-xs text-white placeholder-gray-500 resize-none focus:outline-none"
           />
@@ -337,12 +338,35 @@ export default function PromptDock() {
                 className="px-2 py-0.5 rounded text-[11px] text-gray-400 hover:text-white hover:bg-ide-subpanel flex items-center gap-1 transition-colors"
               >
                 <Ban className="w-3 h-3" />
-                <span>Negativer Prompt</span>
+                <span>Negative Prompt</span>
               </button>
+
+              <div className="h-3 w-px bg-ide-border mx-0.5 hidden sm:block" />
+
+              {/* Style Adherence (CFG Scale) */}
+              <div
+                className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-ide-subpanel/60 border border-ide-border/60"
+                title="Style Adherence (CFG Scale): Bestimmt, wie strikt sich die KI an Prompt und Stil hält"
+              >
+                <Sliders className="w-3 h-3 text-cyan-400 flex-shrink-0" />
+                <span className="text-[11px] text-gray-400 font-medium whitespace-nowrap">Style Adherence:</span>
+                <span className="text-[11px] font-mono text-cyan-300 font-semibold min-w-[24px] text-center">
+                  {cfgScale.toFixed(1)}
+                </span>
+                <input
+                  type="range"
+                  min="1.0"
+                  max="20.0"
+                  step="0.5"
+                  value={cfgScale}
+                  onChange={(e) => setCfgScale(parseFloat(e.target.value))}
+                  className="w-16 h-1 cursor-pointer accent-cyan-400"
+                />
+              </div>
             </div>
 
             <span className="text-[10px] text-gray-500 font-mono hidden sm:inline">
-              Strg + Enter
+              Ctrl + Enter
             </span>
           </div>
 
@@ -352,7 +376,7 @@ export default function PromptDock() {
                 type="text"
                 value={negPrompt}
                 onChange={(e) => setNegPrompt(e.target.value)}
-                placeholder="Negativer Prompt (z.B. verschwommen, schlechte Anatomie, Text, Artefakte)"
+                placeholder="Negative prompt (e.g. blurry, bad anatomy, text, low quality, artifacts)"
                 className="w-full bg-ide-subpanel border border-ide-border rounded px-2 py-1 text-xs text-white placeholder-gray-500 focus:outline-none"
               />
             </div>

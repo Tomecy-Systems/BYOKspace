@@ -13,38 +13,38 @@ export default function WardrobePanel() {
   } = useApp();
 
   const outfits = [
-    { name: 'Business Anzug', icon: '👔', outfit: 'Tailored Italian business suit with crisp white dress shirt and silk tie' },
-    { name: 'Cyberpunk Jacke', icon: '🧥', outfit: 'Futuristic cyberpunk leather jacket with high collar and neon glowing trim' },
-    { name: 'Sommerkleid', icon: '👗', outfit: 'Flowy lightweight floral summer sundress with delicate straps' },
+    { name: 'Business Suit', icon: '👔', outfit: 'Tailored Italian business suit with crisp white dress shirt and silk tie' },
+    { name: 'Cyberpunk Jacket', icon: '🧥', outfit: 'Futuristic cyberpunk leather jacket with high collar and neon glowing trim' },
+    { name: 'Summer Dress', icon: '👗', outfit: 'Flowy lightweight floral summer sundress with delicate straps' },
     { name: 'Streetwear Hoodie', icon: '🦺', outfit: 'Oversized casual black streetwear hoodie with designer dark wash denim jeans' },
-    { name: 'Abendkleid', icon: '💃', outfit: 'Glamorous luxury satin red carpet evening dress with gold embroidery' },
-    { name: 'Seiden Kimono', icon: '👘', outfit: 'Authentic Japanese silk kimono with sakura flower patterns and golden obi belt' },
-    { name: 'Arztkittel', icon: '🥼', outfit: 'Professional clean white medical doctor lab coat with stethoscope around neck' },
-    { name: 'Astronautenanzug', icon: '🧑‍🚀', outfit: 'Detailed NASA astronaut space suit with metallic helmet and mission patches' },
-    { name: 'Ritterrüstung', icon: '🛡️', outfit: 'Medieval fantasy knight steel plate armor with engraved ornaments and velvet cloak' },
+    { name: 'Evening Gown', icon: '💃', outfit: 'Glamorous luxury satin red carpet evening dress with gold embroidery' },
+    { name: 'Silk Kimono', icon: '👘', outfit: 'Authentic Japanese silk kimono with sakura flower patterns and golden obi belt' },
+    { name: 'Doctor Coat', icon: '🥼', outfit: 'Professional clean white medical doctor lab coat with stethoscope around neck' },
+    { name: 'Spacesuit', icon: '🧑‍🚀', outfit: 'Detailed NASA astronaut space suit with metallic helmet and mission patches' },
+    { name: 'Knight Armor', icon: '🛡️', outfit: 'Medieval fantasy knight steel plate armor with engraved ornaments and velvet cloak' },
     { name: '70s Vintage', icon: '🕺', outfit: 'Retro 70s vintage corduroy jacket with wide collar and patterned flared trousers' },
   ];
 
   const colors = [
     { label: 'Auto', value: '', bg: 'transparent' },
-    { label: 'Schwarz', value: 'Black', bg: '#111827' },
-    { label: 'Weiß', value: 'Crisp White', bg: '#ffffff' },
-    { label: 'Marineblau', value: 'Navy Blue', bg: '#1e3a8a' },
-    { label: 'Karmesinrot', value: 'Crimson Red', bg: '#dc2626' },
-    { label: 'Smaragdgrün', value: 'Emerald Green', bg: '#059669' },
-    { label: 'Gold', value: 'Royal Gold', bg: '#d97706' },
-    { label: 'Rosa', value: 'Pastel Pink', bg: '#f472b6' },
+    { label: 'Black', value: 'Black', bg: '#111827' },
+    { label: 'White', value: 'Crisp White', bg: '#ffffff' },
+    { label: 'Navy Blue', value: 'Navy Blue', bg: '#1e3a8a' },
+    { label: 'Crimson Red', value: 'Crimson Red', bg: '#dc2626' },
+    { label: 'Emerald Green', value: 'Emerald Green', bg: '#059669' },
+    { label: 'Royal Gold', value: 'Royal Gold', bg: '#d97706' },
+    { label: 'Pastel Pink', value: 'Pastel Pink', bg: '#f472b6' },
   ];
 
   const fabrics = [
-    { label: 'Standard', value: '' },
-    { label: 'Seide', value: 'Silk' },
-    { label: 'Leder', value: 'Leather' },
-    { label: 'Jeans / Denim', value: 'Denim' },
-    { label: 'Leinen', value: 'Linen' },
-    { label: 'Samt', value: 'Velvet' },
+    { label: 'Default', value: '' },
+    { label: 'Silk', value: 'Silk' },
+    { label: 'Leather', value: 'Leather' },
+    { label: 'Denim', value: 'Denim' },
+    { label: 'Linen', value: 'Linen' },
+    { label: 'Velvet', value: 'Velvet' },
     { label: 'Satin', value: 'Satin' },
-    { label: 'Wolle', value: 'Wool' },
+    { label: 'Wool', value: 'Wool' },
   ];
 
   return (
@@ -55,7 +55,7 @@ export default function WardrobePanel() {
           <span className="text-xs font-semibold text-white">Virtual Wardrobe & Outfit Swap</span>
         </div>
         <span className="text-[11px] text-gray-400 hidden sm:inline">
-          Wähle ein Outfit oder passe Farbe & Material an:
+          Select an outfit or customize color & fabric:
         </span>
       </div>
 
@@ -85,7 +85,7 @@ export default function WardrobePanel() {
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-ide-border text-xs">
         {/* Colors */}
         <div className="flex items-center gap-1.5">
-          <span className="text-gray-400 text-[11px]">Farbe:</span>
+          <span className="text-gray-400 text-[11px]">Color:</span>
           <div className="flex items-center gap-1">
             {colors.map(c => {
               const isActive = selectedOutfitColor === c.value;
@@ -111,7 +111,7 @@ export default function WardrobePanel() {
 
         {/* Fabrics */}
         <div className="flex items-center gap-1.5">
-          <span className="text-gray-400 text-[11px]">Material:</span>
+          <span className="text-gray-400 text-[11px]">Fabric:</span>
           <div className="flex items-center gap-1 overflow-x-auto">
             {fabrics.map(f => {
               const isActive = selectedOutfitFabric === f.value;

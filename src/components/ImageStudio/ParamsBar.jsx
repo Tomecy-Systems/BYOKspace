@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
-import { Square, Ruler, Hash, Dices, Sliders, Images } from 'lucide-react';
+import { Square, Ruler, Hash, Dices, Images } from 'lucide-react';
 
 export default function ParamsBar() {
   const {
@@ -12,8 +12,6 @@ export default function ParamsBar() {
     setCustomDims,
     seed,
     setSeed,
-    cfgScale,
-    setCfgScale,
     batchCount,
     setBatchCount
   } = useApp();
@@ -27,6 +25,8 @@ export default function ParamsBar() {
     { ratio: '21:9', size: '1536x656', label: '21:9' },
   ];
 
+  const [isCustomMode, setIsCustomMode] = React.useState(false);
+
   const standardSizes = [
     '1024x1024',
     '1344x768',
@@ -39,6 +39,7 @@ export default function ParamsBar() {
   ];
 
   const handleRatioClick = (r) => {
+    setIsCustomMode(false);
     setCurrentRatio(r.ratio);
     setCurrentSize(r.size);
   };
@@ -46,8 +47,10 @@ export default function ParamsBar() {
   const handleDimChange = (e) => {
     const val = e.target.value;
     if (val === 'custom') {
+      setIsCustomMode(true);
       setCurrentSize(`${customDims.w}x${customDims.h}`);
     } else {
+      setIsCustomMode(false);
       setCurrentSize(val);
       const match = ratios.find(r => r.size === val);
       if (match) {
@@ -63,7 +66,7 @@ export default function ParamsBar() {
     setSeed(rand);
   };
 
-  const isCustomDim = !standardSizes.includes(currentSize);
+  const isCustomDim = isCustomMode || !standardSizes.includes(currentSize);
 
   return (
     <div className="bg-ide-subpanel border-b border-ide-border px-3 py-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs select-none">
@@ -177,28 +180,6 @@ export default function ParamsBar() {
           </button>
         </div>
       </div>
-
-      {/* 4. Style Adherence / CFG Scale */}
-      <div className="flex items-center gap-2" title="Determines how strictly the AI adheres to the style and prompt">
-        <span className="text-gray-400 font-medium flex items-center gap-1">
-          <Sliders className="w-3.5 h-3.5 text-cyan-400" />
-          <span>Style Adherence:</span>
-        </span>
-        <span className="px-1.5 py-0.5 bg-ide-card border border-ide-border rounded text-[11px] font-mono text-cyan-300 font-semibold min-w-[28px] text-center">
-          {cfgScale.toFixed(1)}
-        </span>
-        <input
-          type="range"
-          min="1.0"
-          max="20.0"
-          step="0.5"
-          value={cfgScale}
-          onChange={(e) => setCfgScale(parseFloat(e.target.value))}
-          className="w-20 cursor-pointer"
-        />
-      </div>
-
-      {/* 5. Batch Count */}
       <div className="flex items-center gap-1.5">
         <span className="text-gray-400 font-medium flex items-center gap-1">
           <Images className="w-3.5 h-3.5 text-emerald-400" />
