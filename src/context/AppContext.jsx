@@ -78,8 +78,8 @@ const DEFAULT_PROVIDERS = [
   },
   {
     id: 'cloudflare_workers_ai',
-    name: 'Cloudflare Workers AI (Direct REST)',
-    endpoint: 'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/run/@cf/meta/llama-3.3-70b-instruct',
+    name: 'Cloudflare Workers AI (Direct OpenAI-v1)',
+    endpoint: 'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1/chat/completions',
     imgEndpoint: 'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell',
     apiKey: '',
     defaultModel: '@cf/meta/llama-3.3-70b-instruct',

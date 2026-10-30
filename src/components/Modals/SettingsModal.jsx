@@ -257,7 +257,7 @@ export default function SettingsModal() {
     let imgEp = '';
 
     if (cfMode === 'direct') {
-      ep = `https://api.cloudflare.com/client/v4/accounts/${acc || '{ACCOUNT_ID}'}/ai/run/${cfChatModel}`;
+      ep = `https://api.cloudflare.com/client/v4/accounts/${acc || '{ACCOUNT_ID}'}/ai/v1/chat/completions`;
       imgEp = `https://api.cloudflare.com/client/v4/accounts/${acc || '{ACCOUNT_ID}'}/ai/run/${cfImgModel}`;
     } else {
       ep = `https://gateway.ai.cloudflare.com/v1/${acc || '{ACCOUNT_ID}'}/${gw}/openai/chat/completions`;
@@ -794,7 +794,7 @@ export default function SettingsModal() {
                         <div className="text-gray-300 font-mono break-all text-[10px]">
                           <span className="text-blue-400">Chat:</span>{' '}
                           {cfMode === 'direct'
-                            ? `https://api.cloudflare.com/client/v4/accounts/${cfAccountId || '<ACCOUNT_ID>'}/ai/run/${cfChatModel}`
+                            ? `https://api.cloudflare.com/client/v4/accounts/${cfAccountId || '<ACCOUNT_ID>'}/ai/v1/chat/completions`
                             : `https://gateway.ai.cloudflare.com/v1/${cfAccountId || '<ACCOUNT_ID>'}/${cfGatewayName || 'my-gateway'}/openai/chat/completions`}
                         </div>
                         <div className="text-gray-300 font-mono break-all text-[10px]">
@@ -812,7 +812,7 @@ export default function SettingsModal() {
                           disabled={!cfAccountId || !cfToken || testStatus?.loading}
                           onClick={() => {
                             const ep = cfMode === 'direct'
-                              ? `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/run/${cfChatModel}`
+                              ? `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/v1/chat/completions`
                               : `https://gateway.ai.cloudflare.com/v1/${cfAccountId}/${cfGatewayName}/openai/chat/completions`;
                             runTest({ endpoint: ep, apiKey: cfToken, model: cfChatModel, type: 'chat' });
                           }}
