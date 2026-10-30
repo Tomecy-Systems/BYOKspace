@@ -1,0 +1,250 @@
+/**
+ * API Client for Chat Completions and Image Generation
+ */
+
+import { dataURLtoBlob } from './maskUtils';
+
+export async function streamChatCompletion({
+  messages,
+  endpoint,
+  apiKey,
+  model,
+  sysPrompt,
+  corsMode = 'auto',
+  onDelta,
+  signal
+}) {
+  let requestUrl = endpoint || 'https://router.requesty.ai/v1/chat/completions';
+  const headers = {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${apiKey}`
+  };
+
+  if (corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+    requestUrl = '/api/chat';
+    headers['x-api-endpoint'] = endpoint;
+  }
+
+  const payload = {
+    model: model || 'openai/gpt-4o-mini',
+    messages: [
+      ...(sysPrompt ? [{ role: 'system', content: sysPrompt }] : []),
+      ...messages
+    ],
+    stream: true
+  };
+
+  const response = await fetch(requestUrl, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload),
+    signal
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    let errMsg = `HTTP ${response.status}: ${response.statusText}`;
+    try {
+      const errJson = JSON.parse(errText);
+      errMsg = errJson.error?.message || errJson.error || errMsg;
+    } catch {
+      if (errText) errMsg = errText;
+    }
+    throw new Error(errMsg);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let accumulated = '';
+  let buffer = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed === 'data: [DONE]') continue;
+      if (trimmed.startsWith('data: ')) {
+        try {
+          const json = JSON.parse(trimmed.slice(6));
+          const delta = json.choices?.[0]?.delta?.content || '';
+          if (delta) {
+            accumulated += delta;
+            onDelta(accumulated, delta);
+          }
+        } catch {
+          // Ignore incomplete chunks
+        }
+      }
+    }
+  }
+
+  return accumulated;
+}
+
+export async function generateImageRequest({
+  prompt,
+  model,
+  size = '1024x1024',
+  negPrompt = '',
+  seed = -1,
+  cfgScale = 7.0,
+  referenceImageDataUrl = null,
+  referenceImageBlob = null,
+  isMasked = false,
+  maskBlob = null,
+  maskDataUrl = null,
+  strength = 0.65,
+  endpoint,
+  apiKey,
+  corsMode = 'auto'
+}) {
+  const isImg2Img = !!referenceImageDataUrl;
+  const isOpenAI = endpoint.includes('api.openai.com');
+
+  if ((isImg2Img || isMasked) && isOpenAI) {
+    const editsEndpoint = endpoint.replace('/images/generations', '/images/edits');
+    let requestUrl = editsEndpoint;
+    const formData = new FormData();
+    const refBlob = referenceImageBlob || dataURLtoBlob(referenceImageDataUrl);
+    formData.append('image', refBlob, 'reference.png');
+
+    if (isMasked && maskBlob) {
+      formData.append('mask', maskBlob, 'mask.png');
+    }
+
+    formData.append('prompt', prompt);
+    formData.append('n', '1');
+    formData.append('size', '1024x1024');
+    formData.append('response_format', 'b64_json');
+
+    const headers = {
+      'Authorization': `Bearer ${apiKey}`
+    };
+
+    if (corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+      requestUrl = '/api/chat';
+      headers['x-api-endpoint'] = editsEndpoint;
+    }
+
+    const res = await fetch(requestUrl, {
+      method: 'POST',
+      headers,
+      body: formData
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error?.message || err.error || `HTTP ${res.status}: ${res.statusText}`);
+    }
+    return await res.json();
+  } else {
+    let requestUrl = endpoint;
+    const payload = {
+      model: model || 'dall-e-3',
+      prompt,
+      n: 1,
+      size,
+      response_format: 'b64_json'
+    };
+
+    if (cfgScale) {
+      payload.guidance_scale = cfgScale;
+      payload.cfg_scale = cfgScale;
+    }
+
+    if (seed !== -1 && seed !== undefined) {
+      payload.seed = seed;
+    }
+
+    if (isImg2Img || isMasked) {
+      payload.image = referenceImageDataUrl;
+      payload.init_images = [referenceImageDataUrl];
+      payload.strength = strength;
+      payload.denoising_strength = strength;
+    }
+
+    if (isMasked && maskDataUrl) {
+      payload.mask = maskDataUrl;
+      payload.mask_image = maskDataUrl;
+      payload.init_mask = maskDataUrl;
+    }
+
+    if (negPrompt) {
+      payload.negative_prompt = negPrompt;
+    }
+
+    const headers = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiKey}`
+    };
+
+    if (corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+      requestUrl = '/api/chat';
+      headers['x-api-endpoint'] = endpoint;
+    }
+
+    const res = await fetch(requestUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error?.message || err.error || `HTTP ${res.status}: ${res.statusText}`);
+    }
+    return await res.json();
+  }
+}
+
+export async function enhancePromptWithAI({ prompt, endpoint, apiKey, model, corsMode }) {
+  if (!prompt.trim()) return prompt;
+
+  const messages = [
+    {
+      role: 'system',
+      content: 'You are an expert AI prompt engineer. Take the user\'s concept and expand it into a visually stunning, vivid, detailed text-to-image prompt. Include camera angles, dramatic lighting, atmospheric textures, and render engine fidelity. Output ONLY the expanded prompt string with no conversational filler, quotes, or markdown.'
+    },
+    {
+      role: 'user',
+      content: prompt
+    }
+  ];
+
+  let requestUrl = endpoint || 'https://router.requesty.ai/v1/chat/completions';
+  const headers = {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${apiKey}`
+  };
+
+  if (corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+    requestUrl = '/api/chat';
+    headers['x-api-endpoint'] = endpoint;
+  }
+
+  const res = await fetch(requestUrl, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      model: model || 'openai/gpt-4o-mini',
+      messages,
+      temperature: 0.7,
+      max_tokens: 350
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || err.error || `HTTP ${res.status}`);
+  }
+
+  const data = await res.json();
+  const enhanced = data.choices?.[0]?.message?.content?.trim();
+  return enhanced || prompt;
+}

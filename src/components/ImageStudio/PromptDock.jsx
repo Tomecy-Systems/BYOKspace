@@ -1,0 +1,377 @@
+import React, { useState, useEffect } from 'react';
+import { useApp } from '../../context/AppContext';
+import { generateImageRequest, enhancePromptWithAI } from '../../utils/api';
+import { exportMasks } from '../../utils/maskUtils';
+import {
+  Wand2,
+  Sparkles,
+  Sliders,
+  X,
+  Repeat,
+  Ban,
+  Loader2,
+  Image as ImageIcon
+} from 'lucide-react';
+
+export default function PromptDock() {
+  const {
+    studioMode,
+    currentStyle,
+    setCurrentStyle,
+    currentSize,
+    currentRatio,
+    cfgScale,
+    seed,
+    batchCount,
+    referenceImage,
+    setReferenceImage,
+    img2imgStrength,
+    setImg2imgStrength,
+    maskTarget,
+    hasDrawnMask,
+    selectedOutfit,
+    selectedOutfitColor,
+    selectedOutfitFabric,
+    setActiveImageItem,
+    setBatchResults,
+    setImageHistory,
+    isGeneratingImage,
+    setIsGeneratingImage,
+    setImageLoadingMsg,
+    settings,
+    getEffectiveApiKey,
+    getEffectiveImageEndpoint
+  } = useApp();
+
+  const [prompt, setPrompt] = useState('');
+  const [negPrompt, setNegPrompt] = useState('');
+  const [showNegPrompt, setShowNegPrompt] = useState(false);
+  const [isEnhancing, setIsEnhancing] = useState(false);
+
+  const styleChips = [
+    { label: 'None', style: '' },
+    { label: 'Photoreal', style: 'Photorealistic, ultra-detailed 8k, cinematic lighting' },
+    { label: 'Cinematic', style: 'Cinematic movie still, dramatic lighting, 35mm photograph' },
+    { label: '3D Render', style: '3D isometric render, smooth blender clay, studio lighting' },
+    { label: 'Cyberpunk', style: 'Cyberpunk aesthetic, neon glow, intricate high-tech details' },
+    { label: 'Anime', style: 'Anime visual novel style, vibrant colors, clean linework by Makoto Shinkai' },
+    { label: 'Ölgemälde', style: 'Oil painting masterpiece, visible brushstrokes, textured canvas, classical art' },
+    { label: 'Aquarell', style: 'Watercolor dreamscape, soft color bleeding, textured paper' },
+    { label: 'Vector / Icon', style: 'Minimalist vector illustration, clean lines, flat design, icon badge' },
+    { label: 'Fantasy', style: 'Fantasy concept art, digital painting, dramatic atmosphere, ArtStation trending' },
+    { label: 'Pixel Art', style: 'Retro 16-bit pixel art, nostalgic arcade aesthetic, sharp pixels' },
+    { label: 'Gothic', style: 'Dark gothic baroque art, dramatic shadows, moody chiaroscuro' }
+  ];
+
+  // Auto-sync prompt when in clothes mode
+  useEffect(() => {
+    if (studioMode === 'clothes') {
+      const color = selectedOutfitColor ? `${selectedOutfitColor} ` : '';
+      const fabric = selectedOutfitFabric ? `${selectedOutfitFabric} ` : '';
+      setPrompt(`Change clothing to: ${color}${fabric}${selectedOutfit}, photorealistic high fashion clothing, elegant tailoring, realistic fabric texture, natural fit on body`);
+    }
+  }, [studioMode, selectedOutfit, selectedOutfitColor, selectedOutfitFabric]);
+
+  const handleEnhance = async () => {
+    if (!prompt.trim() || isEnhancing) return;
+    const apiKey = getEffectiveApiKey('chat');
+    if (!apiKey) {
+      alert('Please set your API key in Settings first.');
+      return;
+    }
+    setIsEnhancing(true);
+    try {
+      const enhanced = await enhancePromptWithAI({
+        prompt,
+        endpoint: settings.endpoint,
+        apiKey,
+        model: settings.model,
+        corsMode: settings.corsMode
+      });
+      setPrompt(enhanced);
+    } catch (err) {
+      alert(`Prompt enhancement failed: ${err.message}`);
+    } finally {
+      setIsEnhancing(false);
+    }
+  };
+
+  const handleGenerate = async () => {
+    if (!prompt.trim() && studioMode !== 'clothes') {
+      alert('Please enter a description for the image in the prompt field.');
+      return;
+    }
+
+    const apiKey = getEffectiveApiKey('image');
+    if (!apiKey) {
+      alert('Please set your API key in Settings first.');
+      return;
+    }
+
+    let fullPrompt = prompt.trim();
+    if (currentStyle && !fullPrompt.toLowerCase().includes(currentStyle.toLowerCase())) {
+      fullPrompt = `${fullPrompt}, ${currentStyle}`;
+    }
+
+    let reqSize = currentSize || '1024x1024';
+    if (settings.defaultImgModel.includes('dall-e-3')) {
+      if (currentRatio === '16:9') reqSize = '1792x1024';
+      else if (currentRatio === '9:16') reqSize = '1024x1792';
+      else reqSize = '1024x1024';
+    }
+
+    setIsGeneratingImage(true);
+    setImageLoadingMsg(`Generiere ${batchCount > 1 ? batchCount + ' Bilder' : 'Bild'} mit ${settings.defaultImgModel}...`);
+
+    const endpoint = getEffectiveImageEndpoint();
+    const canvas = document.querySelector('canvas.cursor-crosshair');
+    const isMasked = (studioMode === 'inpaint' || (studioMode === 'clothes' && hasDrawnMask)) && hasDrawnMask;
+
+    exportMasks(isMasked ? canvas : null, maskTarget, async (maskBlob, maskDataUrl) => {
+      try {
+        const promises = [];
+        for (let i = 0; i < batchCount; i++) {
+          const itemSeed = seed !== -1 ? seed + i : -1;
+          promises.push(generateImageRequest({
+            prompt: fullPrompt,
+            model: settings.defaultImgModel,
+            size: reqSize,
+            negPrompt,
+            seed: itemSeed,
+            cfgScale,
+            referenceImageDataUrl: referenceImage?.dataUrl || null,
+            referenceImageBlob: referenceImage?.blob || null,
+            isMasked,
+            maskBlob,
+            maskDataUrl,
+            strength: img2imgStrength,
+            endpoint,
+            apiKey,
+            corsMode: settings.corsMode
+          }));
+        }
+
+        const results = await Promise.all(promises);
+        const generatedItems = [];
+
+        for (let i = 0; i < results.length; i++) {
+          const data = results[i];
+          const rawItems = data.data || [];
+          for (const imgItem of rawItems) {
+            let imageUrl = '';
+            let blob = null;
+
+            if (imgItem.b64_json) {
+              imageUrl = `data:image/png;base64,${imgItem.b64_json}`;
+              const byteChars = atob(imgItem.b64_json);
+              const byteNums = new Array(byteChars.length);
+              for (let k = 0; k < byteChars.length; k++) {
+                byteNums[k] = byteChars.charCodeAt(k);
+              }
+              blob = new Blob([new Uint8Array(byteNums)], { type: 'image/png' });
+            } else if (imgItem.url) {
+              imageUrl = imgItem.url;
+              const res = await fetch(imageUrl).catch(() => null);
+              if (res && res.ok) blob = await res.blob();
+            }
+
+            if (imageUrl) {
+              let modeLabel = '';
+              if (isMasked) modeLabel = ' (Inpaint)';
+              else if (studioMode === 'clothes') modeLabel = ' (Clothes Swap)';
+              else if (referenceImage) modeLabel = ' (Img2Img)';
+
+              const newItem = {
+                id: Date.now() + i * 10 + Math.floor(Math.random() * 9),
+                dataUrl: imageUrl,
+                blob,
+                prompt,
+                fullPrompt,
+                model: settings.defaultImgModel + modeLabel,
+                ratio: currentRatio,
+                size: reqSize,
+                timestamp: new Date().toLocaleTimeString()
+              };
+              generatedItems.push(newItem);
+              setImageHistory(prev => [newItem, ...prev]);
+            }
+          }
+        }
+
+        if (generatedItems.length === 0) {
+          throw new Error('Keine Bilddaten vom Provider erhalten.');
+        }
+
+        if (generatedItems.length > 1) {
+          setBatchResults(generatedItems);
+          setActiveImageItem(generatedItems[0]);
+        } else {
+          setBatchResults([]);
+          setActiveImageItem(generatedItems[0]);
+        }
+      } catch (err) {
+        alert(`Bilderstellung fehlgeschlagen: ${err.message}`);
+      } finally {
+        setIsGeneratingImage(false);
+      }
+    });
+  };
+
+  const getButtonLabel = () => {
+    if (isGeneratingImage) return 'Generiere Bilder...';
+    if (studioMode === 'inpaint') return 'Inpaint Mask (Bereich neu generieren)';
+    if (studioMode === 'clothes') return 'Swap Outfit (Kleider wechseln)';
+    if (referenceImage) return 'Transform Image (Img2Img)';
+    return 'Text to Image Generieren';
+  };
+
+  return (
+    <div className="bg-ide-panel border-t border-ide-border p-3 space-y-2 select-none flex-shrink-0">
+      {/* Img2Img Reference Preview Card */}
+      {referenceImage && (
+        <div className="flex items-center justify-between p-2 rounded-xl bg-ide-card border border-ide-border">
+          <div className="flex items-center gap-2.5">
+            <div className="relative w-11 h-11 rounded-lg overflow-hidden border border-ide-border flex-shrink-0">
+              <img src={referenceImage.dataUrl} alt="Ref" className="w-full h-full object-cover" />
+              <button
+                type="button"
+                onClick={() => setReferenceImage(null)}
+                className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-black/70 text-white hover:bg-red-600 transition-colors"
+                title="Remove Reference"
+              >
+                <X className="w-2.5 h-2.5" />
+              </button>
+            </div>
+            <div>
+              <div className="flex items-center gap-1 text-[11px] font-semibold text-purple-400">
+                <Repeat className="w-3 h-3" />
+                <span>Reference Active</span>
+              </div>
+              <p className="text-[10px] text-gray-400 truncate max-w-[180px] font-mono">
+                {referenceImage.name}
+              </p>
+            </div>
+          </div>
+
+          {/* Denoising Strength Slider */}
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-gray-400 flex items-center gap-1">
+              <Sliders className="w-3 h-3 text-pink-400" />
+              <span className="hidden sm:inline">Strength:</span>
+            </span>
+            <span className="text-[11px] font-mono text-purple-300 font-semibold w-8 text-center">
+              {img2imgStrength.toFixed(2)}
+            </span>
+            <input
+              type="range"
+              min="0.10"
+              max="0.95"
+              step="0.05"
+              value={img2imgStrength}
+              onChange={(e) => setImg2imgStrength(parseFloat(e.target.value))}
+              className="w-24 cursor-pointer"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Style Chips */}
+      <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 text-xs">
+        <span className="text-gray-400 font-medium text-[11px] flex-shrink-0">Style:</span>
+        <div className="flex items-center gap-1 overflow-x-auto">
+          {styleChips.map(chip => {
+            const isActive = currentStyle === chip.style;
+            return (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={() => setCurrentStyle(chip.style)}
+                className={`px-2.5 py-1 rounded-md text-[11px] whitespace-nowrap transition-colors ${
+                  isActive
+                    ? 'bg-ide-accent text-white font-semibold shadow-sm'
+                    : 'bg-ide-card border border-ide-border text-gray-400 hover:text-white hover:bg-ide-subpanel'
+                }`}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Prompt Textarea & Action Dock */}
+      <div className="flex gap-2 items-stretch">
+        <div className="flex-1 rounded-xl bg-ide-card border border-ide-border focus-within:border-ide-accent transition-colors p-2 flex flex-col justify-between">
+          <textarea
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                handleGenerate();
+              }
+            }}
+            placeholder="Beschreibe, was erstellt oder transformiert werden soll... (Strg + Enter zum Generieren)"
+            rows={2}
+            className="w-full bg-transparent text-xs text-white placeholder-gray-500 resize-none focus:outline-none"
+          />
+
+          <div className="flex items-center justify-between pt-1 border-t border-ide-border/50 text-xs">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleEnhance}
+                disabled={isEnhancing || !prompt.trim()}
+                className="px-2 py-0.5 rounded text-[11px] text-purple-400 hover:text-white hover:bg-ide-subpanel flex items-center gap-1 transition-colors disabled:opacity-40"
+              >
+                {isEnhancing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                <span>Enhance Prompt</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowNegPrompt(!showNegPrompt)}
+                className="px-2 py-0.5 rounded text-[11px] text-gray-400 hover:text-white hover:bg-ide-subpanel flex items-center gap-1 transition-colors"
+              >
+                <Ban className="w-3 h-3" />
+                <span>Negativer Prompt</span>
+              </button>
+            </div>
+
+            <span className="text-[10px] text-gray-500 font-mono hidden sm:inline">
+              Strg + Enter
+            </span>
+          </div>
+
+          {showNegPrompt && (
+            <div className="mt-2 pt-2 border-t border-ide-border">
+              <input
+                type="text"
+                value={negPrompt}
+                onChange={(e) => setNegPrompt(e.target.value)}
+                placeholder="Negativer Prompt (z.B. verschwommen, schlechte Anatomie, Text, Artefakte)"
+                className="w-full bg-ide-subpanel border border-ide-border rounded px-2 py-1 text-xs text-white placeholder-gray-500 focus:outline-none"
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Big Generate Button */}
+        <button
+          type="button"
+          onClick={handleGenerate}
+          disabled={isGeneratingImage}
+          className="px-5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-semibold text-xs shadow-lg shadow-purple-900/40 flex flex-col items-center justify-center gap-1 min-w-[130px] transition-all disabled:opacity-50"
+        >
+          {isGeneratingImage ? (
+            <Loader2 className="w-5 h-5 animate-spin" />
+          ) : (
+            <Wand2 className="w-5 h-5" />
+          )}
+          <span className="text-center leading-tight">
+            {getButtonLabel()}
+          </span>
+        </button>
+      </div>
+    </div>
+  );
+}

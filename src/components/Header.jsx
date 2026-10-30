@@ -1,0 +1,139 @@
+import React from 'react';
+import { useApp } from '../context/AppContext';
+import { Code, Sparkles, Columns, MessageSquare, Maximize2, Lock, Unlock, Settings } from 'lucide-react';
+
+export default function Header() {
+  const {
+    appMode,
+    setAppMode,
+    viewMode,
+    setViewMode,
+    permissions,
+    setIsPermissionsOpen,
+    setIsSettingsOpen,
+    projectName
+  } = useApp();
+
+  return (
+    <header className="h-12 bg-ide-panel border-b border-ide-border flex items-center justify-between px-3 select-none flex-shrink-0 z-20">
+      {/* Left: Brand & Primary Mode Switcher */}
+      <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 pr-2 border-r border-ide-border">
+          <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-purple-600 to-pink-500 flex items-center justify-center shadow-lg shadow-purple-900/40">
+            <Sparkles className="w-4 h-4 text-white" />
+          </div>
+          <span className="font-semibold text-sm tracking-wide bg-gradient-to-r from-purple-400 via-pink-400 to-indigo-300 bg-clip-text text-transparent">
+            Mosaicoder
+          </span>
+          <span className="text-[10px] text-gray-500 font-mono hidden md:inline">
+            v2.0
+          </span>
+        </div>
+
+        {/* Primary Mode Tabs: Code vs Images */}
+        <div className="flex items-center bg-ide-subpanel rounded-lg p-0.5 border border-ide-border">
+          <button
+            type="button"
+            onClick={() => setAppMode('code')}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all ${
+              appMode === 'code'
+                ? 'bg-ide-accent text-white shadow-sm'
+                : 'text-gray-400 hover:text-gray-200'
+            }`}
+            title="Switch to Code Editor"
+          >
+            <Code className="w-3.5 h-3.5" />
+            <span>Code</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setAppMode('images')}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all ${
+              appMode === 'images'
+                ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-sm'
+                : 'text-gray-400 hover:text-gray-200'
+            }`}
+            title="Switch to Image Studio Workbench"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-pink-300" />
+            <span>Images</span>
+          </button>
+        </div>
+
+        {/* Layout View Modes */}
+        <div className="hidden sm:flex items-center bg-ide-subpanel rounded-lg p-0.5 border border-ide-border">
+          <button
+            type="button"
+            onClick={() => setViewMode('split')}
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs transition-all ${
+              viewMode === 'split'
+                ? 'bg-ide-card text-white'
+                : 'text-gray-400 hover:text-gray-200'
+            }`}
+            title="Split view (Editor/Studio + Chat)"
+          >
+            <Columns className="w-3.5 h-3.5" />
+            <span className="hidden lg:inline">Split</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('chat')}
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs transition-all ${
+              viewMode === 'chat'
+                ? 'bg-ide-card text-white'
+                : 'text-gray-400 hover:text-gray-200'
+            }`}
+            title="Center Focused AI Chat"
+          >
+            <MessageSquare className="w-3.5 h-3.5" />
+            <span className="hidden lg:inline">Chat</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('code')}
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs transition-all ${
+              viewMode === 'code'
+                ? 'bg-ide-card text-white'
+                : 'text-gray-400 hover:text-gray-200'
+            }`}
+            title="Full Stage (Editor / Studio only)"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+            <span className="hidden lg:inline">Full Stage</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Right: Permissions & Settings */}
+      <div className="flex items-center gap-2">
+        {/* Permission Toggle */}
+        <button
+          type="button"
+          onClick={() => setIsPermissionsOpen(true)}
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
+            permissions === 'rw'
+              ? 'bg-emerald-950/40 text-emerald-400 border-emerald-800/60 hover:bg-emerald-900/50'
+              : 'bg-amber-950/40 text-amber-400 border-amber-800/60 hover:bg-amber-900/50'
+          }`}
+          title="Click to manage disk permissions"
+        >
+          {permissions === 'rw' ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+          <span className="hidden sm:inline">
+            Access: {permissions === 'rw' ? 'Read / Write' : 'Read Only'}
+          </span>
+        </button>
+
+        {/* API Settings */}
+        <button
+          type="button"
+          onClick={() => setIsSettingsOpen(true)}
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-ide-subpanel text-gray-300 border border-ide-border hover:bg-ide-card hover:text-white transition-colors"
+          title="API Configuration & Settings"
+        >
+          <Settings className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">API Config</span>
+        </button>
+      </div>
+    </header>
+  );
+}

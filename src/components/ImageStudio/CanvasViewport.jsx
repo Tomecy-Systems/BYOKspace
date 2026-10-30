@@ -1,0 +1,597 @@
+import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { useApp } from '../../context/AppContext';
+import { optimizeImageForImg2Img, dataURLtoBlob } from '../../utils/maskUtils';
+import {
+  Upload,
+  Repeat,
+  ZoomIn,
+  Maximize,
+  Copy,
+  Download,
+  Save,
+  Paintbrush,
+  Eraser,
+  Wand2,
+  Shield,
+  Trash2,
+  RotateCcw,
+  Sparkles,
+  Loader2,
+  Shirt
+} from 'lucide-react';
+
+export default function CanvasViewport() {
+  const {
+    studioMode,
+    setStudioMode,
+    activeImageItem,
+    setActiveImageItem,
+    batchResults,
+    setBatchResults,
+    referenceImage,
+    setReferenceImage,
+    isGeneratingImage,
+    imageLoadingMsg,
+    brushSize,
+    setBrushSize,
+    brushMode,
+    setBrushMode,
+    maskTarget,
+    setMaskTarget,
+    hasDrawnMask,
+    setHasDrawnMask,
+    settings,
+    updateSettings,
+    saveActiveFile,
+    rootHandle
+  } = useApp();
+
+  const [isZoom100, setIsZoom100] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const fileInputRef = useRef(null);
+  const canvasRef = useRef(null);
+  const imgRef = useRef(null);
+  const isDrawingRef = useRef(false);
+  const lastPointRef = useRef({ x: 0, y: 0 });
+
+  // Sync canvas dimensions with image natural/client bounds
+  const syncCanvas = useCallback(() => {
+    const img = imgRef.current;
+    const canvas = canvasRef.current;
+    if (!img || !canvas) return;
+
+    const w = img.naturalWidth || img.clientWidth || 1024;
+    const h = img.naturalHeight || img.clientHeight || 1024;
+
+    if (w > 0 && h > 0 && (canvas.width !== w || canvas.height !== h)) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+  }, []);
+
+  // Inpaint drawing logic
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+    const getCanvasPos = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: (clientX - rect.left) * (canvas.width / (rect.width || 1)),
+        y: (clientY - rect.top) * (canvas.height / (rect.height || 1))
+      };
+    };
+
+    const startDraw = (e) => {
+      if (studioMode !== 'inpaint' && studioMode !== 'clothes') return;
+      isDrawingRef.current = true;
+      const { x, y } = getCanvasPos(e);
+      lastPointRef.current = { x, y };
+
+      ctx.save();
+      if (brushMode === 'eraser') {
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.fillStyle = 'rgba(0,0,0,1)';
+      } else {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = 'rgba(236, 72, 153, 0.65)';
+      }
+      ctx.beginPath();
+      ctx.arc(x, y, brushSize / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      setHasDrawnMask(true);
+      if (e.cancelable) e.preventDefault();
+    };
+
+    const moveDraw = (e) => {
+      if (!isDrawingRef.current) return;
+      const { x, y } = getCanvasPos(e);
+
+      ctx.save();
+      if (brushMode === 'eraser') {
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.strokeStyle = 'rgba(0,0,0,1)';
+      } else {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = 'rgba(236, 72, 153, 0.65)';
+      }
+      ctx.lineWidth = brushSize;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(lastPointRef.current.x, lastPointRef.current.y);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.restore();
+
+      lastPointRef.current = { x, y };
+      setHasDrawnMask(true);
+      if (e.cancelable) e.preventDefault();
+    };
+
+    const stopDraw = () => {
+      isDrawingRef.current = false;
+    };
+
+    canvas.addEventListener('mousedown', startDraw);
+    canvas.addEventListener('mousemove', moveDraw);
+    window.addEventListener('mouseup', stopDraw);
+
+    canvas.addEventListener('touchstart', startDraw, { passive: false });
+    canvas.addEventListener('touchmove', moveDraw, { passive: false });
+    window.addEventListener('touchend', stopDraw);
+
+    return () => {
+      canvas.removeEventListener('mousedown', startDraw);
+      canvas.removeEventListener('mousemove', moveDraw);
+      window.removeEventListener('mouseup', stopDraw);
+
+      canvas.removeEventListener('touchstart', startDraw);
+      canvas.removeEventListener('touchmove', moveDraw);
+      window.removeEventListener('touchend', stopDraw);
+    };
+  }, [studioMode, brushMode, brushSize, setHasDrawnMask]);
+
+  const handleClearMask = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    setHasDrawnMask(false);
+  };
+
+  const handleInvertMask = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    if (!w || !h) return;
+
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const alpha = data[i + 3];
+      if (alpha > 20) {
+        data[i] = 0;
+        data[i + 1] = 0;
+        data[i + 2] = 0;
+        data[i + 3] = 0;
+      } else {
+        data[i] = 236;
+        data[i + 1] = 72;
+        data[i + 2] = 153;
+        data[i + 3] = 165;
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+    setHasDrawnMask(true);
+  };
+
+  const handleUploadRef = (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      optimizeImageForImg2Img(ev.target.result, (optDataUrl, optBlob) => {
+        setReferenceImage({
+          dataUrl: optDataUrl,
+          blob: optBlob,
+          name: file.name
+        });
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleUseActiveAsRef = () => {
+    if (!activeImageItem) return;
+    setReferenceImage({
+      dataUrl: activeImageItem.dataUrl,
+      blob: activeImageItem.blob || dataURLtoBlob(activeImageItem.dataUrl),
+      name: activeImageItem.name || `remix-${Date.now().toString().slice(-4)}.png`
+    });
+  };
+
+  const handleDownload = () => {
+    if (!activeImageItem) return;
+    const a = document.createElement('a');
+    a.href = activeImageItem.dataUrl;
+    a.download = `mosaicoder-${Date.now()}.png`;
+    a.click();
+  };
+
+  const handleCopy = () => {
+    if (!activeImageItem) return;
+    navigator.clipboard.writeText(activeImageItem.dataUrl);
+    alert('Image Data URL copied to clipboard!');
+  };
+
+  const handleSaveToProject = async () => {
+    if (!activeImageItem) return;
+    if (!rootHandle) {
+      alert('Please open a project folder in the explorer first!');
+      return;
+    }
+    try {
+      const filename = `generated-${Date.now().toString().slice(-4)}.png`;
+      const blob = activeImageItem.blob || dataURLtoBlob(activeImageItem.dataUrl);
+      const fileHandle = await rootHandle.getFileHandle(filename, { create: true });
+      const writable = await fileHandle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      alert(`Image saved directly into project: ${filename}`);
+    } catch (err) {
+      alert(`Save failed: ${err.message}`);
+    }
+  };
+
+  // Drag and Drop & Paste
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file && file.type.startsWith('image/')) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        optimizeImageForImg2Img(ev.target.result, (optDataUrl, optBlob) => {
+          setReferenceImage({
+            dataUrl: optDataUrl,
+            blob: optBlob,
+            name: file.name
+          });
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const showBatch = batchResults.length > 1;
+
+  return (
+    <div className="flex-1 flex flex-col h-full bg-[#14151d] overflow-hidden relative">
+      {/* Top Canvas Action Bar */}
+      <div className="h-9 bg-ide-panel border-b border-ide-border px-3 flex items-center justify-between flex-shrink-0 select-none text-xs">
+        <div className="flex items-center gap-2">
+          <span className="text-gray-400 font-medium">Model:</span>
+          <select
+            value={settings.defaultImgModel}
+            onChange={(e) => updateSettings({ ...settings, defaultImgModel: e.target.value })}
+            className="bg-ide-subpanel border border-ide-border text-gray-200 text-xs rounded px-2 py-0.5 focus:outline-none focus:border-ide-accent"
+          >
+            <option value="dall-e-3">DALL-E 3 (High Res)</option>
+            <option value="dall-e-2">DALL-E 2 (Fast / Inpaint)</option>
+            <option value="urn:air:sdxl:checkpoint:civitai:101055@128078">Civitai SDXL</option>
+            <option value="sdxl-1.0">Stability SDXL 1.0</option>
+            <option value="flux-schnell">Flux Schnell</option>
+          </select>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleUploadRef}
+            accept="image/*"
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="px-2 py-1 rounded bg-ide-subpanel border border-ide-border text-gray-300 hover:text-white hover:bg-ide-card flex items-center gap-1 transition-colors"
+            title="Upload Reference Image"
+          >
+            <Upload className="w-3.5 h-3.5 text-purple-400" />
+            <span className="hidden sm:inline">Upload Ref</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleUseActiveAsRef}
+            disabled={!activeImageItem}
+            className={`px-2 py-1 rounded border transition-colors flex items-center gap-1 ${
+              activeImageItem
+                ? 'bg-ide-subpanel border-ide-border text-gray-300 hover:text-white hover:bg-ide-card'
+                : 'opacity-40 border-ide-border text-gray-500 cursor-not-allowed'
+            }`}
+            title="Use active image as reference for Img2Img"
+          >
+            <Repeat className="w-3.5 h-3.5 text-pink-400" />
+            <span className="hidden sm:inline">Use as Ref</span>
+          </button>
+
+          <div className="h-4 w-[1px] bg-ide-border mx-1" />
+
+          <button
+            type="button"
+            onClick={() => setIsZoom100(false)}
+            className={`p-1 rounded text-gray-400 hover:text-white hover:bg-ide-card transition-colors ${!isZoom100 ? 'text-white bg-ide-card' : ''}`}
+            title="Fit to Screen"
+          >
+            <Maximize className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsZoom100(true)}
+            className={`p-1 rounded text-gray-400 hover:text-white hover:bg-ide-card transition-colors ${isZoom100 ? 'text-white bg-ide-card' : ''}`}
+            title="Actual Size (100%)"
+          >
+            <ZoomIn className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopy}
+            disabled={!activeImageItem}
+            className="p-1 rounded text-gray-400 hover:text-white hover:bg-ide-card transition-colors disabled:opacity-40"
+            title="Copy Image URL"
+          >
+            <Copy className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={!activeImageItem}
+            className="p-1 rounded text-gray-400 hover:text-white hover:bg-ide-card transition-colors disabled:opacity-40"
+            title="Download PNG"
+          >
+            <Download className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveToProject}
+            disabled={!activeImageItem}
+            className="px-2 py-1 rounded bg-ide-accent text-white font-medium hover:bg-ide-accentHover flex items-center gap-1 transition-colors disabled:opacity-40"
+            title="Save into project folder"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">In Projekt speichern</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Floating Inpainting Brush Toolbar (Inpaint or Clothes Mode) */}
+      {(studioMode === 'inpaint' || studioMode === 'clothes') && (
+        <div className="absolute top-12 left-1/2 -translate-x-1/2 z-30 bg-ide-panel/95 backdrop-blur border border-ide-border rounded-xl shadow-2xl px-3 py-1.5 flex items-center gap-3 text-xs select-none">
+          <div className="flex items-center bg-ide-card rounded-md p-0.5 border border-ide-border">
+            <button
+              type="button"
+              onClick={() => setBrushMode('brush')}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs transition-colors ${
+                brushMode === 'brush' ? 'bg-ide-pink text-white font-medium' : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              <Paintbrush className="w-3.5 h-3.5" />
+              <span>Pinsel</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setBrushMode('eraser')}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs transition-colors ${
+                brushMode === 'eraser' ? 'bg-ide-accent text-white font-medium' : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              <Eraser className="w-3.5 h-3.5" />
+              <span>Radieren</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-gray-400 text-[11px]">Größe: {brushSize}px</span>
+            <input
+              type="range"
+              min="5"
+              max="100"
+              value={brushSize}
+              onChange={(e) => setBrushSize(parseInt(e.target.value, 10))}
+              className="w-20 cursor-pointer"
+            />
+          </div>
+
+          <div className="flex items-center bg-ide-card rounded-md p-0.5 border border-ide-border">
+            <button
+              type="button"
+              onClick={() => setMaskTarget('modify')}
+              className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] transition-colors ${
+                maskTarget === 'modify' ? 'bg-purple-600 text-white font-medium' : 'text-gray-400 hover:text-white'
+              }`}
+              title="Markierten Bereich neu generieren"
+            >
+              <Wand2 className="w-3 h-3" />
+              <span>Ändere Markiertes</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMaskTarget('protect')}
+              className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] transition-colors ${
+                maskTarget === 'protect' ? 'bg-purple-600 text-white font-medium' : 'text-gray-400 hover:text-white'
+              }`}
+              title="Markierten Bereich schützen"
+            >
+              <Shield className="w-3 h-3" />
+              <span>Schütze Markiertes</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleInvertMask}
+            className="p-1.5 rounded hover:bg-ide-card text-gray-400 hover:text-white transition-colors"
+            title="Maske invertieren"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleClearMask}
+            className="p-1.5 rounded hover:bg-ide-card text-gray-400 hover:text-red-400 transition-colors"
+            title="Maske löschen"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Main Viewport Container */}
+      <div
+        onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
+        onDragLeave={() => setIsDragOver(false)}
+        onDrop={handleDrop}
+        className={`flex-1 flex items-center justify-center p-4 overflow-auto relative ${
+          isDragOver ? 'ring-2 ring-purple-500 bg-purple-950/20' : ''
+        }`}
+      >
+        {/* Loading Overlay */}
+        {isGeneratingImage && (
+          <div className="absolute inset-0 bg-[#0d0e14]/85 backdrop-blur-sm z-40 flex flex-col items-center justify-center p-4 text-center">
+            <Loader2 className="w-10 h-10 text-pink-500 animate-spin mb-3" />
+            <h3 className="text-sm font-semibold text-white mb-1">{imageLoadingMsg}</h3>
+            <p className="text-xs text-gray-400">Synthesizing pixels and artistic coherence...</p>
+          </div>
+        )}
+
+        {/* Empty State */}
+        {!activeImageItem && !showBatch && (
+          <div className="max-w-md text-center p-6 bg-ide-panel/60 border border-ide-border rounded-2xl shadow-xl">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-purple-600 to-pink-600 flex items-center justify-center mx-auto mb-3 text-white shadow-lg shadow-purple-900/40">
+              <Sparkles className="w-6 h-6" />
+            </div>
+            <h2 className="text-base font-semibold text-white mb-1">AI Image Creation Studio</h2>
+            <p className="text-xs text-gray-400 mb-4">
+              Wähle einen Modus (Text to Image, Image to Image, Inpaint & Mask oder Clothes Swap), um atemberaubende Grafiken zu generieren.
+            </p>
+            <div className="grid grid-cols-2 gap-2 text-left">
+              <div className="p-2.5 rounded-lg bg-ide-card border border-ide-border hover:border-purple-500 transition-colors cursor-pointer">
+                <span className="text-[10px] text-purple-400 font-semibold block mb-0.5">CYBERPUNK</span>
+                <p className="text-[11px] text-gray-300 line-clamp-2">Futuristic glowing neon holographic UI in dark lab...</p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-ide-card border border-ide-border hover:border-purple-500 transition-colors cursor-pointer">
+                <span className="text-[10px] text-pink-400 font-semibold block mb-0.5">3D RENDER</span>
+                <p className="text-[11px] text-gray-300 line-clamp-2">Isometric potion bottle icon with smooth glassmorphism...</p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-ide-card border border-ide-border hover:border-purple-500 transition-colors cursor-pointer">
+                <span className="text-[10px] text-cyan-400 font-semibold block mb-0.5">PHOTOREAL</span>
+                <p className="text-[11px] text-gray-300 line-clamp-2">Modern developer desk setup with curved ultra-wide monitor...</p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-ide-card border border-ide-border hover:border-purple-500 transition-colors cursor-pointer">
+                <span className="text-[10px] text-emerald-400 font-semibold block mb-0.5">VECTOR LOGO</span>
+                <p className="text-[11px] text-gray-300 line-clamp-2">Minimalist geometric origami fox logo with gradients...</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Batch Grid View */}
+        {showBatch && (
+          <div className="grid grid-cols-2 gap-3 max-w-4xl max-h-[85vh] overflow-y-auto p-2">
+            {batchResults.map((item, idx) => (
+              <div
+                key={item.id}
+                onClick={() => {
+                  setBatchResults([]);
+                  setActiveImageItem(item);
+                }}
+                className="group relative rounded-xl overflow-hidden border border-ide-border hover:border-purple-500 cursor-pointer shadow-lg transition-all"
+              >
+                <img src={item.dataUrl} alt={`Batch ${idx + 1}`} className="w-full h-auto object-cover" />
+                <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/70 backdrop-blur text-[10px] font-mono text-white font-semibold">
+                  #{idx + 1}
+                </span>
+                <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <span className="px-3 py-1.5 rounded-lg bg-purple-600 text-white text-xs font-medium shadow-md">
+                    Open in Full Size
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Single Image View with Inpaint Mask Canvas */}
+        {activeImageItem && !showBatch && (
+          <div className={`relative inline-block rounded-xl overflow-hidden border border-ide-border group shadow-2xl ${
+            isZoom100 ? 'max-w-none' : 'max-h-[75vh]'
+          }`}>
+            <img
+              ref={imgRef}
+              src={activeImageItem.dataUrl}
+              alt="Generated Art"
+              onLoad={syncCanvas}
+              className={`block ${isZoom100 ? 'w-auto h-auto' : 'max-h-[75vh] w-auto object-contain'}`}
+            />
+
+            {/* Inpainting Mask Canvas */}
+            <canvas
+              ref={canvasRef}
+              className={`absolute inset-0 w-full h-full cursor-crosshair z-10 ${
+                studioMode === 'inpaint' || studioMode === 'clothes' ? 'block' : 'hidden'
+              }`}
+            />
+
+            {/* Quick Actions Hover Overlay */}
+            <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1.5 z-20">
+              <button
+                type="button"
+                onClick={handleUseActiveAsRef}
+                className="px-2 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-purple-600 transition-colors shadow flex items-center gap-1"
+                title="Use as reference for Image-to-Image"
+              >
+                <Repeat className="w-3 h-3" />
+                <span>Remix</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setStudioMode('inpaint')}
+                className="px-2 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-pink-600 transition-colors shadow flex items-center gap-1"
+                title="Maske zeichnen / Inpainting"
+              >
+                <Paintbrush className="w-3 h-3" />
+                <span>Inpaint</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setStudioMode('clothes')}
+                className="px-2 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-indigo-600 transition-colors shadow flex items-center gap-1"
+                title="Kleidung wechseln"
+              >
+                <Shirt className="w-3 h-3" />
+                <span>Kleider</span>
+              </button>
+            </div>
+
+            {/* Info badge */}
+            <div className="absolute bottom-2 left-2 px-2 py-1 rounded-md bg-black/70 backdrop-blur text-[10px] font-mono text-gray-300 flex items-center gap-2 z-20">
+              <span>{activeImageItem.size || '1024×1024'}</span>
+              <span>•</span>
+              <span className="text-purple-300">{activeImageItem.model || 'DALL-E 3'}</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

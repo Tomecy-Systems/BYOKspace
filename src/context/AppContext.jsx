@@ -1,0 +1,322 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { scanDirectoryTree, readFileContent, writeFileContent, createNewFileInDirectory } from '../utils/fileSystem';
+
+const AppContext = createContext(null);
+
+const DEFAULT_PROVIDERS = [
+  {
+    id: 'req_default',
+    name: 'Requesty AI (All-in-One)',
+    endpoint: 'https://router.requesty.ai/v1/chat/completions',
+    imgEndpoint: 'https://router.requesty.ai/v1/images/generations',
+    apiKey: '',
+    defaultModel: 'openai/gpt-4o-mini',
+    defaultImgModel: 'dall-e-3',
+    type: 'requesty'
+  },
+  {
+    id: 'openai_direct',
+    name: 'OpenAI Direct',
+    endpoint: 'https://api.openai.com/v1/chat/completions',
+    imgEndpoint: 'https://api.openai.com/v1/images/generations',
+    apiKey: '',
+    defaultModel: 'gpt-4o-mini',
+    defaultImgModel: 'dall-e-3',
+    type: 'openai'
+  },
+  {
+    id: 'anthropic_direct',
+    name: 'Anthropic Claude',
+    endpoint: 'https://api.anthropic.com/v1/messages',
+    imgEndpoint: '',
+    apiKey: '',
+    defaultModel: 'claude-3-5-sonnet-20241022',
+    defaultImgModel: '',
+    type: 'anthropic'
+  },
+  {
+    id: 'deepseek_direct',
+    name: 'DeepSeek',
+    endpoint: 'https://api.deepseek.com/chat/completions',
+    imgEndpoint: '',
+    apiKey: '',
+    defaultModel: 'deepseek-chat',
+    defaultImgModel: '',
+    type: 'deepseek'
+  },
+  {
+    id: 'civitai_img',
+    name: 'Civitai Images (SD / Flux)',
+    endpoint: '',
+    imgEndpoint: 'https://civitai.com/api/v1/run',
+    apiKey: '',
+    defaultModel: '',
+    defaultImgModel: 'urn:air:sdxl:checkpoint:civitai:101055@128078',
+    type: 'civitai'
+  },
+  {
+    id: 'stability_img',
+    name: 'Stability AI',
+    endpoint: '',
+    imgEndpoint: 'https://api.stability.ai/v1/generation/stable-diffusion-xl-1024-v1-0/text-to-image',
+    apiKey: '',
+    defaultModel: '',
+    defaultImgModel: 'sdxl-1.0',
+    type: 'stability'
+  }
+];
+
+export function AppProvider({ children }) {
+  // App Mode & View
+  const [appMode, setAppMode] = useState('code'); // 'code' | 'images'
+  const [viewMode, setViewMode] = useState('split'); // 'split' | 'chat' | 'code'
+  const [permissions, setPermissions] = useState('rw'); // 'rw' | 'ro'
+
+  // Files & File System
+  const [rootHandle, setRootHandle] = useState(null);
+  const [projectName, setProjectName] = useState('VibeCoding Project');
+  const [fileTree, setFileTree] = useState([]);
+  const [openFiles, setOpenFiles] = useState([]); // [{ name, path, content, savedContent, handle, dirty }]
+  const [activeFilePath, setActiveFilePath] = useState(null);
+  const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 });
+
+  // Settings & Providers
+  const [providers, setProviders] = useState(() => {
+    try {
+      const saved = localStorage.getItem('vibe_providers_v2');
+      return saved ? JSON.parse(saved) : DEFAULT_PROVIDERS;
+    } catch {
+      return DEFAULT_PROVIDERS;
+    }
+  });
+
+  const [activeProviderId, setActiveProviderId] = useState(() => {
+    return localStorage.getItem('vibe_active_provider_id') || 'req_default';
+  });
+
+  const [settings, setSettings] = useState(() => {
+    return {
+      endpoint: localStorage.getItem('vibe_endpoint') || 'https://router.requesty.ai/v1/chat/completions',
+      imgEndpoint: localStorage.getItem('vibe_img_endpoint') || 'https://router.requesty.ai/v1/images/generations',
+      apiKey: localStorage.getItem('vibe_apikey') || '',
+      keys: {
+        openai: localStorage.getItem('vibe_key_openai') || '',
+        anthropic: localStorage.getItem('vibe_key_anthropic') || '',
+        deepseek: localStorage.getItem('vibe_key_deepseek') || '',
+        image: localStorage.getItem('vibe_key_image') || ''
+      },
+      model: localStorage.getItem('vibe_model') || 'openai/gpt-4o-mini',
+      defaultImgModel: localStorage.getItem('vibe_default_img_model') || 'dall-e-3',
+      corsMode: 'auto',
+      sysPrompt: localStorage.getItem('vibe_sysprompt') || 'You are an expert pair-programmer. Provide clean, secure, and production-ready code with concise explanations.'
+    };
+  });
+
+  // Chat
+  const [messages, setMessages] = useState([
+    {
+      role: 'assistant',
+      content: 'Hallo! Ich bin dein AI Pair Programmer und Creative Assistant. Du kannst Code schreiben, nachfragen oder oben auf **Images** umschalten, um Bilder mit Text2Img, Img2Img, Mask Inpainting oder Clothes Swap zu erstellen.',
+      timestamp: new Date().toLocaleTimeString()
+    }
+  ]);
+  const [isGeneratingChat, setIsGeneratingChat] = useState(false);
+
+  // Image Studio State
+  const [studioMode, setStudioMode] = useState('txt2img'); // 'txt2img' | 'img2img' | 'inpaint' | 'clothes'
+  const [currentRatio, setCurrentRatio] = useState('1:1');
+  const [currentSize, setCurrentSize] = useState('1024x1024');
+  const [customDims, setCustomDims] = useState({ w: 1024, h: 1024 });
+  const [currentStyle, setCurrentStyle] = useState('');
+  const [cfgScale, setCfgScale] = useState(7.0);
+  const [batchCount, setBatchCount] = useState(1);
+  const [seed, setSeed] = useState(-1);
+  const [selectedOutfit, setSelectedOutfit] = useState('Tailored Italian business suit with crisp white dress shirt and silk tie');
+  const [selectedOutfitColor, setSelectedOutfitColor] = useState('');
+  const [selectedOutfitFabric, setSelectedOutfitFabric] = useState('');
+  const [img2imgStrength, setImg2imgStrength] = useState(0.65);
+  const [brushSize, setBrushSize] = useState(30);
+  const [brushMode, setBrushMode] = useState('brush'); // 'brush' | 'eraser'
+  const [maskTarget, setMaskTarget] = useState('modify'); // 'modify' | 'protect'
+  const [hasDrawnMask, setHasDrawnMask] = useState(false);
+
+  const [activeImageItem, setActiveImageItem] = useState(null);
+  const [batchResults, setBatchResults] = useState([]);
+  const [imageHistory, setImageHistory] = useState([]);
+  const [referenceImage, setReferenceImage] = useState(null); // { dataUrl, blob, name }
+  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const [imageLoadingMsg, setImageLoadingMsg] = useState('Synthesizing image with AI...');
+
+  // Modals
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isPermissionsOpen, setIsPermissionsOpen] = useState(false);
+
+  // Active File Helper
+  const activeFile = openFiles.find(f => f.path === activeFilePath) || null;
+
+  // Persist Settings
+  const updateSettings = (newSettings) => {
+    setSettings(newSettings);
+    localStorage.setItem('vibe_endpoint', newSettings.endpoint);
+    localStorage.setItem('vibe_img_endpoint', newSettings.imgEndpoint);
+    localStorage.setItem('vibe_apikey', newSettings.apiKey);
+    localStorage.setItem('vibe_key_openai', newSettings.keys.openai);
+    localStorage.setItem('vibe_key_anthropic', newSettings.keys.anthropic);
+    localStorage.setItem('vibe_key_deepseek', newSettings.keys.deepseek);
+    localStorage.setItem('vibe_key_image', newSettings.keys.image);
+    localStorage.setItem('vibe_model', newSettings.model);
+    localStorage.setItem('vibe_default_img_model', newSettings.defaultImgModel);
+    localStorage.setItem('vibe_sysprompt', newSettings.sysPrompt);
+  };
+
+  const getEffectiveApiKey = (type = 'chat') => {
+    if (type === 'image') {
+      return settings.keys.image || settings.apiKey || '';
+    }
+    return settings.apiKey || '';
+  };
+
+  const getEffectiveImageEndpoint = () => {
+    return settings.imgEndpoint || 'https://router.requesty.ai/v1/images/generations';
+  };
+
+  // Switch App Mode Helper
+  const switchAppMode = (mode) => {
+    setAppMode(mode);
+    if (mode === 'images' && viewMode === 'chat') {
+      setViewMode('split');
+    }
+  };
+
+  // File Handlers
+  const openFile = async (node) => {
+    if (node.kind !== 'file') return;
+    const existing = openFiles.find(f => f.path === node.path);
+    if (existing) {
+      setActiveFilePath(node.path);
+      return;
+    }
+    try {
+      const content = await readFileContent(node.handle);
+      const newFile = {
+        name: node.name,
+        path: node.path,
+        content,
+        savedContent: content,
+        handle: node.handle,
+        dirty: false
+      };
+      setOpenFiles(prev => [...prev, newFile]);
+      setActiveFilePath(node.path);
+    } catch (err) {
+      alert(`Could not open file: ${err.message}`);
+    }
+  };
+
+  const closeFile = (path, e) => {
+    if (e) e.stopPropagation();
+    const updated = openFiles.filter(f => f.path !== path);
+    setOpenFiles(updated);
+    if (activeFilePath === path) {
+      setActiveFilePath(updated.length > 0 ? updated[updated.length - 1].path : null);
+    }
+  };
+
+  const updateFileContent = (path, newContent) => {
+    setOpenFiles(prev => prev.map(f => {
+      if (f.path === path) {
+        return {
+          ...f,
+          content: newContent,
+          dirty: newContent !== f.savedContent
+        };
+      }
+      return f;
+    }));
+  };
+
+  const saveActiveFile = async () => {
+    if (!activeFile) return;
+    if (permissions === 'ro') {
+      alert('Cannot save: Disk access is in Read-Only mode. Toggle permissions in top bar to Read/Write.');
+      return;
+    }
+    try {
+      await writeFileContent(activeFile.handle, activeFile.content);
+      setOpenFiles(prev => prev.map(f => {
+        if (f.path === activeFile.path) {
+          return { ...f, savedContent: f.content, dirty: false };
+        }
+        return f;
+      }));
+    } catch (err) {
+      alert(`Failed to save file: ${err.message}`);
+    }
+  };
+
+  const refreshFileTree = async () => {
+    if (!rootHandle) return;
+    try {
+      const tree = await scanDirectoryTree(rootHandle);
+      setFileTree(tree);
+    } catch (err) {
+      console.error('Failed to refresh tree:', err);
+    }
+  };
+
+  return (
+    <AppContext.Provider value={{
+      appMode, setAppMode: switchAppMode,
+      viewMode, setViewMode,
+      permissions, setPermissions,
+      rootHandle, setRootHandle,
+      projectName, setProjectName,
+      fileTree, setFileTree,
+      openFiles, setOpenFiles,
+      activeFilePath, setActiveFilePath,
+      activeFile,
+      cursorPos, setCursorPos,
+      openFile, closeFile, updateFileContent, saveActiveFile, refreshFileTree,
+      providers, setProviders,
+      activeProviderId, setActiveProviderId,
+      settings, updateSettings,
+      getEffectiveApiKey, getEffectiveImageEndpoint,
+      messages, setMessages,
+      isGeneratingChat, setIsGeneratingChat,
+      studioMode, setStudioMode,
+      currentRatio, setCurrentRatio,
+      currentSize, setCurrentSize,
+      customDims, setCustomDims,
+      currentStyle, setCurrentStyle,
+      cfgScale, setCfgScale,
+      batchCount, setBatchCount,
+      seed, setSeed,
+      selectedOutfit, setSelectedOutfit,
+      selectedOutfitColor, setSelectedOutfitColor,
+      selectedOutfitFabric, setSelectedOutfitFabric,
+      img2imgStrength, setImg2imgStrength,
+      brushSize, setBrushSize,
+      brushMode, setBrushMode,
+      maskTarget, setMaskTarget,
+      hasDrawnMask, setHasDrawnMask,
+      activeImageItem, setActiveImageItem,
+      batchResults, setBatchResults,
+      imageHistory, setImageHistory,
+      referenceImage, setReferenceImage,
+      isGeneratingImage, setIsGeneratingImage,
+      imageLoadingMsg, setImageLoadingMsg,
+      isSettingsOpen, setIsSettingsOpen,
+      isPermissionsOpen, setIsPermissionsOpen
+    }}>
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export function useApp() {
+  const context = useContext(AppContext);
+  if (!context) {
+    throw new Error('useApp must be used within an AppProvider');
+  }
+  return context;
+}
