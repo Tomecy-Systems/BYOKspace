@@ -2,36 +2,41 @@ export const config = {
   runtime: 'edge',
 };
 
-// Allowed outbound domain whitelist to prevent Server-Side Request Forgery (SSRF)
-const ALLOWED_DOMAINS = [
-  'router.requesty.ai',
-  'api.requesty.ai',
-  'api.openai.com',
-  'openrouter.ai',
-  'api.deepseek.com',
-  'api.anthropic.com',
-  'civitai.com',
-  'stability.ai',
-  'api.stability.ai',
-  'api.together.xyz',
-  'fal.run',
-  'api.fal.ai',
-  'api.groq.com',
-  'api.mistral.ai',
-  'generativelanguage.googleapis.com',
-  'api.cohere.ai',
-  'api.replicate.com',
-  'api.runwayml.com',
-  'api.lumaai.com',
-  'api.pika.art'
-];
+function isPrivateHost(hostname) {
+  const host = hostname.toLowerCase();
+  if (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host === '169.254.169.254' ||
+    host === 'metadata.google.internal' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.lan')
+  ) {
+    return true;
+  }
+  const ipMatch = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (ipMatch) {
+    const a = parseInt(ipMatch[1], 10);
+    const b = parseInt(ipMatch[2], 10);
+    if (a === 10) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 127 || a === 0) return true;
+    if (a === 169 && b === 254) return true;
+  }
+  return false;
+}
 
 function isAllowedUrl(urlString) {
   try {
-    const url = new URL(urlString);
-    if (url.protocol !== 'https:') return false;
-    const hostname = url.hostname.toLowerCase();
-    return ALLOWED_DOMAINS.some(domain => hostname === domain || hostname.endsWith('.' + domain));
+    if (!urlString || typeof urlString !== 'string') return false;
+    const cleanUrl = urlString.trim();
+    const url = new URL(cleanUrl);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
+    return !isPrivateHost(url.hostname);
   } catch {
     return false;
   }
@@ -72,13 +77,16 @@ export default async function handler(req) {
       });
     }
 
-    const customEndpoint = req.headers.get('x-api-endpoint') || 'https://router.requesty.ai/v1/chat/completions';
+    const rawEndpoint = req.headers.get('x-api-endpoint');
+    const customEndpoint = (rawEndpoint && rawEndpoint.trim() && rawEndpoint !== 'undefined' && rawEndpoint !== 'null')
+      ? rawEndpoint.trim()
+      : 'https://router.requesty.ai/v1/chat/completions';
 
     // SSRF Validation
     if (!isAllowedUrl(customEndpoint)) {
       return new Response(
         JSON.stringify({
-          error: 'Forbidden endpoint. Only secure outbound connections to approved AI providers are permitted.'
+          error: `Forbidden endpoint (${customEndpoint}). Outbound connections to private or non-HTTPS networks are restricted for security.`
         }),
         {
           status: 403,

@@ -104,11 +104,16 @@ export async function generateImageRequest({
   apiKey,
   corsMode = 'auto'
 }) {
+  let targetEndpoint = (endpoint && endpoint.trim()) ? endpoint.trim() : 'https://api.openai.com/v1/images/generations';
+  if (!targetEndpoint.startsWith('http://') && !targetEndpoint.startsWith('https://')) {
+    targetEndpoint = `https://${targetEndpoint}`;
+  }
+
   const isImg2Img = !!referenceImageDataUrl;
-  const isOpenAI = endpoint.includes('api.openai.com');
+  const isOpenAI = targetEndpoint.includes('api.openai.com');
 
   if ((isImg2Img || isMasked) && isOpenAI) {
-    const editsEndpoint = endpoint.replace('/images/generations', '/images/edits');
+    const editsEndpoint = targetEndpoint.replace('/images/generations', '/images/edits');
     let requestUrl = editsEndpoint;
     const formData = new FormData();
     const refBlob = referenceImageBlob || dataURLtoBlob(referenceImageDataUrl);
@@ -144,7 +149,7 @@ export async function generateImageRequest({
     }
     return await res.json();
   } else {
-    let requestUrl = endpoint;
+    let requestUrl = targetEndpoint;
     const payload = {
       model: model || 'dall-e-3',
       prompt,
@@ -186,7 +191,7 @@ export async function generateImageRequest({
 
     if (corsMode === 'auto' || window.location.protocol.startsWith('http')) {
       requestUrl = '/api/chat';
-      headers['x-api-endpoint'] = endpoint;
+      headers['x-api-endpoint'] = targetEndpoint;
     }
 
     const res = await fetch(requestUrl, {

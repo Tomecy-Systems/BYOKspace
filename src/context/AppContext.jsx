@@ -171,13 +171,25 @@ export function AppProvider({ children }) {
 
   const getEffectiveApiKey = (type = 'chat') => {
     if (type === 'image') {
-      return settings.keys.image || settings.apiKey || '';
+      return (
+        settings.keys.image ||
+        (settings.defaultImgModel?.includes('dall-e') && settings.keys.openai) ||
+        settings.keys.openai ||
+        settings.apiKey ||
+        ''
+      );
     }
-    return settings.apiKey || '';
+    return settings.apiKey || settings.keys.openai || '';
   };
 
   const getEffectiveImageEndpoint = () => {
-    return settings.imgEndpoint || 'https://router.requesty.ai/v1/images/generations';
+    if (settings.imgEndpoint && settings.imgEndpoint.trim()) {
+      return settings.imgEndpoint.trim();
+    }
+    if (settings.defaultImgModel?.includes('dall-e') || settings.keys.openai) {
+      return 'https://api.openai.com/v1/images/generations';
+    }
+    return 'https://router.requesty.ai/v1/images/generations';
   };
 
   // Switch App Mode Helper
