@@ -1,21 +1,26 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Vibe Studio - Portable Single-File Code Editor & AI Hub</title>
+  <title>Mosaicoder - Portable Web IDE & AI Creative Studio</title>
   
+  <!-- Security Headers (Meta) -->
+  <meta http-equiv="X-Content-Type-Options" content="nosniff">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+
   <!-- FontAwesome for Icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
   
-  <!-- CodeMirror 5 (Single file bundle, reliable, lightweight & full feature set) -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/dialog/dialog.min.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/matchesonscrollbar.min.css">
+  <!-- CodeMirror 5 (Single bundle, reliable, lightweight) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/dialog/dialog.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/matchesonscrollbar.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
   
-  <!-- Markdown parser for AI responses -->
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <!-- Markdown parser & DOMPurify for XSS Protection -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.8/purify.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
   <style>
     :root {
@@ -112,8 +117,8 @@
     .badge-perm {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 4px 8px;
+      gap: 6px;
+      padding: 4px 10px;
       border-radius: 12px;
       font-size: 11px;
       font-weight: 600;
@@ -176,7 +181,7 @@
       color: var(--text-muted);
       cursor: pointer;
       font-size: 12px;
-      padding: 2px 4px;
+      padding: 3px 6px;
       border-radius: 4px;
     }
 
@@ -195,11 +200,11 @@
     .tree-node {
       display: flex;
       align-items: center;
-      padding: 4px 12px;
+      padding: 5px 12px;
       cursor: pointer;
       user-select: none;
       color: var(--text-main);
-      gap: 6px;
+      gap: 7px;
       white-space: nowrap;
       text-overflow: ellipsis;
       overflow: hidden;
@@ -263,7 +268,7 @@
       font-size: 12px;
       color: var(--text-muted);
       cursor: pointer;
-      max-width: 200px;
+      max-width: 220px;
       white-space: nowrap;
     }
 
@@ -271,6 +276,12 @@
       background: #282a36;
       color: #fff;
       border-bottom: 2px solid var(--accent-color);
+    }
+
+    .tab-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .tab-close {
@@ -290,6 +301,7 @@
       background: var(--warning);
       border-radius: 50%;
       display: none;
+      flex-shrink: 0;
     }
 
     .tab.is-dirty .tab-modified {
@@ -309,9 +321,9 @@
       line-height: 1.5;
     }
 
-    /* AI / Chat Panel */
+    /* AI / Studio Panel */
     #ai-panel {
-      width: 360px;
+      width: 380px;
       background: var(--bg-panel);
       border-left: 1px solid var(--border-color);
       display: flex;
@@ -319,14 +331,39 @@
       flex-shrink: 0;
     }
 
-    .ai-header {
-      padding: 10px 14px;
-      border-bottom: 1px solid var(--border-color);
+    .ai-nav {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 13px;
+      border-bottom: 1px solid var(--border-color);
+      background: #15161d;
+    }
+
+    .ai-nav-tab {
+      flex: 1;
+      padding: 10px;
+      text-align: center;
+      font-size: 12px;
       font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+    }
+
+    .ai-nav-tab.active {
+      color: #fff;
+      border-bottom: 2px solid var(--accent-color);
+      background: var(--bg-panel);
+    }
+
+    .ai-tab-content {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .ai-tab-content.active {
+      display: flex;
     }
 
     .ai-chat-messages {
@@ -400,6 +437,35 @@
       align-items: center;
     }
 
+    /* Image Tab Form */
+    .image-gen-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .image-preview-box {
+      border: 1px dashed var(--border-color);
+      border-radius: 8px;
+      min-height: 200px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #111217;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .image-preview-box img {
+      max-width: 100%;
+      max-height: 300px;
+      object-fit: contain;
+    }
+
     /* Status Bar */
     footer {
       background: #0f1015;
@@ -439,7 +505,7 @@
       background: var(--bg-panel);
       border: 1px solid var(--border-color);
       border-radius: 8px;
-      width: 480px;
+      width: 500px;
       max-width: 90vw;
       box-shadow: 0 10px 30px rgba(0,0,0,0.5);
       overflow: hidden;
@@ -459,6 +525,8 @@
       display: flex;
       flex-direction: column;
       gap: 14px;
+      max-height: 75vh;
+      overflow-y: auto;
     }
 
     .form-group {
@@ -520,47 +588,47 @@
   <header>
     <div class="header-left">
       <div class="brand">
-        <i class="fa-solid fa-code"></i>
-        <span>Vibe Studio</span>
+        <i class="fa-solid fa-shapes"></i>
+        <span>Mosaicoder</span>
       </div>
-      <button class="btn" id="btn-open-dir" title="Ordner / Projekt vom Dateisystem öffnen">
-        <i class="fa-regular fa-folder-open"></i> Ordner öffnen
+      <button class="btn" id="btn-open-dir" title="Open Directory / Project from Disk">
+        <i class="fa-regular fa-folder-open"></i> Open Folder
       </button>
-      <button class="btn" id="btn-new-file" title="Neue Datei anlegen">
-        <i class="fa-solid fa-plus"></i> Neue Datei
+      <button class="btn" id="btn-new-file" title="Create New File">
+        <i class="fa-solid fa-plus"></i> New File
       </button>
-      <button class="btn" id="btn-save" title="Aktive Datei speichern (Strg + S)">
-        <i class="fa-regular fa-floppy-disk"></i> Speichern
+      <button class="btn" id="btn-save" title="Save Active File (Ctrl + S)">
+        <i class="fa-regular fa-floppy-disk"></i> Save
       </button>
     </div>
 
     <div class="header-right">
-      <!-- Berechtigungs-Manager Umschalter -->
-      <div class="badge-perm badge-rw" id="perm-toggle" title="Klicken um Lese/Schreibrechte zu ändern">
-        <i class="fa-solid fa-lock-open"></i> <span id="perm-label">Dateisystem: Vollzugriff (RW)</span>
+      <!-- Permissions Toggle -->
+      <div class="badge-perm badge-rw" id="perm-toggle" title="Click to manage disk permissions">
+        <i class="fa-solid fa-lock-open"></i> <span id="perm-label">Access: Read / Write</span>
       </div>
-      <button class="btn" id="btn-settings" title="API Einstellungen">
-        <i class="fa-solid fa-gear"></i> API Konfig
+      <button class="btn" id="btn-settings" title="Configure APIs">
+        <i class="fa-solid fa-gear"></i> API Config
       </button>
-      <button class="btn" id="btn-toggle-ai" title="AI Assistent ein-/ausblenden">
-        <i class="fa-solid fa-wand-magic-sparkles"></i> AI Assistent
+      <button class="btn" id="btn-toggle-ai" title="Toggle AI Hub">
+        <i class="fa-solid fa-wand-magic-sparkles"></i> AI Studio
       </button>
     </div>
   </header>
 
   <!-- Workspace Container -->
   <div id="workspace">
-    <!-- Sidebar: Projektdateien -->
+    <!-- Sidebar: File Explorer -->
     <div id="sidebar">
       <div class="sidebar-header">
-        <span id="project-title"><i class="fa-regular fa-folder"></i> Kein Projekt</span>
+        <span id="project-title"><i class="fa-regular fa-folder"></i> No Folder Opened</span>
         <div class="sidebar-actions">
-          <button class="sidebar-icon-btn" id="btn-refresh-tree" title="Dateibaum neu laden"><i class="fa-solid fa-rotate-right"></i></button>
+          <button class="sidebar-icon-btn" id="btn-refresh-tree" title="Refresh Tree"><i class="fa-solid fa-rotate-right"></i></button>
         </div>
       </div>
       <div class="file-tree" id="file-tree">
-        <div style="padding: 15px; color: var(--text-muted); font-size: 12px; text-align: center;">
-          Öffne einen Projekt-Ordner über die obere Menüleiste.
+        <div style="padding: 16px; color: var(--text-muted); font-size: 12px; text-align: center;">
+          Open a local project folder using the top navigation bar.
         </div>
       </div>
     </div>
@@ -568,39 +636,79 @@
     <!-- Editor Area -->
     <div id="editor-container">
       <div class="tab-bar" id="tab-bar">
-        <!-- Tabs werden dynamisch hinzugefügt -->
+        <!-- Tabs rendered dynamically -->
       </div>
       <div class="cm-wrapper" id="cm-wrapper">
         <div class="empty-state" id="editor-empty">
-          <i class="fa-solid fa-file-code"></i>
+          <i class="fa-solid fa-code"></i>
           <div>
-            <h3>Keine Datei geöffnet</h3>
-            <p>Wähle eine Datei im Explorer links oder lege eine neue Datei an.</p>
+            <h3 style="margin-bottom: 6px;">No File Selected</h3>
+            <p>Select a file from the explorer on the left or create a new file.</p>
           </div>
         </div>
         <textarea id="code-editor" style="display: none;"></textarea>
       </div>
     </div>
 
-    <!-- AI Hub / Chat Panel -->
+    <!-- AI Hub / Studio Panel -->
     <div id="ai-panel">
-      <div class="ai-header">
-        <span><i class="fa-solid fa-robot"></i> AI Coding Assistent</span>
-        <span style="font-size: 11px; color: var(--text-muted);" id="active-model-display">Requesty / OpenAI</span>
-      </div>
-      <div class="ai-chat-messages" id="ai-chat">
-        <div class="msg msg-assistant">
-          Hallo! Ich bin dein AI Coding Partner. Wähle Code aus oder stelle mir Fragen zu deiner Datei.
+      <div class="ai-nav">
+        <div class="ai-nav-tab active" data-tab="chat">
+          <i class="fa-solid fa-robot"></i> Code Chat
+        </div>
+        <div class="ai-nav-tab" data-tab="image">
+          <i class="fa-solid fa-image"></i> Image Studio
         </div>
       </div>
-      <div class="ai-input-area">
-        <textarea class="ai-textarea" id="ai-input" placeholder="Frage stellen oder Prompt eingeben..."></textarea>
-        <div class="ai-controls">
-          <button class="btn" id="btn-add-context" title="Aktuellen Code als Kontext anfügen" style="font-size: 11px; padding: 4px 8px;">
-            <i class="fa-solid fa-paperclip"></i> Datei anfügen
-          </button>
-          <button class="btn btn-primary" id="btn-send-ai" style="padding: 4px 12px;">
-            Senden <i class="fa-solid fa-paper-plane"></i>
+
+      <!-- Tab 1: AI Chat -->
+      <div class="ai-tab-content active" id="tab-ai-chat">
+        <div class="ai-chat-messages" id="ai-chat">
+          <div class="msg msg-assistant">
+            Hello! I am your AI coding partner. Open a file, ask questions, or request code refactorings.
+          </div>
+        </div>
+        <div class="ai-input-area">
+          <textarea class="ai-textarea" id="ai-input" placeholder="Type prompt (Ctrl+Enter to send)..."></textarea>
+          <div class="ai-controls">
+            <button class="btn" id="btn-add-context" title="Attach active file to prompt" style="font-size: 11px; padding: 4px 8px;">
+              <i class="fa-solid fa-paperclip"></i> Attach File
+            </button>
+            <button class="btn btn-primary" id="btn-send-ai" style="padding: 4px 12px;">
+              Send <i class="fa-solid fa-paper-plane"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Image Generation Studio -->
+      <div class="ai-tab-content" id="tab-ai-image">
+        <div class="image-gen-area">
+          <div class="form-group">
+            <label>Image Prompt</label>
+            <textarea class="form-control" id="img-prompt" rows="3" placeholder="Describe the image (e.g. A futuristic cybernetic logo, 8k resolution, minimalist...)"></textarea>
+          </div>
+          <div class="form-group">
+            <label>Model / Engine</label>
+            <input type="text" class="form-control" id="img-model" placeholder="dall-e-3, civitai:urn, or flux-schnell">
+          </div>
+          <div class="form-group">
+            <label>Negative Prompt (Optional)</label>
+            <input type="text" class="form-control" id="img-neg-prompt" placeholder="blurry, distorted, low quality...">
+          </div>
+          <div class="form-group">
+            <button class="btn btn-primary" id="btn-generate-image">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Generate Image
+            </button>
+          </div>
+
+          <div class="image-preview-box" id="img-preview-container">
+            <span style="color: var(--text-muted); font-size: 12px;" id="img-placeholder-text">Preview will appear here</span>
+            <img id="img-preview" style="display: none;" alt="Generated Image" />
+          </div>
+
+          <button class="btn" id="btn-save-image-project" style="display: none;">
+            <i class="fa-solid fa-download"></i> Save to Project Folder
           </button>
         </div>
       </div>
@@ -610,13 +718,13 @@
   <!-- Status Bar -->
   <footer>
     <div class="status-left">
-      <span id="status-path">Kein Pfad</span>
+      <span id="status-path">No active file</span>
       <span id="status-pos">Ln 1, Col 1</span>
     </div>
     <div class="status-right">
-      <span id="status-mode">Text</span>
+      <span id="status-mode">Plain Text</span>
       <span id="status-encoding">UTF-8</span>
-      <span>Portable HTML IDE</span>
+      <span>Mosaicoder</span>
     </div>
   </footer>
 
@@ -624,39 +732,38 @@
   <div class="modal-overlay" id="modal-settings">
     <div class="modal-box">
       <div class="modal-header">
-        <span><i class="fa-solid fa-sliders"></i> API Einstellungen (Requesty / OpenAI)</span>
+        <span><i class="fa-solid fa-sliders"></i> API Configuration</span>
         <button class="sidebar-icon-btn" id="btn-close-settings"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label>API Endpoint (Vollständige URL)</label>
+          <label>Chat API Endpoint</label>
           <input type="text" class="form-control" id="cfg-endpoint" placeholder="https://router.requesty.ai/v1/chat/completions">
-          <span style="font-size: 11px; color: var(--text-muted);">Tipp für Requesty: <code>https://router.requesty.ai/v1/chat/completions</code></span>
+          <span style="font-size: 11px; color: var(--text-muted);">Compatible with Requesty, OpenRouter, OpenAI, DeepSeek.</span>
         </div>
         <div class="form-group">
-          <label>API Key / Token</label>
+          <label>API Key / Bearer Token</label>
           <input type="password" class="form-control" id="cfg-apikey" placeholder="sk-...">
         </div>
         <div class="form-group">
-          <label>Modell Name</label>
-          <input type="text" class="form-control" id="cfg-model" placeholder="openai/gpt-4o, anthropic/claude-3-5-sonnet, etc.">
+          <label>Chat Model Name</label>
+          <input type="text" class="form-control" id="cfg-model" placeholder="openai/gpt-4o, claude-3-5-sonnet, deepseek-chat...">
         </div>
         <div class="form-group">
-          <label>Verbindungs-Modus</label>
+          <label>Connection Mode</label>
           <select class="form-control" id="cfg-cors-mode">
-            <option value="auto">Automatisch (Vercel Backend /api/chat)</option>
-            <option value="direct">Direkt an Ziel-API (Falls API CORS erlaubt)</option>
+            <option value="auto">Automatic (Vercel Backend /api/chat - Safe Relay)</option>
+            <option value="direct">Direct (Direct Browser-to-API call)</option>
           </select>
-          <span style="font-size: 11px; color: var(--text-muted);">Auf Vercel leitet <code>/api/chat</code> die Anfragen serverseitig sicher & ohne CORS an Requesty weiter.</span>
         </div>
         <div class="form-group">
           <label>System Prompt</label>
-          <input type="text" class="form-control" id="cfg-sysprompt" value="Du bist ein erfahrener Coding-Assistent. Antworte präzise, sauber formatiert mit Markdown und Codeblöcken.">
+          <input type="text" class="form-control" id="cfg-sysprompt" value="You are an expert pair-programmer. Provide clean, secure, and production-ready code with concise explanations.">
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn" id="btn-cancel-settings">Abbrechen</button>
-        <button class="btn btn-primary" id="btn-save-settings">Speichern</button>
+        <button class="btn" id="btn-cancel-settings">Cancel</button>
+        <button class="btn btn-primary" id="btn-save-settings">Save</button>
       </div>
     </div>
   </div>
@@ -665,85 +772,108 @@
   <div class="modal-overlay" id="modal-perm">
     <div class="modal-box">
       <div class="modal-header">
-        <span><i class="fa-solid fa-shield-halved"></i> Dateisystem-Berechtigungen</span>
+        <span><i class="fa-solid fa-shield-halved"></i> File System Security & Permissions</span>
         <button class="sidebar-icon-btn" id="btn-close-perm"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="modal-body">
         <p style="font-size: 13px; color: var(--text-muted);">
-          Definiere, wie diese App mit deinem lokalen Dateisystem interagieren darf:
+          Select your desired local workspace permissions:
         </p>
         <div class="form-group">
           <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #fff;">
             <input type="radio" name="perm-mode" value="rw" id="perm-radio-rw" checked>
-            Vollzugriff (Lesen, Bearbeiten & Neue Dateien anlegen)
+            Full Access (Read, Edit & Create files)
           </label>
         </div>
         <div class="form-group">
           <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #fff;">
             <input type="radio" name="perm-mode" value="ro" id="perm-radio-ro">
-            Schreibgeschützt / Read-Only (Verhindert versehentliches Überschreiben)
+            Read-Only (Protected - forbids file modifications)
           </label>
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-primary" id="btn-save-perm">Anwenden</button>
+        <button class="btn btn-primary" id="btn-save-perm">Apply</button>
       </div>
     </div>
   </div>
 
   <!-- CodeMirror & Plugins -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/markdown/markdown.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/shell/shell.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/searchcursor.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/dialog/dialog.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/markdown/markdown.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/shell/shell.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/searchcursor.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/dialog/dialog.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
   <!-- App Core Logic -->
   <script>
     /* ===================================================================
-       Safe Storage & State Management
+       Safe In-Memory / Local Storage Fallback
        =================================================================== */
     const memoryStorage = {};
     const safeStore = {
       getItem(key) {
         try {
           return localStorage.getItem(key);
-        } catch (e) {
+        } catch {
           return memoryStorage[key] || null;
         }
       },
       setItem(key, val) {
         try {
           localStorage.setItem(key, val);
-        } catch (e) {
+        } catch {
           memoryStorage[key] = val;
         }
       }
     };
 
+    /* ===================================================================
+       Security Utilities (XSS Prevention & Path Traversal Guards)
+       =================================================================== */
+    function sanitizeHTML(html) {
+      if (window.DOMPurify) {
+        return DOMPurify.sanitize(html);
+      }
+      const div = document.createElement('div');
+      div.textContent = html;
+      return div.innerHTML;
+    }
+
+    function sanitizeFileName(name) {
+      if (!name) return null;
+      // Remove null bytes, slashes, backslashes, and path traversal sequences
+      const clean = name.replace(/[\/\\]/g, '').replace(/\0/g, '').replace(/\.\.+/g, '').trim();
+      return clean.length > 0 ? clean : null;
+    }
+
+    /* ===================================================================
+       State Management
+       =================================================================== */
     const state = {
       rootHandle: null,
-      openFiles: new Map(), // name -> { handle, content, dirty: false }
+      openFiles: new Map(), // name -> { handle, content, savedContent, dirty: false }
       activeFile: null,
       editor: null,
       permissions: 'rw', // 'rw' or 'ro'
+      lastGeneratedImageBlob: null,
       settings: {
         endpoint: safeStore.getItem('vibe_endpoint') || 'https://router.requesty.ai/v1/chat/completions',
         apiKey: safeStore.getItem('vibe_apikey') || '',
         model: safeStore.getItem('vibe_model') || 'openai/gpt-4o-mini',
-        corsMode: safeStore.getItem('vibe_cors_mode') || 'proxy',
-        sysPrompt: safeStore.getItem('vibe_sysprompt') || 'Du bist ein erfahrener Coding-Assistent. Antworte präzise und liefere sauberen Code.'
+        corsMode: safeStore.getItem('vibe_cors_mode') || 'auto',
+        sysPrompt: safeStore.getItem('vibe_sysprompt') || 'You are an expert pair-programmer. Provide clean, secure, and production-ready code with concise explanations.'
       }
     };
 
     /* ===================================================================
-       Initialization
+       Lifecycle Initialization
        =================================================================== */
     window.addEventListener('DOMContentLoaded', () => {
       initEditor();
@@ -768,11 +898,7 @@
         const currentData = state.openFiles.get(state.activeFile);
         if (currentData) {
           const val = state.editor.getValue();
-          if (val !== currentData.savedContent) {
-            currentData.dirty = true;
-          } else {
-            currentData.dirty = false;
-          }
+          currentData.dirty = (val !== currentData.savedContent);
           currentData.content = val;
           updateTabDirtyState(state.activeFile, currentData.dirty);
         }
@@ -783,7 +909,6 @@
         document.getElementById('status-pos').textContent = `Ln ${pos.line + 1}, Col ${pos.ch + 1}`;
       });
 
-      // Strg+S Shortcut
       window.addEventListener('keydown', (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === 's') {
           e.preventDefault();
@@ -800,7 +925,7 @@
         if (state.rootHandle) renderFileTree(state.rootHandle);
       });
 
-      // Permissions Modal
+      // Permission modal
       const permModal = document.getElementById('modal-perm');
       document.getElementById('perm-toggle').addEventListener('click', () => permModal.style.display = 'flex');
       document.getElementById('btn-close-perm').addEventListener('click', () => permModal.style.display = 'none');
@@ -810,18 +935,30 @@
         permModal.style.display = 'none';
       });
 
-      // Settings Modal
+      // Settings modal
       const settingsModal = document.getElementById('modal-settings');
       document.getElementById('btn-settings').addEventListener('click', () => settingsModal.style.display = 'flex');
       document.getElementById('btn-close-settings').addEventListener('click', () => settingsModal.style.display = 'none');
       document.getElementById('btn-cancel-settings').addEventListener('click', () => settingsModal.style.display = 'none');
       document.getElementById('btn-save-settings').addEventListener('click', saveSettings);
 
-      // AI Chat Panel
+      // AI panel toggles & tabs
       const aiPanel = document.getElementById('ai-panel');
       document.getElementById('btn-toggle-ai').addEventListener('click', () => {
         aiPanel.style.display = aiPanel.style.display === 'none' ? 'flex' : 'none';
       });
+
+      document.querySelectorAll('.ai-nav-tab').forEach(tabBtn => {
+        tabBtn.addEventListener('click', () => {
+          document.querySelectorAll('.ai-nav-tab').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.ai-tab-content').forEach(c => c.classList.remove('active'));
+          tabBtn.classList.add('active');
+          const tabId = tabBtn.getAttribute('data-tab');
+          document.getElementById(`tab-ai-${tabId}`).classList.add('active');
+        });
+      });
+
+      // Chat controls
       document.getElementById('btn-send-ai').addEventListener('click', sendAIMessage);
       document.getElementById('ai-input').addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -830,25 +967,30 @@
         }
       });
       document.getElementById('btn-add-context').addEventListener('click', attachCurrentFileContext);
+
+      // Image generation & saving
+      document.getElementById('btn-generate-image').addEventListener('click', generateImage);
+      document.getElementById('btn-save-image-project').addEventListener('click', saveGeneratedImageToProject);
     }
 
     /* ===================================================================
-       File System Access API (Echtes Dateisystem im Browser)
+       File System Access API Handlers
        =================================================================== */
     async function openDirectory() {
       if (!window.showDirectoryPicker) {
-        alert('Die File System Access API wird von deinem Browser leider nicht unterstützt.\nEmpfohlen: Google Chrome, Microsoft Edge, Brave oder Opera.');
+        alert('File System Access API is not supported by your browser.\nPlease use Google Chrome, Microsoft Edge, Brave, or Opera.');
         return;
       }
 
       try {
         state.rootHandle = await window.showDirectoryPicker();
-        document.getElementById('project-title').innerHTML = `<i class="fa-solid fa-folder-tree"></i> ${state.rootHandle.name}`;
+        const safeTitle = sanitizeHTML(state.rootHandle.name);
+        document.getElementById('project-title').innerHTML = `<i class="fa-solid fa-folder-tree"></i> ${safeTitle}`;
         await renderFileTree(state.rootHandle);
       } catch (err) {
         if (err.name !== 'AbortError') {
           console.error(err);
-          alert('Fehler beim Öffnen des Ordners: ' + err.message);
+          alert('Could not open directory: ' + err.message);
         }
       }
     }
@@ -863,7 +1005,8 @@
           item.className = `tree-node ${entry.kind}`;
           
           if (entry.kind === 'directory') {
-            item.innerHTML = `<span class="node-icon"><i class="fa-regular fa-folder"></i></span> <span>${entry.name}</span>`;
+            const safeDirName = sanitizeHTML(entry.name);
+            item.innerHTML = `<span class="node-icon"><i class="fa-regular fa-folder"></i></span> <span>${safeDirName}</span>`;
             const childrenContainer = document.createElement('div');
             childrenContainer.className = 'tree-children';
             childrenContainer.style.display = 'none';
@@ -881,7 +1024,8 @@
           } else {
             const ext = entry.name.split('.').pop().toLowerCase();
             const iconClass = getFileIcon(ext);
-            item.innerHTML = `<span class="node-icon"><i class="${iconClass}"></i></span> <span>${entry.name}</span>`;
+            const safeFileName = sanitizeHTML(entry.name);
+            item.innerHTML = `<span class="node-icon"><i class="${iconClass}"></i></span> <span>${safeFileName}</span>`;
             
             item.addEventListener('click', (e) => {
               e.stopPropagation();
@@ -902,10 +1046,11 @@
       switch (ext) {
         case 'html': return 'fa-brands fa-html5';
         case 'css': return 'fa-brands fa-css3-alt';
-        case 'js': return 'fa-brands fa-js';
-        case 'json': return 'fa-solid fa-brackets-curly';
+        case 'js': case 'mjs': return 'fa-brands fa-js';
+        case 'json': return 'fa-solid fa-code';
         case 'py': return 'fa-brands fa-python';
         case 'md': return 'fa-brands fa-markdown';
+        case 'png': case 'jpg': case 'jpeg': case 'svg': case 'webp': return 'fa-regular fa-image';
         default: return 'fa-regular fa-file-code';
       }
     }
@@ -925,7 +1070,7 @@
 
         activateTab(path);
       } catch (err) {
-        alert('Fehler beim Laden der Datei: ' + err.message);
+        alert('Could not read file: ' + err.message);
       }
     }
 
@@ -936,7 +1081,6 @@
       document.getElementById('editor-empty').style.display = 'none';
       state.editor.getWrapperElement().style.display = 'block';
 
-      // Modus anpassen
       const ext = path.split('.').pop().toLowerCase();
       setEditorMode(ext);
 
@@ -950,7 +1094,7 @@
 
     function setEditorMode(ext) {
       let mode = 'text/plain';
-      if (ext === 'js' || ext === 'ts') mode = 'javascript';
+      if (ext === 'js' || ext === 'ts' || ext === 'mjs') mode = 'javascript';
       else if (ext === 'html') mode = 'htmlmixed';
       else if (ext === 'css') mode = 'css';
       else if (ext === 'py') mode = 'python';
@@ -970,8 +1114,9 @@
         const tab = document.createElement('div');
         tab.className = `tab ${path === state.activeFile ? 'active' : ''} ${data.dirty ? 'is-dirty' : ''}`;
         
+        const safeName = sanitizeHTML(path);
         tab.innerHTML = `
-          <span>${path}</span>
+          <span class="tab-name">${safeName}</span>
           <span class="tab-modified"></span>
           <span class="tab-close"><i class="fa-solid fa-xmark"></i></span>
         `;
@@ -989,7 +1134,8 @@
     function updateTabDirtyState(path, isDirty) {
       const tabs = document.querySelectorAll('.tab');
       tabs.forEach(tab => {
-        if (tab.querySelector('span').textContent === path) {
+        const nameElem = tab.querySelector('.tab-name');
+        if (nameElem && nameElem.textContent === path) {
           if (isDirty) tab.classList.add('is-dirty');
           else tab.classList.remove('is-dirty');
         }
@@ -999,7 +1145,7 @@
     function closeTab(path) {
       const fileData = state.openFiles.get(path);
       if (fileData.dirty) {
-        if (!confirm(`Die Datei "${path}" hat ungespeicherte Änderungen. Trotzdem schließen?`)) {
+        if (!confirm(`File "${path}" has unsaved changes. Discard changes and close?`)) {
           return;
         }
       }
@@ -1013,41 +1159,38 @@
           state.activeFile = null;
           state.editor.getWrapperElement().style.display = 'none';
           document.getElementById('editor-empty').style.display = 'flex';
-          document.getElementById('status-path').textContent = 'Kein Pfad';
+          document.getElementById('status-path').textContent = 'No active file';
         }
       }
       renderTabs();
     }
 
     /* ===================================================================
-       Dateisystem-Schreiboperationen & Berechtigungsprüfung
+       Security-Guarded File Operations
        =================================================================== */
     function setPermissionMode(mode) {
       state.permissions = mode;
       const toggle = document.getElementById('perm-toggle');
-      const label = document.getElementById('perm-label');
 
       if (mode === 'rw') {
         toggle.className = 'badge-perm badge-rw';
-        toggle.innerHTML = `<i class="fa-solid fa-lock-open"></i> <span id="perm-label">Dateisystem: Vollzugriff (RW)</span>`;
+        toggle.innerHTML = `<i class="fa-solid fa-lock-open"></i> <span>Access: Read / Write</span>`;
       } else {
         toggle.className = 'badge-perm badge-ro';
-        toggle.innerHTML = `<i class="fa-solid fa-lock"></i> <span id="perm-label">Dateisystem: Schreibgeschützt (RO)</span>`;
+        toggle.innerHTML = `<i class="fa-solid fa-lock"></i> <span>Access: Read-Only (Protected)</span>`;
       }
     }
 
     async function saveActiveFile() {
       if (!state.activeFile) return;
 
-      // Sicherheits-Check auf App-Berechtigung
       if (state.permissions === 'ro') {
-        alert('⚠️ Schreibschutz aktiv! Speichern abgebrochen.\nÄndere die Berechtigung oben rechts auf "Vollzugriff", um Änderungen zu sichern.');
+        alert('Protected mode active (Read-Only)! Switch to Read/Write access in the top bar to save modifications.');
         return;
       }
 
       const fileData = state.openFiles.get(state.activeFile);
       try {
-        // Native Schreib-Berechtigung des Browsers sicherstellen
         const writable = await fileData.handle.createWritable();
         await writable.write(state.editor.getValue());
         await writable.close();
@@ -1056,43 +1199,46 @@
         fileData.dirty = false;
         updateTabDirtyState(state.activeFile, false);
 
-        // Feedback in Statuszeile
         const origPath = document.getElementById('status-path').textContent;
-        document.getElementById('status-path').textContent = `✓ Gespeichert: ${state.activeFile}`;
+        document.getElementById('status-path').textContent = `✓ Saved: ${state.activeFile}`;
         setTimeout(() => {
           document.getElementById('status-path').textContent = origPath;
         }, 2000);
       } catch (err) {
         console.error(err);
-        alert('Fehler beim Speichern der Datei: ' + err.message);
+        alert('Could not save file: ' + err.message);
       }
     }
 
     async function createNewFilePrompt() {
       if (!state.rootHandle) {
-        alert('Bitte öffne zuerst einen Projektordner.');
+        alert('Please open a project folder first.');
         return;
       }
 
       if (state.permissions === 'ro') {
-        alert('⚠️ Schreibschutz aktiv! Du kannst im Read-Only-Modus keine neuen Dateien anlegen.');
+        alert('Protected mode active (Read-Only)! Creation of new files is blocked.');
         return;
       }
 
-      const fileName = prompt('Dateiname eingeben (z. B. app.js, index.html):');
-      if (!fileName) return;
+      const rawInput = prompt('Enter new filename (e.g., app.js, index.html):');
+      const safeName = sanitizeFileName(rawInput);
+      if (!safeName) {
+        if (rawInput) alert('Invalid filename. Special characters and path traversal patterns are blocked.');
+        return;
+      }
 
       try {
-        const fileHandle = await state.rootHandle.getFileHandle(fileName, { create: true });
+        const fileHandle = await state.rootHandle.getFileHandle(safeName, { create: true });
         await renderFileTree(state.rootHandle);
         await openFile(fileHandle);
       } catch (err) {
-        alert('Konnte Datei nicht anlegen: ' + err.message);
+        alert('Could not create file: ' + err.message);
       }
     }
 
     /* ===================================================================
-       API Konfiguration (Requesty, OpenAI, DeepSeek, etc.)
+       API Configuration Handlers
        =================================================================== */
     function loadSettingsUI() {
       document.getElementById('cfg-endpoint').value = state.settings.endpoint;
@@ -1100,13 +1246,11 @@
       document.getElementById('cfg-model').value = state.settings.model;
       document.getElementById('cfg-cors-mode').value = state.settings.corsMode;
       document.getElementById('cfg-sysprompt').value = state.settings.sysPrompt;
-      document.getElementById('active-model-display').textContent = state.settings.model || 'Nicht konfiguriert';
     }
 
     function saveSettings() {
       let endpoint = document.getElementById('cfg-endpoint').value.trim();
-      // Auto-Korrektur: Falls /chat/completions vergessen wurde
-      if (endpoint && !endpoint.endsWith('/chat/completions')) {
+      if (endpoint && !endpoint.endsWith('/chat/completions') && !endpoint.includes('generate')) {
         if (endpoint.endsWith('/')) {
           endpoint += 'chat/completions';
         } else if (endpoint.endsWith('/v1')) {
@@ -1126,16 +1270,15 @@
       safeStore.setItem('vibe_cors_mode', state.settings.corsMode);
       safeStore.setItem('vibe_sysprompt', state.settings.sysPrompt);
 
-      document.getElementById('active-model-display').textContent = state.settings.model;
       document.getElementById('modal-settings').style.display = 'none';
     }
 
     /* ===================================================================
-       AI Hub & Streaming / Chat Logic
+       AI Hub & Chat Workflow (XSS-Safe)
        =================================================================== */
     function attachCurrentFileContext() {
       if (!state.activeFile) {
-        alert('Keine Datei geöffnet.');
+        alert('No active file opened.');
         return;
       }
       const code = state.editor.getValue();
@@ -1150,16 +1293,15 @@
       if (!text) return;
 
       if (!state.settings.apiKey) {
-        alert('Bitte hinterlege zuerst deinen API-Key unter "API Konfig" oben rechts.');
+        alert('Please enter your API Key under "API Config" first.');
         document.getElementById('modal-settings').style.display = 'flex';
         return;
       }
 
-      // User Message rendern
-      appendMessage('user', text);
+      appendMessage('user', text, true);
       input.value = '';
 
-      const assistantMsgElem = appendMessage('assistant', '<i class="fa-solid fa-spinner fa-spin"></i> Denke nach...');
+      const assistantMsgElem = appendMessage('assistant', '<i class="fa-solid fa-spinner fa-spin"></i> Processing request...', false);
 
       try {
         let requestUrl = state.settings.endpoint;
@@ -1168,7 +1310,6 @@
           'Authorization': `Bearer ${state.settings.apiKey}`
         };
 
-        // Auf Vercel gehostet oder relativer Pfad
         if (state.settings.corsMode === 'auto' || window.location.protocol.startsWith('http')) {
           requestUrl = '/api/chat';
           reqHeaders['x-api-endpoint'] = state.settings.endpoint;
@@ -1189,32 +1330,31 @@
 
         if (!response.ok) {
           const errData = await response.json().catch(() => ({}));
-          throw new Error(errData.error?.message || `HTTP ${response.status}: ${response.statusText}`);
+          throw new Error(errData.error?.message || errData.error || `HTTP ${response.status}: ${response.statusText}`);
         }
 
         const data = await response.json();
-        const content = data.choices?.[0]?.message?.content || 'Keine Antwort erhalten.';
+        const rawContent = data.choices?.[0]?.message?.content || 'No response returned from model.';
         
-        // Mit Markdown parsen
-        assistantMsgElem.innerHTML = marked.parse(content);
+        // Parse with marked and sanitize thoroughly against XSS
+        const rawHtml = marked.parse(rawContent);
+        assistantMsgElem.innerHTML = sanitizeHTML(rawHtml);
 
-        // Buttons für Code-Blöcke einbauen
         addCodeActionButtons(assistantMsgElem);
-
       } catch (err) {
-        let hint = '';
-        if (err.message.includes('CORS') || err.message.includes('Failed to fetch')) {
-          hint = '<br><small style="color:var(--text-muted);">Tipp: Prüfe unter "API Konfig", ob "CORS-Bypass Proxy" aktiviert ist, oder starte alternativ einen lokalen Miniserver.</small>';
-        }
-        assistantMsgElem.innerHTML = `<span style="color: var(--danger);"><i class="fa-solid fa-triangle-exclamation"></i> Fehler: ${err.message}</span>${hint}`;
+        assistantMsgElem.innerHTML = `<span style="color: var(--danger);"><i class="fa-solid fa-triangle-exclamation"></i> Error: ${sanitizeHTML(err.message)}</span>`;
       }
     }
 
-    function appendMessage(role, htmlContent) {
+    function appendMessage(role, content, isPlainText = false) {
       const chat = document.getElementById('ai-chat');
       const msg = document.createElement('div');
       msg.className = `msg msg-${role}`;
-      msg.innerHTML = htmlContent;
+      if (isPlainText) {
+        msg.textContent = content;
+      } else {
+        msg.innerHTML = sanitizeHTML(content);
+      }
       chat.appendChild(msg);
       chat.scrollTop = chat.scrollHeight;
       return msg;
@@ -1227,19 +1367,18 @@
         const btnContainer = document.createElement('div');
         btnContainer.style.cssText = 'display: flex; gap: 8px; margin-top: 6px;';
 
-        // In Datei übernehmen Button
         const applyBtn = document.createElement('button');
         applyBtn.className = 'btn';
         applyBtn.style.fontSize = '11px';
         applyBtn.style.padding = '3px 8px';
-        applyBtn.innerHTML = '<i class="fa-solid fa-arrow-down-to-bracket"></i> In Editor einfügen';
+        applyBtn.innerHTML = '<i class="fa-solid fa-arrow-down-to-bracket"></i> Insert at cursor';
         applyBtn.onclick = () => {
           if (!state.activeFile) {
-            alert('Keine Datei geöffnet!');
+            alert('No file opened!');
             return;
           }
           if (state.permissions === 'ro') {
-            alert('Schreibschutz ist aktiv!');
+            alert('Protected mode active! Modifications are blocked.');
             return;
           }
           state.editor.replaceSelection(codeBlock.innerText);
@@ -1248,6 +1387,130 @@
         btnContainer.appendChild(applyBtn);
         pre.appendChild(btnContainer);
       });
+    }
+
+    /* ===================================================================
+       Image Generation Workflow
+       =================================================================== */
+    async function generateImage() {
+      const promptInput = document.getElementById('img-prompt').value.trim();
+      const modelInput = document.getElementById('img-model').value.trim() || 'dall-e-3';
+      const negPrompt = document.getElementById('img-neg-prompt').value.trim();
+
+      if (!promptInput) {
+        alert('Please describe the image you want to generate.');
+        return;
+      }
+
+      if (!state.settings.apiKey) {
+        alert('Please enter your API Key under "API Config" first.');
+        document.getElementById('modal-settings').style.display = 'flex';
+        return;
+      }
+
+      const placeholder = document.getElementById('img-placeholder-text');
+      const previewImg = document.getElementById('img-preview');
+      const saveBtn = document.getElementById('btn-save-image-project');
+
+      placeholder.style.display = 'block';
+      placeholder.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Rendering image...';
+      previewImg.style.display = 'none';
+      saveBtn.style.display = 'none';
+
+      try {
+        // Build payload
+        const payload = {
+          model: modelInput,
+          prompt: promptInput,
+          n: 1,
+          size: "1024x1024",
+          response_format: "b64_json"
+        };
+
+        let endpoint = state.settings.endpoint.replace('/chat/completions', '/images/generations');
+        let requestUrl = endpoint;
+        const reqHeaders = {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${state.settings.apiKey}`
+        };
+
+        if (state.settings.corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+          requestUrl = '/api/chat';
+          reqHeaders['x-api-endpoint'] = endpoint;
+        }
+
+        const res = await fetch(requestUrl, {
+          method: 'POST',
+          headers: reqHeaders,
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error?.message || errData.error || `HTTP ${res.status}: ${res.statusText}`);
+        }
+
+        const data = await res.json();
+        const imgItem = data.data?.[0];
+
+        if (!imgItem) throw new Error('No image data returned from provider.');
+
+        let imageUrl = '';
+        if (imgItem.b64_json) {
+          imageUrl = `data:image/png;base64,${imgItem.b64_json}`;
+          // Convert b64 to blob for local file saving
+          const byteChars = atob(imgItem.b64_json);
+          const byteNums = new Array(byteChars.length);
+          for (let i = 0; i < byteChars.length; i++) {
+            byteNums[i] = byteChars.charCodeAt(i);
+          }
+          state.lastGeneratedImageBlob = new Blob([new Uint8Array(byteNums)], { type: 'image/png' });
+        } else if (imgItem.url) {
+          imageUrl = imgItem.url;
+          // Fetch blob
+          const blobRes = await fetch(imageUrl);
+          state.lastGeneratedImageBlob = await blobRes.blob();
+        }
+
+        previewImg.src = imageUrl;
+        previewImg.style.display = 'block';
+        placeholder.style.display = 'none';
+        saveBtn.style.display = 'inline-flex';
+
+      } catch (err) {
+        placeholder.innerHTML = `<span style="color: var(--danger);"><i class="fa-solid fa-triangle-exclamation"></i> ${sanitizeHTML(err.message)}</span>`;
+      }
+    }
+
+    async function saveGeneratedImageToProject() {
+      if (!state.lastGeneratedImageBlob) {
+        alert('No image ready to save.');
+        return;
+      }
+      if (!state.rootHandle) {
+        alert('Please open a project folder first.');
+        return;
+      }
+      if (state.permissions === 'ro') {
+        alert('Protected mode active! Cannot save images to local project in Read-Only mode.');
+        return;
+      }
+
+      const rawName = prompt('Enter filename to save image as (e.g. hero-banner.png, logo.png):', 'generated-image.png');
+      const safeName = sanitizeFileName(rawName);
+      if (!safeName) return;
+
+      try {
+        const fileHandle = await state.rootHandle.getFileHandle(safeName, { create: true });
+        const writable = await fileHandle.createWritable();
+        await writable.write(state.lastGeneratedImageBlob);
+        await writable.close();
+
+        await renderFileTree(state.rootHandle);
+        alert(`Successfully saved ${safeName} to project folder!`);
+      } catch (err) {
+        alert('Could not save image: ' + err.message);
+      }
     }
   </script>
 </body>
