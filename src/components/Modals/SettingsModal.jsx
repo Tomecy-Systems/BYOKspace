@@ -76,7 +76,17 @@ const WIZARD_PROVIDERS = [
 ];
 
 export default function SettingsModal() {
-  const { isSettingsOpen, setIsSettingsOpen, settings, updateSettings, providers } = useApp();
+  const {
+    isSettingsOpen,
+    setIsSettingsOpen,
+    settings,
+    updateSettings,
+    providers,
+    requestyApprovedModels,
+    requestyApprovedImageModels,
+    isLoadingRequestyModels,
+    syncRequestyModels
+  } = useApp();
 
   const [formData, setFormData] = useState(settings);
   const [activeTab, setActiveTab] = useState('wizard'); // 'wizard' | 'keys' | 'endpoints' | 'diagnostics'
@@ -848,38 +858,119 @@ export default function SettingsModal() {
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300">Chat Modell:</label>
-                          <select
-                            value={requestyChatModel}
-                            onChange={(e) => setRequestyChatModel(e.target.value)}
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
-                          >
-                            <option value="openai/gpt-4o-mini">openai/gpt-4o-mini (Schnell & Günstig)</option>
-                            <option value="openai/gpt-4o">openai/gpt-4o (Volle Leistung)</option>
-                            <option value="anthropic/claude-3-5-sonnet">anthropic/claude-3-5-sonnet</option>
-                            <option value="deepseek/deepseek-chat">deepseek/deepseek-chat</option>
-                          </select>
+                          <div className="flex items-center justify-between">
+                            <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
+                              <span>Approved Chat-Modelle:</span>
+                              {requestyApprovedModels.length > 0 && (
+                                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-purple-500/20 text-purple-300 font-mono">
+                                  {requestyApprovedModels.length} freigegeben
+                                </span>
+                              )}
+                            </label>
+                            <button
+                              type="button"
+                              disabled={!requestyKey || isLoadingRequestyModels}
+                              onClick={async () => {
+                                const res = await syncRequestyModels(requestyKey);
+                                if (res.chatModels?.length > 0) {
+                                  setRequestyChatModel(res.chatModels[0].id);
+                                }
+                              }}
+                              className="text-[10px] text-purple-400 hover:text-purple-300 flex items-center gap-1 disabled:opacity-40"
+                              title="Freigeschaltete Modelle von deinem Requesty-Account abrufen"
+                            >
+                              <RefreshCw className={`w-2.5 h-2.5 ${isLoadingRequestyModels ? 'animate-spin' : ''}`} />
+                              <span>Sync</span>
+                            </button>
+                          </div>
+
+                          {requestyApprovedModels.length > 0 ? (
+                            <select
+                              value={requestyChatModel}
+                              onChange={(e) => setRequestyChatModel(e.target.value)}
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
+                            >
+                              {requestyApprovedModels.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  {m.id}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <div className="space-y-1">
+                              <button
+                                type="button"
+                                disabled={!requestyKey || isLoadingRequestyModels}
+                                onClick={async () => {
+                                  const res = await syncRequestyModels(requestyKey);
+                                  if (res.chatModels?.length > 0) {
+                                    setRequestyChatModel(res.chatModels[0].id);
+                                  }
+                                }}
+                                className="w-full py-2 px-3 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-300 hover:bg-purple-500/25 text-xs flex items-center justify-center gap-1.5 disabled:opacity-50 transition-colors"
+                              >
+                                {isLoadingRequestyModels ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-400" />
+                                ) : (
+                                  <RefreshCw className="w-3.5 h-3.5 text-purple-400" />
+                                )}
+                                <span>Freigegebene Modelle von Requesty laden</span>
+                              </button>
+                              <p className="text-[10px] text-gray-500">
+                                Zeigt nur die Modelle an, die in deinem Requesty Dashboard freigeschaltet sind.
+                              </p>
+                            </div>
+                          )}
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300">Bild Modell (Requesty Images API):</label>
-                          <select
-                            value={requestyImgModel}
-                            onChange={(e) => setRequestyImgModel(e.target.value)}
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
-                          >
-                            <option value="azure/openai/gpt-image-1">azure/openai/gpt-image-1 (DALL-E 3 Azure - Empfohlen)</option>
-                            <option value="azure/openai/gpt-image-2">azure/openai/gpt-image-2 (GPT Image 2)</option>
-                            <option value="openai/gpt-image-2">openai/gpt-image-2</option>
-                            <option value="vertex/google/gemini-2.5-flash-image">vertex/google/gemini-2.5-flash-image (Gemini Image)</option>
-                            <option value="vertex/google/gemini-3.1-flash-image">vertex/google/gemini-3.1-flash-image</option>
-                            <option value="azure/mai-image-2.5">azure/mai-image-2.5</option>
-                          </select>
+                          <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
+                            <span>Approved Bild-Modell (Images API):</span>
+                            {requestyApprovedImageModels.length > 0 && (
+                              <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-pink-500/20 text-pink-300 font-mono">
+                                {requestyApprovedImageModels.length}
+                              </span>
+                            )}
+                          </label>
+
+                          {requestyApprovedImageModels.length > 0 ? (
+                            <select
+                              value={requestyImgModel}
+                              onChange={(e) => setRequestyImgModel(e.target.value)}
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
+                            >
+                              {requestyApprovedImageModels.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  {m.id}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <select
+                              value={requestyImgModel}
+                              onChange={(e) => setRequestyImgModel(e.target.value)}
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
+                            >
+                              <option value="azure/openai/gpt-image-1">azure/openai/gpt-image-1 (DALL-E 3 Azure - Empfohlen)</option>
+                              <option value="azure/openai/gpt-image-2">azure/openai/gpt-image-2 (GPT Image 2)</option>
+                              <option value="openai/gpt-image-2">openai/gpt-image-2</option>
+                              <option value="vertex/google/gemini-2.5-flash-image">vertex/google/gemini-2.5-flash-image (Gemini Image)</option>
+                              <option value="vertex/google/gemini-3.1-flash-image">vertex/google/gemini-3.1-flash-image</option>
+                              <option value="azure/mai-image-2.5">azure/mai-image-2.5</option>
+                            </select>
+                          )}
                         </div>
                       </div>
 
-                      <div className="p-2.5 rounded-lg bg-purple-500/10 border border-purple-500/20 text-[11px] text-purple-200">
-                        <span className="font-semibold">Hinweis:</span> Requesty unterstützt kein generisches <code className="text-white font-mono">dall-e-3</code> ohne Provider-Präfix. Wir verwenden automatisch <code className="text-white font-mono">azure/openai/gpt-image-1</code>.
+                      <div className="p-2.5 rounded-lg bg-purple-500/10 border border-purple-500/20 text-[11px] text-purple-200 flex items-center justify-between">
+                        <span>
+                          <span className="font-semibold">Hinweis:</span> Es werden strikt nur die Chat- und Bild-Modelle angezeigt, die für deinen Requesty-Key freigegeben sind.
+                        </span>
+                        {requestyApprovedModels.length > 0 && (
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono whitespace-nowrap ml-2">
+                            {requestyApprovedModels.length} Chat / {requestyApprovedImageModels.length} Bild
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex items-center justify-between pt-2">

@@ -521,3 +521,59 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
     };
   }
 }
+
+/**
+ * Fetches only the models approved for the user's API Key / Organization from Requesty.
+ * When authenticated, GET /v1/models/chat and GET /v1/models/image return ONLY approved models.
+ */
+export async function fetchRequestyApprovedModels({ apiKey, corsMode = 'auto' }) {
+  if (!apiKey || !apiKey.trim()) {
+    return { chatModels: [], imageModels: [] };
+  }
+
+  const cleanKey = apiKey.trim();
+  const headers = {
+    'Authorization': `Bearer ${cleanKey}`
+  };
+
+  const fetchEndpoint = async (url) => {
+    let reqUrl = url;
+    const reqHeaders = { ...headers };
+    if (corsMode === 'auto' || (typeof window !== 'undefined' && window.location.protocol.startsWith('http'))) {
+      reqUrl = '/api/chat';
+      reqHeaders['x-api-endpoint'] = url;
+    }
+    const res = await fetch(reqUrl, { method: 'GET', headers: reqHeaders });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      throw new Error(`HTTP ${res.status}: ${errTxt}`);
+    }
+    const json = await res.json();
+    return Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
+  };
+
+  const [chatResult, imageResult] = await Promise.allSettled([
+    fetchEndpoint('https://router.requesty.ai/v1/models/chat'),
+    fetchEndpoint('https://router.requesty.ai/v1/models/image')
+  ]);
+
+  const chatModels = chatResult.status === 'fulfilled'
+    ? chatResult.value.map(m => ({
+        id: m.id,
+        label: m.id,
+        lab: m.model_lab || (m.id.includes('/') ? m.id.split('/')[0] : 'other'),
+        description: m.description || ''
+      })).sort((a, b) => a.id.localeCompare(b.id))
+    : [];
+
+  const imageModels = imageResult.status === 'fulfilled'
+    ? imageResult.value.map(m => ({
+        id: m.id,
+        label: m.id,
+        lab: m.model_lab || (m.id.includes('/') ? m.id.split('/')[0] : 'other'),
+        description: m.description || ''
+      })).sort((a, b) => a.id.localeCompare(b.id))
+    : [];
+
+  return { chatModels, imageModels };
+}

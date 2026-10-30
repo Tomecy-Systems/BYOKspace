@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { scanDirectoryTree, readFileContent, writeFileContent, createNewFileInDirectory } from '../utils/fileSystem';
+import { fetchRequestyApprovedModels } from '../utils/api';
 
 const AppContext = createContext(null);
 
@@ -150,6 +151,86 @@ export function AppProvider({ children }) {
       sysPrompt: localStorage.getItem('vibe_sysprompt') || 'You are an expert pair-programmer. Provide clean, secure, and production-ready code with concise explanations.'
     };
   });
+
+  // Requesty Approved Models (Strictly only models approved in the user's Requesty account)
+  const [requestyApprovedModels, setRequestyApprovedModels] = useState(() => {
+    try {
+      const saved = localStorage.getItem('vibe_req_approved_chat');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [requestyApprovedImageModels, setRequestyApprovedImageModels] = useState(() => {
+    try {
+      const saved = localStorage.getItem('vibe_req_approved_image');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [isLoadingRequestyModels, setIsLoadingRequestyModels] = useState(false);
+  const [requestySyncError, setRequestySyncError] = useState(null);
+
+  const syncRequestyModels = async (keyOverride = null) => {
+    const key = keyOverride || settings.apiKey;
+    if (!key || !key.trim()) return { chatModels: [], imageModels: [] };
+
+    setIsLoadingRequestyModels(true);
+    setRequestySyncError(null);
+    try {
+      const res = await fetchRequestyApprovedModels({
+        apiKey: key,
+        corsMode: settings.corsMode
+      });
+
+      if (res.chatModels && res.chatModels.length > 0) {
+        setRequestyApprovedModels(res.chatModels);
+        localStorage.setItem('vibe_req_approved_chat', JSON.stringify(res.chatModels));
+
+        // If the active model is not in the approved list, automatically switch to the first approved model
+        setSettings(prev => {
+          if (!res.chatModels.some(m => m.id === prev.model)) {
+            const nextModel = res.chatModels[0].id;
+            localStorage.setItem('vibe_model', nextModel);
+            return { ...prev, model: nextModel };
+          }
+          return prev;
+        });
+      }
+
+      if (res.imageModels && res.imageModels.length > 0) {
+        setRequestyApprovedImageModels(res.imageModels);
+        localStorage.setItem('vibe_req_approved_image', JSON.stringify(res.imageModels));
+
+        setSettings(prev => {
+          if (!res.imageModels.some(m => m.id === prev.defaultImgModel)) {
+            const nextImgModel = res.imageModels[0].id;
+            localStorage.setItem('vibe_default_img_model', nextImgModel);
+            return { ...prev, defaultImgModel: nextImgModel };
+          }
+          return prev;
+        });
+      }
+
+      return res;
+    } catch (err) {
+      console.warn('Requesty model sync error:', err);
+      setRequestySyncError(err.message);
+      return { chatModels: [], imageModels: [] };
+    } finally {
+      setIsLoadingRequestyModels(false);
+    }
+  };
+
+  // Sync on mount or when Requesty API key changes
+  useEffect(() => {
+    if (settings.endpoint?.includes('requesty.ai') && settings.apiKey) {
+      syncRequestyModels(settings.apiKey);
+    }
+  }, [settings.endpoint, settings.apiKey]);
 
   // Chat
   const [messages, setMessages] = useState([
@@ -358,6 +439,8 @@ export function AppProvider({ children }) {
       providers, setProviders,
       activeProviderId, setActiveProviderId,
       settings, updateSettings,
+      requestyApprovedModels, requestyApprovedImageModels,
+      isLoadingRequestyModels, requestySyncError, syncRequestyModels,
       getEffectiveApiKey, getEffectiveImageEndpoint,
       messages, setMessages,
       isGeneratingChat, setIsGeneratingChat,

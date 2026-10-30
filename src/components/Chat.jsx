@@ -10,7 +10,9 @@ import {
   Code2,
   Bot,
   User,
-  Sparkles
+  Sparkles,
+  RefreshCw,
+  Loader2
 } from 'lucide-react';
 
 function CodeBlock({ code, language }) {
@@ -94,7 +96,10 @@ export default function Chat() {
     settings,
     updateSettings,
     getEffectiveApiKey,
-    providers
+    providers,
+    requestyApprovedModels,
+    isLoadingRequestyModels,
+    syncRequestyModels
   } = useApp();
 
   const [input, setInput] = useState('');
@@ -201,17 +206,59 @@ export default function Chat() {
 
         <div className="flex items-center gap-2">
           {/* Model picker */}
-          <select
-            value={settings.model}
-            onChange={(e) => updateSettings({ ...settings, model: e.target.value })}
-            className="bg-ide-subpanel border border-ide-border text-gray-300 text-xs rounded px-2 py-0.5 focus:outline-none focus:border-ide-accent"
-          >
-            <option value="openai/gpt-4o-mini">GPT-4o Mini (Fast)</option>
-            <option value="openai/gpt-4o">GPT-4o (Smart)</option>
-            <option value="anthropic/claude-3.5-sonnet">Claude 3.5 Sonnet</option>
-            <option value="deepseek/deepseek-chat">DeepSeek Chat</option>
-            <option value="google/gemini-2.0-flash">Gemini 2.0 Flash</option>
-          </select>
+          {settings.endpoint?.includes('requesty.ai') ? (
+            isLoadingRequestyModels && requestyApprovedModels.length === 0 ? (
+              <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/20 text-[11px] font-mono">
+                <Loader2 className="w-3 h-3 animate-spin text-purple-400" />
+                <span>Loading approved models...</span>
+              </div>
+            ) : requestyApprovedModels.length > 0 ? (
+              <div className="flex items-center gap-1">
+                <select
+                  value={settings.model}
+                  onChange={(e) => updateSettings({ ...settings, model: e.target.value })}
+                  className="bg-ide-subpanel border border-ide-border text-gray-200 text-xs rounded px-2 py-0.5 focus:outline-none focus:border-ide-accent font-mono max-w-[210px] truncate"
+                  title={`Requesty approved model: ${settings.model}`}
+                >
+                  {requestyApprovedModels.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.id}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => syncRequestyModels()}
+                  className="p-1 rounded text-gray-400 hover:text-purple-300 hover:bg-ide-card transition-colors"
+                  title="Resync approved Requesty models"
+                >
+                  <RefreshCw className={`w-3 h-3 ${isLoadingRequestyModels ? 'animate-spin text-purple-400' : ''}`} />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => syncRequestyModels()}
+                className="px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[11px] hover:bg-purple-500/25 flex items-center gap-1 transition-colors"
+                title="Click to fetch approved models from your Requesty account"
+              >
+                <RefreshCw className="w-2.5 h-2.5 text-purple-400" />
+                <span>Load approved models</span>
+              </button>
+            )
+          ) : (
+            <select
+              value={settings.model}
+              onChange={(e) => updateSettings({ ...settings, model: e.target.value })}
+              className="bg-ide-subpanel border border-ide-border text-gray-300 text-xs rounded px-2 py-0.5 focus:outline-none focus:border-ide-accent"
+            >
+              <option value="openai/gpt-4o-mini">GPT-4o Mini (Fast)</option>
+              <option value="openai/gpt-4o">GPT-4o (Smart)</option>
+              <option value="anthropic/claude-3.5-sonnet">Claude 3.5 Sonnet</option>
+              <option value="deepseek/deepseek-chat">DeepSeek Chat</option>
+              <option value="google/gemini-2.0-flash">Gemini 2.0 Flash</option>
+            </select>
+          )}
 
           <button
             type="button"

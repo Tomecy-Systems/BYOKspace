@@ -27,6 +27,17 @@ export default function ParamsBar() {
     { ratio: '21:9', size: '1536x656', label: '21:9' },
   ];
 
+  const standardSizes = [
+    '1024x1024',
+    '1344x768',
+    '768x1344',
+    '1152x864',
+    '1200x800',
+    '1536x656',
+    '512x512',
+    '768x768',
+  ];
+
   const handleRatioClick = (r) => {
     setCurrentRatio(r.ratio);
     setCurrentSize(r.size);
@@ -39,7 +50,11 @@ export default function ParamsBar() {
     } else {
       setCurrentSize(val);
       const match = ratios.find(r => r.size === val);
-      if (match) setCurrentRatio(match.ratio);
+      if (match) {
+        setCurrentRatio(match.ratio);
+      } else if (val === '512x512' || val === '768x768') {
+        setCurrentRatio('1:1');
+      }
     }
   };
 
@@ -48,7 +63,7 @@ export default function ParamsBar() {
     setSeed(rand);
   };
 
-  const isCustomDim = !ratios.some(r => r.size === currentSize);
+  const isCustomDim = !standardSizes.includes(currentSize);
 
   return (
     <div className="bg-ide-subpanel border-b border-ide-border px-3 py-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs select-none">
