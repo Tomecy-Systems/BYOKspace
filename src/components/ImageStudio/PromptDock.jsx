@@ -114,7 +114,11 @@ export default function PromptDock() {
     }
 
     let reqSize = currentSize || '1024x1024';
-    if (settings.defaultImgModel.includes('dall-e-3')) {
+    const isStrictOpenAiRatio = (settings.defaultImgModel || '').includes('dall-e') ||
+      (settings.defaultImgModel || '').includes('gpt-image') ||
+      (settings.defaultImgModel || '').includes('openai');
+
+    if (isStrictOpenAiRatio) {
       if (currentRatio === '16:9') reqSize = '1792x1024';
       else if (currentRatio === '9:16') reqSize = '1024x1792';
       else reqSize = '1024x1024';

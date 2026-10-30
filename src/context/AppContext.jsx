@@ -11,7 +11,7 @@ const DEFAULT_PROVIDERS = [
     imgEndpoint: 'https://router.requesty.ai/v1/images/generations',
     apiKey: '',
     defaultModel: 'openai/gpt-4o-mini',
-    defaultImgModel: 'dall-e-3',
+    defaultImgModel: 'azure/openai/gpt-image-1',
     type: 'requesty'
   },
   {
@@ -131,7 +131,14 @@ export function AppProvider({ children }) {
         civitai: localStorage.getItem('vibe_key_civitai') || ''
       },
       model: localStorage.getItem('vibe_model') || 'openai/gpt-4o-mini',
-      defaultImgModel: localStorage.getItem('vibe_default_img_model') || 'dall-e-3',
+      defaultImgModel: (() => {
+        const saved = localStorage.getItem('vibe_default_img_model');
+        const imgEp = localStorage.getItem('vibe_img_endpoint') || 'https://router.requesty.ai/v1/images/generations';
+        if ((!saved || saved === 'dall-e-3') && imgEp.includes('requesty.ai')) {
+          return 'azure/openai/gpt-image-1';
+        }
+        return saved || 'azure/openai/gpt-image-1';
+      })(),
       corsMode: 'auto',
       sysPrompt: localStorage.getItem('vibe_sysprompt') || 'You are an expert pair-programmer. Provide clean, secure, and production-ready code with concise explanations.'
     };

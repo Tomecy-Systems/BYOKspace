@@ -98,7 +98,11 @@ export default function SettingsModal() {
   // Requesty wizard sub-state
   const [requestyKey, setRequestyKey] = useState(settings.apiKey || '');
   const [requestyChatModel, setRequestyChatModel] = useState('openai/gpt-4o-mini');
-  const [requestyImgModel, setRequestyImgModel] = useState('dall-e-3');
+  const [requestyImgModel, setRequestyImgModel] = useState(
+    settings.imgEndpoint?.includes('requesty.ai') && settings.defaultImgModel && settings.defaultImgModel !== 'dall-e-3'
+      ? settings.defaultImgModel
+      : 'azure/openai/gpt-image-1'
+  );
 
   // Stability wizard sub-state
   const [stabilityKey, setStabilityKey] = useState(settings.keys.stability || '');
@@ -117,6 +121,11 @@ export default function SettingsModal() {
       setCfGatewayName(settings.keys.cloudflareGateway || 'my-gateway');
       setOpenAiKey(settings.keys.openai || settings.apiKey || '');
       setRequestyKey(settings.apiKey || '');
+      setRequestyImgModel(
+        settings.imgEndpoint?.includes('requesty.ai') && settings.defaultImgModel && settings.defaultImgModel !== 'dall-e-3'
+          ? settings.defaultImgModel
+          : 'azure/openai/gpt-image-1'
+      );
       setStabilityKey(settings.keys.stability || '');
       setTestStatus(null);
     }
@@ -226,13 +235,17 @@ export default function SettingsModal() {
   // Apply Requesty Wizard configuration
   const applyRequestyWizard = () => {
     const key = requestyKey.trim();
+    const effectiveImgModel = (requestyImgModel === 'dall-e-3' || !requestyImgModel)
+      ? 'azure/openai/gpt-image-1'
+      : requestyImgModel;
+
     const updated = {
       ...formData,
       endpoint: 'https://router.requesty.ai/v1/chat/completions',
       imgEndpoint: 'https://router.requesty.ai/v1/images/generations',
       apiKey: key || formData.apiKey,
       model: requestyChatModel,
-      defaultImgModel: requestyImgModel,
+      defaultImgModel: effectiveImgModel,
       keys: {
         ...formData.keys,
         image: key
@@ -750,44 +763,83 @@ export default function SettingsModal() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="space-y-1">
                           <label className="text-[11px] font-medium text-gray-300">Chat Modell:</label>
-                          <input
-                            type="text"
+                          <select
                             value={requestyChatModel}
-                            onChange={(e) => setRequestyChatModel(e.target.value.trim())}
-                            placeholder="openai/gpt-4o-mini"
+                            onChange={(e) => setRequestyChatModel(e.target.value)}
                             className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
-                          />
+                          >
+                            <option value="openai/gpt-4o-mini">openai/gpt-4o-mini (Schnell & Günstig)</option>
+                            <option value="openai/gpt-4o">openai/gpt-4o (Volle Leistung)</option>
+                            <option value="anthropic/claude-3-5-sonnet">anthropic/claude-3-5-sonnet</option>
+                            <option value="deepseek/deepseek-chat">deepseek/deepseek-chat</option>
+                          </select>
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300">Bild Modell:</label>
-                          <input
-                            type="text"
+                          <label className="text-[11px] font-medium text-gray-300">Bild Modell (Requesty Images API):</label>
+                          <select
                             value={requestyImgModel}
-                            onChange={(e) => setRequestyImgModel(e.target.value.trim())}
-                            placeholder="dall-e-3"
+                            onChange={(e) => setRequestyImgModel(e.target.value)}
                             className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
-                          />
+                          >
+                            <option value="azure/openai/gpt-image-1">azure/openai/gpt-image-1 (DALL-E 3 Azure - Empfohlen)</option>
+                            <option value="azure/openai/gpt-image-2">azure/openai/gpt-image-2 (GPT Image 2)</option>
+                            <option value="openai/gpt-image-2">openai/gpt-image-2</option>
+                            <option value="vertex/google/gemini-2.5-flash-image">vertex/google/gemini-2.5-flash-image (Gemini Image)</option>
+                            <option value="vertex/google/gemini-3.1-flash-image">vertex/google/gemini-3.1-flash-image</option>
+                            <option value="azure/mai-image-2.5">azure/mai-image-2.5</option>
+                          </select>
                         </div>
                       </div>
 
+                      <div className="p-2.5 rounded-lg bg-purple-500/10 border border-purple-500/20 text-[11px] text-purple-200">
+                        <span className="font-semibold">Hinweis:</span> Requesty unterstützt kein generisches <code className="text-white font-mono">dall-e-3</code> ohne Provider-Präfix. Wir verwenden automatisch <code className="text-white font-mono">azure/openai/gpt-image-1</code>.
+                      </div>
+
                       <div className="flex items-center justify-between pt-2">
-                        <button
-                          type="button"
-                          disabled={!requestyKey || testStatus?.loading}
-                          onClick={() => {
-                            runTest({
-                              endpoint: 'https://router.requesty.ai/v1/chat/completions',
-                              apiKey: requestyKey,
-                              model: requestyChatModel,
-                              type: 'chat'
-                            });
-                          }}
-                          className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
-                        >
-                          {testStatus?.loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 text-purple-400" />}
-                          <span>Verbindung testen</span>
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={!requestyKey || testStatus?.loading}
+                            onClick={() => {
+                              runTest({
+                                endpoint: 'https://router.requesty.ai/v1/chat/completions',
+                                apiKey: requestyKey,
+                                model: requestyChatModel,
+                                type: 'chat'
+                              });
+                            }}
+                            className="px-3 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
+                          >
+                            {testStatus?.loading && testStatus?.type === 'chat' ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-400" />
+                            ) : (
+                              <RefreshCw className="w-3.5 h-3.5 text-purple-400" />
+                            )}
+                            <span>Chat testen</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={!requestyKey || testStatus?.loading}
+                            onClick={() => {
+                              runTest({
+                                endpoint: 'https://router.requesty.ai/v1/images/generations',
+                                apiKey: requestyKey,
+                                model: requestyImgModel,
+                                type: 'image'
+                              });
+                            }}
+                            className="px-3 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
+                          >
+                            {testStatus?.loading && testStatus?.type === 'image' ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-pink-400" />
+                            ) : (
+                              <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
+                            )}
+                            <span>Bild testen</span>
+                          </button>
+                        </div>
 
                         <button
                           type="button"

@@ -211,38 +211,66 @@ export async function generateImageRequest({
       }
     } else {
       // Standard OpenAI / Gateway schema
+      let targetModel = model || 'azure/openai/gpt-image-1';
+
+      // Auto-map unsupported generic names on Requesty router:
+      if (targetEndpoint.includes('requesty.ai')) {
+        if (!targetModel || targetModel === 'dall-e-3' || targetModel === 'dall-e-2') {
+          targetModel = 'azure/openai/gpt-image-1';
+        }
+      }
+
+      const isStrictOpenAiSchema = targetEndpoint.includes('api.openai.com') || targetEndpoint.includes('requesty.ai');
+
+      let validSize = size || '1024x1024';
+      if (isStrictOpenAiSchema && (targetModel.includes('dall-e') || targetModel.includes('gpt-image'))) {
+        if (validSize !== '1024x1024' && validSize !== '1792x1024' && validSize !== '1024x1792') {
+          const [w, h] = String(validSize).split('x').map(Number);
+          if (w && h) {
+            if (w > h) validSize = '1792x1024';
+            else if (h > w) validSize = '1024x1792';
+            else validSize = '1024x1024';
+          } else {
+            validSize = '1024x1024';
+          }
+        }
+      }
+
       payload = {
-        model: model || 'dall-e-3',
+        model: targetModel,
         prompt,
         n: 1,
-        size,
+        size: validSize,
         response_format: 'b64_json'
       };
 
-      if (cfgScale) {
-        payload.guidance_scale = cfgScale;
-        payload.cfg_scale = cfgScale;
-      }
+      // Only attach extended parameters (guidance/seed/negPrompt) for providers that support them (SD, Civitai, etc.)
+      if (!isStrictOpenAiSchema) {
+        if (cfgScale) {
+          payload.guidance_scale = cfgScale;
+          payload.cfg_scale = cfgScale;
+        }
 
-      if (seed !== -1 && seed !== undefined) {
-        payload.seed = seed;
-      }
+        if (seed !== -1 && seed !== undefined) {
+          payload.seed = seed;
+        }
 
-      if (isImg2Img || isMasked) {
-        payload.image = referenceImageDataUrl;
-        payload.init_images = [referenceImageDataUrl];
-        payload.strength = strength;
-        payload.denoising_strength = strength;
-      }
+        if (isImg2Img || isMasked) {
+          payload.image = referenceImageDataUrl;
+          payload.init_images = [referenceImageDataUrl];
+          payload.strength = strength;
+          payload.denoising_strength = strength;
+        }
 
-      if (isMasked && maskDataUrl) {
-        payload.mask = maskDataUrl;
-        payload.mask_image = maskDataUrl;
-        payload.init_mask = maskDataUrl;
-      }
+        if (isMasked && maskDataUrl) {
+          payload.mask = maskDataUrl;
+          payload.mask_image = maskDataUrl;
+          payload.init_mask = maskDataUrl;
+        }
 
-      if (negPrompt) {
-        payload.negative_prompt = negPrompt;
+        if (negPrompt) {
+          payload.negative_prompt = negPrompt;
+        }
       }
     }
 
@@ -388,6 +416,43 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
       } else {
         payload = { prompt: 'ping', max_tokens: 2 };
       }
+    } else if (endpoint.includes('requesty.ai')) {
+      if (type === 'image') {
+        // Instant non-credit consuming check via Requesty image catalog
+        const testEp = 'https://router.requesty.ai/v1/models/image';
+        if (corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+          requestUrl = '/api/chat';
+          headers['x-api-endpoint'] = testEp;
+        } else {
+          requestUrl = testEp;
+        }
+        const res = await fetch(requestUrl, { method: 'GET', headers });
+        const latencyMs = Date.now() - startTime;
+        if (!res.ok) {
+          const text = await res.text().catch(() => '');
+          let errMsg = `HTTP ${res.status}`;
+          try {
+            const json = JSON.parse(text);
+            errMsg = json.error?.message || json.message || text || errMsg;
+          } catch {
+            errMsg = text || errMsg;
+          }
+          return { success: false, status: res.status, latencyMs, message: `Requesty Bild-API Fehler: ${errMsg}` };
+        }
+        return {
+          success: true,
+          status: 200,
+          latencyMs,
+          message: `Requesty Bild-API bereit (${latencyMs}ms)`
+        };
+      } else {
+        payload = {
+          model: model || 'openai/gpt-4o-mini',
+          messages: [{ role: 'user', content: 'Ping' }],
+          max_tokens: 3,
+          stream: false
+        };
+      }
     } else if (type === 'image') {
       payload = {
         model: model || 'dall-e-3',
@@ -416,7 +481,12 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
       let errMsg = `HTTP ${res.status}: ${res.statusText}`;
       try {
         const err = await res.json();
-        if (err.error?.message) errMsg = err.error.message;
+        if (err.error?.message) {
+          errMsg = err.error.message;
+          if (err.error?.origin === 'router') {
+            errMsg += ' (Requesty: Bitte Modellname oder Guthaben prüfen)';
+          }
+        }
         else if (typeof err.error === 'string') errMsg = err.error;
         else if (Array.isArray(err.errors) && err.errors.length > 0) errMsg = err.errors.map(e => e.message || e.code).join(' | ');
         else if (err.message) errMsg = err.message;
