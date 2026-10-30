@@ -1370,6 +1370,130 @@
       flex: 1;
     }
 
+    /* Provider Subtabs */
+    .provider-subtabs-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1px solid var(--border-color);
+      padding: 6px 4px 10px 4px;
+      overflow-x: auto;
+      margin-bottom: 12px;
+    }
+
+    .provider-pill {
+      background: #141520;
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .provider-pill:hover {
+      background: #1f2233;
+      color: #fff;
+    }
+
+    .provider-pill.active {
+      background: #272a3e;
+      color: #fff;
+      border-color: var(--accent-color);
+      box-shadow: 0 0 0 1px var(--accent-color);
+    }
+
+    .btn-add-provider-pill {
+      background: rgba(99, 102, 241, 0.12);
+      border: 1px dashed var(--accent-color);
+      color: #a5b4fc;
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+
+    .btn-add-provider-pill:hover {
+      background: var(--accent-color);
+      color: #fff;
+    }
+
+    .type-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .type-badge-chat {
+      background: rgba(59, 130, 246, 0.18);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+    }
+
+    .type-badge-image {
+      background: rgba(236, 72, 153, 0.18);
+      color: #f472b6;
+      border: 1px solid rgba(236, 72, 153, 0.35);
+    }
+
+    .type-badge-video {
+      background: rgba(168, 85, 247, 0.18);
+      color: #c084fc;
+      border: 1px solid rgba(168, 85, 247, 0.35);
+    }
+
+    .type-badge-other {
+      background: rgba(148, 163, 184, 0.18);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+
+    /* Chat Model Selector Bar in Header/Chat Area */
+    .chat-model-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      background: #111218;
+      border-bottom: 1px solid var(--border-color);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .chat-model-bar select {
+      background: #181926;
+      color: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 3px 10px;
+      font-size: 12px;
+      outline: none;
+      cursor: pointer;
+      max-width: 260px;
+    }
+
+    .chat-model-bar select:focus {
+      border-color: var(--accent-color);
+    }
+
     .modal-header {
       padding: 12px 16px;
       border-bottom: 1px solid var(--border-color);
@@ -1741,6 +1865,19 @@
 
       <!-- 3. Centered Antigravity AI Chat Area -->
       <div id="chat-container">
+        <!-- Live Model & Provider Selector in Chat -->
+        <div class="chat-model-bar">
+          <i class="fa-solid fa-microchip" style="color: var(--accent-color);"></i>
+          <span style="font-weight: 600;">Model:</span>
+          <select id="chat-model-select" title="Select Chat Model (pulled from API key/provider)">
+            <option value="">Loading models...</option>
+          </select>
+          <button class="btn" id="btn-refresh-models" title="Refresh models from provider" style="font-size: 11px; padding: 2px 7px; height: 24px;">
+            <i class="fa-solid fa-arrows-rotate"></i>
+          </button>
+          <span id="chat-model-status" style="font-size: 11px; color: var(--text-muted); margin-left: auto;"></span>
+        </div>
+
         <div class="chat-inner-wrap">
           <div class="ai-chat-messages" id="ai-chat">
             <div class="msg msg-assistant">
@@ -1788,129 +1925,53 @@
 
       <!-- Tab Navigation inside Modal -->
       <div class="modal-tabs">
-        <button class="modal-tab-btn active" data-tab="keys"><i class="fa-solid fa-key"></i> API Keys & Providers</button>
-        <button class="modal-tab-btn" data-tab="endpoints"><i class="fa-solid fa-network-wired"></i> Endpoints & Models</button>
+        <button class="modal-tab-btn active" data-tab="providers"><i class="fa-solid fa-server"></i> Providers & APIs</button>
+        <button class="modal-tab-btn" data-tab="general"><i class="fa-solid fa-gear"></i> General & Prompts</button>
         <button class="modal-tab-btn" data-tab="backup"><i class="fa-solid fa-file-arrow-up"></i> Export / Import</button>
       </div>
 
       <div class="modal-body">
-        <!-- Tab 1: API Keys & Providers -->
-        <div class="modal-tab-content active" id="tab-content-keys">
-          <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
-            Manage and store multiple API keys for your preferred AI providers. All keys remain encrypted/saved solely within your local browser storage.
-          </p>
+        <!-- Tab 1: Providers (Dynamic Tabs with Add API Button) -->
+        <div class="modal-tab-content active" id="tab-content-providers">
+          <!-- Horizontal Provider Pills / Subtabs with '+ Add API' Button -->
+          <div class="provider-subtabs-bar" id="provider-subtabs-bar">
+            <!-- Rendered dynamically -->
+          </div>
 
-          <div style="display: flex; flex-direction: column; gap: 12px;">
-            <!-- Slot: Primary / Requesty / OpenRouter -->
-            <div class="key-slot-card">
-              <div class="key-slot-header">
-                <span class="key-slot-title"><i class="fa-solid fa-bolt" style="color: #6366f1;"></i> Primary / Multi-Router API Key</span>
-                <span style="font-size: 11px; color: var(--text-muted);">Requesty / OpenRouter</span>
-              </div>
-              <div class="key-input-row">
-                <input type="password" class="form-control" id="cfg-apikey" placeholder="sk-req-... or sk-or-...">
-                <button class="btn btn-toggle-pw" type="button" data-target="cfg-apikey" title="Show / Hide"><i class="fa-regular fa-eye"></i></button>
-              </div>
-            </div>
-
-            <!-- Slot: OpenAI -->
-            <div class="key-slot-card">
-              <div class="key-slot-header">
-                <span class="key-slot-title"><i class="fa-brands fa-openai" style="color: #10a37f;"></i> OpenAI API Key</span>
-                <span style="font-size: 11px; color: var(--text-muted);">GPT-4o, DALL-E 3</span>
-              </div>
-              <div class="key-input-row">
-                <input type="password" class="form-control" id="cfg-key-openai" placeholder="sk-proj-...">
-                <button class="btn btn-toggle-pw" type="button" data-target="cfg-key-openai" title="Show / Hide"><i class="fa-regular fa-eye"></i></button>
-              </div>
-            </div>
-
-            <!-- Slot: Anthropic -->
-            <div class="key-slot-card">
-              <div class="key-slot-header">
-                <span class="key-slot-title"><i class="fa-solid fa-brain" style="color: #d97706;"></i> Anthropic Claude API Key</span>
-                <span style="font-size: 11px; color: var(--text-muted);">Claude 3.5 Sonnet</span>
-              </div>
-              <div class="key-input-row">
-                <input type="password" class="form-control" id="cfg-key-anthropic" placeholder="sk-ant-...">
-                <button class="btn btn-toggle-pw" type="button" data-target="cfg-key-anthropic" title="Show / Hide"><i class="fa-regular fa-eye"></i></button>
-              </div>
-            </div>
-
-            <!-- Slot: DeepSeek -->
-            <div class="key-slot-card">
-              <div class="key-slot-header">
-                <span class="key-slot-title"><i class="fa-solid fa-cube" style="color: #3b82f6;"></i> DeepSeek API Key</span>
-                <span style="font-size: 11px; color: var(--text-muted);">DeepSeek V3 / R1</span>
-              </div>
-              <div class="key-input-row">
-                <input type="password" class="form-control" id="cfg-key-deepseek" placeholder="sk-...">
-                <button class="btn btn-toggle-pw" type="button" data-target="cfg-key-deepseek" title="Show / Hide"><i class="fa-regular fa-eye"></i></button>
-              </div>
-            </div>
-
-            <!-- Slot: Civitai / Image Service Key -->
-            <div class="key-slot-card">
-              <div class="key-slot-header">
-                <span class="key-slot-title"><i class="fa-solid fa-paintbrush" style="color: #ec4899;"></i> Civitai / Image Service API Key</span>
-                <span style="font-size: 11px; color: var(--text-muted);">Image Generation & LoRAs</span>
-              </div>
-              <div class="key-input-row">
-                <input type="password" class="form-control" id="cfg-key-image" placeholder="Image service API token...">
-                <button class="btn btn-toggle-pw" type="button" data-target="cfg-key-image" title="Show / Hide"><i class="fa-regular fa-eye"></i></button>
-              </div>
-            </div>
+          <!-- Provider Edit Card (Dynamic Form based on selected provider) -->
+          <div id="provider-editor-card" class="key-slot-card" style="padding: 16px;">
+            <!-- Form populated by renderActiveProviderEditor() -->
           </div>
         </div>
 
-        <!-- Tab 2: Endpoints & Models -->
-        <div class="modal-tab-content" id="tab-content-endpoints">
-          <div class="form-group" style="margin-bottom: 12px;">
-            <label style="display: flex; justify-content: space-between;">
-              <span><i class="fa-solid fa-comments"></i> Chat API Endpoint</span>
-              <span style="font-size: 11px; color: var(--text-muted);">LLM Completions</span>
+        <!-- Tab 2: General & Prompts -->
+        <div class="modal-tab-content" id="tab-content-general">
+          <div class="form-group" style="margin-bottom: 14px;">
+            <label style="display: flex; justify-content: space-between; align-items: center;">
+              <span>Connection Routing</span>
+              <span class="badge-perm badge-rw" style="font-size: 10px; padding: 2px 8px;">Enforced</span>
             </label>
-            <input type="text" class="form-control" id="cfg-endpoint" placeholder="https://router.requesty.ai/v1/chat/completions">
-            <span style="font-size: 11px; color: var(--text-muted);">Compatible with Requesty, OpenRouter, OpenAI, DeepSeek.</span>
+            <div style="background: #101118; border: 1px solid var(--border-color); border-radius: 6px; padding: 10px 12px; font-size: 12px; color: #a5b4fc; display: flex; align-items: center; gap: 8px;">
+              <i class="fa-solid fa-shield-halved" style="color: var(--success);"></i>
+              <span><strong>Safe-Relay Mode:</strong> All outbound API calls route securely through the backend gateway (<code>/api/chat</code>) protecting against CORS and exposing credentials.</span>
+            </div>
           </div>
 
-          <div class="form-group" style="margin-bottom: 12px;">
-            <label style="display: flex; justify-content: space-between;">
-              <span><i class="fa-solid fa-image"></i> BildAPI / Image Generation Endpoint</span>
-              <span style="font-size: 11px; color: var(--text-muted);">Dedicated Image API</span>
-            </label>
-            <input type="text" class="form-control" id="cfg-img-endpoint" placeholder="https://api.openai.com/v1/images/generations (or leave blank to auto-derive)">
-            <span style="font-size: 11px; color: var(--text-muted);">Direct endpoint for Image Studio. If left empty, it is automatically derived from the Chat endpoint.</span>
-          </div>
-
-          <div class="form-group" style="margin-bottom: 12px;">
-            <label>Chat Model Name</label>
-            <input type="text" class="form-control" id="cfg-model" placeholder="openai/gpt-4o, claude-3-5-sonnet, deepseek-chat...">
-          </div>
-
-          <div class="form-group" style="margin-bottom: 12px;">
-            <label>Default Image Model</label>
-            <input type="text" class="form-control" id="cfg-default-img-model" placeholder="dall-e-3, flux-schnell, stabilityai/stable-diffusion-xl-base-1.0...">
-          </div>
-
-          <div class="form-group" style="margin-bottom: 12px;">
-            <label>Connection Mode</label>
-            <select class="form-control" id="cfg-cors-mode">
-              <option value="auto">Automatic (Vercel Backend /api/chat - Safe Relay)</option>
-              <option value="direct">Direct (Direct Browser-to-API call)</option>
-            </select>
+          <div class="form-group" style="margin-bottom: 14px;">
+            <label>Chat Pair-Programmer System Prompt</label>
+            <textarea class="form-control" id="cfg-sysprompt" rows="3">You are an expert pair-programmer. Provide clean, secure, and production-ready code with concise explanations.</textarea>
           </div>
 
           <div class="form-group">
-            <label>System Prompt</label>
-            <textarea class="form-control" id="cfg-sysprompt" rows="3">You are an expert pair-programmer. Provide clean, secure, and production-ready code with concise explanations.</textarea>
+            <label>Default Image Model (Image Studio)</label>
+            <input type="text" class="form-control" id="cfg-default-img-model" placeholder="dall-e-3, flux-schnell, stabilityai/stable-diffusion-xl-base-1.0...">
           </div>
         </div>
 
         <!-- Tab 3: Export / Import -->
         <div class="modal-tab-content" id="tab-content-backup">
           <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
-            Export all your settings, endpoints, and API keys to an encrypted/safe JSON backup file or import existing settings on another device.
+            Export all your configured providers, API keys, endpoints, and preferences to a single JSON backup file or import existing settings on another device.
           </p>
 
           <div style="display: flex; flex-direction: column; gap: 14px;">
@@ -1919,7 +1980,7 @@
                 <i class="fa-solid fa-file-export" style="color: var(--accent-color);"></i> Einstellungen exportieren
               </h4>
               <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
-                Downloads your configuration (API keys, endpoints, and preferences) as a JSON file.
+                Downloads your configuration (providers, keys, endpoints) as a JSON file.
               </p>
               <div style="display: flex; gap: 10px;">
                 <button class="btn btn-primary" id="btn-export-settings" type="button">
@@ -1936,7 +1997,7 @@
                 <i class="fa-solid fa-file-import" style="color: var(--success);"></i> Einstellungen importieren
               </h4>
               <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
-                Upload a previously exported JSON settings file to restore your keys and endpoints.
+                Upload a previously exported JSON settings file to restore your providers, keys, and endpoints.
               </p>
               <div style="display: flex; gap: 10px; align-items: center;">
                 <input type="file" id="file-import-settings" accept=".json" style="display: none;">
@@ -2044,6 +2105,70 @@
     /* ===================================================================
        State Management
        =================================================================== */
+    const defaultProviders = [
+      {
+        id: 'req_default',
+        name: 'Requesty / Multi-Router',
+        baseUrl: 'https://router.requesty.ai/v1',
+        chatEndpoint: 'https://router.requesty.ai/v1/chat/completions',
+        imageEndpoint: 'https://router.requesty.ai/v1/images/generations',
+        apiKey: safeStore.getItem('vibe_apikey') || '',
+        apiType: 'chat',
+        defaultChatModel: 'openai/gpt-4o-mini',
+        defaultImageModel: 'dall-e-3',
+        models: ['openai/gpt-4o-mini', 'openai/gpt-4o', 'anthropic/claude-3-5-sonnet', 'deepseek/deepseek-chat', 'dall-e-3']
+      },
+      {
+        id: 'openai_default',
+        name: 'OpenAI Direct',
+        baseUrl: 'https://api.openai.com/v1',
+        chatEndpoint: 'https://api.openai.com/v1/chat/completions',
+        imageEndpoint: 'https://api.openai.com/v1/images/generations',
+        apiKey: safeStore.getItem('vibe_key_openai') || '',
+        apiType: 'chat',
+        defaultChatModel: 'gpt-4o-mini',
+        defaultImageModel: 'dall-e-3',
+        models: ['gpt-4o-mini', 'gpt-4o', 'gpt-3.5-turbo', 'dall-e-3', 'dall-e-2']
+      },
+      {
+        id: 'openrouter_default',
+        name: 'OpenRouter',
+        baseUrl: 'https://openrouter.ai/api/v1',
+        chatEndpoint: 'https://openrouter.ai/api/v1/chat/completions',
+        imageEndpoint: '',
+        apiKey: '',
+        apiType: 'chat',
+        defaultChatModel: 'anthropic/claude-3.5-sonnet',
+        defaultImageModel: '',
+        models: ['anthropic/claude-3.5-sonnet', 'openai/gpt-4o', 'meta-llama/llama-3.1-70b-instruct', 'deepseek/deepseek-chat']
+      },
+      {
+        id: 'civitai_default',
+        name: 'Civitai / Image API',
+        baseUrl: 'https://civitai.com/api/v1',
+        chatEndpoint: '',
+        imageEndpoint: 'https://civitai.com/api/v1/images/generations',
+        apiKey: safeStore.getItem('vibe_key_image') || '',
+        apiType: 'image',
+        defaultChatModel: '',
+        defaultImageModel: 'flux-schnell',
+        models: ['flux-schnell', 'flux-dev', 'stabilityai/stable-diffusion-xl-base-1.0']
+      }
+    ];
+
+    function loadSavedProviders() {
+      try {
+        const stored = safeStore.getItem('vibe_providers');
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (err) {
+        console.warn('Could not load stored providers:', err);
+      }
+      return defaultProviders;
+    }
+
     const state = {
       rootHandle: null,
       openFiles: new Map(),
@@ -2061,6 +2186,8 @@
       referenceImageDataUrl: null,
       referenceImageName: '',
       img2imgStrength: 0.65,
+      providers: loadSavedProviders(),
+      activeProviderId: safeStore.getItem('vibe_active_provider_id') || 'req_default',
       settings: {
         endpoint: safeStore.getItem('vibe_endpoint') || 'https://router.requesty.ai/v1/chat/completions',
         imgEndpoint: safeStore.getItem('vibe_img_endpoint') || '',
@@ -2073,7 +2200,7 @@
         },
         model: safeStore.getItem('vibe_model') || 'openai/gpt-4o-mini',
         defaultImgModel: safeStore.getItem('vibe_default_img_model') || 'dall-e-3',
-        corsMode: safeStore.getItem('vibe_cors_mode') || 'auto',
+        corsMode: 'auto', // Enforced Safe-Relay
         sysPrompt: safeStore.getItem('vibe_sysprompt') || 'You are an expert pair-programmer. Provide clean, secure, and production-ready code with concise explanations.'
       }
     };
@@ -2085,6 +2212,7 @@
       initEditor();
       initEvents();
       loadSettingsUI();
+      updateChatModelDropdown();
     });
 
     function initEditor() {
@@ -2342,6 +2470,30 @@
       document.getElementById('btn-close-settings').addEventListener('click', () => settingsModal.style.display = 'none');
       document.getElementById('btn-cancel-settings').addEventListener('click', () => settingsModal.style.display = 'none');
       document.getElementById('btn-save-settings').addEventListener('click', saveSettings);
+
+      // Chat Model Selection & Refresh
+      const chatModelSelect = document.getElementById('chat-model-select');
+      if (chatModelSelect) {
+        chatModelSelect.addEventListener('change', () => {
+          const val = chatModelSelect.value;
+          if (val) {
+            state.settings.model = val;
+            safeStore.setItem('vibe_model', val);
+            const status = document.getElementById('chat-model-status');
+            if (status) {
+              status.textContent = `Active: ${val}`;
+              setTimeout(() => { if (status) status.textContent = ''; }, 3000);
+            }
+          }
+        });
+      }
+
+      const btnRefreshModels = document.getElementById('btn-refresh-models');
+      if (btnRefreshModels) {
+        btnRefreshModels.addEventListener('click', async () => {
+          await fetchModelsForProvider(state.activeProviderId || state.providers[0]?.id, true);
+        });
+      }
 
       // Modal Tab Switching
       document.querySelectorAll('.modal-tab-btn').forEach(tabBtn => {
@@ -2681,72 +2833,396 @@
     }
 
     /* ===================================================================
-       API Configuration Handlers & Multiple Key Management
+       API Configuration Handlers & Multiple Provider Management
        =================================================================== */
+    function detectApiType(url, name = '') {
+      const lower = (url + ' ' + name).toLowerCase();
+      if (lower.includes('civitai') || lower.includes('fal.ai') || lower.includes('fal.run') || lower.includes('stability') || lower.includes('midjourney') || lower.includes('flux') || lower.includes('/images/')) {
+        return 'image';
+      }
+      if (lower.includes('runway') || lower.includes('pika') || lower.includes('luma') || lower.includes('sora') || lower.includes('video') || lower.includes('/videos/')) {
+        return 'video';
+      }
+      if (lower.includes('chat') || lower.includes('completions') || lower.includes('openai') || lower.includes('anthropic') || lower.includes('claude') || lower.includes('deepseek') || lower.includes('requesty') || lower.includes('openrouter') || lower.includes('groq') || lower.includes('mistral') || lower.includes('gemini')) {
+        return 'chat';
+      }
+      return 'other';
+    }
+
+    function getActiveProvider() {
+      return state.providers.find(p => p.id === state.activeProviderId) || state.providers[0];
+    }
+
     function getEffectiveApiKey(category = 'chat') {
       if (category === 'image') {
-        return state.settings.keys?.image || state.settings.keys?.openai || state.settings.apiKey || '';
+        const imageProv = state.providers.find(p => p.apiType === 'image' && p.apiKey) 
+          || state.providers.find(p => p.imageEndpoint && p.apiKey)
+          || getActiveProvider();
+        return imageProv?.apiKey || state.settings.apiKey || '';
       }
-      return state.settings.apiKey || state.settings.keys?.openai || state.settings.keys?.anthropic || state.settings.keys?.deepseek || '';
+      const activeProv = getActiveProvider();
+      return activeProv?.apiKey || state.settings.apiKey || '';
     }
 
     function getEffectiveImageEndpoint() {
-      if (state.settings.imgEndpoint && state.settings.imgEndpoint.trim()) {
-        return state.settings.imgEndpoint.trim();
+      const imageProv = state.providers.find(p => p.apiType === 'image' && p.apiKey)
+        || state.providers.find(p => p.imageEndpoint && p.apiKey)
+        || getActiveProvider();
+
+      if (imageProv?.imageEndpoint && imageProv.imageEndpoint.trim()) {
+        return imageProv.imageEndpoint.trim();
       }
-      return state.settings.endpoint.replace('/chat/completions', '/images/generations');
+      const base = imageProv?.baseUrl || 'https://api.openai.com/v1';
+      return base.replace(/\/+$/, '') + '/images/generations';
+    }
+
+    async function fetchModelsForProvider(providerId, notify = false) {
+      const provider = state.providers.find(p => p.id === providerId);
+      const statusElem = document.getElementById('chat-model-status');
+      if (!provider) return;
+
+      if (!provider.apiKey) {
+        if (notify) alert('Please provide an API key for this provider first.');
+        return;
+      }
+
+      if (statusElem) statusElem.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Pulling models...';
+
+      try {
+        let modelsEndpoint = provider.baseUrl ? provider.baseUrl.replace(/\/+$/, '') + '/models' : '';
+        if (!modelsEndpoint && provider.chatEndpoint) {
+          modelsEndpoint = provider.chatEndpoint.replace('/chat/completions', '/models');
+        }
+
+        const relayHeaders = {
+          'Authorization': `Bearer ${provider.apiKey}`,
+          'x-api-endpoint': modelsEndpoint
+        };
+
+        const res = await fetch('/api/chat', {
+          method: 'GET',
+          headers: relayHeaders
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+        }
+
+        const data = await res.json();
+        let fetchedList = [];
+
+        if (Array.isArray(data.data)) {
+          fetchedList = data.data.map(m => m.id || m.name).filter(Boolean);
+        } else if (Array.isArray(data.models)) {
+          fetchedList = data.models.map(m => m.id || m.name).filter(Boolean);
+        } else if (Array.isArray(data)) {
+          fetchedList = data.map(m => typeof m === 'string' ? m : (m.id || m.name)).filter(Boolean);
+        }
+
+        if (fetchedList.length > 0) {
+          // Sort alphabetically
+          fetchedList.sort();
+          provider.models = fetchedList;
+          saveProvidersToStorage();
+          updateChatModelDropdown();
+          if (notify) alert(`Successfully loaded ${fetchedList.length} models for ${provider.name}!`);
+        } else {
+          throw new Error('No models found in provider response.');
+        }
+      } catch (err) {
+        console.warn('Model fetch fallback:', err);
+        if (notify) alert('Could not fetch dynamic models: ' + err.message + '\nUsing preset model list.');
+      } finally {
+        if (statusElem) statusElem.textContent = '';
+      }
+    }
+
+    function updateChatModelDropdown() {
+      const select = document.getElementById('chat-model-select');
+      if (!select) return;
+
+      select.innerHTML = '';
+      const currentActive = state.settings.model;
+
+      state.providers.forEach(prov => {
+        if (prov.apiType === 'image') return; // Skip image-only providers in chat selector
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = `${prov.name} (${prov.apiType.toUpperCase()})`;
+
+        const modelList = (prov.models && prov.models.length > 0) 
+          ? prov.models 
+          : [prov.defaultChatModel || 'gpt-4o-mini'];
+
+        modelList.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m;
+          opt.textContent = m;
+          opt.setAttribute('data-provider-id', prov.id);
+          if (m === currentActive) opt.selected = true;
+          optgroup.appendChild(opt);
+        });
+
+        select.appendChild(optgroup);
+      });
+
+      // If active model is not in any list, add it as custom
+      if (currentActive && !Array.from(select.options).some(o => o.value === currentActive)) {
+        const opt = document.createElement('option');
+        opt.value = currentActive;
+        opt.textContent = `${currentActive} (Custom)`;
+        opt.selected = true;
+        select.prepend(opt);
+      }
+    }
+
+    function renderProviderPills() {
+      const bar = document.getElementById('provider-subtabs-bar');
+      if (!bar) return;
+      bar.innerHTML = '';
+
+      state.providers.forEach(prov => {
+        const pill = document.createElement('button');
+        pill.className = `provider-pill ${prov.id === state.activeProviderId ? 'active' : ''}`;
+        pill.type = 'button';
+
+        const typeClass = `type-badge-${prov.apiType || 'chat'}`;
+        pill.innerHTML = `
+          <span>${sanitizeHTML(prov.name)}</span>
+          <span class="type-badge ${typeClass}">${prov.apiType || 'chat'}</span>
+        `;
+
+        pill.addEventListener('click', () => {
+          state.activeProviderId = prov.id;
+          safeStore.setItem('vibe_active_provider_id', prov.id);
+          renderProviderPills();
+          renderActiveProviderEditor();
+        });
+
+        bar.appendChild(pill);
+      });
+
+      // '+ Add API' Button
+      const addBtn = document.createElement('button');
+      addBtn.className = 'btn-add-provider-pill';
+      addBtn.type = 'button';
+      addBtn.innerHTML = '<i class="fa-solid fa-plus"></i> Add API';
+      addBtn.title = 'Add a new API provider';
+      addBtn.addEventListener('click', addNewProviderPrompt);
+      bar.appendChild(addBtn);
+    }
+
+    function addNewProviderPrompt() {
+      const newId = 'prov_' + Date.now().toString(36);
+      const newProv = {
+        id: newId,
+        name: `Custom API ${state.providers.length + 1}`,
+        baseUrl: 'https://',
+        chatEndpoint: '',
+        imageEndpoint: '',
+        apiKey: '',
+        apiType: 'chat',
+        defaultChatModel: 'gpt-4o',
+        defaultImageModel: '',
+        models: ['gpt-4o', 'gpt-4o-mini', 'claude-3-5-sonnet']
+      };
+
+      state.providers.push(newProv);
+      state.activeProviderId = newId;
+      saveProvidersToStorage();
+      renderProviderPills();
+      renderActiveProviderEditor();
+    }
+
+    function deleteActiveProvider(providerId) {
+      if (state.providers.length <= 1) {
+        alert('You must have at least one configured API provider.');
+        return;
+      }
+      if (!confirm('Are you sure you want to remove this API provider?')) return;
+
+      state.providers = state.providers.filter(p => p.id !== providerId);
+      state.activeProviderId = state.providers[0].id;
+      saveProvidersToStorage();
+      renderProviderPills();
+      renderActiveProviderEditor();
+      updateChatModelDropdown();
+    }
+
+    function renderActiveProviderEditor() {
+      const card = document.getElementById('provider-editor-card');
+      const prov = getActiveProvider();
+      if (!card || !prov) return;
+
+      const detected = detectApiType(prov.baseUrl || prov.chatEndpoint || prov.imageEndpoint, prov.name);
+
+      card.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <input type="text" id="prov-edit-name" class="form-control" value="${sanitizeHTML(prov.name)}" style="font-weight: 700; font-size: 14px; width: 220px;" placeholder="Provider Name">
+            <span class="type-badge type-badge-${prov.apiType || detected}" id="prov-detected-badge">${(prov.apiType || detected).toUpperCase()} API</span>
+          </div>
+          <button class="btn" id="prov-btn-delete" style="color: var(--danger); border-color: rgba(239, 68, 68, 0.4); padding: 4px 10px; font-size: 11px;">
+            <i class="fa-solid fa-trash-can"></i> Remove
+          </button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px;">
+          <div class="form-group">
+            <label>API Category / Type (Auto-detected)</label>
+            <select class="form-control" id="prov-edit-type">
+              <option value="chat" ${prov.apiType === 'chat' ? 'selected' : ''}>Chat / LLM API</option>
+              <option value="image" ${prov.apiType === 'image' ? 'selected' : ''}>Bild / Image API</option>
+              <option value="video" ${prov.apiType === 'video' ? 'selected' : ''}>Video API</option>
+              <option value="other" ${prov.apiType === 'other' ? 'selected' : ''}>Other / Custom API</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Base URL</label>
+            <input type="text" id="prov-edit-baseurl" class="form-control" value="${sanitizeHTML(prov.baseUrl || '')}" placeholder="https://api.openai.com/v1">
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label>API Key / Secret Token</label>
+          <div class="key-input-row">
+            <input type="password" id="prov-edit-apikey" class="form-control" value="${sanitizeHTML(prov.apiKey || '')}" placeholder="sk-...">
+            <button class="btn btn-toggle-pw" type="button" data-target="prov-edit-apikey" title="Show / Hide"><i class="fa-regular fa-eye"></i></button>
+            <button class="btn" id="prov-btn-pull-models" type="button" title="Fetch available models from this API key">
+              <i class="fa-solid fa-cloud-arrow-down"></i> Pull Models
+            </button>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+          <div class="form-group">
+            <label>Chat Endpoint</label>
+            <input type="text" id="prov-edit-chat-endpoint" class="form-control" value="${sanitizeHTML(prov.chatEndpoint || '')}" placeholder="https://.../chat/completions">
+          </div>
+          <div class="form-group">
+            <label>Bild / Image Endpoint</label>
+            <input type="text" id="prov-edit-image-endpoint" class="form-control" value="${sanitizeHTML(prov.imageEndpoint || '')}" placeholder="https://.../images/generations">
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top: 10px;">
+          <label style="display: flex; justify-content: space-between;">
+            <span>Available Models (pulled via API Key or custom comma-separated)</span>
+            <span style="font-size: 11px; color: var(--text-muted);">${(prov.models || []).length} models configured</span>
+          </label>
+          <input type="text" id="prov-edit-models" class="form-control" value="${sanitizeHTML((prov.models || []).join(', '))}" placeholder="gpt-4o, gpt-4o-mini, claude-3-5-sonnet...">
+        </div>
+      `;
+
+      // Event listeners inside the active editor
+      document.getElementById('prov-btn-delete').addEventListener('click', () => deleteActiveProvider(prov.id));
+
+      const typeSelect = document.getElementById('prov-edit-type');
+      const baseUrlInput = document.getElementById('prov-edit-baseurl');
+      const badge = document.getElementById('prov-detected-badge');
+
+      baseUrlInput.addEventListener('input', () => {
+        const detectedType = detectApiType(baseUrlInput.value, document.getElementById('prov-edit-name').value);
+        typeSelect.value = detectedType;
+        badge.className = `type-badge type-badge-${detectedType}`;
+        badge.textContent = `${detectedType.toUpperCase()} API`;
+
+        // Auto-fill endpoints if empty
+        const chatInput = document.getElementById('prov-edit-chat-endpoint');
+        const imgInput = document.getElementById('prov-edit-image-endpoint');
+        const cleanBase = baseUrlInput.value.replace(/\/+$/, '');
+        if (cleanBase && !chatInput.value) chatInput.placeholder = cleanBase + '/chat/completions';
+        if (cleanBase && !imgInput.value) imgInput.placeholder = cleanBase + '/images/generations';
+      });
+
+      typeSelect.addEventListener('change', () => {
+        const t = typeSelect.value;
+        badge.className = `type-badge type-badge-${t}`;
+        badge.textContent = `${t.toUpperCase()} API`;
+      });
+
+      document.getElementById('prov-btn-pull-models').addEventListener('click', async () => {
+        // Save current active form values first
+        saveActiveProviderForm();
+        await fetchModelsForProvider(prov.id, true);
+        renderActiveProviderEditor();
+      });
+
+      // Bind input changes to save automatically
+      ['prov-edit-name', 'prov-edit-baseurl', 'prov-edit-apikey', 'prov-edit-type', 'prov-edit-chat-endpoint', 'prov-edit-image-endpoint', 'prov-edit-models'].forEach(id => {
+        const elem = document.getElementById(id);
+        if (elem) elem.addEventListener('change', saveActiveProviderForm);
+      });
+    }
+
+    function saveActiveProviderForm() {
+      const prov = getActiveProvider();
+      if (!prov) return;
+
+      const nameInput = document.getElementById('prov-edit-name');
+      const typeSelect = document.getElementById('prov-edit-type');
+      const baseUrlInput = document.getElementById('prov-edit-baseurl');
+      const apiKeyInput = document.getElementById('prov-edit-apikey');
+      const chatInput = document.getElementById('prov-edit-chat-endpoint');
+      const imgInput = document.getElementById('prov-edit-image-endpoint');
+      const modelsInput = document.getElementById('prov-edit-models');
+
+      if (nameInput) prov.name = nameInput.value.trim() || 'Custom API';
+      if (typeSelect) prov.apiType = typeSelect.value;
+      if (baseUrlInput) prov.baseUrl = baseUrlInput.value.trim();
+      if (apiKeyInput) prov.apiKey = apiKeyInput.value.trim();
+      if (chatInput) prov.chatEndpoint = chatInput.value.trim();
+      if (imgInput) prov.imageEndpoint = imgInput.value.trim();
+      if (modelsInput) {
+        prov.models = modelsInput.value.split(',').map(m => m.trim()).filter(Boolean);
+      }
+
+      saveProvidersToStorage();
+      renderProviderPills();
+      syncStateWithActiveProvider();
+      updateChatModelDropdown();
+    }
+
+    function saveProvidersToStorage() {
+      safeStore.setItem('vibe_providers', JSON.stringify(state.providers));
+    }
+
+    function syncStateWithActiveProvider() {
+      const prov = getActiveProvider();
+      if (prov) {
+        state.settings.apiKey = prov.apiKey || '';
+        state.settings.endpoint = prov.chatEndpoint || (prov.baseUrl ? prov.baseUrl.replace(/\/+$/, '') + '/chat/completions' : state.settings.endpoint);
+        state.settings.imgEndpoint = prov.imageEndpoint || (prov.baseUrl ? prov.baseUrl.replace(/\/+$/, '') + '/images/generations' : '');
+        safeStore.setItem('vibe_apikey', state.settings.apiKey);
+        safeStore.setItem('vibe_endpoint', state.settings.endpoint);
+        safeStore.setItem('vibe_img_endpoint', state.settings.imgEndpoint);
+      }
     }
 
     function loadSettingsUI() {
-      document.getElementById('cfg-endpoint').value = state.settings.endpoint || '';
-      document.getElementById('cfg-img-endpoint').value = state.settings.imgEndpoint || '';
-      document.getElementById('cfg-apikey').value = state.settings.apiKey || '';
-      document.getElementById('cfg-key-openai').value = state.settings.keys?.openai || '';
-      document.getElementById('cfg-key-anthropic').value = state.settings.keys?.anthropic || '';
-      document.getElementById('cfg-key-deepseek').value = state.settings.keys?.deepseek || '';
-      document.getElementById('cfg-key-image').value = state.settings.keys?.image || '';
-      document.getElementById('cfg-model').value = state.settings.model || '';
-      document.getElementById('cfg-default-img-model').value = state.settings.defaultImgModel || 'dall-e-3';
-      document.getElementById('cfg-cors-mode').value = state.settings.corsMode || 'auto';
-      document.getElementById('cfg-sysprompt').value = state.settings.sysPrompt || '';
+      renderProviderPills();
+      renderActiveProviderEditor();
+      updateChatModelDropdown();
+
+      const sysElem = document.getElementById('cfg-sysprompt');
+      const imgModelElem = document.getElementById('cfg-default-img-model');
+      if (sysElem) sysElem.value = state.settings.sysPrompt || '';
+      if (imgModelElem) imgModelElem.value = state.settings.defaultImgModel || 'dall-e-3';
     }
 
     function saveSettings() {
-      let endpoint = document.getElementById('cfg-endpoint').value.trim();
-      if (endpoint && !endpoint.endsWith('/chat/completions') && !endpoint.includes('generate')) {
-        if (endpoint.endsWith('/')) {
-          endpoint += 'chat/completions';
-        } else if (endpoint.endsWith('/v1')) {
-          endpoint += '/chat/completions';
-        }
-      }
+      saveActiveProviderForm();
 
-      state.settings.endpoint = endpoint || 'https://router.requesty.ai/v1/chat/completions';
-      state.settings.imgEndpoint = document.getElementById('cfg-img-endpoint').value.trim();
-      state.settings.apiKey = document.getElementById('cfg-apikey').value.trim();
-      state.settings.keys = {
-        openai: document.getElementById('cfg-key-openai').value.trim(),
-        anthropic: document.getElementById('cfg-key-anthropic').value.trim(),
-        deepseek: document.getElementById('cfg-key-deepseek').value.trim(),
-        image: document.getElementById('cfg-key-image').value.trim()
-      };
-      state.settings.model = document.getElementById('cfg-model').value.trim() || 'openai/gpt-4o-mini';
-      state.settings.defaultImgModel = document.getElementById('cfg-default-img-model').value.trim() || 'dall-e-3';
-      state.settings.corsMode = document.getElementById('cfg-cors-mode').value;
-      state.settings.sysPrompt = document.getElementById('cfg-sysprompt').value.trim();
+      const sysElem = document.getElementById('cfg-sysprompt');
+      const imgModelElem = document.getElementById('cfg-default-img-model');
 
-      // Persist in safe storage
-      safeStore.setItem('vibe_endpoint', state.settings.endpoint);
-      safeStore.setItem('vibe_img_endpoint', state.settings.imgEndpoint);
-      safeStore.setItem('vibe_apikey', state.settings.apiKey);
-      safeStore.setItem('vibe_key_openai', state.settings.keys.openai);
-      safeStore.setItem('vibe_key_anthropic', state.settings.keys.anthropic);
-      safeStore.setItem('vibe_key_deepseek', state.settings.keys.deepseek);
-      safeStore.setItem('vibe_key_image', state.settings.keys.image);
-      safeStore.setItem('vibe_model', state.settings.model);
-      safeStore.setItem('vibe_default_img_model', state.settings.defaultImgModel);
-      safeStore.setItem('vibe_cors_mode', state.settings.corsMode);
+      if (sysElem) state.settings.sysPrompt = sysElem.value.trim();
+      if (imgModelElem) state.settings.defaultImgModel = imgModelElem.value.trim() || 'dall-e-3';
+
+      state.settings.corsMode = 'auto'; // Safe-Relay Enforced
       safeStore.setItem('vibe_sysprompt', state.settings.sysPrompt);
+      safeStore.setItem('vibe_default_img_model', state.settings.defaultImgModel);
+      safeStore.setItem('vibe_cors_mode', 'auto');
 
       document.getElementById('modal-settings').style.display = 'none';
     }
@@ -2756,23 +3232,19 @@
        =================================================================== */
     function getExportableSettingsPayload() {
       return {
-        version: '1.0',
+        version: '2.0',
         exportedAt: new Date().toISOString(),
         appName: 'Mosaicoder',
+        activeProviderId: state.activeProviderId,
+        providers: state.providers,
         settings: {
-          endpoint: document.getElementById('cfg-endpoint').value.trim() || state.settings.endpoint,
-          imgEndpoint: document.getElementById('cfg-img-endpoint').value.trim() || state.settings.imgEndpoint,
-          apiKey: document.getElementById('cfg-apikey').value.trim() || state.settings.apiKey,
-          keys: {
-            openai: document.getElementById('cfg-key-openai').value.trim() || state.settings.keys?.openai || '',
-            anthropic: document.getElementById('cfg-key-anthropic').value.trim() || state.settings.keys?.anthropic || '',
-            deepseek: document.getElementById('cfg-key-deepseek').value.trim() || state.settings.keys?.deepseek || '',
-            image: document.getElementById('cfg-key-image').value.trim() || state.settings.keys?.image || ''
-          },
-          model: document.getElementById('cfg-model').value.trim() || state.settings.model,
-          defaultImgModel: document.getElementById('cfg-default-img-model').value.trim() || state.settings.defaultImgModel,
-          corsMode: document.getElementById('cfg-cors-mode').value || state.settings.corsMode,
-          sysPrompt: document.getElementById('cfg-sysprompt').value.trim() || state.settings.sysPrompt
+          endpoint: state.settings.endpoint,
+          imgEndpoint: state.settings.imgEndpoint,
+          apiKey: state.settings.apiKey,
+          model: state.settings.model,
+          defaultImgModel: state.settings.defaultImgModel,
+          corsMode: 'auto',
+          sysPrompt: state.settings.sysPrompt
         }
       };
     }
@@ -2813,50 +3285,43 @@
       reader.onload = (e) => {
         try {
           const raw = JSON.parse(e.target.result);
-          const imported = raw.settings || raw; // support wrapped or plain object
-
-          if (!imported || typeof imported !== 'object') {
+          if (!raw || typeof raw !== 'object') {
             throw new Error('Ungültiges Einstellungsformat in JSON');
           }
 
+          if (Array.isArray(raw.providers)) {
+            state.providers = raw.providers;
+            saveProvidersToStorage();
+          }
+
+          if (raw.activeProviderId) {
+            state.activeProviderId = raw.activeProviderId;
+            safeStore.setItem('vibe_active_provider_id', state.activeProviderId);
+          }
+
+          const imported = raw.settings || raw;
           if (imported.endpoint !== undefined) state.settings.endpoint = imported.endpoint;
           if (imported.imgEndpoint !== undefined) state.settings.imgEndpoint = imported.imgEndpoint;
           if (imported.apiKey !== undefined) state.settings.apiKey = imported.apiKey;
-          if (imported.keys && typeof imported.keys === 'object') {
-            state.settings.keys = {
-              openai: imported.keys.openai || '',
-              anthropic: imported.keys.anthropic || '',
-              deepseek: imported.keys.deepseek || '',
-              image: imported.keys.image || ''
-            };
-          }
           if (imported.model !== undefined) state.settings.model = imported.model;
           if (imported.defaultImgModel !== undefined) state.settings.defaultImgModel = imported.defaultImgModel;
-          if (imported.corsMode !== undefined) state.settings.corsMode = imported.corsMode;
           if (imported.sysPrompt !== undefined) state.settings.sysPrompt = imported.sysPrompt;
+          state.settings.corsMode = 'auto';
 
-          // Save to safe storage
-          safeStore.setItem('vibe_endpoint', state.settings.endpoint);
-          safeStore.setItem('vibe_img_endpoint', state.settings.imgEndpoint);
-          safeStore.setItem('vibe_apikey', state.settings.apiKey);
-          safeStore.setItem('vibe_key_openai', state.settings.keys.openai || '');
-          safeStore.setItem('vibe_key_anthropic', state.settings.keys.anthropic || '');
-          safeStore.setItem('vibe_key_deepseek', state.settings.keys.deepseek || '');
-          safeStore.setItem('vibe_key_image', state.settings.keys.image || '');
-          safeStore.setItem('vibe_model', state.settings.model);
-          safeStore.setItem('vibe_default_img_model', state.settings.defaultImgModel);
-          safeStore.setItem('vibe_cors_mode', state.settings.corsMode);
-          safeStore.setItem('vibe_sysprompt', state.settings.sysPrompt);
-
+          syncStateWithActiveProvider();
           loadSettingsUI();
+          updateChatModelDropdown();
+
           const statusText = document.getElementById('import-status-text');
-          statusText.style.color = 'var(--success)';
-          statusText.innerHTML = '<i class="fa-solid fa-check"></i> Einstellungen erfolgreich importiert!';
-          setTimeout(() => { statusText.innerHTML = ''; }, 3500);
+          if (statusText) {
+            statusText.style.color = 'var(--success)';
+            statusText.innerHTML = '<i class="fa-solid fa-check"></i> Einstellungen erfolgreich importiert!';
+            setTimeout(() => { statusText.innerHTML = ''; }, 3500);
+          }
         } catch (err) {
           alert('Import fehlgeschlagen: ' + err.message);
         } finally {
-          event.target.value = ''; // Reset file input
+          event.target.value = '';
         }
       };
       reader.readAsText(file);
