@@ -28,10 +28,10 @@ const WIZARD_PROVIDERS = [
   {
     id: 'cloudflare',
     name: 'Cloudflare Workers AI',
-    tag: 'Empfohlen & Günstig',
+    tag: 'Recommended & Affordable',
     color: 'from-orange-500/20 to-amber-500/10 border-orange-500/40 text-orange-400',
     icon: '⚡',
-    description: 'Flux Schnell & Llama 3.3 direkt über dein Cloudflare Dashboard oder AI Gateway ausführen.'
+    description: 'Run Flux Schnell & Llama 3.3 directly via your Cloudflare Dashboard or AI Gateway.'
   },
   {
     id: 'openai',
@@ -39,7 +39,7 @@ const WIZARD_PROVIDERS = [
     tag: 'Standard',
     color: 'from-emerald-500/20 to-teal-500/10 border-emerald-500/40 text-emerald-400',
     icon: '🤖',
-    description: 'DALL-E 3 & GPT-4o direkt über deinen OpenAI API-Schlüssel.'
+    description: 'DALL-E 3 & GPT-4o directly using your OpenAI API key.'
   },
   {
     id: 'requesty',
@@ -47,7 +47,7 @@ const WIZARD_PROVIDERS = [
     tag: 'Multi-Model',
     color: 'from-purple-500/20 to-indigo-500/10 border-purple-500/40 text-purple-400',
     icon: '🔀',
-    description: 'Ein einziger API-Key für Claude 3.5, GPT-4o, DeepSeek und DALL-E.'
+    description: 'A single unified API key for Claude 3.5, GPT-4o, DeepSeek, and DALL-E.'
   },
   {
     id: 'stability',
@@ -55,7 +55,7 @@ const WIZARD_PROVIDERS = [
     tag: 'SDXL High-Res',
     color: 'from-pink-500/20 to-rose-500/10 border-pink-500/40 text-pink-400',
     icon: '🎨',
-    description: 'Stable Diffusion XL 1.0 mit ultra-schneller Inpainting & Bild-Generierung.'
+    description: 'Stable Diffusion XL 1.0 with ultra-fast inpainting & image generation.'
   },
   {
     id: 'anthropic',
@@ -63,15 +63,15 @@ const WIZARD_PROVIDERS = [
     tag: 'Code & Reasoning',
     color: 'from-amber-500/20 to-orange-500/10 border-amber-500/40 text-amber-400',
     icon: '🧠',
-    description: 'Claude 3.5 Sonnet für erstklassigen Code und Pair-Programming.'
+    description: 'Claude 3.5 Sonnet for first-class code generation and pair programming.'
   },
   {
     id: 'custom',
-    name: 'Custom / Eigener Endpoint',
-    tag: 'Beliebig',
+    name: 'Custom / Self-Hosted Endpoint',
+    tag: 'Any',
     color: 'from-blue-500/20 to-cyan-500/10 border-blue-500/40 text-blue-400',
     icon: '🌐',
-    description: 'Beliebige OpenAI-kompatible Proxies, LM Studio, Ollama oder vLLM.'
+    description: 'Any OpenAI-compatible proxy, LM Studio, Ollama, or vLLM.'
   }
 ];
 
@@ -256,7 +256,7 @@ export default function SettingsModal() {
     updateSettings(updated);
     setTestStatus({
       success: true,
-      message: 'Cloudflare Konfiguration übernommen & gespeichert!'
+      message: 'Cloudflare configuration applied & saved!'
     });
   };
 
@@ -280,7 +280,7 @@ export default function SettingsModal() {
     updateSettings(updated);
     setTestStatus({
       success: true,
-      message: 'OpenAI Konfiguration übernommen & gespeichert!'
+      message: 'OpenAI configuration applied & saved!'
     });
   };
 
@@ -308,7 +308,7 @@ export default function SettingsModal() {
     updateSettings(updated);
     setTestStatus({
       success: true,
-      message: 'Requesty Konfiguration übernommen & gespeichert!'
+      message: 'Requesty configuration applied & saved!'
     });
   };
 
@@ -329,7 +329,7 @@ export default function SettingsModal() {
     updateSettings(updated);
     setTestStatus({
       success: true,
-      message: 'Stability AI Konfiguration übernommen & gespeichert!'
+      message: 'Stability AI configuration applied & saved!'
     });
   };
 
@@ -351,7 +351,7 @@ export default function SettingsModal() {
     updateSettings(updated);
     setTestStatus({
       success: true,
-      message: 'Anthropic Claude Konfiguration übernommen & gespeichert!'
+      message: 'Anthropic Claude configuration applied & saved!'
     });
   };
 
@@ -374,7 +374,7 @@ export default function SettingsModal() {
     updateSettings(updated);
     setTestStatus({
       success: true,
-      message: 'Eigene Konfiguration übernommen & gespeichert!'
+      message: 'Custom configuration applied & saved!'
     });
   };
 
