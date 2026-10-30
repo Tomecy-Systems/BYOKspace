@@ -239,17 +239,24 @@ export async function generateImageRequest({
 
     if (isCloudflareDirect) {
       // Cloudflare Workers AI direct schema
+      const isFlux = targetEndpoint.includes('flux') || (model && model.includes('flux'));
       payload = {
         prompt
       };
       if (seed !== -1 && seed !== undefined) {
         payload.seed = seed;
       }
-      if (negPrompt) {
-        payload.negative_prompt = negPrompt;
-      }
-      if (cfgScale) {
-        payload.guidance = cfgScale;
+      // Flux does NOT support guidance or negative_prompt on Cloudflare Workers AI
+      if (!isFlux) {
+        if (negPrompt) {
+          payload.negative_prompt = negPrompt;
+        }
+        if (cfgScale) {
+          payload.guidance = cfgScale;
+        }
+      } else {
+        // Flux allows num_steps (1-8 for schnell, default 4)
+        payload.num_steps = 4;
       }
     } else {
       // Standard OpenAI / Gateway schema
