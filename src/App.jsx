@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from './context/AppContext';
+import { PluginProvider } from './context/PluginContext';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import Editor from './components/Editor';
@@ -7,8 +8,9 @@ import Chat from './components/Chat';
 import ImageStudio from './components/ImageStudio/ImageStudio';
 import SettingsModal from './components/Modals/SettingsModal';
 import PermissionModal from './components/Modals/PermissionModal';
+import PluginsModal from './components/Modals/PluginsModal';
 
-export default function App() {
+function AppContent() {
   const { appMode, viewMode } = useApp();
 
   return (
@@ -56,6 +58,15 @@ export default function App() {
       {/* 3. Floating Configuration Modals */}
       <SettingsModal />
       <PermissionModal />
+      <PluginsModal />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <PluginProvider>
+      <AppContent />
+    </PluginProvider>
   );
 }

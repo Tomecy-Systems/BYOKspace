@@ -1,6 +1,8 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { Code, Sparkles, Columns, MessageSquare, Maximize2, Lock, Unlock, Settings } from 'lucide-react';
+import { usePlugins } from '../context/PluginContext';
+import { DynamicIcon } from './Modals/PluginsModal';
+import { Code, Sparkles, Columns, MessageSquare, Maximize2, Lock, Unlock, Settings, Puzzle } from 'lucide-react';
 
 export default function Header() {
   const {
@@ -13,6 +15,12 @@ export default function Header() {
     setIsSettingsOpen,
     projectName
   } = useApp();
+
+  const {
+    plugins,
+    setIsPluginsModalOpen,
+    headerActions
+  } = usePlugins();
 
   return (
     <header className="h-12 bg-ide-panel border-b border-ide-border flex items-center justify-between px-3 select-none flex-shrink-0 z-20">
@@ -104,8 +112,38 @@ export default function Header() {
         </div>
       </div>
 
-      {/* Right: Permissions & Settings */}
+      {/* Right: Dynamic Plugin Actions, Permissions & Settings */}
       <div className="flex items-center gap-2">
+        {/* Dynamic Plugin Header Actions */}
+        {headerActions.map(action => (
+          <button
+            key={action.id}
+            type="button"
+            onClick={action.onClick}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-purple-950/40 text-purple-300 border border-purple-800/60 hover:bg-purple-900/50 hover:text-white transition-colors"
+            title={action.title}
+          >
+            <DynamicIcon name={action.icon} className="w-3.5 h-3.5 text-purple-400" />
+            <span className="hidden md:inline">{action.title}</span>
+          </button>
+        ))}
+
+        {/* Plugin Manager Button */}
+        <button
+          type="button"
+          onClick={() => setIsPluginsModalOpen(true)}
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-ide-subpanel text-gray-300 border border-ide-border hover:bg-ide-card hover:text-white transition-colors"
+          title="Plugin Manager (Erweiterungen verwalten, installieren & programmieren)"
+        >
+          <Puzzle className="w-3.5 h-3.5 text-purple-400" />
+          <span className="hidden sm:inline">Plugins</span>
+          {plugins.filter(p => p.status === 'active').length > 0 && (
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono">
+              {plugins.filter(p => p.status === 'active').length}
+            </span>
+          )}
+        </button>
+
         {/* Permission Toggle */}
         <button
           type="button"

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { scanDirectoryTree, readFileContent, writeFileContent, createNewFileInDirectory } from '../utils/fileSystem';
 import { fetchProviderModels, fetchRequestyApprovedModels } from '../utils/api';
+import { pluginBus } from '../plugins/pluginBus';
 
 const AppContext = createContext(null);
 
@@ -452,6 +453,7 @@ export function AppProvider({ children }) {
         }
         return f;
       }));
+      pluginBus.emit('file:save', { path: activeFile.path, content: activeFile.content });
     } catch (err) {
       alert(`Failed to save file: ${err.message}`);
     }

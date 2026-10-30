@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { usePlugins } from '../context/PluginContext';
 import { streamChatCompletion } from '../utils/api';
 import {
   Send,
@@ -103,6 +104,12 @@ export default function Chat() {
     syncProviderModels
   } = useApp();
 
+  const {
+    slashCommands,
+    executeSlashCommand,
+    getInjectedPromptContext
+  } = usePlugins();
+
   const [input, setInput] = useState('');
   const abortControllerRef = useRef(null);
   const messagesEndRef = useRef(null);
@@ -120,6 +127,45 @@ export default function Chat() {
 
     const userText = input.trim();
     setInput('');
+
+    // Check for registered Plugin Slash Commands
+    if (userText.startsWith('/')) {
+      const match = userText.match(/^\/([a-zA-Z0-9_-]+)(?:\s+([\s\S]*))?$/);
+      if (match) {
+        const cmdName = match[1].toLowerCase();
+        const cmdArgs = (match[2] || '').trim();
+
+        if (slashCommands[cmdName]) {
+          const newMessages = [
+            ...messages,
+            { role: 'user', content: userText, timestamp: new Date().toLocaleTimeString() }
+          ];
+          setMessages(newMessages);
+
+          try {
+            const result = await executeSlashCommand(cmdName, cmdArgs);
+            setMessages(prev => [
+              ...prev,
+              {
+                role: 'assistant',
+                content: result || `Befehl /${cmdName} erfolgreich ausgeführt.`,
+                timestamp: new Date().toLocaleTimeString()
+              }
+            ]);
+          } catch (cmdErr) {
+            setMessages(prev => [
+              ...prev,
+              {
+                role: 'assistant',
+                content: `Fehler bei der Ausführung von /${cmdName}: ${cmdErr.message}`,
+                timestamp: new Date().toLocaleTimeString()
+              }
+            ]);
+          }
+          return;
+        }
+      }
+    }
 
     const newMessages = [
       ...messages,
@@ -144,12 +190,18 @@ export default function Chat() {
     ]);
 
     try {
+      // Dynamic Prompt context injected by active plugins
+      const injectedContext = await getInjectedPromptContext();
+      const effectiveSysPrompt = injectedContext
+        ? `${settings.sysPrompt}\n\n[Erweiterter Plugin-Kontext]:\n${injectedContext}`
+        : settings.sysPrompt;
+
       await streamChatCompletion({
         messages: newMessages.map(m => ({ role: m.role, content: m.content })),
         endpoint: settings.endpoint,
         apiKey,
         model: settings.model,
-        sysPrompt: settings.sysPrompt,
+        sysPrompt: effectiveSysPrompt,
         corsMode: settings.corsMode,
         signal: abortControllerRef.current.signal,
         onDelta: (accumulated) => {
@@ -294,6 +346,35 @@ export default function Chat() {
 
       {/* Input Dock */}
       <div className="p-2.5 border-t border-ide-border bg-ide-subpanel">
+        {/* Dynamic Plugin Slash Commands Suggestions */}
+        {input.startsWith('/') && Object.keys(slashCommands).length > 0 && (
+          <div className="mb-2 p-1.5 bg-ide-card border border-purple-500/30 rounded-lg flex flex-wrap gap-1.5 items-center animate-in fade-in">
+            <span className="text-[10px] text-purple-400 font-mono flex items-center gap-1 pl-1">
+              <Sparkles className="w-3 h-3" /> Plugin Commands:
+            </span>
+            {Object.values(slashCommands)
+              .filter(cmd => `/${cmd.name}`.startsWith(input.trim().split(' ')[0].toLowerCase()))
+              .map(cmd => (
+                <button
+                  key={cmd.name}
+                  type="button"
+                  onClick={() => {
+                    setInput(`/${cmd.name} `);
+                  }}
+                  className="px-2 py-0.5 rounded bg-purple-600/20 hover:bg-purple-600/40 text-purple-200 border border-purple-500/30 text-xs font-mono transition-colors flex items-center gap-1.5"
+                  title={cmd.description}
+                >
+                  <span className="font-semibold">/{cmd.name}</span>
+                  {cmd.description && (
+                    <span className="text-[10px] text-gray-400 font-sans hidden sm:inline">
+                      - {cmd.description}
+                    </span>
+                  )}
+                </button>
+              ))}
+          </div>
+        )}
+
         <div className="relative rounded-lg bg-ide-card border border-ide-border focus-within:border-ide-accent transition-colors">
           <textarea
             value={input}

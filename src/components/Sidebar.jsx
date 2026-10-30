@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { usePlugins } from '../context/PluginContext';
+import { DynamicIcon } from './Modals/PluginsModal';
 import { openDirectoryPicker, scanDirectoryTree, createNewFileInDirectory } from '../utils/fileSystem';
 import {
   FolderOpen,
@@ -13,8 +15,48 @@ import {
   FileJson,
   Image as ImageIcon,
   ChevronRight,
-  ChevronDown
+  ChevronDown,
+  Files
 } from 'lucide-react';
+
+function PluginTabContainer({ tab }) {
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    if (!containerRef.current || !tab) return;
+    const container = containerRef.current;
+    container.innerHTML = '';
+    let cleanup = null;
+    try {
+      if (typeof tab.render === 'function') {
+        cleanup = tab.render(container);
+      }
+    } catch (err) {
+      console.error('[PluginSidebarTab] Render-Fehler:', err);
+      container.innerHTML = `<div style="padding: 12px; color: #f87171; font-size: 11px;">Fehler beim Rendern des Plugin-Tabs:<br/><pre style="margin-top: 4px; font-size: 10px;">${err.message}</pre></div>`;
+    }
+
+    return () => {
+      if (typeof cleanup === 'function') {
+        try {
+          cleanup();
+        } catch (e) {
+          console.warn('[PluginSidebarTab] Cleanup-Fehler:', e);
+        }
+      }
+      if (container) {
+        container.innerHTML = '';
+      }
+    };
+  }, [tab]);
+
+  if (tab.component) {
+    const Component = tab.component;
+    return <Component />;
+  }
+
+  return <div ref={containerRef} className="h-full overflow-y-auto" />;
+}
 
 function FileIcon({ name }) {
   const ext = name.split('.').pop().toLowerCase();
@@ -108,6 +150,14 @@ export default function Sidebar() {
     activeFile
   } = useApp();
 
+  const {
+    sidebarTabs,
+    activeSidebarTab,
+    setActiveSidebarTab
+  } = usePlugins();
+
+  const activePluginTab = sidebarTabs.find(t => t.id === activeSidebarTab);
+
   const handleOpenFolder = async () => {
     try {
       const handle = await openDirectoryPicker();
@@ -139,68 +189,118 @@ export default function Sidebar() {
 
   return (
     <aside className="w-60 bg-ide-panel border-r border-ide-border flex flex-col flex-shrink-0 select-none overflow-hidden">
-      {/* Top action toolbar */}
-      <div className="p-2 border-b border-ide-border flex items-center justify-between">
-        <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 truncate">
-          <Folder className="w-3.5 h-3.5 text-purple-400 flex-shrink-0" />
-          <span className="truncate">{projectName}</span>
-        </span>
-        <div className="flex items-center gap-1">
+      {/* Dynamic Tab Switcher (Files vs Plugins) */}
+      {sidebarTabs.length > 0 && (
+        <div className="flex items-center bg-ide-subpanel border-b border-ide-border px-1 py-1 gap-1 overflow-x-auto flex-shrink-0">
           <button
             type="button"
-            onClick={handleNewFile}
-            className="p-1 rounded text-gray-400 hover:text-white hover:bg-ide-card transition-colors"
-            title="New File"
-          >
-            <FilePlus className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={saveActiveFile}
-            disabled={!activeFile || !activeFile.dirty}
-            className={`p-1 rounded transition-colors ${
-              activeFile?.dirty
-                ? 'text-purple-400 hover:text-purple-300 hover:bg-ide-card'
-                : 'text-gray-600 cursor-not-allowed'
+            onClick={() => setActiveSidebarTab('files')}
+            className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors flex-shrink-0 ${
+              activeSidebarTab === 'files'
+                ? 'bg-ide-card text-white font-medium shadow-sm'
+                : 'text-gray-400 hover:text-gray-200 hover:bg-ide-card/50'
             }`}
-            title="Save Active File (Ctrl + S)"
+            title="Dateien Explorer"
           >
-            <Save className="w-3.5 h-3.5" />
+            <Files className="w-3.5 h-3.5 text-purple-400" />
+            <span>Dateien</span>
           </button>
-          <button
-            type="button"
-            onClick={refreshFileTree}
-            className="p-1 rounded text-gray-400 hover:text-white hover:bg-ide-card transition-colors"
-            title="Refresh File Tree"
-          >
-            <RotateCw className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </div>
 
-      {/* Explorer Tree or Empty Prompt */}
-      <div className="flex-1 overflow-y-auto p-1 text-xs">
-        {fileTree.length > 0 ? (
-          <div className="space-y-0.5">
-            {fileTree.map(node => (
-              <TreeNode key={node.path} node={node} level={0} />
-            ))}
-          </div>
-        ) : (
-          <div className="h-full flex flex-col items-center justify-center p-4 text-center">
-            <FolderOpen className="w-8 h-8 text-gray-600 mb-2" />
-            <p className="text-xs text-gray-400 mb-3">No folder opened</p>
+          {sidebarTabs.map(tab => (
             <button
+              key={tab.id}
               type="button"
-              onClick={handleOpenFolder}
-              className="px-3 py-1.5 rounded-md bg-ide-accent text-white text-xs font-medium hover:bg-ide-accentHover shadow transition-colors flex items-center gap-1.5"
+              onClick={() => setActiveSidebarTab(tab.id)}
+              className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors flex-shrink-0 ${
+                activeSidebarTab === tab.id
+                  ? 'bg-ide-card text-white font-medium shadow-sm'
+                  : 'text-gray-400 hover:text-gray-200 hover:bg-ide-card/50'
+              }`}
+              title={tab.title}
             >
-              <FolderOpen className="w-3.5 h-3.5" />
-              <span>Open Project Folder</span>
+              <DynamicIcon name={tab.icon} className="w-3.5 h-3.5 text-purple-400" />
+              <span className="truncate max-w-[80px]">{tab.title}</span>
             </button>
+          ))}
+        </div>
+      )}
+
+      {/* When in Files view: File toolbar & tree */}
+      {activeSidebarTab === 'files' ? (
+        <>
+          {/* Top action toolbar */}
+          <div className="p-2 border-b border-ide-border flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-1.5 truncate">
+              <Folder className="w-3.5 h-3.5 text-purple-400 flex-shrink-0" />
+              <span className="truncate">{projectName}</span>
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={handleNewFile}
+                className="p-1 rounded text-gray-400 hover:text-white hover:bg-ide-card transition-colors"
+                title="New File"
+              >
+                <FilePlus className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={saveActiveFile}
+                disabled={!activeFile || !activeFile.dirty}
+                className={`p-1 rounded transition-colors ${
+                  activeFile?.dirty
+                    ? 'text-purple-400 hover:text-purple-300 hover:bg-ide-card'
+                    : 'text-gray-600 cursor-not-allowed'
+                }`}
+                title="Save Active File (Ctrl + S)"
+              >
+                <Save className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={refreshFileTree}
+                className="p-1 rounded text-gray-400 hover:text-white hover:bg-ide-card transition-colors"
+                title="Refresh File Tree"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
-        )}
-      </div>
+
+          {/* Explorer Tree or Empty Prompt */}
+          <div className="flex-1 overflow-y-auto p-1 text-xs">
+            {fileTree.length > 0 ? (
+              <div className="space-y-0.5">
+                {fileTree.map(node => (
+                  <TreeNode key={node.path} node={node} level={0} />
+                ))}
+              </div>
+            ) : (
+              <div className="h-full flex flex-col items-center justify-center p-4 text-center">
+                <FolderOpen className="w-8 h-8 text-gray-600 mb-2" />
+                <p className="text-xs text-gray-400 mb-3">No folder opened</p>
+                <button
+                  type="button"
+                  onClick={handleOpenFolder}
+                  className="px-3 py-1.5 rounded-md bg-ide-accent text-white text-xs font-medium hover:bg-ide-accentHover shadow transition-colors flex items-center gap-1.5"
+                >
+                  <FolderOpen className="w-3.5 h-3.5" />
+                  <span>Open Project Folder</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        /* Dynamic Plugin Tab View */
+        <div className="flex-1 flex flex-col overflow-hidden bg-ide-panel">
+          {activePluginTab ? (
+            <PluginTabContainer tab={activePluginTab} />
+          ) : (
+            <div className="p-4 text-xs text-gray-400">Plugin Tab nicht gefunden.</div>
+          )}
+        </div>
+      )}
     </aside>
   );
 }
