@@ -109,8 +109,14 @@ export async function generateImageRequest({
     targetEndpoint = `https://${targetEndpoint}`;
   }
 
+  // Check for unreplaced template placeholders
+  if (targetEndpoint.includes('{ACCOUNT_ID}') || targetEndpoint.includes('{GATEWAY_NAME}')) {
+    throw new Error('In deiner Cloudflare-URL steht noch der Platzhalter {ACCOUNT_ID}. Bitte öffne oben rechts "API Config" und trage dort deine echte Cloudflare Account-ID ein.');
+  }
+
   const isImg2Img = !!referenceImageDataUrl;
   const isOpenAI = targetEndpoint.includes('api.openai.com');
+  const isCloudflareDirect = targetEndpoint.includes('api.cloudflare.com');
 
   if ((isImg2Img || isMasked) && isOpenAI) {
     const editsEndpoint = targetEndpoint.replace('/images/generations', '/images/edits');
@@ -144,8 +150,19 @@ export async function generateImageRequest({
     });
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error?.message || err.error || `HTTP ${res.status}: ${res.statusText}`);
+      let errMsg = `HTTP ${res.status}: ${res.statusText}`;
+      try {
+        const err = await res.json();
+        if (err.error?.message) errMsg = err.error.message;
+        else if (typeof err.error === 'string') errMsg = err.error;
+        else if (Array.isArray(err.errors) && err.errors.length > 0) errMsg = err.errors.map(e => e.message || e.code).join(' | ');
+        else if (err.message) errMsg = err.message;
+        else errMsg = JSON.stringify(err);
+      } catch {
+        const text = await res.text().catch(() => '');
+        if (text) errMsg = text;
+      }
+      throw new Error(errMsg);
     }
 
     const contentType = res.headers.get('content-type') || '';
@@ -162,8 +179,6 @@ export async function generateImageRequest({
     }
 
     const json = await res.json();
-
-    // Standardize Cloudflare Workers AI and other providers
     if (json.result && json.result.image) {
       return {
         data: [{ b64_json: json.result.image }]
@@ -178,38 +193,57 @@ export async function generateImageRequest({
     return json;
   } else {
     let requestUrl = targetEndpoint;
-    const payload = {
-      model: model || 'dall-e-3',
-      prompt,
-      n: 1,
-      size,
-      response_format: 'b64_json'
-    };
+    let payload;
 
-    if (cfgScale) {
-      payload.guidance_scale = cfgScale;
-      payload.cfg_scale = cfgScale;
-    }
+    if (isCloudflareDirect) {
+      // Cloudflare Workers AI direct schema
+      payload = {
+        prompt
+      };
+      if (seed !== -1 && seed !== undefined) {
+        payload.seed = seed;
+      }
+      if (negPrompt) {
+        payload.negative_prompt = negPrompt;
+      }
+      if (cfgScale) {
+        payload.guidance = cfgScale;
+      }
+    } else {
+      // Standard OpenAI / Gateway schema
+      payload = {
+        model: model || 'dall-e-3',
+        prompt,
+        n: 1,
+        size,
+        response_format: 'b64_json'
+      };
 
-    if (seed !== -1 && seed !== undefined) {
-      payload.seed = seed;
-    }
+      if (cfgScale) {
+        payload.guidance_scale = cfgScale;
+        payload.cfg_scale = cfgScale;
+      }
 
-    if (isImg2Img || isMasked) {
-      payload.image = referenceImageDataUrl;
-      payload.init_images = [referenceImageDataUrl];
-      payload.strength = strength;
-      payload.denoising_strength = strength;
-    }
+      if (seed !== -1 && seed !== undefined) {
+        payload.seed = seed;
+      }
 
-    if (isMasked && maskDataUrl) {
-      payload.mask = maskDataUrl;
-      payload.mask_image = maskDataUrl;
-      payload.init_mask = maskDataUrl;
-    }
+      if (isImg2Img || isMasked) {
+        payload.image = referenceImageDataUrl;
+        payload.init_images = [referenceImageDataUrl];
+        payload.strength = strength;
+        payload.denoising_strength = strength;
+      }
 
-    if (negPrompt) {
-      payload.negative_prompt = negPrompt;
+      if (isMasked && maskDataUrl) {
+        payload.mask = maskDataUrl;
+        payload.mask_image = maskDataUrl;
+        payload.init_mask = maskDataUrl;
+      }
+
+      if (negPrompt) {
+        payload.negative_prompt = negPrompt;
+      }
     }
 
     const headers = {
@@ -229,8 +263,19 @@ export async function generateImageRequest({
     });
 
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error?.message || err.error || `HTTP ${res.status}: ${res.statusText}`);
+      let errMsg = `HTTP ${res.status}: ${res.statusText}`;
+      try {
+        const err = await res.json();
+        if (err.error?.message) errMsg = err.error.message;
+        else if (typeof err.error === 'string') errMsg = err.error;
+        else if (Array.isArray(err.errors) && err.errors.length > 0) errMsg = err.errors.map(e => e.message || e.code).join(' | ');
+        else if (err.message) errMsg = err.message;
+        else errMsg = JSON.stringify(err);
+      } catch {
+        const text = await res.text().catch(() => '');
+        if (text) errMsg = text;
+      }
+      throw new Error(errMsg);
     }
 
     const contentType = res.headers.get('content-type') || '';
