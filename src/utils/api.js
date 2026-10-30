@@ -451,8 +451,9 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
   try {
     let payload;
     const isCloudflareDirect = endpoint.includes('api.cloudflare.com');
+    const isCloudflareV1 = endpoint.includes('/ai/v1');
 
-    if (isCloudflareDirect) {
+    if (isCloudflareDirect && !isCloudflareV1) {
       if (type === 'image') {
         payload = { prompt: 'minimal test ping' };
       } else {
