@@ -246,7 +246,7 @@ export async function generateImageRequest({
       if (seed !== -1 && seed !== undefined) {
         payload.seed = seed;
       }
-      // Flux does NOT support guidance or negative_prompt on Cloudflare Workers AI
+      // Flux Schnell on Cloudflare accepts ONLY prompt and optionally steps (4-8) / seed
       if (!isFlux) {
         if (negPrompt) {
           payload.negative_prompt = negPrompt;
@@ -255,8 +255,7 @@ export async function generateImageRequest({
           payload.guidance = cfgScale;
         }
       } else {
-        // Flux allows num_steps (1-8 for schnell, default 4)
-        payload.num_steps = 4;
+        payload.steps = 4;
       }
     } else {
       // Standard OpenAI / Gateway schema
