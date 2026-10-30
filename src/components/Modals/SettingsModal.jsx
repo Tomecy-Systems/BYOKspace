@@ -66,6 +66,14 @@ const WIZARD_PROVIDERS = [
     description: 'Claude 3.5 Sonnet for first-class code generation and pair programming.'
   },
   {
+    id: 'deepseek',
+    name: 'DeepSeek Direct',
+    tag: 'Coder & Reasoner',
+    color: 'from-cyan-500/20 to-blue-500/10 border-cyan-500/40 text-cyan-400',
+    icon: '🐋',
+    description: 'DeepSeek-V3 and DeepSeek-R1 directly via DeepSeek API.'
+  },
+  {
     id: 'custom',
     name: 'Custom / Self-Hosted Endpoint',
     tag: 'Any',
@@ -125,6 +133,10 @@ export default function SettingsModal() {
   const [anthropicKey, setAnthropicKey] = useState(settings.keys?.anthropic || '');
   const [anthropicChatModel, setAnthropicChatModel] = useState('claude-3-5-sonnet-20241022');
 
+  // DeepSeek wizard sub-state
+  const [deepseekKey, setDeepseekKey] = useState(settings.keys?.deepseek || '');
+  const [deepseekChatModel, setDeepseekChatModel] = useState('deepseek-chat');
+
   // Custom wizard sub-state
   const [customKey, setCustomKey] = useState(settings.keys?.custom || '');
   const [customEndpoint, setCustomEndpoint] = useState(settings.endpoint || '');
@@ -155,6 +167,7 @@ export default function SettingsModal() {
       setRequestyKey(settings.keys?.requesty || '');
       setStabilityKey(settings.keys?.stability || '');
       setAnthropicKey(settings.keys?.anthropic || '');
+      setDeepseekKey(settings.keys?.deepseek || '');
       setCustomKey(settings.keys?.custom || '');
       setCustomEndpoint(settings.endpoint || '');
       setCustomImgEndpoint(settings.imgEndpoint || '');
@@ -364,6 +377,28 @@ export default function SettingsModal() {
     setTestStatus({
       success: true,
       message: 'Anthropic Claude configuration applied & saved!'
+    });
+  };
+
+  // Apply DeepSeek Wizard configuration
+  const applyDeepSeekWizard = () => {
+    const key = deepseekKey.trim();
+    const updated = {
+      ...formData,
+      endpoint: 'https://api.deepseek.com/chat/completions',
+      apiKey: key,
+      model: deepseekChatModel,
+      keys: {
+        ...formData.keys,
+        deepseek: key
+      }
+    };
+
+    setFormData(updated);
+    updateSettings(updated);
+    setTestStatus({
+      success: true,
+      message: 'DeepSeek configuration applied & saved!'
     });
   };
 
@@ -1237,15 +1272,48 @@ export default function SettingsModal() {
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[11px] font-medium text-gray-300">Chat Model:</label>
+                        <div className="flex items-center justify-between">
+                          <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
+                            <span>Chat Modell:</span>
+                            {anthropicChatList.length > 0 && (
+                              <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 font-mono">
+                                {anthropicChatList.length} verifiziert
+                              </span>
+                            )}
+                          </label>
+                          <button
+                            type="button"
+                            disabled={!anthropicKey || isLoadingModels}
+                            onClick={async () => {
+                              const res = await syncProviderModels('anthropic', { apiKey: anthropicKey });
+                              if (res.chatModels?.length > 0) setAnthropicChatModel(res.chatModels[0].id);
+                            }}
+                            className="text-[10px] text-amber-400 hover:text-amber-300 flex items-center gap-1 disabled:opacity-40"
+                            title="Verfügbare Modelle von Anthropic abrufen"
+                          >
+                            <RefreshCw className={`w-2.5 h-2.5 ${isLoadingModels ? 'animate-spin' : ''}`} />
+                            <span>Sync</span>
+                          </button>
+                        </div>
                         <select
                           value={anthropicChatModel}
                           onChange={(e) => setAnthropicChatModel(e.target.value)}
                           className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-amber-500"
                         >
-                          <option value="claude-3-5-sonnet-20241022">claude-3-5-sonnet-20241022 (Recommended)</option>
-                          <option value="claude-3-5-haiku-20241022">claude-3-5-haiku-20241022 (Fast)</option>
-                          <option value="claude-3-opus-20240229">claude-3-opus-20240229</option>
+                          {anthropicChatList.length > 0 ? (
+                            anthropicChatList.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.label || m.id}
+                              </option>
+                            ))
+                          ) : (
+                            <>
+                              <option value="claude-3-7-sonnet-20250219">claude-3-7-sonnet-20250219 (Latest)</option>
+                              <option value="claude-3-5-sonnet-20241022">claude-3-5-sonnet-20241022 (Empfohlen)</option>
+                              <option value="claude-3-5-haiku-20241022">claude-3-5-haiku-20241022 (Fast)</option>
+                              <option value="claude-3-opus-20240229">claude-3-opus-20240229</option>
+                            </>
+                          )}
                         </select>
                       </div>
 
@@ -1272,6 +1340,111 @@ export default function SettingsModal() {
                           disabled={!anthropicKey}
                           onClick={applyAnthropicWizard}
                           className="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Set as Active Provider</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* DEEPSEEK WIZARD */}
+                  {selectedWizardId === 'deepseek' && (
+                    <div className="space-y-4">
+                      <div className="pb-2 border-b border-ide-border">
+                        <h4 className="text-xs font-semibold text-cyan-400">DeepSeek Direct Configuration</h4>
+                        <p className="text-[11px] text-gray-400 mt-0.5">
+                          Nutze DeepSeek-Chat (V3) und DeepSeek-Reasoner (R1) direkt mit deinem API-Key.
+                        </p>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-medium text-gray-300">DeepSeek API Key (sk-...):</label>
+                        <div className="relative">
+                          <input
+                            type={showKey ? 'text' : 'password'}
+                            value={deepseekKey}
+                            onChange={(e) => setDeepseekKey(e.target.value.trim())}
+                            placeholder="sk-..."
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-cyan-500 font-mono text-xs pr-12"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowKey(!showKey)}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
+                          >
+                            {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between">
+                          <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
+                            <span>Chat Modell:</span>
+                            {deepseekChatList.length > 0 && (
+                              <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 font-mono">
+                                {deepseekChatList.length} verifiziert
+                              </span>
+                            )}
+                          </label>
+                          <button
+                            type="button"
+                            disabled={!deepseekKey || isLoadingModels}
+                            onClick={async () => {
+                              const res = await syncProviderModels('deepseek', { apiKey: deepseekKey });
+                              if (res.chatModels?.length > 0) setDeepseekChatModel(res.chatModels[0].id);
+                            }}
+                            className="text-[10px] text-cyan-400 hover:text-cyan-300 flex items-center gap-1 disabled:opacity-40"
+                            title="Modelle von DeepSeek abrufen"
+                          >
+                            <RefreshCw className={`w-2.5 h-2.5 ${isLoadingModels ? 'animate-spin' : ''}`} />
+                            <span>Sync</span>
+                          </button>
+                        </div>
+                        <select
+                          value={deepseekChatModel}
+                          onChange={(e) => setDeepseekChatModel(e.target.value)}
+                          className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-cyan-500"
+                        >
+                          {deepseekChatList.length > 0 ? (
+                            deepseekChatList.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.label || m.id}
+                              </option>
+                            ))
+                          ) : (
+                            <>
+                              <option value="deepseek-chat">deepseek-chat (DeepSeek-V3)</option>
+                              <option value="deepseek-reasoner">deepseek-reasoner (DeepSeek-R1)</option>
+                            </>
+                          )}
+                        </select>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2">
+                        <button
+                          type="button"
+                          disabled={!deepseekKey || testStatus?.loading}
+                          onClick={() => {
+                            runTest({
+                              endpoint: 'https://api.deepseek.com/chat/completions',
+                              apiKey: deepseekKey,
+                              model: deepseekChatModel,
+                              type: 'chat'
+                            });
+                          }}
+                          className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
+                        >
+                          {testStatus?.loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 text-cyan-400" />}
+                          <span>Test Connection</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={!deepseekKey}
+                          onClick={applyDeepSeekWizard}
+                          className="px-4 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
                         >
                           <Check className="w-3.5 h-3.5" />
                           <span>Set as Active Provider</span>
@@ -1327,14 +1500,50 @@ export default function SettingsModal() {
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300">Model Name:</label>
-                          <input
-                            type="text"
-                            value={customChatModel}
-                            onChange={(e) => setCustomChatModel(e.target.value)}
-                            placeholder="e.g. llama3, qwen2.5-coder..."
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
-                          />
+                          <div className="flex items-center justify-between">
+                            <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
+                              <span>Model Name:</span>
+                              {customChatList.length > 0 && (
+                                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-blue-500/20 text-blue-300 font-mono">
+                                  {customChatList.length} geladen
+                                </span>
+                              )}
+                            </label>
+                            <button
+                              type="button"
+                              disabled={!customEndpoint || isLoadingModels}
+                              onClick={async () => {
+                                const res = await syncProviderModels('custom', { endpoint: customEndpoint, apiKey: customKey });
+                                if (res.chatModels?.length > 0) setCustomChatModel(res.chatModels[0].id);
+                              }}
+                              className="text-[10px] text-blue-400 hover:text-blue-300 flex items-center gap-1 disabled:opacity-40"
+                              title="Modelle von deinem Server (/v1/models) abrufen"
+                            >
+                              <RefreshCw className={`w-2.5 h-2.5 ${isLoadingModels ? 'animate-spin' : ''}`} />
+                              <span>Sync</span>
+                            </button>
+                          </div>
+                          {customChatList.length > 0 ? (
+                            <select
+                              value={customChatModel}
+                              onChange={(e) => setCustomChatModel(e.target.value)}
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                            >
+                              {customChatList.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  {m.label || m.id}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              type="text"
+                              value={customChatModel}
+                              onChange={(e) => setCustomChatModel(e.target.value)}
+                              placeholder="e.g. llama3, qwen2.5-coder..."
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                            />
+                          )}
                         </div>
                       </div>
 
@@ -1602,67 +1811,98 @@ export default function SettingsModal() {
 
                 <div className="border-t border-ide-border pt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <Bot className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Active Chat Model:</span>
-                      {formData.endpoint?.includes('requesty.ai') && requestyApprovedModels.length > 0 && (
-                        <span className="text-[9px] px-1 py-0.2 rounded bg-purple-500/20 text-purple-300">
-                          {requestyApprovedModels.length} approved
-                        </span>
-                      )}
-                    </label>
-                    {formData.endpoint?.includes('requesty.ai') && requestyApprovedModels.length > 0 ? (
-                      <select
-                        value={formData.model}
-                        onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-                        className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                      >
-                        {requestyApprovedModels.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.id}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        type="text"
-                        value={formData.model}
-                        onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-                        className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                      />
-                    )}
+                    {(() => {
+                      const ep = (formData.endpoint || '').toLowerCase();
+                      let formProv = 'custom';
+                      if (ep.includes('cloudflare.com')) formProv = 'cloudflare';
+                      else if (ep.includes('api.openai.com')) formProv = 'openai';
+                      else if (ep.includes('anthropic.com')) formProv = 'anthropic';
+                      else if (ep.includes('deepseek.com')) formProv = 'deepseek';
+                      else if (ep.includes('requesty.ai')) formProv = 'requesty';
+
+                      const list = providerModelsCache?.[formProv]?.chatModels || [];
+
+                      return (
+                        <>
+                          <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                            <Bot className="w-3.5 h-3.5 text-purple-400" />
+                            <span>Aktives Chat-Modell ({formProv}):</span>
+                            {list.length > 0 && (
+                              <span className="text-[9px] px-1 py-0.2 rounded bg-purple-500/20 text-purple-300 font-mono">
+                                {list.length} approved
+                              </span>
+                            )}
+                          </label>
+                          {list.length > 0 ? (
+                            <select
+                              value={formData.model}
+                              onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                            >
+                              {list.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  {m.label || m.id}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              type="text"
+                              value={formData.model}
+                              onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                            />
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
-                      <span>Active Image Model:</span>
-                      {formData.imgEndpoint?.includes('requesty.ai') && requestyApprovedImageModels.length > 0 && (
-                        <span className="text-[9px] px-1 py-0.2 rounded bg-pink-500/20 text-pink-300">
-                          {requestyApprovedImageModels.length} approved
-                        </span>
-                      )}
-                    </label>
-                    {formData.imgEndpoint?.includes('requesty.ai') && requestyApprovedImageModels.length > 0 ? (
-                      <select
-                        value={formData.defaultImgModel}
-                        onChange={(e) => setFormData({ ...formData, defaultImgModel: e.target.value })}
-                        className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                      >
-                        {requestyApprovedImageModels.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.id}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        type="text"
-                        value={formData.defaultImgModel}
-                        onChange={(e) => setFormData({ ...formData, defaultImgModel: e.target.value })}
-                        className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                      />
-                    )}
+                    {(() => {
+                      const ep = (formData.imgEndpoint || '').toLowerCase();
+                      let formProv = 'custom';
+                      if (ep.includes('cloudflare.com')) formProv = 'cloudflare';
+                      else if (ep.includes('api.openai.com')) formProv = 'openai';
+                      else if (ep.includes('stability.ai')) formProv = 'stability';
+                      else if (ep.includes('requesty.ai')) formProv = 'requesty';
+
+                      const list = providerModelsCache?.[formProv]?.imageModels || [];
+
+                      return (
+                        <>
+                          <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                            <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
+                            <span>Aktives Bild-Modell ({formProv}):</span>
+                            {list.length > 0 && (
+                              <span className="text-[9px] px-1 py-0.2 rounded bg-pink-500/20 text-pink-300 font-mono">
+                                {list.length} approved
+                              </span>
+                            )}
+                          </label>
+                          {list.length > 0 ? (
+                            <select
+                              value={formData.defaultImgModel}
+                              onChange={(e) => setFormData({ ...formData, defaultImgModel: e.target.value })}
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                            >
+                              {list.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  {m.label || m.id}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              type="text"
+                              value={formData.defaultImgModel}
+                              onChange={(e) => setFormData({ ...formData, defaultImgModel: e.target.value })}
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                            />
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               </div>
