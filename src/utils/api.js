@@ -4,6 +4,48 @@
 
 import { dataURLtoBlob } from './maskUtils';
 
+/**
+ * Checks if a given image model & endpoint support Image-to-Image / Inpainting
+ */
+export function checkImageModelImg2ImgSupport(model, endpoint) {
+  const m = (model || '').toLowerCase().trim();
+  const ep = (endpoint || '').toLowerCase().trim();
+
+  // If no model configured at all
+  if (!m) {
+    return {
+      supported: false,
+      reason: 'Kein Bild-Modell ausgewählt. Bitte wähle in der API-Konfiguration ein Modell aus.'
+    };
+  }
+
+  // DALL-E 3 does not support img2img or edits API in OpenAI standard API
+  if (m === 'dall-e-3' || m.includes('dall-e-3')) {
+    return {
+      supported: false,
+      reason: 'DALL-E 3 unterstützt über die API kein Image-to-Image oder Inpainting. Bitte wechsle zu einem kompatiblen Modell (z. B. dall-e-2, SDXL oder Flux).'
+    };
+  }
+
+  // Known models that DO support img2img / inpaint
+  const isSdxlOrFlux = m.includes('sdxl') || m.includes('stable-diffusion') || m.includes('flux') || m.includes('civitai');
+  const isOpenAiEdits = m.includes('dall-e-2') || ep.includes('openai.com') || ep.includes('stability.ai');
+  const isGeminiVision = m.includes('imagen') || m.includes('gemini');
+
+  // If endpoint is Anthropic or DeepSeek without custom image proxy
+  if (ep.includes('anthropic.com') || ep.includes('deepseek.com')) {
+    return {
+      supported: false,
+      reason: 'Der aktuelle Provider bietet keine native Image-to-Image Generierung.'
+    };
+  }
+
+  return {
+    supported: true,
+    reason: ''
+  };
+}
+
 export async function streamChatCompletion({
   messages,
   endpoint,

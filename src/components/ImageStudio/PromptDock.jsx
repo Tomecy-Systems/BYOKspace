@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { generateImageRequest, enhancePromptWithAI } from '../../utils/api';
+import { generateImageRequest, enhancePromptWithAI, checkImageModelImg2ImgSupport } from '../../utils/api';
 import { exportMasks } from '../../utils/maskUtils';
 import {
   Wand2,
@@ -10,7 +10,9 @@ import {
   Repeat,
   Ban,
   Loader2,
-  Image as ImageIcon
+  Image as ImageIcon,
+  AlertTriangle,
+  Settings
 } from 'lucide-react';
 
 export default function PromptDock() {
@@ -40,6 +42,7 @@ export default function PromptDock() {
     setIsGeneratingImage,
     setImageLoadingMsg,
     settings,
+    setIsSettingsOpen,
     getEffectiveApiKey,
     getEffectiveImageEndpoint
   } = useApp();
@@ -97,9 +100,19 @@ export default function PromptDock() {
     }
   };
 
+  const isImg2ImgMode = studioMode === 'img2img' || studioMode === 'inpaint' || studioMode === 'clothes';
+  const img2imgCheck = checkImageModelImg2ImgSupport(settings.defaultImgModel, settings.imgEndpoint);
+  const showImg2ImgWarning = isImg2ImgMode && !img2imgCheck.supported;
+
   const handleGenerate = async () => {
     if (!prompt.trim() && studioMode !== 'clothes') {
       alert('Please enter a description for the image in the prompt field.');
+      return;
+    }
+
+    if (isImg2ImgMode && !img2imgCheck.supported) {
+      alert(img2imgCheck.reason);
+      setIsSettingsOpen(true);
       return;
     }
 
@@ -232,6 +245,27 @@ export default function PromptDock() {
 
   return (
     <div className="bg-ide-panel border-t border-ide-border p-3 space-y-2 select-none flex-shrink-0">
+      {/* Img2Img Incompatibility Warning */}
+      {showImg2ImgWarning && (
+        <div className="flex items-center justify-between p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs animate-fade-in">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            <div>
+              <span className="font-semibold">Modell nicht kompatibel für Image-to-Image:</span>{' '}
+              <span className="text-gray-300">{img2imgCheck.reason}</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsSettingsOpen(true)}
+            className="flex items-center gap-1 px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-[11px] font-medium transition-colors shrink-0 ml-2"
+          >
+            <Settings className="w-3 h-3" />
+            <span>API Config anpassen</span>
+          </button>
+        </div>
+      )}
+
       {/* Img2Img Reference Preview Card */}
       {referenceImage && (
         <div className="flex items-center justify-between p-2 rounded-xl bg-ide-card border border-ide-border">

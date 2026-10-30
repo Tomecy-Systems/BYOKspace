@@ -142,6 +142,7 @@ export default function SettingsModal() {
   const [customEndpoint, setCustomEndpoint] = useState(settings.endpoint || '');
   const [customImgEndpoint, setCustomImgEndpoint] = useState(settings.imgEndpoint || '');
   const [customChatModel, setCustomChatModel] = useState(settings.model || '');
+  const [customImgModel, setCustomImgModel] = useState(settings.defaultImgModel || '');
 
   // Diagnostics test states
   const [testStatus, setTestStatus] = useState(null); // { loading: boolean, success: boolean, message: string, latencyMs?: number, type?: string }
@@ -172,6 +173,7 @@ export default function SettingsModal() {
       setCustomEndpoint(settings.endpoint || '');
       setCustomImgEndpoint(settings.imgEndpoint || '');
       setCustomChatModel(settings.model || '');
+      setCustomImgModel(settings.defaultImgModel || '');
       setRequestyImgModel(
         settings.imgEndpoint?.includes('requesty.ai') && settings.defaultImgModel && settings.defaultImgModel !== 'dall-e-3'
           ? settings.defaultImgModel
@@ -411,6 +413,7 @@ export default function SettingsModal() {
       imgEndpoint: customImgEndpoint.trim() || formData.imgEndpoint,
       apiKey: key,
       model: customChatModel.trim() || formData.model,
+      defaultImgModel: customImgModel.trim() || formData.defaultImgModel,
       keys: {
         ...formData.keys,
         custom: key
@@ -1544,6 +1547,20 @@ export default function SettingsModal() {
                               className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
                             />
                           )}
+                        </div>
+
+                        <div className="space-y-1 sm:col-span-2">
+                          <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                            <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
+                            <span>Custom Image Model:</span>
+                          </label>
+                          <input
+                            type="text"
+                            value={customImgModel}
+                            onChange={(e) => setCustomImgModel(e.target.value)}
+                            placeholder="e.g. flux-schnell, sdxl-1.0, dall-e-2..."
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                          />
                         </div>
                       </div>
 
