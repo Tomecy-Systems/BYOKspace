@@ -512,8 +512,13 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
         size: '1024x1024'
       };
     } else {
+      // Cloudflare v1 / OpenAI format
+      let testModel = model;
+      if (endpoint.includes('cloudflare.com') && (!testModel || testModel.includes('gpt-4o'))) {
+        testModel = '@cf/meta/llama-3.3-70b-instruct';
+      }
       payload = {
-        model: model || 'openai/gpt-4o-mini',
+        model: testModel || 'openai/gpt-4o-mini',
         messages: [{ role: 'user', content: 'Ping' }],
         max_tokens: 3,
         stream: false
