@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { scanDirectoryTree, readFileContent, writeFileContent, createNewFileInDirectory } from '../utils/fileSystem';
-import { fetchRequestyApprovedModels } from '../utils/api';
+import { fetchProviderModels, fetchRequestyApprovedModels } from '../utils/api';
 
 const AppContext = createContext(null);
 
@@ -152,85 +152,129 @@ export function AppProvider({ children }) {
     };
   });
 
-  // Requesty Approved Models (Strictly only models approved in the user's Requesty account)
-  const [requestyApprovedModels, setRequestyApprovedModels] = useState(() => {
+  // Universal Provider Models Cache (Cloudflare, OpenAI, Requesty, Anthropic, DeepSeek, Custom)
+  const [providerModelsCache, setProviderModelsCache] = useState(() => {
     try {
-      const saved = localStorage.getItem('vibe_req_approved_chat');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
+      const saved = localStorage.getItem('vibe_provider_models_cache');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return {
+      requesty: {
+        chatModels: (() => {
+          try {
+            return JSON.parse(localStorage.getItem('vibe_req_approved_chat') || '[]');
+          } catch { return []; }
+        })(),
+        imageModels: (() => {
+          try {
+            return JSON.parse(localStorage.getItem('vibe_req_approved_image') || '[]');
+          } catch { return []; }
+        })()
+      }
+    };
   });
 
-  const [requestyApprovedImageModels, setRequestyApprovedImageModels] = useState(() => {
-    try {
-      const saved = localStorage.getItem('vibe_req_approved_image');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
+  const [isLoadingModels, setIsLoadingModels] = useState(false);
+  const [modelsSyncError, setModelsSyncError] = useState(null);
+
+  const getProviderName = (endpoint = '') => {
+    const ep = (endpoint || '').toLowerCase();
+    if (ep.includes('cloudflare.com')) return 'cloudflare';
+    if (ep.includes('api.openai.com')) return 'openai';
+    if (ep.includes('anthropic.com')) return 'anthropic';
+    if (ep.includes('deepseek.com')) return 'deepseek';
+    if (ep.includes('stability.ai')) return 'stability';
+    if (ep.includes('requesty.ai')) return 'requesty';
+    return 'custom';
+  };
+
+  const activeProvider = getProviderName(settings.endpoint);
+  const activeChatModels = providerModelsCache[activeProvider]?.chatModels || [];
+  const activeImageModels = providerModelsCache[activeProvider]?.imageModels || [];
+
+  const syncProviderModels = async (targetProvider = null, overrides = {}) => {
+    const pId = (targetProvider || activeProvider).toLowerCase();
+    const ep = overrides.endpoint || settings.endpoint;
+    let key = overrides.apiKey;
+    if (!key) {
+      if (pId === 'requesty') key = settings.keys.requesty || settings.apiKey;
+      else if (pId === 'openai') key = settings.keys.openai || settings.apiKey;
+      else if (pId === 'cloudflare') key = settings.keys.cloudflareToken || settings.apiKey;
+      else if (pId === 'anthropic') key = settings.keys.anthropic || settings.apiKey;
+      else if (pId === 'deepseek') key = settings.keys.deepseek || settings.apiKey;
+      else if (pId === 'custom') key = settings.keys.custom || settings.apiKey;
+      else key = settings.apiKey;
     }
-  });
 
-  const [isLoadingRequestyModels, setIsLoadingRequestyModels] = useState(false);
-  const [requestySyncError, setRequestySyncError] = useState(null);
-
-  const syncRequestyModels = async (keyOverride = null) => {
-    const key = keyOverride || settings.apiKey;
     if (!key || !key.trim()) return { chatModels: [], imageModels: [] };
 
-    setIsLoadingRequestyModels(true);
-    setRequestySyncError(null);
+    setIsLoadingModels(true);
+    setModelsSyncError(null);
+
     try {
-      const res = await fetchRequestyApprovedModels({
+      const res = await fetchProviderModels({
+        providerId: pId,
+        endpoint: ep,
         apiKey: key,
+        accountId: overrides.accountId || settings.keys.cloudflareAccount,
         corsMode: settings.corsMode
       });
 
-      if (res.chatModels && res.chatModels.length > 0) {
-        setRequestyApprovedModels(res.chatModels);
-        localStorage.setItem('vibe_req_approved_chat', JSON.stringify(res.chatModels));
-
-        // If the active model is not in the approved list, automatically switch to the first approved model
-        setSettings(prev => {
-          if (!res.chatModels.some(m => m.id === prev.model)) {
-            const nextModel = res.chatModels[0].id;
-            localStorage.setItem('vibe_model', nextModel);
-            return { ...prev, model: nextModel };
+      setProviderModelsCache(prev => {
+        const next = {
+          ...prev,
+          [pId]: {
+            chatModels: res.chatModels || [],
+            imageModels: res.imageModels || []
           }
-          return prev;
-        });
-      }
-
-      if (res.imageModels && res.imageModels.length > 0) {
-        setRequestyApprovedImageModels(res.imageModels);
-        localStorage.setItem('vibe_req_approved_image', JSON.stringify(res.imageModels));
-
-        setSettings(prev => {
-          if (!res.imageModels.some(m => m.id === prev.defaultImgModel)) {
-            const nextImgModel = res.imageModels[0].id;
-            localStorage.setItem('vibe_default_img_model', nextImgModel);
-            return { ...prev, defaultImgModel: nextImgModel };
+        };
+        try {
+          localStorage.setItem('vibe_provider_models_cache', JSON.stringify(next));
+          if (pId === 'requesty') {
+            localStorage.setItem('vibe_req_approved_chat', JSON.stringify(res.chatModels || []));
+            localStorage.setItem('vibe_req_approved_image', JSON.stringify(res.imageModels || []));
           }
-          return prev;
-        });
+        } catch {}
+        return next;
+      });
+
+      // If active provider matches the synced provider, auto-align active models
+      if (pId === activeProvider) {
+        if (res.chatModels && res.chatModels.length > 0 && !res.chatModels.some(m => m.id === settings.model)) {
+          const nextModel = res.chatModels[0].id;
+          localStorage.setItem('vibe_model', nextModel);
+          setSettings(prev => ({ ...prev, model: nextModel }));
+        }
+        if (res.imageModels && res.imageModels.length > 0 && !res.imageModels.some(m => m.id === settings.defaultImgModel)) {
+          const nextImgModel = res.imageModels[0].id;
+          localStorage.setItem('vibe_default_img_model', nextImgModel);
+          setSettings(prev => ({ ...prev, defaultImgModel: nextImgModel }));
+        }
       }
 
       return res;
     } catch (err) {
-      console.warn('Requesty model sync error:', err);
-      setRequestySyncError(err.message);
+      console.warn(`Sync models error for ${pId}:`, err);
+      setModelsSyncError(err.message);
       return { chatModels: [], imageModels: [] };
     } finally {
-      setIsLoadingRequestyModels(false);
+      setIsLoadingModels(false);
     }
   };
 
-  // Sync on mount or when Requesty API key changes
+  // Sync on startup or when active endpoint changes
   useEffect(() => {
-    if (settings.endpoint?.includes('requesty.ai') && settings.apiKey) {
-      syncRequestyModels(settings.apiKey);
+    const key = getEffectiveApiKey('chat');
+    if (key && activeProvider) {
+      syncProviderModels(activeProvider);
     }
-  }, [settings.endpoint, settings.apiKey]);
+  }, [settings.endpoint]);
+
+  // Backward-compatible aliases
+  const requestyApprovedModels = providerModelsCache['requesty']?.chatModels || [];
+  const requestyApprovedImageModels = providerModelsCache['requesty']?.imageModels || [];
+  const isLoadingRequestyModels = isLoadingModels;
+  const syncRequestyModels = (keyOverride) => syncProviderModels('requesty', { apiKey: keyOverride });
 
   // Chat
   const [messages, setMessages] = useState([
@@ -439,8 +483,10 @@ export function AppProvider({ children }) {
       providers, setProviders,
       activeProviderId, setActiveProviderId,
       settings, updateSettings,
+      activeProvider, activeChatModels, activeImageModels,
+      providerModelsCache, isLoadingModels, syncProviderModels,
       requestyApprovedModels, requestyApprovedImageModels,
-      isLoadingRequestyModels, requestySyncError, syncRequestyModels,
+      isLoadingRequestyModels, syncRequestyModels,
       getEffectiveApiKey, getEffectiveImageEndpoint,
       messages, setMessages,
       isGeneratingChat, setIsGeneratingChat,

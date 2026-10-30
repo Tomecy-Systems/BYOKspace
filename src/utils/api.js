@@ -111,7 +111,7 @@ export async function generateImageRequest({
 
   // Check for unreplaced template placeholders
   if (targetEndpoint.includes('{ACCOUNT_ID}') || targetEndpoint.includes('{GATEWAY_NAME}')) {
-    throw new Error('In deiner Cloudflare-URL steht noch der Platzhalter {ACCOUNT_ID}. Bitte öffne oben rechts "API Config" und trage dort deine echte Cloudflare Account-ID ein.');
+    throw new Error('Your Cloudflare URL still contains the placeholder {ACCOUNT_ID}. Please open "API Config" at the top right and enter your real Cloudflare Account ID.');
   }
 
   const isImg2Img = !!referenceImageDataUrl;
@@ -492,7 +492,7 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
         if (err.error?.message) {
           errMsg = err.error.message;
           if (err.error?.origin === 'router') {
-            errMsg += ' (Requesty: Bitte Modellname oder Guthaben prüfen)';
+            errMsg += ' (Requesty: Please verify model name or account credits)';
           }
         }
         else if (typeof err.error === 'string') errMsg = err.error;
@@ -510,14 +510,14 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
       success: true,
       status: res.status,
       latencyMs,
-      message: `Erfolgreich verbunden (${latencyMs}ms)`
+      message: `Successfully connected (${latencyMs}ms)`
     };
   } catch (err) {
     return {
       success: false,
       status: 0,
       latencyMs: Date.now() - startTime,
-      message: `Verbindungsfehler: ${err.message}`
+      message: `Connection error: ${err.message}`
     };
   }
 }
@@ -576,4 +576,229 @@ export async function fetchRequestyApprovedModels({ apiKey, corsMode = 'auto' })
     : [];
 
   return { chatModels, imageModels };
+}
+
+/**
+ * Universally fetches available/approved models for ANY supported AI provider.
+ * Supports OpenAI, Cloudflare, Requesty, Anthropic, DeepSeek, and Custom OpenAI-compatible endpoints.
+ */
+export async function fetchProviderModels({
+  providerId,
+  endpoint,
+  apiKey,
+  accountId = '',
+  corsMode = 'auto'
+}) {
+  if (!apiKey || !apiKey.trim()) {
+    return { chatModels: [], imageModels: [] };
+  }
+
+  const cleanKey = apiKey.trim();
+  const id = providerId ? providerId.toLowerCase() : '';
+  const ep = endpoint ? endpoint.toLowerCase() : '';
+
+  const getProxyFetch = async (url, customHeaders = {}) => {
+    let reqUrl = url;
+    const reqHeaders = {
+      'Authorization': `Bearer ${cleanKey}`,
+      ...customHeaders
+    };
+    if (corsMode === 'auto' || (typeof window !== 'undefined' && window.location.protocol.startsWith('http'))) {
+      reqUrl = '/api/chat';
+      reqHeaders['x-api-endpoint'] = url;
+    }
+    const res = await fetch(reqUrl, { method: 'GET', headers: reqHeaders });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      throw new Error(`HTTP ${res.status}: ${errTxt}`);
+    }
+    return res.json();
+  };
+
+  // 1. Requesty Router
+  if (id === 'requesty' || ep.includes('requesty.ai')) {
+    return fetchRequestyApprovedModels({ apiKey: cleanKey, corsMode });
+  }
+
+  // 2. OpenAI Direct
+  if (id === 'openai' || ep.includes('api.openai.com')) {
+    try {
+      const json = await getProxyFetch('https://api.openai.com/v1/models');
+      const list = Array.isArray(json.data) ? json.data : [];
+
+      const chatExclude = ['embedding', 'whisper', 'tts', 'moderation', 'realtime', 'babbage', 'davinci', 'audio', 'instruct'];
+      const chatModels = list
+        .filter(m => {
+          const mid = m.id.toLowerCase();
+          const isChat = mid.startsWith('gpt-') || mid.startsWith('o1') || mid.startsWith('o3') || mid.startsWith('chatgpt');
+          const isNotExcluded = !chatExclude.some(ex => mid.includes(ex));
+          return isChat && isNotExcluded;
+        })
+        .map(m => ({ id: m.id, label: m.id, lab: 'openai' }))
+        .sort((a, b) => a.id.localeCompare(b.id));
+
+      const imageModels = list
+        .filter(m => m.id.toLowerCase().includes('dall-e'))
+        .map(m => ({ id: m.id, label: m.id, lab: 'openai' }))
+        .sort((a, b) => b.id.localeCompare(a.id));
+
+      return {
+        chatModels: chatModels.length > 0 ? chatModels : [
+          { id: 'gpt-4o-mini', label: 'gpt-4o-mini (Fast)' },
+          { id: 'gpt-4o', label: 'gpt-4o (Full)' },
+          { id: 'o3-mini', label: 'o3-mini (Reasoning)' }
+        ],
+        imageModels: imageModels.length > 0 ? imageModels : [
+          { id: 'dall-e-3', label: 'dall-e-3' },
+          { id: 'dall-e-2', label: 'dall-e-2' }
+        ]
+      };
+    } catch (err) {
+      console.warn('OpenAI models fetch warning:', err);
+      return {
+        chatModels: [
+          { id: 'gpt-4o-mini', label: 'gpt-4o-mini' },
+          { id: 'gpt-4o', label: 'gpt-4o' },
+          { id: 'o3-mini', label: 'o3-mini' }
+        ],
+        imageModels: [
+          { id: 'dall-e-3', label: 'dall-e-3' },
+          { id: 'dall-e-2', label: 'dall-e-2' }
+        ]
+      };
+    }
+  }
+
+  // 3. Cloudflare Workers AI
+  if (id === 'cloudflare' || ep.includes('cloudflare.com')) {
+    let acc = accountId ? accountId.trim() : '';
+    if (!acc && endpoint) {
+      const match = endpoint.match(/accounts\/([a-f0-9]{32})/i) || endpoint.match(/v1\/([a-f0-9]{32})/i);
+      if (match) acc = match[1];
+    }
+
+    if (!acc || acc.includes('{ACCOUNT_ID}')) {
+      return {
+        chatModels: [
+          { id: '@cf/meta/llama-3.3-70b-instruct', label: '@cf/meta/llama-3.3-70b-instruct' },
+          { id: '@cf/meta/llama-3.1-8b-instruct', label: '@cf/meta/llama-3.1-8b-instruct' },
+          { id: '@cf/qwen/qwen2.5-coder-32b-instruct', label: '@cf/qwen/qwen2.5-coder-32b-instruct' },
+          { id: '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b', label: '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b' }
+        ],
+        imageModels: [
+          { id: '@cf/black-forest-labs/flux-1-schnell', label: '@cf/black-forest-labs/flux-1-schnell' },
+          { id: '@cf/bytedance/stable-diffusion-xl-lightning', label: '@cf/bytedance/stable-diffusion-xl-lightning' },
+          { id: '@cf/stabilityai/stable-diffusion-xl-base-1.0', label: '@cf/stabilityai/stable-diffusion-xl-base-1.0' }
+        ]
+      };
+    }
+
+    try {
+      const [chatRes, imgRes] = await Promise.allSettled([
+        getProxyFetch(`https://api.cloudflare.com/client/v4/accounts/${acc}/ai/models/search?task=Text%20Generation`),
+        getProxyFetch(`https://api.cloudflare.com/client/v4/accounts/${acc}/ai/models/search?task=Text-to-Image`)
+      ]);
+
+      const chatList = chatRes.status === 'fulfilled' && Array.isArray(chatRes.value.result)
+        ? chatRes.value.result.map(m => ({ id: m.id || m.name, label: m.name || m.id, description: m.description || '' }))
+        : [];
+
+      const imgList = imgRes.status === 'fulfilled' && Array.isArray(imgRes.value.result)
+        ? imgRes.value.result.map(m => ({ id: m.id || m.name, label: m.name || m.id, description: m.description || '' }))
+        : [];
+
+      return {
+        chatModels: chatList.length > 0 ? chatList : [
+          { id: '@cf/meta/llama-3.3-70b-instruct', label: '@cf/meta/llama-3.3-70b-instruct' },
+          { id: '@cf/meta/llama-3.1-8b-instruct', label: '@cf/meta/llama-3.1-8b-instruct' },
+          { id: '@cf/qwen/qwen2.5-coder-32b-instruct', label: '@cf/qwen/qwen2.5-coder-32b-instruct' }
+        ],
+        imageModels: imgList.length > 0 ? imgList : [
+          { id: '@cf/black-forest-labs/flux-1-schnell', label: '@cf/black-forest-labs/flux-1-schnell' },
+          { id: '@cf/bytedance/stable-diffusion-xl-lightning', label: '@cf/bytedance/stable-diffusion-xl-lightning' }
+        ]
+      };
+    } catch (err) {
+      console.warn('Cloudflare models fetch warning:', err);
+      return {
+        chatModels: [{ id: '@cf/meta/llama-3.3-70b-instruct', label: '@cf/meta/llama-3.3-70b-instruct' }],
+        imageModels: [{ id: '@cf/black-forest-labs/flux-1-schnell', label: '@cf/black-forest-labs/flux-1-schnell' }]
+      };
+    }
+  }
+
+  // 4. Anthropic Claude
+  if (id === 'anthropic' || ep.includes('anthropic.com')) {
+    try {
+      const json = await getProxyFetch('https://api.anthropic.com/v1/models');
+      const list = Array.isArray(json.data) ? json.data : [];
+      const models = list.map(m => ({ id: m.id, label: m.display_name || m.id, lab: 'anthropic' }));
+      return {
+        chatModels: models.length > 0 ? models : [
+          { id: 'claude-3-7-sonnet-20250219', label: 'claude-3-7-sonnet-20250219' },
+          { id: 'claude-3-5-sonnet-20241022', label: 'claude-3-5-sonnet-20241022' },
+          { id: 'claude-3-5-haiku-20241022', label: 'claude-3-5-haiku-20241022' }
+        ],
+        imageModels: []
+      };
+    } catch (err) {
+      console.warn('Anthropic models fetch warning:', err);
+      return {
+        chatModels: [
+          { id: 'claude-3-7-sonnet-20250219', label: 'claude-3-7-sonnet-20250219' },
+          { id: 'claude-3-5-sonnet-20241022', label: 'claude-3-5-sonnet-20241022' },
+          { id: 'claude-3-5-haiku-20241022', label: 'claude-3-5-haiku-20241022' }
+        ],
+        imageModels: []
+      };
+    }
+  }
+
+  // 5. DeepSeek
+  if (id === 'deepseek' || ep.includes('deepseek.com')) {
+    try {
+      const json = await getProxyFetch('https://api.deepseek.com/models');
+      const list = Array.isArray(json.data) ? json.data : [];
+      const models = list.map(m => ({ id: m.id, label: m.id, lab: 'deepseek' }));
+      return {
+        chatModels: models.length > 0 ? models : [
+          { id: 'deepseek-chat', label: 'deepseek-chat' },
+          { id: 'deepseek-reasoner', label: 'deepseek-reasoner' }
+        ],
+        imageModels: []
+      };
+    } catch (err) {
+      console.warn('DeepSeek models fetch warning:', err);
+      return {
+        chatModels: [
+          { id: 'deepseek-chat', label: 'deepseek-chat' },
+          { id: 'deepseek-reasoner', label: 'deepseek-reasoner' }
+        ],
+        imageModels: []
+      };
+    }
+  }
+
+  // 6. Custom OpenAI-compatible / Local Server (Ollama, LM Studio, vLLM, OpenRouter)
+  if (endpoint) {
+    try {
+      let modelsUrl = endpoint.trim();
+      if (modelsUrl.includes('/chat/completions')) {
+        modelsUrl = modelsUrl.replace('/chat/completions', '/models');
+      } else if (!modelsUrl.endsWith('/models')) {
+        modelsUrl = `${modelsUrl.replace(/\/+$/, '')}/models`;
+      }
+
+      const json = await getProxyFetch(modelsUrl);
+      const list = Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
+      const models = list.map(m => ({ id: m.id || m.name, label: m.name || m.id }));
+      if (models.length > 0) {
+        return { chatModels: models, imageModels: [] };
+      }
+    } catch (err) {
+      console.warn('Custom provider models fetch warning:', err);
+    }
+  }
+
+  return { chatModels: [], imageModels: [] };
 }

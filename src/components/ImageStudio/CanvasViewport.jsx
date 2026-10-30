@@ -43,7 +43,10 @@ export default function CanvasViewport() {
     settings,
     updateSettings,
     saveActiveFile,
-    rootHandle
+    rootHandle,
+    requestyApprovedImageModels,
+    isLoadingRequestyModels,
+    syncRequestyModels
   } = useApp();
 
   const [isZoom100, setIsZoom100] = useState(false);
@@ -278,19 +281,49 @@ export default function CanvasViewport() {
       <div className="h-9 bg-ide-panel border-b border-ide-border px-3 flex items-center justify-between flex-shrink-0 select-none text-xs">
         <div className="flex items-center gap-2">
           <span className="text-gray-400 font-medium">Model:</span>
-          <select
-            value={settings.defaultImgModel}
-            onChange={(e) => updateSettings({ ...settings, defaultImgModel: e.target.value })}
-            className="bg-ide-subpanel border border-ide-border text-gray-200 text-xs rounded px-2 py-0.5 focus:outline-none focus:border-ide-accent"
-          >
-            <option value="dall-e-3">DALL-E 3 (OpenAI)</option>
-            <option value="dall-e-2">DALL-E 2 (Inpaint / Edits)</option>
-            <option value="@cf/black-forest-labs/flux-1-schnell">Cloudflare Flux 1 Schnell</option>
-            <option value="@cf/stabilityai/stable-diffusion-xl-base-1.0">Cloudflare SDXL 1.0</option>
-            <option value="urn:air:sdxl:checkpoint:civitai:101055@128078">Civitai SDXL</option>
-            <option value="sdxl-1.0">Stability SDXL 1.0</option>
-            <option value="flux-schnell">Flux Schnell</option>
-          </select>
+          {settings.imgEndpoint?.includes('requesty.ai') || settings.endpoint?.includes('requesty.ai') ? (
+            isLoadingRequestyModels && requestyApprovedImageModels.length === 0 ? (
+              <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-pink-500/10 text-pink-300 border border-pink-500/20 text-[11px] font-mono">
+                <Loader2 className="w-3 h-3 animate-spin text-pink-400" />
+                <span>Approved Bild-Modelle laden...</span>
+              </div>
+            ) : requestyApprovedImageModels.length > 0 ? (
+              <select
+                value={settings.defaultImgModel}
+                onChange={(e) => updateSettings({ ...settings, defaultImgModel: e.target.value })}
+                className="bg-ide-subpanel border border-ide-border text-gray-200 text-xs rounded px-2 py-0.5 focus:outline-none focus:border-ide-accent font-mono max-w-[220px] truncate"
+                title={`Requesty Approved Bild-Modell: ${settings.defaultImgModel}`}
+              >
+                {requestyApprovedImageModels.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.id}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <select
+                value={settings.defaultImgModel}
+                onChange={(e) => updateSettings({ ...settings, defaultImgModel: e.target.value })}
+                className="bg-ide-subpanel border border-ide-border text-gray-200 text-xs rounded px-2 py-0.5 focus:outline-none focus:border-ide-accent font-mono"
+              >
+                <option value={settings.defaultImgModel}>{settings.defaultImgModel || 'Standard'}</option>
+              </select>
+            )
+          ) : (
+            <select
+              value={settings.defaultImgModel}
+              onChange={(e) => updateSettings({ ...settings, defaultImgModel: e.target.value })}
+              className="bg-ide-subpanel border border-ide-border text-gray-200 text-xs rounded px-2 py-0.5 focus:outline-none focus:border-ide-accent"
+            >
+              <option value="dall-e-3">DALL-E 3 (OpenAI)</option>
+              <option value="dall-e-2">DALL-E 2 (Inpaint / Edits)</option>
+              <option value="@cf/black-forest-labs/flux-1-schnell">Cloudflare Flux 1 Schnell</option>
+              <option value="@cf/stabilityai/stable-diffusion-xl-base-1.0">Cloudflare SDXL 1.0</option>
+              <option value="urn:air:sdxl:checkpoint:civitai:101055@128078">Civitai SDXL</option>
+              <option value="sdxl-1.0">Stability SDXL 1.0</option>
+              <option value="flux-schnell">Flux Schnell</option>
+            </select>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5">

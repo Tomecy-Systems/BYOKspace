@@ -346,7 +346,7 @@ export default function PromptDock() {
               {/* Style Adherence (CFG Scale) */}
               <div
                 className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-ide-subpanel/60 border border-ide-border/60"
-                title="Style Adherence (CFG Scale): Bestimmt, wie strikt sich die KI an Prompt und Stil hält"
+                title="Style Adherence (CFG Scale): Determines how strictly the AI adheres to the prompt and style"
               >
                 <Sliders className="w-3 h-3 text-cyan-400 flex-shrink-0" />
                 <span className="text-[11px] text-gray-400 font-medium whitespace-nowrap">Style Adherence:</span>

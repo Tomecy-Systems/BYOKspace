@@ -99,6 +99,12 @@ export default async function handler(req) {
       'Authorization': authHeader,
     };
 
+    if (customEndpoint.includes('anthropic.com')) {
+      const token = authHeader.replace(/^Bearer\s+/i, '');
+      outboundHeaders['x-api-key'] = token;
+      outboundHeaders['anthropic-version'] = '2023-06-01';
+    }
+
     let upstreamBody = undefined;
     const MAX_SIZE = 10 * 1024 * 1024; // 10MB limit for image payloads
 

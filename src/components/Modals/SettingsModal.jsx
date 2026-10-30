@@ -82,6 +82,9 @@ export default function SettingsModal() {
     settings,
     updateSettings,
     providers,
+    providerModelsCache,
+    isLoadingModels,
+    syncProviderModels,
     requestyApprovedModels,
     requestyApprovedImageModels,
     isLoadingRequestyModels,
@@ -131,6 +134,15 @@ export default function SettingsModal() {
   // Diagnostics test states
   const [testStatus, setTestStatus] = useState(null); // { loading: boolean, success: boolean, message: string, latencyMs?: number, type?: string }
   const [showKey, setShowKey] = useState(false);
+
+  // Cached Provider Models helpers
+  const cfChatList = providerModelsCache?.cloudflare?.chatModels || [];
+  const cfImgList = providerModelsCache?.cloudflare?.imageModels || [];
+  const openAiChatList = providerModelsCache?.openai?.chatModels || [];
+  const openAiImgList = providerModelsCache?.openai?.imageModels || [];
+  const anthropicChatList = providerModelsCache?.anthropic?.chatModels || [];
+  const deepseekChatList = providerModelsCache?.deepseek?.chatModels || [];
+  const customChatList = providerModelsCache?.custom?.chatModels || [];
 
   // Sync state whenever settings modal opens
   useEffect(() => {
@@ -395,7 +407,7 @@ export default function SettingsModal() {
                 </span>
               </h2>
               <p className="text-[11px] text-gray-400">
-                Verwalte deine AI-Verbindungen für Code-Generierung, Chat und Bildsynthese.
+                Manage your AI connections for code generation, chat, and image synthesis.
               </p>
             </div>
           </div>
@@ -413,7 +425,7 @@ export default function SettingsModal() {
           {/* Left Navigation Sidebar */}
           <div className="w-56 sm:w-64 border-r border-ide-border bg-[#0d0e14] p-3 flex flex-col gap-1 select-none">
             <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider px-2 py-1">
-              Menü
+              Menu
             </span>
 
             <button
@@ -428,7 +440,7 @@ export default function SettingsModal() {
               <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
               <div>
                 <div>Provider Wizard</div>
-                <div className="text-[10px] text-gray-500 font-normal">Geführte Einrichtung</div>
+                <div className="text-[10px] text-gray-500 font-normal">Guided Setup</div>
               </div>
             </button>
 
@@ -443,8 +455,8 @@ export default function SettingsModal() {
             >
               <Key className="w-4 h-4 text-emerald-400 shrink-0" />
               <div>
-                <div>API Keys & Modelle</div>
-                <div className="text-[10px] text-gray-500 font-normal">Übersicht aller Schlüssel</div>
+                <div>API Keys & Models</div>
+                <div className="text-[10px] text-gray-500 font-normal">Overview of all keys</div>
               </div>
             </button>
 
@@ -475,26 +487,26 @@ export default function SettingsModal() {
             >
               <RefreshCw className="w-4 h-4 text-pink-400 shrink-0" />
               <div>
-                <div>Diagnose & Test</div>
-                <div className="text-[10px] text-gray-500 font-normal">Verbindung prüfen</div>
+                <div>Diagnostics & Test</div>
+                <div className="text-[10px] text-gray-500 font-normal">Check Connection</div>
               </div>
             </button>
 
             {/* Current Active Status Indicator in Sidebar */}
             <div className="mt-auto p-3 rounded-xl bg-ide-panel/60 border border-ide-border/60 text-[11px] space-y-2">
               <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider block">
-                Aktiver Status
+                Active Status
               </span>
               <div className="flex items-center gap-2 text-gray-300">
                 <Bot className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                 <span className="truncate text-[10px] font-mono" title={formData.model}>
-                  {formData.model || 'Kein Chat Modell'}
+                  {formData.model || 'No Chat Model'}
                 </span>
               </div>
               <div className="flex items-center gap-2 text-gray-300">
                 <ImageIcon className="w-3.5 h-3.5 text-pink-400 shrink-0" />
                 <span className="truncate text-[10px] font-mono" title={formData.defaultImgModel}>
-                  {formData.defaultImgModel || 'Kein Bild Modell'}
+                  {formData.defaultImgModel || 'No Image Model'}
                 </span>
               </div>
             </div>
@@ -508,10 +520,10 @@ export default function SettingsModal() {
                 <div>
                   <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-purple-400" />
-                    Wähle deinen AI-Anbieter
+                    Choose your AI Provider
                   </h3>
                   <p className="text-xs text-gray-400">
-                    Wähle eine Plattform aus, um sie in wenigen Klicks schlüsselfertig einzurichten.
+                    Select a platform to set it up turn-key in just a few clicks.
                   </p>
                 </div>
 
@@ -563,10 +575,10 @@ export default function SettingsModal() {
                       <div className="flex items-center justify-between pb-2 border-b border-ide-border">
                         <div>
                           <h4 className="text-xs font-semibold text-orange-400 flex items-center gap-1.5">
-                            <span>⚡ Cloudflare Workers AI Konfiguration</span>
+                            <span>⚡ Cloudflare Workers AI Configuration</span>
                           </h4>
                           <p className="text-[11px] text-gray-400 mt-0.5">
-                            Kein manuelles URL-Ersetzen mehr nötig! Gib einfach Account-ID und Token ein.
+                            No manual URL replacement needed! Simply enter your Account ID and Token.
                           </p>
                         </div>
                         <div className="flex items-center gap-1 bg-ide-card p-1 rounded-lg border border-ide-border text-[11px]">
@@ -579,7 +591,7 @@ export default function SettingsModal() {
                                 : 'text-gray-400 hover:text-white'
                             }`}
                           >
-                            Workers AI Direkt
+                            Workers AI Direct
                           </button>
                           <button
                             type="button"
@@ -599,18 +611,18 @@ export default function SettingsModal() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="space-y-1">
                           <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
-                            <span>Cloudflare Account-ID:</span>
+                            <span>Cloudflare Account ID:</span>
                             <span className="text-red-400">*</span>
                           </label>
                           <input
                             type="text"
                             value={cfAccountId}
                             onChange={(e) => setCfAccountId(e.target.value.trim())}
-                            placeholder="z.B. a1b2c3d4e5f60718293a4b5c6d7e8f90"
+                            placeholder="e.g. a1b2c3d4e5f60718293a4b5c6d7e8f90"
                             className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-orange-500 font-mono text-xs"
                           />
                           <p className="text-[10px] text-gray-500">
-                            Findest du im Cloudflare Dashboard rechts in der Sidebar oder in der Browser-URL.
+                            Found in the Cloudflare Dashboard on the right sidebar or in your browser URL.
                           </p>
                         </div>
 
@@ -636,7 +648,7 @@ export default function SettingsModal() {
                             </button>
                           </div>
                           <p className="text-[10px] text-gray-500">
-                            Token mit der Berechtigung: <code className="text-orange-400">Workers AI: Read</code>
+                            Token with permission: <code className="text-orange-400">Workers AI: Read</code>
                           </p>
                         </div>
                       </div>
@@ -651,7 +663,7 @@ export default function SettingsModal() {
                             type="text"
                             value={cfGatewayName}
                             onChange={(e) => setCfGatewayName(e.target.value.trim())}
-                            placeholder="z.B. my-gateway"
+                            placeholder="e.g. my-gateway"
                             className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-orange-500"
                           />
                         </div>
@@ -660,36 +672,87 @@ export default function SettingsModal() {
                       {/* Model Selection for Cloudflare */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                         <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300">Chat / LLM Modell:</label>
+                          <div className="flex items-center justify-between">
+                            <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
+                              <span>Chat / LLM Modell:</span>
+                              {cfChatList.length > 0 && (
+                                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-orange-500/20 text-orange-300 font-mono">
+                                  {cfChatList.length} verifiziert
+                                </span>
+                              )}
+                            </label>
+                            <button
+                              type="button"
+                              disabled={!cfAccountId || !cfToken || isLoadingModels}
+                              onClick={async () => {
+                                const res = await syncProviderModels('cloudflare', { apiKey: cfToken, accountId: cfAccountId });
+                                if (res.chatModels?.length > 0) setCfChatModel(res.chatModels[0].id);
+                              }}
+                              className="text-[10px] text-orange-400 hover:text-orange-300 flex items-center gap-1 disabled:opacity-40"
+                              title="Modelle direkt von Cloudflare Workers AI abrufen"
+                            >
+                              <RefreshCw className={`w-2.5 h-2.5 ${isLoadingModels ? 'animate-spin' : ''}`} />
+                              <span>Sync</span>
+                            </button>
+                          </div>
                           <select
                             value={cfChatModel}
                             onChange={(e) => setCfChatModel(e.target.value)}
                             className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-orange-500"
                           >
-                            <option value="@cf/meta/llama-3.3-70b-instruct">@cf/meta/llama-3.3-70b-instruct (Empfohlen)</option>
-                            <option value="@cf/meta/llama-3.1-8b-instruct">@cf/meta/llama-3.1-8b-instruct (Ultra schnell)</option>
-                            <option value="@cf/qwen/qwen2.5-coder-32b-instruct">@cf/qwen/qwen2.5-coder-32b-instruct (Top für Code)</option>
-                            <option value="@cf/deepseek-ai/deepseek-r1-distill-qwen-32b">@cf/deepseek-ai/deepseek-r1-distill-qwen-32b</option>
+                            {cfChatList.length > 0 ? (
+                              cfChatList.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  {m.label || m.id}
+                                </option>
+                              ))
+                            ) : (
+                              <>
+                                <option value="@cf/meta/llama-3.3-70b-instruct">@cf/meta/llama-3.3-70b-instruct (Empfohlen)</option>
+                                <option value="@cf/meta/llama-3.1-8b-instruct">@cf/meta/llama-3.1-8b-instruct (Ultra Fast)</option>
+                                <option value="@cf/qwen/qwen2.5-coder-32b-instruct">@cf/qwen/qwen2.5-coder-32b-instruct (Best for Code)</option>
+                                <option value="@cf/deepseek-ai/deepseek-r1-distill-qwen-32b">@cf/deepseek-ai/deepseek-r1-distill-qwen-32b</option>
+                              </>
+                            )}
                           </select>
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300">Bilderstellung Modell:</label>
+                          <div className="flex items-center justify-between">
+                            <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
+                              <span>Bilderstellung Modell:</span>
+                              {cfImgList.length > 0 && (
+                                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-orange-500/20 text-orange-300 font-mono">
+                                  {cfImgList.length}
+                                </span>
+                              )}
+                            </label>
+                          </div>
                           <select
                             value={cfImgModel}
                             onChange={(e) => setCfImgModel(e.target.value)}
                             className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-orange-500"
                           >
-                            <option value="@cf/black-forest-labs/flux-1-schnell">@cf/black-forest-labs/flux-1-schnell (Empfohlen)</option>
-                            <option value="@cf/bytedance/stable-diffusion-xl-lightning">@cf/bytedance/stable-diffusion-xl-lightning</option>
-                            <option value="@cf/stabilityai/stable-diffusion-xl-base-1.0">@cf/stabilityai/stable-diffusion-xl-base-1.0</option>
+                            {cfImgList.length > 0 ? (
+                              cfImgList.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  {m.label || m.id}
+                                </option>
+                              ))
+                            ) : (
+                              <>
+                                <option value="@cf/black-forest-labs/flux-1-schnell">@cf/black-forest-labs/flux-1-schnell (Empfohlen)</option>
+                                <option value="@cf/bytedance/stable-diffusion-xl-lightning">@cf/bytedance/stable-diffusion-xl-lightning</option>
+                                <option value="@cf/stabilityai/stable-diffusion-xl-base-1.0">@cf/stabilityai/stable-diffusion-xl-base-1.0</option>
+                              </>
+                            )}
                           </select>
                         </div>
                       </div>
 
                       {/* Live Generated URL Preview */}
                       <div className="p-2.5 rounded-lg bg-ide-card/70 border border-ide-border/60 text-[11px] space-y-1">
-                        <span className="text-[10px] font-medium text-gray-400 block">Generierte Endpoints:</span>
+                        <span className="text-[10px] font-medium text-gray-400 block">Generated Endpoints:</span>
                         <div className="text-gray-300 font-mono break-all text-[10px]">
                           <span className="text-blue-400">Chat:</span>{' '}
                           {cfMode === 'direct'
@@ -697,7 +760,7 @@ export default function SettingsModal() {
                             : `https://gateway.ai.cloudflare.com/v1/${cfAccountId || '<ACCOUNT_ID>'}/${cfGatewayName || 'my-gateway'}/openai/chat/completions`}
                         </div>
                         <div className="text-gray-300 font-mono break-all text-[10px]">
-                          <span className="text-pink-400">Bild:</span>{' '}
+                          <span className="text-pink-400">Image:</span>{' '}
                           {cfMode === 'direct'
                             ? `https://api.cloudflare.com/client/v4/accounts/${cfAccountId || '<ACCOUNT_ID>'}/ai/run/${cfImgModel}`
                             : `https://gateway.ai.cloudflare.com/v1/${cfAccountId || '<ACCOUNT_ID>'}/${cfGatewayName || 'my-gateway'}/openai/images/generations`}
@@ -722,7 +785,7 @@ export default function SettingsModal() {
                           ) : (
                             <RefreshCw className="w-3.5 h-3.5 text-orange-400" />
                           )}
-                          <span>Verbindung testen</span>
+                          <span>Test Connection</span>
                         </button>
 
                         <button
@@ -732,7 +795,7 @@ export default function SettingsModal() {
                           className="px-4 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
                         >
                           <Check className="w-3.5 h-3.5" />
-                          <span>Als aktiven Provider übernehmen</span>
+                          <span>Set as Active Provider</span>
                         </button>
                       </div>
                     </div>
@@ -742,9 +805,9 @@ export default function SettingsModal() {
                   {selectedWizardId === 'openai' && (
                     <div className="space-y-4">
                       <div className="pb-2 border-b border-ide-border">
-                        <h4 className="text-xs font-semibold text-emerald-400">OpenAI Direct Konfiguration</h4>
+                        <h4 className="text-xs font-semibold text-emerald-400">OpenAI Direct Configuration</h4>
                         <p className="text-[11px] text-gray-400 mt-0.5">
-                          Verbinde direkt mit OpenAI für DALL-E 3 und GPT-4o.
+                          Connect directly to OpenAI for DALL-E 3 and GPT-4o.
                         </p>
                       </div>
 
@@ -770,27 +833,78 @@ export default function SettingsModal() {
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300">Chat Modell:</label>
+                          <div className="flex items-center justify-between">
+                            <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
+                              <span>Chat Modell:</span>
+                              {openAiChatList.length > 0 && (
+                                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 font-mono">
+                                  {openAiChatList.length} verifiziert
+                                </span>
+                              )}
+                            </label>
+                            <button
+                              type="button"
+                              disabled={!openAiKey || isLoadingModels}
+                              onClick={async () => {
+                                const res = await syncProviderModels('openai', { apiKey: openAiKey });
+                                if (res.chatModels?.length > 0) setOpenAiChatModel(res.chatModels[0].id);
+                              }}
+                              className="text-[10px] text-emerald-400 hover:text-emerald-300 flex items-center gap-1 disabled:opacity-40"
+                              title="Verfügbare Modelle von OpenAI abrufen"
+                            >
+                              <RefreshCw className={`w-2.5 h-2.5 ${isLoadingModels ? 'animate-spin' : ''}`} />
+                              <span>Sync</span>
+                            </button>
+                          </div>
                           <select
                             value={openAiChatModel}
                             onChange={(e) => setOpenAiChatModel(e.target.value)}
                             className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-emerald-500"
                           >
-                            <option value="gpt-4o-mini">gpt-4o-mini (Schnell & Günstig)</option>
-                            <option value="gpt-4o">gpt-4o (Volle Leistung)</option>
-                            <option value="o3-mini">o3-mini (Reasoning & Code)</option>
+                            {openAiChatList.length > 0 ? (
+                              openAiChatList.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  {m.label || m.id}
+                                </option>
+                              ))
+                            ) : (
+                              <>
+                                <option value="gpt-4o-mini">gpt-4o-mini (Schnell & Günstig)</option>
+                                <option value="gpt-4o">gpt-4o (Volle Leistung)</option>
+                                <option value="o3-mini">o3-mini (Reasoning & Code)</option>
+                              </>
+                            )}
                           </select>
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300">Bild Modell:</label>
+                          <div className="flex items-center justify-between">
+                            <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
+                              <span>Bild Modell:</span>
+                              {openAiImgList.length > 0 && (
+                                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 font-mono">
+                                  {openAiImgList.length}
+                                </span>
+                              )}
+                            </label>
+                          </div>
                           <select
                             value={openAiImgModel}
                             onChange={(e) => setOpenAiImgModel(e.target.value)}
                             className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-emerald-500"
                           >
-                            <option value="dall-e-3">dall-e-3 (1024x1024 High Quality)</option>
-                            <option value="dall-e-2">dall-e-2 (512x512 / Inpainting)</option>
+                            {openAiImgList.length > 0 ? (
+                              openAiImgList.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  {m.label || m.id}
+                                </option>
+                              ))
+                            ) : (
+                              <>
+                                <option value="dall-e-3">dall-e-3 (1024x1024 High Quality)</option>
+                                <option value="dall-e-2">dall-e-2 (512x512 / Inpainting)</option>
+                              </>
+                            )}
                           </select>
                         </div>
                       </div>
@@ -810,7 +924,7 @@ export default function SettingsModal() {
                           className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
                         >
                           {testStatus?.loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 text-emerald-400" />}
-                          <span>Verbindung testen</span>
+                          <span>Test Connection</span>
                         </button>
 
                         <button
@@ -820,7 +934,7 @@ export default function SettingsModal() {
                           className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
                         >
                           <Check className="w-3.5 h-3.5" />
-                          <span>Als aktiven Provider übernehmen</span>
+                          <span>Set as Active Provider</span>
                         </button>
                       </div>
                     </div>
@@ -830,9 +944,9 @@ export default function SettingsModal() {
                   {selectedWizardId === 'requesty' && (
                     <div className="space-y-4">
                       <div className="pb-2 border-b border-ide-border">
-                        <h4 className="text-xs font-semibold text-purple-400">Requesty Router Konfiguration</h4>
+                        <h4 className="text-xs font-semibold text-purple-400">Requesty Router Configuration</h4>
                         <p className="text-[11px] text-gray-400 mt-0.5">
-                          Verwende einen universellen Key für mehrere AI-Modelle über Requesty.
+                          Use a universal key for multiple AI models via Requesty.
                         </p>
                       </div>
 
@@ -860,10 +974,10 @@ export default function SettingsModal() {
                         <div className="space-y-1">
                           <div className="flex items-center justify-between">
                             <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
-                              <span>Approved Chat-Modelle:</span>
+                              <span>Approved Chat Models:</span>
                               {requestyApprovedModels.length > 0 && (
                                 <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-purple-500/20 text-purple-300 font-mono">
-                                  {requestyApprovedModels.length} freigegeben
+                                  {requestyApprovedModels.length} approved
                                 </span>
                               )}
                             </label>
@@ -877,7 +991,7 @@ export default function SettingsModal() {
                                 }
                               }}
                               className="text-[10px] text-purple-400 hover:text-purple-300 flex items-center gap-1 disabled:opacity-40"
-                              title="Freigeschaltete Modelle von deinem Requesty-Account abrufen"
+                              title="Fetch approved models from your Requesty account"
                             >
                               <RefreshCw className={`w-2.5 h-2.5 ${isLoadingRequestyModels ? 'animate-spin' : ''}`} />
                               <span>Sync</span>
@@ -914,10 +1028,10 @@ export default function SettingsModal() {
                                 ) : (
                                   <RefreshCw className="w-3.5 h-3.5 text-purple-400" />
                                 )}
-                                <span>Freigegebene Modelle von Requesty laden</span>
+                                <span>Load approved models from Requesty</span>
                               </button>
                               <p className="text-[10px] text-gray-500">
-                                Zeigt nur die Modelle an, die in deinem Requesty Dashboard freigeschaltet sind.
+                                Only shows models that are approved in your Requesty dashboard.
                               </p>
                             </div>
                           )}
@@ -925,7 +1039,7 @@ export default function SettingsModal() {
 
                         <div className="space-y-1">
                           <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
-                            <span>Approved Bild-Modell (Images API):</span>
+                            <span>Approved Image Model (Images API):</span>
                             {requestyApprovedImageModels.length > 0 && (
                               <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-pink-500/20 text-pink-300 font-mono">
                                 {requestyApprovedImageModels.length}
@@ -951,7 +1065,7 @@ export default function SettingsModal() {
                               onChange={(e) => setRequestyImgModel(e.target.value)}
                               className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
                             >
-                              <option value="azure/openai/gpt-image-1">azure/openai/gpt-image-1 (DALL-E 3 Azure - Empfohlen)</option>
+                              <option value="azure/openai/gpt-image-1">azure/openai/gpt-image-1 (DALL-E 3 Azure - Recommended)</option>
                               <option value="azure/openai/gpt-image-2">azure/openai/gpt-image-2 (GPT Image 2)</option>
                               <option value="openai/gpt-image-2">openai/gpt-image-2</option>
                               <option value="vertex/google/gemini-2.5-flash-image">vertex/google/gemini-2.5-flash-image (Gemini Image)</option>
@@ -964,11 +1078,11 @@ export default function SettingsModal() {
 
                       <div className="p-2.5 rounded-lg bg-purple-500/10 border border-purple-500/20 text-[11px] text-purple-200 flex items-center justify-between">
                         <span>
-                          <span className="font-semibold">Hinweis:</span> Es werden strikt nur die Chat- und Bild-Modelle angezeigt, die für deinen Requesty-Key freigegeben sind.
+                          <span className="font-semibold">Note:</span> Strictly displaying only the chat and image models approved for your Requesty key.
                         </span>
                         {requestyApprovedModels.length > 0 && (
                           <span className="text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono whitespace-nowrap ml-2">
-                            {requestyApprovedModels.length} Chat / {requestyApprovedImageModels.length} Bild
+                            {requestyApprovedModels.length} Chat / {requestyApprovedImageModels.length} Image
                           </span>
                         )}
                       </div>
@@ -993,7 +1107,7 @@ export default function SettingsModal() {
                             ) : (
                               <RefreshCw className="w-3.5 h-3.5 text-purple-400" />
                             )}
-                            <span>Chat testen</span>
+                            <span>Test Chat</span>
                           </button>
 
                           <button
@@ -1014,7 +1128,7 @@ export default function SettingsModal() {
                             ) : (
                               <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
                             )}
-                            <span>Bild testen</span>
+                            <span>Test Image</span>
                           </button>
                         </div>
 
@@ -1025,7 +1139,7 @@ export default function SettingsModal() {
                           className="px-4 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
                         >
                           <Check className="w-3.5 h-3.5" />
-                          <span>Als aktiven Provider übernehmen</span>
+                          <span>Set as Active Provider</span>
                         </button>
                       </div>
                     </div>
@@ -1035,9 +1149,9 @@ export default function SettingsModal() {
                   {selectedWizardId === 'stability' && (
                     <div className="space-y-4">
                       <div className="pb-2 border-b border-ide-border">
-                        <h4 className="text-xs font-semibold text-pink-400">Stability AI Konfiguration</h4>
+                        <h4 className="text-xs font-semibold text-pink-400">Stability AI Configuration</h4>
                         <p className="text-[11px] text-gray-400 mt-0.5">
-                          Offizielle Stability AI API für SDXL 1.0 und Bild-Inpainting.
+                          Official Stability AI API for SDXL 1.0 and image inpainting.
                         </p>
                       </div>
 
@@ -1076,7 +1190,7 @@ export default function SettingsModal() {
                           className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
                         >
                           {testStatus?.loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 text-pink-400" />}
-                          <span>Verbindung testen</span>
+                          <span>Test Connection</span>
                         </button>
 
                         <button
@@ -1086,7 +1200,7 @@ export default function SettingsModal() {
                           className="px-4 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
                         >
                           <Check className="w-3.5 h-3.5" />
-                          <span>Als aktiven Provider übernehmen</span>
+                          <span>Set as Active Provider</span>
                         </button>
                       </div>
                     </div>
@@ -1096,9 +1210,9 @@ export default function SettingsModal() {
                   {selectedWizardId === 'anthropic' && (
                     <div className="space-y-4">
                       <div className="pb-2 border-b border-ide-border">
-                        <h4 className="text-xs font-semibold text-amber-400">Anthropic Claude Konfiguration</h4>
+                        <h4 className="text-xs font-semibold text-amber-400">Anthropic Claude Configuration</h4>
                         <p className="text-[11px] text-gray-400 mt-0.5">
-                          Nutze Claude 3.5 Sonnet & Haiku mit deinem eigenen Anthropic API-Key.
+                          Use Claude 3.5 Sonnet & Haiku with your own Anthropic API key.
                         </p>
                       </div>
 
@@ -1123,14 +1237,14 @@ export default function SettingsModal() {
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[11px] font-medium text-gray-300">Chat Modell:</label>
+                        <label className="text-[11px] font-medium text-gray-300">Chat Model:</label>
                         <select
                           value={anthropicChatModel}
                           onChange={(e) => setAnthropicChatModel(e.target.value)}
                           className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-amber-500"
                         >
-                          <option value="claude-3-5-sonnet-20241022">claude-3-5-sonnet-20241022 (Empfohlen)</option>
-                          <option value="claude-3-5-haiku-20241022">claude-3-5-haiku-20241022 (Schnell)</option>
+                          <option value="claude-3-5-sonnet-20241022">claude-3-5-sonnet-20241022 (Recommended)</option>
+                          <option value="claude-3-5-haiku-20241022">claude-3-5-haiku-20241022 (Fast)</option>
                           <option value="claude-3-opus-20240229">claude-3-opus-20240229</option>
                         </select>
                       </div>
@@ -1150,7 +1264,7 @@ export default function SettingsModal() {
                           className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
                         >
                           {testStatus?.loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 text-amber-400" />}
-                          <span>Verbindung testen</span>
+                          <span>Test Connection</span>
                         </button>
 
                         <button
@@ -1160,7 +1274,7 @@ export default function SettingsModal() {
                           className="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
                         >
                           <Check className="w-3.5 h-3.5" />
-                          <span>Als aktiven Provider übernehmen</span>
+                          <span>Set as Active Provider</span>
                         </button>
                       </div>
                     </div>
@@ -1170,9 +1284,9 @@ export default function SettingsModal() {
                   {selectedWizardId === 'custom' && (
                     <div className="space-y-4">
                       <div className="pb-2 border-b border-ide-border">
-                        <h4 className="text-xs font-semibold text-blue-400">Eigener Endpoint / Proxy Setup</h4>
+                        <h4 className="text-xs font-semibold text-blue-400">Custom Endpoint / Proxy Setup</h4>
                         <p className="text-[11px] text-gray-400 mt-0.5">
-                          Verbinde beliebige OpenAI-kompatible Server wie Ollama, LM Studio, vLLM oder eigene Proxies.
+                          Connect any OpenAI-compatible server such as Ollama, LM Studio, vLLM, or custom proxies.
                         </p>
                       </div>
 
@@ -1207,18 +1321,18 @@ export default function SettingsModal() {
                             type="password"
                             value={customKey}
                             onChange={(e) => setCustomKey(e.target.value)}
-                            placeholder="API-Key oder leer lassen bei lokalem Server"
+                            placeholder="API key or leave empty for local servers"
                             className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
                           />
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300">Modell-Name:</label>
+                          <label className="text-[11px] font-medium text-gray-300">Model Name:</label>
                           <input
                             type="text"
                             value={customChatModel}
                             onChange={(e) => setCustomChatModel(e.target.value)}
-                            placeholder="z.B. llama3, qwen2.5-coder..."
+                            placeholder="e.g. llama3, qwen2.5-coder..."
                             className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
                           />
                         </div>
@@ -1239,7 +1353,7 @@ export default function SettingsModal() {
                           className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
                         >
                           {testStatus?.loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 text-blue-400" />}
-                          <span>Verbindung testen</span>
+                          <span>Test Connection</span>
                         </button>
 
                         <button
@@ -1248,7 +1362,7 @@ export default function SettingsModal() {
                           className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md transition-colors flex items-center gap-1.5"
                         >
                           <Check className="w-3.5 h-3.5" />
-                          <span>Als aktiven Provider übernehmen</span>
+                          <span>Set as Active Provider</span>
                         </button>
                       </div>
                     </div>
@@ -1290,10 +1404,10 @@ export default function SettingsModal() {
                 <div>
                   <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
                     <Key className="w-4 h-4 text-emerald-400" />
-                    API-Schlüssel & Modellzuweisungen
+                    API Keys & Model Assignments
                   </h3>
                   <p className="text-xs text-gray-400">
-                    Hier kannst du alle gespeicherten Schlüssel und Standardmodelle direkt einsehen und anpassen.
+                    View and customize all stored keys and default models directly.
                   </p>
                 </div>
 
@@ -1314,7 +1428,7 @@ export default function SettingsModal() {
                       placeholder="req_..."
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
-                    <p className="text-[10px] text-gray-500">Router für Claude, GPT, DeepSeek, DALL-E</p>
+                    <p className="text-[10px] text-gray-500">Router for Claude, GPT, DeepSeek, DALL-E</p>
                   </div>
 
                   {/* OpenAI Key */}
@@ -1333,7 +1447,7 @@ export default function SettingsModal() {
                       placeholder="sk-..."
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
-                    <p className="text-[10px] text-gray-500">Direkter Key für OpenAI / DALL-E</p>
+                    <p className="text-[10px] text-gray-500">Direct key for OpenAI / DALL-E</p>
                   </div>
 
                   {/* Cloudflare Token */}
@@ -1352,7 +1466,7 @@ export default function SettingsModal() {
                       placeholder="Cloudflare API Token..."
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
-                    <p className="text-[10px] text-gray-500">Token für Workers AI oder AI Gateway</p>
+                    <p className="text-[10px] text-gray-500">Token for Workers AI or AI Gateway</p>
                   </div>
 
                   {/* Cloudflare Account ID */}
@@ -1368,10 +1482,10 @@ export default function SettingsModal() {
                         ...formData,
                         keys: { ...formData.keys, cloudflareAccount: e.target.value.trim() }
                       })}
-                      placeholder="32-stellige Account ID..."
+                      placeholder="32-character Account ID..."
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
-                    <p className="text-[10px] text-gray-500">Cloudflare Dashboard Account-ID</p>
+                    <p className="text-[10px] text-gray-500">Cloudflare Dashboard Account ID</p>
                   </div>
 
                   {/* Anthropic Key */}
@@ -1390,7 +1504,7 @@ export default function SettingsModal() {
                       placeholder="sk-ant-..."
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
-                    <p className="text-[10px] text-gray-500">Claude 3.5 Sonnet / Haiku direkt</p>
+                    <p className="text-[10px] text-gray-500">Claude 3.5 Sonnet / Haiku direct</p>
                   </div>
 
                   {/* Stability AI Key */}
@@ -1431,11 +1545,11 @@ export default function SettingsModal() {
                     <p className="text-[10px] text-gray-500">DeepSeek Direct API</p>
                   </div>
 
-                  {/* Custom / Eigener Key */}
+                  {/* Custom Key */}
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
                       <Server className="w-3.5 h-3.5 text-blue-400" />
-                      <span>Custom / Eigener Endpoint Key:</span>
+                      <span>Custom Endpoint Key:</span>
                     </label>
                     <input
                       type="password"
@@ -1444,17 +1558,17 @@ export default function SettingsModal() {
                         ...formData,
                         keys: { ...formData.keys, custom: e.target.value }
                       })}
-                      placeholder="API-Key für eigenen Server..."
+                      placeholder="API key for custom server..."
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
-                    <p className="text-[10px] text-gray-500">Für Ollama, LM Studio oder Custom Proxy</p>
+                    <p className="text-[10px] text-gray-500">For Ollama, LM Studio or Custom Proxy</p>
                   </div>
 
                   {/* Dedicated Image Key */}
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
                       <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
-                      <span>Dedicated Image Key (optionaler Override):</span>
+                      <span>Dedicated Image Key (optional override):</span>
                     </label>
                     <input
                       type="password"
@@ -1463,26 +1577,26 @@ export default function SettingsModal() {
                         ...formData,
                         keys: { ...formData.keys, image: e.target.value }
                       })}
-                      placeholder="Standardmäßig wird der jeweilige Provider-Key genutzt"
+                      placeholder="By default, the active provider key is used"
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
-                    <p className="text-[10px] text-gray-500">Überschreibt bei Bedarf den Key für Bildgenerierung</p>
+                    <p className="text-[10px] text-gray-500">Overrides the key for image generation if needed</p>
                   </div>
 
                   {/* Universal / Active Key */}
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
                       <Key className="w-3.5 h-3.5 text-gray-400" />
-                      <span>Aktiver Provider Key (Universal):</span>
+                      <span>Active Provider Key (Universal):</span>
                     </label>
                     <input
                       type="password"
                       value={formData.apiKey || ''}
                       onChange={(e) => setFormData({ ...formData, apiKey: e.target.value })}
-                      placeholder="Aktiver Token..."
+                      placeholder="Active token..."
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
-                    <p className="text-[10px] text-gray-500">Wird automatisch vom gewählten aktiven Provider gesetzt</p>
+                    <p className="text-[10px] text-gray-500">Automatically populated from chosen active provider</p>
                   </div>
                 </div>
 
@@ -1490,7 +1604,7 @@ export default function SettingsModal() {
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
                       <Bot className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Aktives Chat-Modell:</span>
+                      <span>Active Chat Model:</span>
                       {formData.endpoint?.includes('requesty.ai') && requestyApprovedModels.length > 0 && (
                         <span className="text-[9px] px-1 py-0.2 rounded bg-purple-500/20 text-purple-300">
                           {requestyApprovedModels.length} approved
@@ -1522,7 +1636,7 @@ export default function SettingsModal() {
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
                       <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
-                      <span>Aktives Bild-Modell:</span>
+                      <span>Active Image Model:</span>
                       {formData.imgEndpoint?.includes('requesty.ai') && requestyApprovedImageModels.length > 0 && (
                         <span className="text-[9px] px-1 py-0.2 rounded bg-pink-500/20 text-pink-300">
                           {requestyApprovedImageModels.length} approved
@@ -1560,10 +1674,10 @@ export default function SettingsModal() {
                 <div>
                   <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
                     <Globe className="w-4 h-4 text-blue-400" />
-                    Endpoints & Systemsteuerung
+                    Endpoints & System Controls
                   </h3>
                   <p className="text-xs text-gray-400">
-                    Direkte Konfiguration der Ziel-URLs und des globalen System Prompts.
+                    Direct configuration of target URLs and global system prompt.
                   </p>
                 </div>
 
@@ -1599,7 +1713,7 @@ export default function SettingsModal() {
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
                       <Sliders className="w-3.5 h-3.5 text-purple-400" />
-                      <span>System Prompt für Code-Assistent:</span>
+                      <span>System Prompt for Code Assistant:</span>
                     </label>
                     <textarea
                       value={formData.sysPrompt}
@@ -1618,10 +1732,10 @@ export default function SettingsModal() {
                 <div>
                   <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
                     <RefreshCw className="w-4 h-4 text-pink-400" />
-                    Live Health Check & Verbindungsdiagnose
+                    Live Health Check & Connection Diagnostics
                   </h3>
                   <p className="text-xs text-gray-400">
-                    Teste direkt aus dem Browser, ob deine konfigurierten Endpoints und Tokens antworten.
+                    Test directly from the browser whether your configured endpoints and tokens respond.
                   </p>
                 </div>
 
@@ -1639,7 +1753,7 @@ export default function SettingsModal() {
                     </div>
 
                     <div className="text-[11px] font-mono text-gray-400 truncate bg-ide-card p-2 rounded-lg border border-ide-border/50">
-                      {formData.endpoint || 'Kein Endpoint konfiguriert'}
+                      {formData.endpoint || 'No endpoint configured'}
                     </div>
 
                     <button
@@ -1660,7 +1774,7 @@ export default function SettingsModal() {
                       ) : (
                         <RefreshCw className="w-3.5 h-3.5 text-purple-400" />
                       )}
-                      <span>Chat Ping ausführen</span>
+                      <span>Run Chat Ping</span>
                     </button>
                   </div>
 
@@ -1677,7 +1791,7 @@ export default function SettingsModal() {
                     </div>
 
                     <div className="text-[11px] font-mono text-gray-400 truncate bg-ide-card p-2 rounded-lg border border-ide-border/50">
-                      {formData.imgEndpoint || 'Kein Endpoint konfiguriert'}
+                      {formData.imgEndpoint || 'No endpoint configured'}
                     </div>
 
                     <button
@@ -1698,7 +1812,7 @@ export default function SettingsModal() {
                       ) : (
                         <RefreshCw className="w-3.5 h-3.5 text-pink-400" />
                       )}
-                      <span>Image Ping ausführen</span>
+                      <span>Run Image Ping</span>
                     </button>
                   </div>
                 </div>
@@ -1724,10 +1838,10 @@ export default function SettingsModal() {
                     <div className="flex-1">
                       <div className="font-semibold text-xs">
                         {testStatus.loading
-                          ? 'Diagnosetest läuft...'
+                          ? 'Diagnostic test running...'
                           : testStatus.success
-                          ? 'Verbindung erfolgreich hergestellt!'
-                          : 'Verbindungstest fehlgeschlagen'}
+                          ? 'Connection established successfully!'
+                          : 'Connection test failed'}
                       </div>
                       <div className="text-[11px] mt-0.5 opacity-90 break-all">{testStatus.message}</div>
                     </div>
@@ -1747,7 +1861,7 @@ export default function SettingsModal() {
         <div className="px-5 py-3 bg-[#0d0e14] border-t border-ide-border flex items-center justify-between">
           <div className="flex items-center gap-2 text-[11px] text-gray-400">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Änderungen werden lokal in deinem Browser verschlüsselt/gespeichert.</span>
+            <span>Changes are saved/encrypted locally in your browser.</span>
           </div>
 
           <div className="flex items-center gap-2.5">
@@ -1756,7 +1870,7 @@ export default function SettingsModal() {
               onClick={() => setIsSettingsOpen(false)}
               className="px-4 py-1.5 rounded-lg border border-ide-border text-gray-300 hover:text-white hover:bg-ide-card text-xs font-medium transition-colors"
             >
-              Abbrechen
+              Cancel
             </button>
             <button
               type="button"
@@ -1764,7 +1878,7 @@ export default function SettingsModal() {
               className="px-5 py-1.5 rounded-lg bg-ide-accent hover:bg-ide-accentHover text-white text-xs font-semibold shadow-md transition-colors flex items-center gap-1.5"
             >
               <Check className="w-3.5 h-3.5" />
-              <span>Speichern & Schließen</span>
+              <span>Save & Close</span>
             </button>
           </div>
         </div>
