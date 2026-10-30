@@ -16,10 +16,29 @@ export default function SettingsModal() {
   };
 
   const selectProviderPreset = (provider) => {
+    let ep = provider.endpoint || '';
+    let imgEp = provider.imgEndpoint || '';
+
+    if (ep.includes('{ACCOUNT_ID}') || imgEp.includes('{ACCOUNT_ID}')) {
+      const accId = prompt('Bitte gib deine Cloudflare Account-ID ein (zu finden rechts in der Cloudflare Dashboard URL oder Übersicht):');
+      if (accId && accId.trim()) {
+        ep = ep.replaceAll('{ACCOUNT_ID}', accId.trim());
+        imgEp = imgEp.replaceAll('{ACCOUNT_ID}', accId.trim());
+      }
+    }
+
+    if (ep.includes('{GATEWAY_NAME}') || imgEp.includes('{GATEWAY_NAME}')) {
+      const gwName = prompt('Bitte gib deinen Cloudflare AI Gateway Namen ein:') || 'my-gateway';
+      if (gwName && gwName.trim()) {
+        ep = ep.replaceAll('{GATEWAY_NAME}', gwName.trim());
+        imgEp = imgEp.replaceAll('{GATEWAY_NAME}', gwName.trim());
+      }
+    }
+
     setFormData(prev => ({
       ...prev,
-      endpoint: provider.endpoint || prev.endpoint,
-      imgEndpoint: provider.imgEndpoint || prev.imgEndpoint,
+      endpoint: ep || prev.endpoint,
+      imgEndpoint: imgEp || prev.imgEndpoint,
       model: provider.defaultModel || prev.model,
       defaultImgModel: provider.defaultImgModel || prev.defaultImgModel
     }));

@@ -63,6 +63,26 @@ const DEFAULT_PROVIDERS = [
     defaultModel: '',
     defaultImgModel: 'sdxl-1.0',
     type: 'stability'
+  },
+  {
+    id: 'cloudflare_gateway',
+    name: 'Cloudflare AI Gateway (OpenAI-kompatibel)',
+    endpoint: 'https://gateway.ai.cloudflare.com/v1/{ACCOUNT_ID}/{GATEWAY_NAME}/openai/chat/completions',
+    imgEndpoint: 'https://gateway.ai.cloudflare.com/v1/{ACCOUNT_ID}/{GATEWAY_NAME}/openai/images/generations',
+    apiKey: '',
+    defaultModel: '@cf/meta/llama-3.3-70b-instruct',
+    defaultImgModel: '@cf/black-forest-labs/flux-1-schnell',
+    type: 'cloudflare'
+  },
+  {
+    id: 'cloudflare_workers_ai',
+    name: 'Cloudflare Workers AI (Direct REST)',
+    endpoint: 'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/run/@cf/meta/llama-3.3-70b-instruct',
+    imgEndpoint: 'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell',
+    apiKey: '',
+    defaultModel: '@cf/meta/llama-3.3-70b-instruct',
+    defaultImgModel: '@cf/black-forest-labs/flux-1-schnell',
+    type: 'cloudflare'
   }
 ];
 

@@ -283,8 +283,10 @@ export default function CanvasViewport() {
             onChange={(e) => updateSettings({ ...settings, defaultImgModel: e.target.value })}
             className="bg-ide-subpanel border border-ide-border text-gray-200 text-xs rounded px-2 py-0.5 focus:outline-none focus:border-ide-accent"
           >
-            <option value="dall-e-3">DALL-E 3 (High Res)</option>
-            <option value="dall-e-2">DALL-E 2 (Fast / Inpaint)</option>
+            <option value="dall-e-3">DALL-E 3 (OpenAI)</option>
+            <option value="dall-e-2">DALL-E 2 (Inpaint / Edits)</option>
+            <option value="@cf/black-forest-labs/flux-1-schnell">Cloudflare Flux 1 Schnell</option>
+            <option value="@cf/stabilityai/stable-diffusion-xl-base-1.0">Cloudflare SDXL 1.0</option>
             <option value="urn:air:sdxl:checkpoint:civitai:101055@128078">Civitai SDXL</option>
             <option value="sdxl-1.0">Stability SDXL 1.0</option>
             <option value="flux-schnell">Flux Schnell</option>

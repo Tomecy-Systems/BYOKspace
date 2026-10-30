@@ -147,7 +147,35 @@ export async function generateImageRequest({
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error?.message || err.error || `HTTP ${res.status}: ${res.statusText}`);
     }
-    return await res.json();
+
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.startsWith('image/')) {
+      const blob = await res.blob();
+      const b64Data = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result);
+        reader.readAsDataURL(blob);
+      });
+      return {
+        data: [{ url: b64Data }]
+      };
+    }
+
+    const json = await res.json();
+
+    // Standardize Cloudflare Workers AI and other providers
+    if (json.result && json.result.image) {
+      return {
+        data: [{ b64_json: json.result.image }]
+      };
+    }
+    if (Array.isArray(json.images)) {
+      return {
+        data: json.images.map(img => ({ b64_json: img }))
+      };
+    }
+
+    return json;
   } else {
     let requestUrl = targetEndpoint;
     const payload = {
@@ -204,7 +232,35 @@ export async function generateImageRequest({
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error?.message || err.error || `HTTP ${res.status}: ${res.statusText}`);
     }
-    return await res.json();
+
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.startsWith('image/')) {
+      const blob = await res.blob();
+      const b64Data = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result);
+        reader.readAsDataURL(blob);
+      });
+      return {
+        data: [{ url: b64Data }]
+      };
+    }
+
+    const json = await res.json();
+
+    // Standardize Cloudflare Workers AI and other providers
+    if (json.result && json.result.image) {
+      return {
+        data: [{ b64_json: json.result.image }]
+      };
+    }
+    if (Array.isArray(json.images)) {
+      return {
+        data: json.images.map(img => ({ b64_json: img }))
+      };
+    }
+
+    return json;
   }
 }
 
