@@ -68,11 +68,11 @@ const DEFAULT_PROVIDERS = [
   },
   {
     id: 'cloudflare_gateway',
-    name: 'Cloudflare AI Gateway (OpenAI-kompatibel)',
-    endpoint: 'https://gateway.ai.cloudflare.com/v1/{ACCOUNT_ID}/{GATEWAY_NAME}/openai/chat/completions',
+    name: 'Cloudflare AI Gateway (Universal Compat)',
+    endpoint: 'https://gateway.ai.cloudflare.com/v1/{ACCOUNT_ID}/{GATEWAY_NAME}/compat/chat/completions',
     imgEndpoint: 'https://gateway.ai.cloudflare.com/v1/{ACCOUNT_ID}/{GATEWAY_NAME}/openai/images/generations',
     apiKey: '',
-    defaultModel: '@cf/meta/llama-3.3-70b-instruct',
+    defaultModel: 'workers-ai/@cf/meta/llama-3.3-70b-instruct',
     defaultImgModel: '@cf/black-forest-labs/flux-1-schnell',
     type: 'cloudflare'
   },

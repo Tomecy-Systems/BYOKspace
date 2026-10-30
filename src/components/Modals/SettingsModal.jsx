@@ -260,7 +260,7 @@ export default function SettingsModal() {
       ep = `https://api.cloudflare.com/client/v4/accounts/${acc || '{ACCOUNT_ID}'}/ai/v1/chat/completions`;
       imgEp = `https://api.cloudflare.com/client/v4/accounts/${acc || '{ACCOUNT_ID}'}/ai/run/${cfImgModel}`;
     } else {
-      ep = `https://gateway.ai.cloudflare.com/v1/${acc || '{ACCOUNT_ID}'}/${gw}/openai/chat/completions`;
+      ep = `https://gateway.ai.cloudflare.com/v1/${acc || '{ACCOUNT_ID}'}/${gw}/compat/chat/completions`;
       imgEp = `https://gateway.ai.cloudflare.com/v1/${acc || '{ACCOUNT_ID}'}/${gw}/openai/images/generations`;
     }
 
@@ -795,7 +795,7 @@ export default function SettingsModal() {
                           <span className="text-blue-400">Chat:</span>{' '}
                           {cfMode === 'direct'
                             ? `https://api.cloudflare.com/client/v4/accounts/${cfAccountId || '<ACCOUNT_ID>'}/ai/v1/chat/completions`
-                            : `https://gateway.ai.cloudflare.com/v1/${cfAccountId || '<ACCOUNT_ID>'}/${cfGatewayName || 'my-gateway'}/openai/chat/completions`}
+                            : `https://gateway.ai.cloudflare.com/v1/${cfAccountId || '<ACCOUNT_ID>'}/${cfGatewayName || 'my-gateway'}/compat/chat/completions`}
                         </div>
                         <div className="text-gray-300 font-mono break-all text-[10px]">
                           <span className="text-pink-400">Image:</span>{' '}
@@ -813,8 +813,9 @@ export default function SettingsModal() {
                           onClick={() => {
                             const ep = cfMode === 'direct'
                               ? `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/v1/chat/completions`
-                              : `https://gateway.ai.cloudflare.com/v1/${cfAccountId}/${cfGatewayName}/openai/chat/completions`;
-                            runTest({ endpoint: ep, apiKey: cfToken, model: cfChatModel, type: 'chat' });
+                              : `https://gateway.ai.cloudflare.com/v1/${cfAccountId}/${cfGatewayName}/compat/chat/completions`;
+                            const targetModel = cfMode === 'direct' ? cfChatModel : (cfChatModel.startsWith('workers-ai/') ? cfChatModel : `workers-ai/${cfChatModel}`);
+                            runTest({ endpoint: ep, apiKey: cfToken, model: targetModel, type: 'chat' });
                           }}
                           className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
                         >
