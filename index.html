@@ -86,6 +86,53 @@
       color: var(--accent-color);
     }
 
+    /* Primary Mode Switcher (Code vs Images) */
+    .main-mode-tabs {
+      display: flex;
+      background: #111218;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .main-mode-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 5px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .main-mode-btn i {
+      font-size: 13px;
+    }
+
+    .main-mode-btn:hover:not(.active) {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .main-mode-btn.active {
+      background: var(--accent-color);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(99, 102, 241, 0.45);
+    }
+
+    .header-divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border-color);
+      margin: 0 4px;
+    }
+
     /* Mode Switcher Tabs in Header (Antigravity Style) */
     .view-mode-tabs {
       display: flex;
@@ -111,9 +158,10 @@
     }
 
     .view-mode-btn.active {
-      background: var(--accent-color);
+      background: #272a3a;
       color: #fff;
-      box-shadow: 0 2px 8px rgba(99, 102, 241, 0.4);
+      border: 1px solid var(--border-color);
+      box-shadow: none;
     }
 
     .view-mode-btn:hover:not(.active) {
@@ -470,66 +518,507 @@
       border-top: 1px solid rgba(255, 255, 255, 0.05);
     }
 
-    /* Image Studio Side Panel */
-    #image-panel {
-      width: 380px;
-      background: var(--bg-panel);
-      border-left: 1px solid var(--border-color);
-      display: none;
-      flex-direction: column;
-      flex-shrink: 0;
-    }
+    /* Primary App Mode & Layout View Modes */
+    /* Mode handling: Code vs Images */
+    body.mode-code #editor-container { display: flex; }
+    body.mode-code #image-workbench { display: none !important; }
 
-    .image-panel-header {
-      padding: 10px 14px;
-      font-size: 13px;
-      font-weight: 600;
-      border-bottom: 1px solid var(--border-color);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
+    body.mode-images #editor-container { display: none !important; }
+    body.mode-images #image-workbench { display: flex; }
 
-    .image-gen-area {
+    /* Layout View Modes (Split, Code/Full Stage, Chat) */
+    .view-split.mode-code #editor-container { display: flex; flex: 1.1; }
+    .view-split.mode-images #image-workbench { display: flex; flex: 1.1; }
+    .view-split #chat-container { display: flex; flex: 1; }
+
+    .view-code.mode-code #editor-container { display: flex; flex: 1; border-right: none; }
+    .view-code.mode-images #image-workbench { display: flex; flex: 1; border-right: none; }
+    .view-code #chat-container { display: none; }
+
+    .view-chat #editor-container, .view-chat #image-workbench { display: none !important; }
+    .view-chat #chat-container { display: flex; flex: 1; }
+
+    /* ===================================================================
+       Image Creation Studio / Workbench (Editor Replacement)
+       =================================================================== */
+    #image-workbench {
       flex: 1;
-      overflow-y: auto;
-      padding: 16px;
       display: flex;
       flex-direction: column;
+      overflow: hidden;
+      background: #14151d;
+      border-right: 1px solid var(--border-color);
+      position: relative;
+    }
+
+    .iw-header {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-color);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      z-index: 5;
+    }
+
+    .iw-header-left, .iw-header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .iw-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .iw-title i {
+      color: #ec4899;
+    }
+
+    .iw-ratio-group {
+      display: flex;
+      background: #101117;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 2px;
+    }
+
+    .iw-ratio-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+
+    .iw-ratio-btn:hover:not(.active) {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .iw-ratio-btn.active {
+      background: #312e81;
+      color: #e0e7ff;
+      border: 1px solid #4338ca;
+    }
+
+    .iw-model-selector {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #101117;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 2px 8px;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .iw-model-selector select {
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 12px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .iw-canvas-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Main Viewport & Canvas */
+    .iw-viewport {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0d0e14;
+      background-image: 
+        linear-gradient(45deg, #12131b 25%, transparent 25%), 
+        linear-gradient(-45deg, #12131b 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #12131b 75%), 
+        linear-gradient(-45deg, transparent 75%, #12131b 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0px;
+      position: relative;
+      padding: 20px;
+    }
+
+    .iw-canvas-container {
+      max-width: 100%;
+      max-height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .iw-image-wrapper {
+      position: relative;
+      display: inline-block;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+      background: #111218;
+    }
+
+    .iw-image-wrapper img {
+      display: block;
+      max-width: 100%;
+      max-height: 56vh;
+      object-fit: contain;
+      transition: transform 0.2s cubic-bezier(0.2, 0, 0.2, 1);
+    }
+
+    .iw-image-wrapper.zoomed-100 img {
+      max-width: none;
+      max-height: none;
+    }
+
+    .iw-image-overlay-info {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      background: rgba(16, 17, 24, 0.85);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 11px;
+      color: #e2e8f0;
+      display: flex;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    /* Empty state */
+    .iw-empty-state {
+      max-width: 620px;
+      padding: 24px;
+      background: rgba(22, 23, 32, 0.95);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    }
+
+    .iw-empty-icon {
+      font-size: 40px;
+      background: linear-gradient(135deg, #ec4899, #8b5cf6, #3b82f6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 12px;
+    }
+
+    .iw-empty-state h3 {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #fff;
+    }
+
+    .iw-empty-state p {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+
+    .iw-inspiration-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      text-align: left;
+    }
+
+    .iw-inspiration-card {
+      background: #12131b;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .iw-inspiration-card:hover {
+      border-color: var(--accent-color);
+      transform: translateY(-2px);
+      background: #1a1c27;
+    }
+
+    .iw-insp-tag {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #a78bfa;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .iw-insp-text {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.3;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+
+    /* Loading state */
+    .iw-loading-state {
+      padding: 30px 40px;
+      background: rgba(22, 23, 32, 0.95);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .iw-spinner-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
       gap: 12px;
     }
 
-    .image-preview-box {
-      border: 1px dashed var(--border-color);
+    .iw-spinner-box i {
+      font-size: 36px;
+      color: #ec4899;
+    }
+
+    #iw-loading-msg {
+      font-size: 14px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    /* History Filmstrip */
+    .iw-filmstrip-bar {
+      background: #111218;
+      border-top: 1px solid var(--border-color);
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 54px;
+    }
+
+    .iw-filmstrip-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .iw-filmstrip-items {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      flex: 1;
+      padding: 2px 0;
+    }
+
+    .iw-thumb-item {
+      width: 42px;
+      height: 42px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      overflow: hidden;
+      cursor: pointer;
+      position: relative;
+      flex-shrink: 0;
+      background: #0f1015;
+      transition: all 0.15s ease;
+    }
+
+    .iw-thumb-item:hover {
+      border-color: var(--accent-color);
+      transform: scale(1.05);
+    }
+
+    .iw-thumb-item.active {
+      border: 2px solid var(--accent-color);
+      box-shadow: 0 0 8px rgba(99, 102, 241, 0.5);
+    }
+
+    .iw-thumb-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    /* Bottom Prompt & Controls Dock */
+    .iw-prompt-dock {
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border-color);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.2);
+    }
+
+    .iw-styles-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+    }
+
+    .iw-styles-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .iw-style-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .iw-style-chip {
+      background: #111218;
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      padding: 3px 9px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .iw-style-chip:hover:not(.active) {
+      color: #fff;
+      border-color: #4b5563;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .iw-style-chip.active {
+      background: rgba(99, 102, 241, 0.2);
+      border-color: var(--accent-color);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .iw-prompt-input-row {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .iw-prompt-textarea-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #101117;
+      border: 1px solid var(--border-color);
       border-radius: 8px;
-      min-height: 200px;
+      padding: 6px 10px;
+      transition: border-color 0.2s;
+    }
+
+    .iw-prompt-textarea-wrap:focus-within {
+      border-color: var(--accent-color);
+    }
+
+    #iw-prompt-input {
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-family: inherit;
+      font-size: 13px;
+      resize: none;
+      outline: none;
+      line-height: 1.4;
+      height: 44px;
+    }
+
+    .iw-prompt-addons {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      padding-top: 4px;
+      margin-top: 3px;
+    }
+
+    .iw-mini-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 11px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      transition: all 0.15s;
+    }
+
+    .iw-mini-btn:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .iw-generate-btn {
+      min-width: 150px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: #111217;
-      overflow: hidden;
-      position: relative;
+      gap: 3px;
+      font-size: 12px;
+      font-weight: 600;
+      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+      border: none;
+      box-shadow: 0 4px 15px rgba(124, 58, 237, 0.4);
+      padding: 8px 14px;
+      cursor: pointer;
+      border-radius: 8px;
     }
 
-    .image-preview-box img {
-      max-width: 100%;
-      max-height: 300px;
-      object-fit: contain;
+    .iw-generate-btn:hover {
+      background: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
+      box-shadow: 0 6px 20px rgba(124, 58, 237, 0.6);
+      transform: translateY(-1px);
     }
 
-    /* Layout View Modes */
-    /* Mode 1: Split (Both Editor & Centered Chat side-by-side) */
-    .view-split #editor-container { display: flex; flex: 1.1; }
-    .view-split #chat-container { display: flex; flex: 1; }
-
-    /* Mode 2: Code Only */
-    .view-code #editor-container { display: flex; flex: 1; border-right: none; }
-    .view-code #chat-container { display: none; }
-
-    /* Mode 3: Chat Focus (Antigravity Center View) */
-    .view-chat #editor-container { display: none; }
-    .view-chat #chat-container { display: flex; flex: 1; }
+    .iw-generate-btn i {
+      font-size: 15px;
+    }
 
     /* Status Bar */
     footer {
@@ -574,6 +1063,93 @@
       max-width: 90vw;
       box-shadow: 0 10px 30px rgba(0,0,0,0.5);
       overflow: hidden;
+    }
+
+    .modal-box.modal-lg {
+      width: 680px;
+      max-width: 92vw;
+    }
+
+    /* Modal Tabs */
+    .modal-tabs {
+      display: flex;
+      background: #111218;
+      border-bottom: 1px solid var(--border-color);
+      padding: 0 12px;
+      gap: 4px;
+    }
+
+    .modal-tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.15s ease;
+    }
+
+    .modal-tab-btn:hover {
+      color: #fff;
+    }
+
+    .modal-tab-btn.active {
+      color: var(--accent-color);
+      border-bottom-color: var(--accent-color);
+    }
+
+    .modal-tab-content {
+      display: none;
+    }
+
+    .modal-tab-content.active {
+      display: block;
+    }
+
+    /* Key Management Table / Cards */
+    .key-slot-card {
+      background: #111218;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.2s;
+    }
+
+    .key-slot-card:hover {
+      border-color: #3b3f54;
+    }
+
+    .key-slot-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .key-slot-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .key-input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .key-input-row .form-control {
+      flex: 1;
     }
 
     .modal-header {
@@ -647,7 +1223,7 @@
     }
   </style>
 </head>
-<body class="view-split">
+<body class="view-split mode-code">
 
   <!-- Top App Bar -->
   <header>
@@ -667,17 +1243,30 @@
       </button>
     </div>
 
-    <!-- Center View Mode Switcher (Google Antigravity Style) -->
+    <!-- Center Mode Switcher: Code vs Images & Layout Views -->
     <div class="header-center">
+      <!-- Primary Mode Selector: Code vs Images -->
+      <div class="main-mode-tabs">
+        <button class="main-mode-btn active" id="btn-mode-code" title="Switch to Code Editor">
+          <i class="fa-solid fa-code"></i> Code
+        </button>
+        <button class="main-mode-btn" id="btn-mode-images" title="Switch to Image Studio Workbench">
+          <i class="fa-solid fa-wand-magic-sparkles"></i> Images
+        </button>
+      </div>
+
+      <div class="header-divider"></div>
+
+      <!-- Layout View Mode Switcher -->
       <div class="view-mode-tabs">
-        <button class="view-mode-btn active" data-view="split" title="Split view with Editor and AI Chat">
+        <button class="view-mode-btn active" data-view="split" title="Split view with Editor/Studio and AI Chat">
           <i class="fa-solid fa-table-columns"></i> Split
         </button>
-        <button class="view-mode-btn" data-view="chat" title="Focused Center Chat (Antigravity)">
+        <button class="view-mode-btn" data-view="chat" title="Focused Center Chat">
           <i class="fa-solid fa-comments"></i> Center Chat
         </button>
-        <button class="view-mode-btn" data-view="code" title="Editor Only">
-          <i class="fa-solid fa-code"></i> Editor
+        <button class="view-mode-btn" data-view="code" title="Full Stage (Editor / Image Workbench Only)">
+          <i class="fa-solid fa-expand"></i> Full Stage
         </button>
       </div>
     </div>
@@ -687,9 +1276,6 @@
       <div class="badge-perm badge-rw" id="perm-toggle" title="Click to manage disk permissions">
         <i class="fa-solid fa-lock-open"></i> <span id="perm-label">Access: Read / Write</span>
       </div>
-      <button class="btn" id="btn-toggle-image" title="Toggle Image Generation Studio">
-        <i class="fa-solid fa-image"></i> Images
-      </button>
       <button class="btn" id="btn-settings" title="Configure APIs">
         <i class="fa-solid fa-gear"></i> API Config
       </button>
@@ -732,7 +1318,166 @@
         </div>
       </div>
 
-      <!-- 2. Centered Antigravity AI Chat Area -->
+      <!-- 2. Image Creation Studio / Workbench (Editor Replacement) -->
+      <div id="image-workbench" style="display: none;">
+        <!-- Workbench Top Bar -->
+        <div class="iw-header">
+          <div class="iw-header-left">
+            <span class="iw-title">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Image Studio Workbench
+            </span>
+            <!-- Aspect Ratio Selector -->
+            <div class="iw-ratio-group" title="Select Aspect Ratio">
+              <button class="iw-ratio-btn active" data-ratio="1:1" data-size="1024x1024">
+                <i class="fa-regular fa-square"></i> 1:1
+              </button>
+              <button class="iw-ratio-btn" data-ratio="16:9" data-size="1344x768">
+                <i class="fa-solid fa-panorama"></i> 16:9
+              </button>
+              <button class="iw-ratio-btn" data-ratio="9:16" data-size="768x1344">
+                <i class="fa-solid fa-mobile-screen"></i> 9:16
+              </button>
+              <button class="iw-ratio-btn" data-ratio="4:3" data-size="1152x864">
+                <i class="fa-solid fa-rectangle-wide"></i> 4:3
+              </button>
+            </div>
+          </div>
+
+          <div class="iw-header-right">
+            <div class="iw-model-selector" title="Select Model Engine">
+              <i class="fa-solid fa-microchip"></i>
+              <select id="iw-model-select">
+                <option value="dall-e-3">DALL-E 3 (OpenAI)</option>
+                <option value="flux-schnell">Flux Schnell</option>
+                <option value="flux-dev">Flux 1.0 Dev</option>
+                <option value="stabilityai/stable-diffusion-xl-base-1.0">Stable Diffusion XL</option>
+                <option value="custom">Custom Engine...</option>
+              </select>
+              <input type="text" id="iw-custom-model" class="form-control" placeholder="Model ID..." style="display: none; padding: 2px 6px; font-size: 11px; height: 24px; width: 130px;">
+            </div>
+
+            <div class="iw-canvas-tools">
+              <button class="btn" id="iw-btn-zoom-fit" title="Fit to Screen" style="font-size: 11px; padding: 4px 8px;">
+                <i class="fa-solid fa-compress"></i> Fit
+              </button>
+              <button class="btn" id="iw-btn-zoom-100" title="Actual Size (100%)" style="font-size: 11px; padding: 4px 8px;">
+                <i class="fa-solid fa-expand"></i> 100%
+              </button>
+              <button class="btn" id="iw-btn-copy" title="Copy Image Data URL" style="font-size: 11px; padding: 4px 8px;">
+                <i class="fa-regular fa-copy"></i> Copy
+              </button>
+              <button class="btn" id="iw-btn-download" title="Download Image PNG" style="font-size: 11px; padding: 4px 8px;">
+                <i class="fa-solid fa-download"></i> Download
+              </button>
+              <button class="btn btn-primary" id="iw-btn-save-project" title="Save image directly into project folder" style="font-size: 11px; padding: 4px 10px;">
+                <i class="fa-solid fa-floppy-disk"></i> Save to Project
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Main Viewport Canvas -->
+        <div class="iw-viewport" id="iw-viewport">
+          <div class="iw-canvas-container" id="iw-canvas-container">
+            <!-- Empty state when no image has been generated yet -->
+            <div class="iw-empty-state" id="iw-empty-state">
+              <div class="iw-empty-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+              <h3>AI Image Creation Workbench</h3>
+              <p>Your editor is now an AI image creation tool. Enter a prompt below or pick an inspiration preset to start:</p>
+              <div class="iw-inspiration-grid">
+                <div class="iw-inspiration-card" data-prompt="Futuristic glowing neon holographic user interface in a dark cyber lab, 8k resolution, cinematic lighting, sleek UI elements" data-style="Cyberpunk aesthetic, neon glow, intricate high-tech details">
+                  <span class="iw-insp-tag">Cyberpunk</span>
+                  <div class="iw-insp-text">Futuristic glowing neon holographic UI in a dark cyber lab, 8k...</div>
+                </div>
+                <div class="iw-inspiration-card" data-prompt="Modern 3D isometric app icon of a magic glowing potion bottle, frosted glassmorphism, studio lighting, smooth clay render, clean background" data-style="3D isometric render, smooth blender clay, studio lighting">
+                  <span class="iw-insp-tag">3D Render</span>
+                  <div class="iw-insp-text">Modern 3D isometric app icon with frosted glassmorphism...</div>
+                </div>
+                <div class="iw-inspiration-card" data-prompt="Photorealistic modern developer workspace with ultra-wide curved monitor, warm ambient lighting, espresso cup, indoor plants, shallow depth of field" data-style="Photorealistic, ultra-detailed 8k, cinematic lighting">
+                  <span class="iw-insp-tag">Photoreal</span>
+                  <div class="iw-insp-text">Photorealistic developer desk setup with curved display, warm lighting...</div>
+                </div>
+                <div class="iw-inspiration-card" data-prompt="Minimalist vector logo of a geometric origami fox, vibrant purple and teal gradient, flat aesthetic, clean SVG style" data-style="Minimalist vector illustration, clean lines, flat design, icon badge">
+                  <span class="iw-insp-tag">Vector Logo</span>
+                  <div class="iw-insp-text">Minimalist geometric origami fox logo with teal-purple gradient...</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Loading overlay -->
+            <div class="iw-loading-state" id="iw-loading-state" style="display: none;">
+              <div class="iw-spinner-box">
+                <i class="fa-solid fa-circle-notch fa-spin"></i>
+                <span id="iw-loading-msg">Synthesizing image with AI...</span>
+                <span style="font-size: 11px; color: var(--text-muted);">Processing pixels and visual coherence...</span>
+              </div>
+            </div>
+
+            <!-- Active Image Display -->
+            <div class="iw-image-wrapper" id="iw-image-wrapper" style="display: none;">
+              <img id="iw-main-image" src="" alt="AI Generated Graphic" />
+              <div class="iw-image-overlay-info" id="iw-image-overlay-info">
+                <span id="iw-info-res">1024 × 1024</span>
+                <span id="iw-info-model">DALL-E 3</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- History Filmstrip Bar -->
+        <div class="iw-filmstrip-bar" id="iw-filmstrip-bar">
+          <div class="iw-filmstrip-label">
+            <i class="fa-solid fa-clock-rotate-left"></i> History (<span id="iw-history-count">0</span>)
+          </div>
+          <div class="iw-filmstrip-items" id="iw-filmstrip-items">
+            <!-- Thumbnails rendered dynamically -->
+          </div>
+        </div>
+
+        <!-- Bottom Prompt & Generation Dock -->
+        <div class="iw-prompt-dock">
+          <!-- Style Presets Chips -->
+          <div class="iw-styles-row">
+            <span class="iw-styles-label"><i class="fa-solid fa-palette"></i> Style:</span>
+            <div class="iw-style-chips">
+              <button class="iw-style-chip active" data-style="">None</button>
+              <button class="iw-style-chip" data-style="Photorealistic, ultra-detailed 8k, cinematic lighting">Photoreal</button>
+              <button class="iw-style-chip" data-style="3D isometric render, smooth blender clay, studio lighting">3D Render</button>
+              <button class="iw-style-chip" data-style="Cyberpunk aesthetic, neon glow, intricate high-tech details">Cyberpunk</button>
+              <button class="iw-style-chip" data-style="Anime visual novel style, vibrant colors, clean linework by Makoto Shinkai">Anime</button>
+              <button class="iw-style-chip" data-style="Minimalist vector illustration, clean lines, flat design, icon badge">Vector / Icon</button>
+              <button class="iw-style-chip" data-style="Fantasy concept art, digital painting, dramatic atmosphere, ArtStation trending">Fantasy</button>
+              <button class="iw-style-chip" data-style="Retro 16-bit pixel art, nostalgic arcade aesthetic, sharp pixels">Pixel Art</button>
+            </div>
+          </div>
+
+          <div class="iw-prompt-input-row">
+            <div class="iw-prompt-textarea-wrap">
+              <textarea id="iw-prompt-input" rows="2" placeholder="Describe the image you want to generate... (e.g. A futuristic neon code editor logo with glowing brackets, 8k)"></textarea>
+              
+              <div class="iw-prompt-addons">
+                <button class="iw-mini-btn" id="iw-btn-enhance-prompt" title="Enhance prompt with AI (expands details for better generation)">
+                  <i class="fa-solid fa-wand-magic"></i> Enhance Prompt
+                </button>
+                <button class="iw-mini-btn" id="iw-btn-toggle-neg" title="Toggle negative prompt">
+                  <i class="fa-solid fa-ban"></i> Negative Prompt
+                </button>
+              </div>
+
+              <div id="iw-neg-wrap" style="display: none; margin-top: 6px;">
+                <input type="text" id="iw-neg-input" class="form-control" placeholder="Negative prompt (e.g. blurry, distorted, low quality, deformed hands, watermark)">
+              </div>
+            </div>
+
+            <button class="btn btn-primary iw-generate-btn" id="iw-btn-generate">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              <span>Generate Image</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Centered Antigravity AI Chat Area -->
       <div id="chat-container">
         <div class="chat-inner-wrap">
           <div class="ai-chat-messages" id="ai-chat">
@@ -756,42 +1501,6 @@
         </div>
       </div>
     </div>
-
-    <!-- Side Panel: Image Studio -->
-    <div id="image-panel">
-      <div class="image-panel-header">
-        <span><i class="fa-solid fa-image"></i> Image Generation Studio</span>
-        <button class="sidebar-icon-btn" id="btn-close-image"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      <div class="image-gen-area">
-        <div class="form-group">
-          <label>Image Prompt</label>
-          <textarea class="form-control" id="img-prompt" rows="3" placeholder="Describe the image (e.g. A futuristic cybernetic logo, 8k resolution, minimalist...)"></textarea>
-        </div>
-        <div class="form-group">
-          <label>Model / Engine</label>
-          <input type="text" class="form-control" id="img-model" placeholder="dall-e-3, civitai:urn, or flux-schnell">
-        </div>
-        <div class="form-group">
-          <label>Negative Prompt (Optional)</label>
-          <input type="text" class="form-control" id="img-neg-prompt" placeholder="blurry, distorted, low quality...">
-        </div>
-        <div class="form-group">
-          <button class="btn btn-primary" id="btn-generate-image">
-            <i class="fa-solid fa-wand-magic-sparkles"></i> Generate Image
-          </button>
-        </div>
-
-        <div class="image-preview-box" id="img-preview-container">
-          <span style="color: var(--text-muted); font-size: 12px;" id="img-placeholder-text">Preview will appear here</span>
-          <img id="img-preview" style="display: none;" alt="Generated Image" />
-        </div>
-
-        <button class="btn" id="btn-save-image-project" style="display: none;">
-          <i class="fa-solid fa-download"></i> Save to Project Folder
-        </button>
-      </div>
-    </div>
   </div>
 
   <!-- Status Bar -->
@@ -809,40 +1518,179 @@
 
   <!-- Modal: API Settings -->
   <div class="modal-overlay" id="modal-settings">
-    <div class="modal-box">
+    <div class="modal-box modal-lg">
       <div class="modal-header">
-        <span><i class="fa-solid fa-sliders"></i> API Configuration</span>
+        <span><i class="fa-solid fa-sliders"></i> API & Services Configuration</span>
         <button class="sidebar-icon-btn" id="btn-close-settings"><i class="fa-solid fa-xmark"></i></button>
       </div>
+
+      <!-- Tab Navigation inside Modal -->
+      <div class="modal-tabs">
+        <button class="modal-tab-btn active" data-tab="keys"><i class="fa-solid fa-key"></i> API Keys & Providers</button>
+        <button class="modal-tab-btn" data-tab="endpoints"><i class="fa-solid fa-network-wired"></i> Endpoints & Models</button>
+        <button class="modal-tab-btn" data-tab="backup"><i class="fa-solid fa-file-arrow-up"></i> Export / Import</button>
+      </div>
+
       <div class="modal-body">
-        <div class="form-group">
-          <label>Chat API Endpoint</label>
-          <input type="text" class="form-control" id="cfg-endpoint" placeholder="https://router.requesty.ai/v1/chat/completions">
-          <span style="font-size: 11px; color: var(--text-muted);">Compatible with Requesty, OpenRouter, OpenAI, DeepSeek.</span>
+        <!-- Tab 1: API Keys & Providers -->
+        <div class="modal-tab-content active" id="tab-content-keys">
+          <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+            Manage and store multiple API keys for your preferred AI providers. All keys remain encrypted/saved solely within your local browser storage.
+          </p>
+
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <!-- Slot: Primary / Requesty / OpenRouter -->
+            <div class="key-slot-card">
+              <div class="key-slot-header">
+                <span class="key-slot-title"><i class="fa-solid fa-bolt" style="color: #6366f1;"></i> Primary / Multi-Router API Key</span>
+                <span style="font-size: 11px; color: var(--text-muted);">Requesty / OpenRouter</span>
+              </div>
+              <div class="key-input-row">
+                <input type="password" class="form-control" id="cfg-apikey" placeholder="sk-req-... or sk-or-...">
+                <button class="btn btn-toggle-pw" type="button" data-target="cfg-apikey" title="Show / Hide"><i class="fa-regular fa-eye"></i></button>
+              </div>
+            </div>
+
+            <!-- Slot: OpenAI -->
+            <div class="key-slot-card">
+              <div class="key-slot-header">
+                <span class="key-slot-title"><i class="fa-brands fa-openai" style="color: #10a37f;"></i> OpenAI API Key</span>
+                <span style="font-size: 11px; color: var(--text-muted);">GPT-4o, DALL-E 3</span>
+              </div>
+              <div class="key-input-row">
+                <input type="password" class="form-control" id="cfg-key-openai" placeholder="sk-proj-...">
+                <button class="btn btn-toggle-pw" type="button" data-target="cfg-key-openai" title="Show / Hide"><i class="fa-regular fa-eye"></i></button>
+              </div>
+            </div>
+
+            <!-- Slot: Anthropic -->
+            <div class="key-slot-card">
+              <div class="key-slot-header">
+                <span class="key-slot-title"><i class="fa-solid fa-brain" style="color: #d97706;"></i> Anthropic Claude API Key</span>
+                <span style="font-size: 11px; color: var(--text-muted);">Claude 3.5 Sonnet</span>
+              </div>
+              <div class="key-input-row">
+                <input type="password" class="form-control" id="cfg-key-anthropic" placeholder="sk-ant-...">
+                <button class="btn btn-toggle-pw" type="button" data-target="cfg-key-anthropic" title="Show / Hide"><i class="fa-regular fa-eye"></i></button>
+              </div>
+            </div>
+
+            <!-- Slot: DeepSeek -->
+            <div class="key-slot-card">
+              <div class="key-slot-header">
+                <span class="key-slot-title"><i class="fa-solid fa-cube" style="color: #3b82f6;"></i> DeepSeek API Key</span>
+                <span style="font-size: 11px; color: var(--text-muted);">DeepSeek V3 / R1</span>
+              </div>
+              <div class="key-input-row">
+                <input type="password" class="form-control" id="cfg-key-deepseek" placeholder="sk-...">
+                <button class="btn btn-toggle-pw" type="button" data-target="cfg-key-deepseek" title="Show / Hide"><i class="fa-regular fa-eye"></i></button>
+              </div>
+            </div>
+
+            <!-- Slot: Civitai / Image Service Key -->
+            <div class="key-slot-card">
+              <div class="key-slot-header">
+                <span class="key-slot-title"><i class="fa-solid fa-paintbrush" style="color: #ec4899;"></i> Civitai / Image Service API Key</span>
+                <span style="font-size: 11px; color: var(--text-muted);">Image Generation & LoRAs</span>
+              </div>
+              <div class="key-input-row">
+                <input type="password" class="form-control" id="cfg-key-image" placeholder="Image service API token...">
+                <button class="btn btn-toggle-pw" type="button" data-target="cfg-key-image" title="Show / Hide"><i class="fa-regular fa-eye"></i></button>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="form-group">
-          <label>API Key / Bearer Token</label>
-          <input type="password" class="form-control" id="cfg-apikey" placeholder="sk-...">
+
+        <!-- Tab 2: Endpoints & Models -->
+        <div class="modal-tab-content" id="tab-content-endpoints">
+          <div class="form-group" style="margin-bottom: 12px;">
+            <label style="display: flex; justify-content: space-between;">
+              <span><i class="fa-solid fa-comments"></i> Chat API Endpoint</span>
+              <span style="font-size: 11px; color: var(--text-muted);">LLM Completions</span>
+            </label>
+            <input type="text" class="form-control" id="cfg-endpoint" placeholder="https://router.requesty.ai/v1/chat/completions">
+            <span style="font-size: 11px; color: var(--text-muted);">Compatible with Requesty, OpenRouter, OpenAI, DeepSeek.</span>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 12px;">
+            <label style="display: flex; justify-content: space-between;">
+              <span><i class="fa-solid fa-image"></i> BildAPI / Image Generation Endpoint</span>
+              <span style="font-size: 11px; color: var(--text-muted);">Dedicated Image API</span>
+            </label>
+            <input type="text" class="form-control" id="cfg-img-endpoint" placeholder="https://api.openai.com/v1/images/generations (or leave blank to auto-derive)">
+            <span style="font-size: 11px; color: var(--text-muted);">Direct endpoint for Image Studio. If left empty, it is automatically derived from the Chat endpoint.</span>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 12px;">
+            <label>Chat Model Name</label>
+            <input type="text" class="form-control" id="cfg-model" placeholder="openai/gpt-4o, claude-3-5-sonnet, deepseek-chat...">
+          </div>
+
+          <div class="form-group" style="margin-bottom: 12px;">
+            <label>Default Image Model</label>
+            <input type="text" class="form-control" id="cfg-default-img-model" placeholder="dall-e-3, flux-schnell, stabilityai/stable-diffusion-xl-base-1.0...">
+          </div>
+
+          <div class="form-group" style="margin-bottom: 12px;">
+            <label>Connection Mode</label>
+            <select class="form-control" id="cfg-cors-mode">
+              <option value="auto">Automatic (Vercel Backend /api/chat - Safe Relay)</option>
+              <option value="direct">Direct (Direct Browser-to-API call)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>System Prompt</label>
+            <textarea class="form-control" id="cfg-sysprompt" rows="3">You are an expert pair-programmer. Provide clean, secure, and production-ready code with concise explanations.</textarea>
+          </div>
         </div>
-        <div class="form-group">
-          <label>Chat Model Name</label>
-          <input type="text" class="form-control" id="cfg-model" placeholder="openai/gpt-4o, claude-3-5-sonnet, deepseek-chat...">
-        </div>
-        <div class="form-group">
-          <label>Connection Mode</label>
-          <select class="form-control" id="cfg-cors-mode">
-            <option value="auto">Automatic (Vercel Backend /api/chat - Safe Relay)</option>
-            <option value="direct">Direct (Direct Browser-to-API call)</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>System Prompt</label>
-          <input type="text" class="form-control" id="cfg-sysprompt" value="You are an expert pair-programmer. Provide clean, secure, and production-ready code with concise explanations.">
+
+        <!-- Tab 3: Export / Import -->
+        <div class="modal-tab-content" id="tab-content-backup">
+          <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
+            Export all your settings, endpoints, and API keys to an encrypted/safe JSON backup file or import existing settings on another device.
+          </p>
+
+          <div style="display: flex; flex-direction: column; gap: 14px;">
+            <div style="background: #111218; border: 1px solid var(--border-color); border-radius: 8px; padding: 14px;">
+              <h4 style="font-size: 13px; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+                <i class="fa-solid fa-file-export" style="color: var(--accent-color);"></i> Einstellungen exportieren
+              </h4>
+              <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+                Downloads your configuration (API keys, endpoints, and preferences) as a JSON file.
+              </p>
+              <div style="display: flex; gap: 10px;">
+                <button class="btn btn-primary" id="btn-export-settings" type="button">
+                  <i class="fa-solid fa-download"></i> Einstellungen als JSON exportieren
+                </button>
+                <button class="btn" id="btn-copy-settings-clipboard" type="button" title="In Zwischenablage kopieren">
+                  <i class="fa-regular fa-clipboard"></i> In Zwischenablage kopieren
+                </button>
+              </div>
+            </div>
+
+            <div style="background: #111218; border: 1px solid var(--border-color); border-radius: 8px; padding: 14px;">
+              <h4 style="font-size: 13px; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+                <i class="fa-solid fa-file-import" style="color: var(--success);"></i> Einstellungen importieren
+              </h4>
+              <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
+                Upload a previously exported JSON settings file to restore your keys and endpoints.
+              </p>
+              <div style="display: flex; gap: 10px; align-items: center;">
+                <input type="file" id="file-import-settings" accept=".json" style="display: none;">
+                <button class="btn" id="btn-trigger-import" type="button">
+                  <i class="fa-solid fa-upload"></i> JSON-Datei auswählen & importieren
+                </button>
+                <span id="import-status-text" style="font-size: 12px; color: var(--text-muted);"></span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
+
       <div class="modal-footer">
         <button class="btn" id="btn-cancel-settings">Cancel</button>
-        <button class="btn btn-primary" id="btn-save-settings">Save</button>
+        <button class="btn btn-primary" id="btn-save-settings"><i class="fa-solid fa-check"></i> Save Settings</button>
       </div>
     </div>
   </div>
@@ -940,6 +1788,12 @@
       activeFile: null,
       editor: null,
       permissions: 'rw',
+      appMode: 'code', // 'code' or 'images'
+      currentRatio: '1:1',
+      currentSize: '1024x1024',
+      currentStyle: '',
+      activeImageItem: null,
+      imageHistory: [],
       lastGeneratedImageBlob: null,
       settings: {
         endpoint: safeStore.getItem('vibe_endpoint') || 'https://router.requesty.ai/v1/chat/completions',
@@ -995,6 +1849,32 @@
       });
     }
 
+    function updateLayoutClasses() {
+      const activeViewBtn = document.querySelector('.view-mode-btn.active');
+      const view = activeViewBtn ? activeViewBtn.getAttribute('data-view') : 'split';
+      document.body.className = `view-${view} mode-${state.appMode}`;
+      if (state.appMode === 'code' && state.editor) {
+        setTimeout(() => state.editor.refresh(), 50);
+      }
+    }
+
+    function setAppMode(mode) {
+      state.appMode = mode;
+      const btnCode = document.getElementById('btn-mode-code');
+      const btnImages = document.getElementById('btn-mode-images');
+
+      if (mode === 'code') {
+        btnCode.classList.add('active');
+        btnImages.classList.remove('active');
+        document.getElementById('status-mode').textContent = state.activeFile ? state.activeFile.split('.').pop().toUpperCase() : 'CODE';
+      } else {
+        btnImages.classList.add('active');
+        btnCode.classList.remove('active');
+        document.getElementById('status-mode').textContent = 'IMAGE STUDIO';
+      }
+      updateLayoutClasses();
+    }
+
     function initEvents() {
       document.getElementById('btn-open-dir').addEventListener('click', openDirectory);
       document.getElementById('btn-new-file').addEventListener('click', createNewFilePrompt);
@@ -1003,24 +1883,93 @@
         if (state.rootHandle) renderFileTree(state.rootHandle);
       });
 
-      // View mode buttons (Split, Chat, Code)
+      // Primary mode selection (Code vs Images)
+      document.getElementById('btn-mode-code').addEventListener('click', () => setAppMode('code'));
+      document.getElementById('btn-mode-images').addEventListener('click', () => setAppMode('images'));
+
+      // Layout View mode buttons (Split, Chat, Full Stage)
       document.querySelectorAll('.view-mode-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('.view-mode-btn').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
-          const view = btn.getAttribute('data-view');
-          document.body.className = `view-${view}`;
-          if (state.editor) setTimeout(() => state.editor.refresh(), 100);
+          updateLayoutClasses();
         });
       });
 
-      // Image Studio toggle
-      const imgPanel = document.getElementById('image-panel');
-      document.getElementById('btn-toggle-image').addEventListener('click', () => {
-        imgPanel.style.display = imgPanel.style.display === 'flex' ? 'none' : 'flex';
+      // Image Studio Workbench: Aspect Ratio Pills
+      document.querySelectorAll('.iw-ratio-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.iw-ratio-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.currentRatio = btn.getAttribute('data-ratio');
+          state.currentSize = btn.getAttribute('data-size');
+        });
       });
-      document.getElementById('btn-close-image').addEventListener('click', () => {
-        imgPanel.style.display = 'none';
+
+      // Image Studio Workbench: Model Selector
+      const modelSelect = document.getElementById('iw-model-select');
+      const customModelInput = document.getElementById('iw-custom-model');
+      modelSelect.addEventListener('change', () => {
+        if (modelSelect.value === 'custom') {
+          customModelInput.style.display = 'inline-block';
+          customModelInput.focus();
+        } else {
+          customModelInput.style.display = 'none';
+        }
+      });
+
+      // Image Studio Workbench: Canvas Tools
+      document.getElementById('iw-btn-zoom-fit').addEventListener('click', () => {
+        document.getElementById('iw-image-wrapper').classList.remove('zoomed-100');
+      });
+      document.getElementById('iw-btn-zoom-100').addEventListener('click', () => {
+        document.getElementById('iw-image-wrapper').classList.add('zoomed-100');
+      });
+      document.getElementById('iw-btn-copy').addEventListener('click', copyWorkbenchImage);
+      document.getElementById('iw-btn-download').addEventListener('click', downloadWorkbenchImage);
+      document.getElementById('iw-btn-save-project').addEventListener('click', saveWorkbenchImageToProject);
+
+      // Image Studio Workbench: Style Chips
+      document.querySelectorAll('.iw-style-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          document.querySelectorAll('.iw-style-chip').forEach(c => c.classList.remove('active'));
+          chip.classList.add('active');
+          state.currentStyle = chip.getAttribute('data-style');
+        });
+      });
+
+      // Image Studio Workbench: Inspiration Cards
+      document.querySelectorAll('.iw-inspiration-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const prompt = card.getAttribute('data-prompt');
+          const style = card.getAttribute('data-style');
+          document.getElementById('iw-prompt-input').value = prompt;
+          if (style) {
+            document.querySelectorAll('.iw-style-chip').forEach(c => {
+              if (c.getAttribute('data-style') === style) {
+                c.click();
+              }
+            });
+          }
+          document.getElementById('iw-prompt-input').focus();
+        });
+      });
+
+      // Image Studio Workbench: Negative prompt toggle
+      document.getElementById('iw-btn-toggle-neg').addEventListener('click', () => {
+        const wrap = document.getElementById('iw-neg-wrap');
+        wrap.style.display = wrap.style.display === 'none' ? 'block' : 'none';
+        if (wrap.style.display === 'block') document.getElementById('iw-neg-input').focus();
+      });
+
+      // Image Studio Workbench: Enhance Prompt & Generate
+      document.getElementById('iw-btn-enhance-prompt').addEventListener('click', enhancePromptWithAI);
+      document.getElementById('iw-btn-generate').addEventListener('click', generateImageFromWorkbench);
+      document.getElementById('iw-prompt-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          generateImageFromWorkbench();
+        }
       });
 
       // Permission modal
@@ -1049,10 +1998,6 @@
         }
       });
       document.getElementById('btn-add-context').addEventListener('click', attachCurrentFileContext);
-
-      // Image generation & saving
-      document.getElementById('btn-generate-image').addEventListener('click', generateImage);
-      document.getElementById('btn-save-image-project').addEventListener('click', saveGeneratedImageToProject);
     }
 
     /* ===================================================================
@@ -1139,6 +2084,31 @@
 
     async function openFile(fileHandle) {
       try {
+        const ext = fileHandle.name.split('.').pop().toLowerCase();
+        const isImage = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico'].includes(ext);
+
+        if (isImage) {
+          const file = await fileHandle.getFile();
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const dataUrl = e.target.result;
+            state.lastGeneratedImageBlob = file;
+            displayWorkbenchImage({
+              id: Date.now(),
+              dataUrl: dataUrl,
+              blob: file,
+              name: fileHandle.name,
+              prompt: `Asset from project: ${fileHandle.name}`,
+              model: ext.toUpperCase() + ' Image',
+              ratio: 'Original',
+              size: `${(file.size / 1024).toFixed(1)} KB`
+            });
+            setAppMode('images');
+          };
+          reader.readAsDataURL(file);
+          return;
+        }
+
         const file = await fileHandle.getFile();
         const text = await file.text();
         const path = fileHandle.name;
@@ -1150,6 +2120,7 @@
           dirty: false
         });
 
+        setAppMode('code');
         activateTab(path);
       } catch (err) {
         alert('Could not read file: ' + err.message);
@@ -1471,15 +2442,62 @@
     }
 
     /* ===================================================================
-       Image Generation Workflow
+       Image Creation Studio / Workbench Core Logic
        =================================================================== */
-    async function generateImage() {
-      const promptInput = document.getElementById('img-prompt').value.trim();
-      const modelInput = document.getElementById('img-model').value.trim() || 'dall-e-3';
-      const negPrompt = document.getElementById('img-neg-prompt').value.trim();
+    function displayWorkbenchImage(item) {
+      state.activeImageItem = item;
+      if (item.blob) state.lastGeneratedImageBlob = item.blob;
+
+      document.getElementById('iw-empty-state').style.display = 'none';
+      document.getElementById('iw-loading-state').style.display = 'none';
+
+      const wrapper = document.getElementById('iw-image-wrapper');
+      wrapper.style.display = 'inline-block';
+
+      const img = document.getElementById('iw-main-image');
+      img.src = item.dataUrl;
+
+      document.getElementById('iw-info-res').textContent = item.size || state.currentSize;
+      document.getElementById('iw-info-model').textContent = item.model || 'AI Generated';
+
+      if (item.prompt && !item.prompt.startsWith('Asset from project:')) {
+        document.getElementById('iw-prompt-input').value = item.prompt;
+      }
+    }
+
+    function renderFilmstrip() {
+      const container = document.getElementById('iw-filmstrip-items');
+      const countElem = document.getElementById('iw-history-count');
+      container.innerHTML = '';
+      countElem.textContent = state.imageHistory.length;
+
+      state.imageHistory.forEach(item => {
+        const thumb = document.createElement('div');
+        thumb.className = `iw-thumb-item ${state.activeImageItem?.id === item.id ? 'active' : ''}`;
+        thumb.title = `${item.prompt} (${item.model || ''})`;
+        thumb.innerHTML = `<img src="${item.dataUrl}" alt="thumb" />`;
+
+        thumb.addEventListener('click', () => {
+          displayWorkbenchImage(item);
+          document.querySelectorAll('.iw-thumb-item').forEach(t => t.classList.remove('active'));
+          thumb.classList.add('active');
+        });
+
+        container.appendChild(thumb);
+      });
+    }
+
+    async function generateImageFromWorkbench() {
+      const promptInput = document.getElementById('iw-prompt-input').value.trim();
+      const modelSelect = document.getElementById('iw-model-select').value;
+      const modelInput = modelSelect === 'custom' 
+        ? (document.getElementById('iw-custom-model').value.trim() || 'dall-e-3')
+        : modelSelect;
+      const negPrompt = document.getElementById('iw-neg-input').value.trim();
 
       if (!promptInput) {
-        alert('Please describe the image you want to generate.');
+        alert('Please describe what you want to create in the prompt box.');
+        document.getElementById('iw-prompt-input').focus();
         return;
       }
 
@@ -1489,23 +2507,42 @@
         return;
       }
 
-      const placeholder = document.getElementById('img-placeholder-text');
-      const previewImg = document.getElementById('img-preview');
-      const saveBtn = document.getElementById('btn-save-image-project');
+      // Combine style preset if selected
+      let fullPrompt = promptInput;
+      if (state.currentStyle && !fullPrompt.toLowerCase().includes(state.currentStyle.toLowerCase())) {
+        fullPrompt = `${fullPrompt}, ${state.currentStyle}`;
+      }
 
-      placeholder.style.display = 'block';
-      placeholder.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Rendering image...';
-      previewImg.style.display = 'none';
-      saveBtn.style.display = 'none';
+      // Calculate size based on model and ratio
+      let reqSize = state.currentSize || "1024x1024";
+      if (modelInput.includes('dall-e-3')) {
+        if (state.currentRatio === '16:9') reqSize = '1792x1024';
+        else if (state.currentRatio === '9:16') reqSize = '1024x1792';
+        else reqSize = '1024x1024';
+      }
+
+      const emptyState = document.getElementById('iw-empty-state');
+      const imageWrapper = document.getElementById('iw-image-wrapper');
+      const loadingState = document.getElementById('iw-loading-state');
+      const loadingMsg = document.getElementById('iw-loading-msg');
+
+      emptyState.style.display = 'none';
+      imageWrapper.style.display = 'none';
+      loadingState.style.display = 'flex';
+      loadingMsg.textContent = `Synthesizing image with ${modelInput}...`;
 
       try {
         const payload = {
           model: modelInput,
-          prompt: promptInput,
+          prompt: fullPrompt,
           n: 1,
-          size: "1024x1024",
+          size: reqSize,
           response_format: "b64_json"
         };
+
+        if (negPrompt) {
+          payload.negative_prompt = negPrompt;
+        }
 
         let endpoint = state.settings.endpoint.replace('/chat/completions', '/images/generations');
         let requestUrl = endpoint;
@@ -1536,6 +2573,8 @@
         if (!imgItem) throw new Error('No image data returned from provider.');
 
         let imageUrl = '';
+        let blob = null;
+
         if (imgItem.b64_json) {
           imageUrl = `data:image/png;base64,${imgItem.b64_json}`;
           const byteChars = atob(imgItem.b64_json);
@@ -1543,51 +2582,178 @@
           for (let i = 0; i < byteChars.length; i++) {
             byteNums[i] = byteChars.charCodeAt(i);
           }
-          state.lastGeneratedImageBlob = new Blob([new Uint8Array(byteNums)], { type: 'image/png' });
+          blob = new Blob([new Uint8Array(byteNums)], { type: 'image/png' });
         } else if (imgItem.url) {
           imageUrl = imgItem.url;
           const blobRes = await fetch(imageUrl);
-          state.lastGeneratedImageBlob = await blobRes.blob();
+          blob = await blobRes.blob();
         }
 
-        previewImg.src = imageUrl;
-        previewImg.style.display = 'block';
-        placeholder.style.display = 'none';
-        saveBtn.style.display = 'inline-flex';
+        state.lastGeneratedImageBlob = blob;
+
+        const newItem = {
+          id: Date.now(),
+          dataUrl: imageUrl,
+          blob: blob,
+          prompt: promptInput,
+          fullPrompt: fullPrompt,
+          model: modelInput,
+          ratio: state.currentRatio,
+          size: reqSize,
+          timestamp: new Date().toLocaleTimeString()
+        };
+
+        state.imageHistory.unshift(newItem);
+        displayWorkbenchImage(newItem);
+        renderFilmstrip();
 
       } catch (err) {
-        placeholder.innerHTML = `<span style="color: var(--danger);"><i class="fa-solid fa-triangle-exclamation"></i> ${sanitizeHTML(err.message)}</span>`;
+        loadingState.style.display = 'none';
+        alert('Image generation failed: ' + err.message);
+        if (state.imageHistory.length > 0) {
+          displayWorkbenchImage(state.imageHistory[0]);
+        } else {
+          emptyState.style.display = 'block';
+        }
       }
     }
 
-    async function saveGeneratedImageToProject() {
-      if (!state.lastGeneratedImageBlob) {
+    async function enhancePromptWithAI() {
+      const promptInput = document.getElementById('iw-prompt-input');
+      const baseText = promptInput.value.trim();
+
+      if (!baseText) {
+        alert('Please enter a brief idea into the prompt box first (e.g. "neon cyber cat logo").');
+        promptInput.focus();
+        return;
+      }
+
+      if (!state.settings.apiKey) {
+        alert('Please configure your API Key in API Config first.');
+        document.getElementById('modal-settings').style.display = 'flex';
+        return;
+      }
+
+      const enhanceBtn = document.getElementById('iw-btn-enhance-prompt');
+      const origHtml = enhanceBtn.innerHTML;
+      enhanceBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Refining...';
+      enhanceBtn.disabled = true;
+
+      try {
+        let requestUrl = state.settings.endpoint;
+        const reqHeaders = {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${state.settings.apiKey}`
+        };
+
+        if (state.settings.corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+          requestUrl = '/api/chat';
+          reqHeaders['x-api-endpoint'] = state.settings.endpoint;
+        }
+
+        const response = await fetch(requestUrl, {
+          method: 'POST',
+          headers: reqHeaders,
+          body: JSON.stringify({
+            model: state.settings.model,
+            messages: [
+              {
+                role: 'system',
+                content: 'You are an elite prompt engineer for AI image generators (DALL-E 3, Midjourney, Flux). Take the user concept and expand it into a detailed, visually descriptive prompt. Specify subject, lighting, atmosphere, textures, colors, and camera composition. Return ONLY the raw prompt text without quotation marks, markdown, or chat commentary.'
+              },
+              { role: 'user', content: baseText }
+            ],
+            temperature: 0.8
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: Failed to reach AI model`);
+        }
+
+        const data = await response.json();
+        const refined = data.choices?.[0]?.message?.content?.trim();
+        if (refined) {
+          promptInput.value = refined.replace(/^["'`]+|["'`]+$/g, '');
+        }
+      } catch (err) {
+        alert('Prompt enhancement failed: ' + err.message);
+      } finally {
+        enhanceBtn.innerHTML = origHtml;
+        enhanceBtn.disabled = false;
+      }
+    }
+
+    async function saveWorkbenchImageToProject() {
+      if (!state.lastGeneratedImageBlob && !state.activeImageItem?.blob) {
         alert('No image ready to save.');
         return;
       }
       if (!state.rootHandle) {
-        alert('Please open a project folder first.');
+        alert('Please open a local project folder first (using "Open Folder" in the top bar).');
         return;
       }
       if (state.permissions === 'ro') {
-        alert('Protected mode active! Cannot save images to local project in Read-Only mode.');
+        alert('Protected mode active! Cannot save files in Read-Only mode.');
         return;
       }
 
-      const rawName = prompt('Enter filename to save image as (e.g. hero-banner.png, logo.png):', 'generated-image.png');
+      const defaultName = `artwork-${Date.now().toString().slice(-4)}.png`;
+      const rawName = prompt('Enter filename to save image in project folder:', defaultName);
       const safeName = sanitizeFileName(rawName);
       if (!safeName) return;
 
       try {
         const fileHandle = await state.rootHandle.getFileHandle(safeName, { create: true });
         const writable = await fileHandle.createWritable();
-        await writable.write(state.lastGeneratedImageBlob);
+        const blobToSave = state.lastGeneratedImageBlob || state.activeImageItem.blob;
+        await writable.write(blobToSave);
         await writable.close();
 
         await renderFileTree(state.rootHandle);
-        alert(`Successfully saved ${safeName} to project folder!`);
+        alert(`Successfully saved "${safeName}" to your project folder!`);
       } catch (err) {
         alert('Could not save image: ' + err.message);
+      }
+    }
+
+    function downloadWorkbenchImage() {
+      if (!state.activeImageItem?.dataUrl) {
+        alert('No image to download.');
+        return;
+      }
+      const link = document.createElement('a');
+      link.href = state.activeImageItem.dataUrl;
+      const safeName = (state.activeImageItem.name || `ai-image-${Date.now().toString().slice(-4)}`).replace(/\.[^/.]+$/, "") + '.png';
+      link.download = safeName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    async function copyWorkbenchImage() {
+      if (!state.lastGeneratedImageBlob && !state.activeImageItem) {
+        alert('No image to copy.');
+        return;
+      }
+      try {
+        if (navigator.clipboard && window.ClipboardItem && state.lastGeneratedImageBlob) {
+          await navigator.clipboard.write([
+            new ClipboardItem({ [state.lastGeneratedImageBlob.type || 'image/png']: state.lastGeneratedImageBlob })
+          ]);
+          const btn = document.getElementById('iw-btn-copy');
+          const orig = btn.innerHTML;
+          btn.innerHTML = '<i class="fa-solid fa-check"></i> Copied!';
+          setTimeout(() => btn.innerHTML = orig, 1500);
+          return;
+        }
+      } catch (err) {
+        console.warn('Direct image clipboard copy failed, falling back:', err);
+      }
+
+      if (state.activeImageItem?.dataUrl) {
+        navigator.clipboard.writeText(state.activeImageItem.dataUrl);
+        alert('Image Data URL copied to clipboard!');
       }
     }
   </script>
