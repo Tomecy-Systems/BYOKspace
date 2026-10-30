@@ -24,11 +24,11 @@
 
   <style>
     :root {
-      --bg-dark: #121318;
-      --bg-panel: #1a1b23;
-      --bg-sidebar: #16171f;
-      --bg-active: #282a36;
-      --border-color: #2b2d3c;
+      --bg-dark: #101116;
+      --bg-panel: #161720;
+      --bg-sidebar: #13141b;
+      --bg-active: #232533;
+      --border-color: #242738;
       --text-main: #f8f8f2;
       --text-muted: #8b92ad;
       --accent-color: #6366f1;
@@ -67,7 +67,7 @@
       user-select: none;
     }
 
-    .header-left, .header-right {
+    .header-left, .header-center, .header-right {
       display: flex;
       align-items: center;
       gap: 12px;
@@ -86,8 +86,43 @@
       color: var(--accent-color);
     }
 
+    /* Mode Switcher Tabs in Header (Antigravity Style) */
+    .view-mode-tabs {
+      display: flex;
+      background: #111218;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 2px;
+    }
+
+    .view-mode-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 5px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+
+    .view-mode-btn.active {
+      background: var(--accent-color);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(99, 102, 241, 0.4);
+    }
+
+    .view-mode-btn:hover:not(.active) {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
     .btn {
-      background: #2a2d3d;
+      background: #232636;
       color: #fff;
       border: 1px solid var(--border-color);
       border-radius: 6px;
@@ -101,7 +136,7 @@
     }
 
     .btn:hover {
-      background: #34384d;
+      background: #2e3247;
       border-color: var(--accent-color);
     }
 
@@ -240,14 +275,22 @@
       border-left: 1px dashed rgba(255, 255, 255, 0.1);
     }
 
-    /* Editor Area */
+    /* Central Work Area */
+    #center-stage {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Editor Container */
     #editor-container {
       flex: 1;
       display: flex;
       flex-direction: column;
       overflow: hidden;
       background: #282a36;
-      position: relative;
+      border-right: 1px solid var(--border-color);
     }
 
     .tab-bar {
@@ -263,7 +306,7 @@
       align-items: center;
       gap: 8px;
       padding: 8px 14px;
-      background: #1b1c24;
+      background: #171822;
       border-right: 1px solid var(--border-color);
       font-size: 12px;
       color: var(--text-muted);
@@ -321,123 +364,132 @@
       line-height: 1.5;
     }
 
-    /* AI / Studio Panel */
-    #ai-panel {
-      width: 380px;
-      background: var(--bg-panel);
-      border-left: 1px solid var(--border-color);
+    /* Central Antigravity-Style Chat Container */
+    #chat-container {
+      flex: 1;
       display: flex;
       flex-direction: column;
-      flex-shrink: 0;
-    }
-
-    .ai-nav {
-      display: flex;
-      border-bottom: 1px solid var(--border-color);
-      background: #15161d;
-    }
-
-    .ai-nav-tab {
-      flex: 1;
-      padding: 10px;
-      text-align: center;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-muted);
-      cursor: pointer;
-      border-bottom: 2px solid transparent;
-      transition: all 0.2s;
-    }
-
-    .ai-nav-tab.active {
-      color: #fff;
-      border-bottom: 2px solid var(--accent-color);
-      background: var(--bg-panel);
-    }
-
-    .ai-tab-content {
-      display: none;
-      flex: 1;
-      flex-direction: column;
+      background: var(--bg-dark);
       overflow: hidden;
+      position: relative;
     }
 
-    .ai-tab-content.active {
+    .chat-inner-wrap {
+      flex: 1;
+      max-width: 860px;
+      width: 100%;
+      margin: 0 auto;
       display: flex;
+      flex-direction: column;
+      height: 100%;
+      position: relative;
     }
 
     .ai-chat-messages {
       flex: 1;
       overflow-y: auto;
-      padding: 14px;
+      padding: 24px 20px 10px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 16px;
     }
 
     .msg {
-      padding: 10px 12px;
-      border-radius: 8px;
-      font-size: 13px;
-      line-height: 1.45;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      line-height: 1.55;
       word-break: break-word;
     }
 
     .msg-user {
-      background: #2b3046;
+      background: #26293d;
       align-self: flex-end;
-      max-width: 85%;
-      border: 1px solid rgba(255, 255, 255, 0.05);
+      max-width: 80%;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #fff;
     }
 
     .msg-assistant {
-      background: #1e202c;
-      align-self: flex-start;
-      max-width: 95%;
+      background: #191b26;
+      align-self: stretch;
       border: 1px solid var(--border-color);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
     }
 
     .msg-assistant pre {
-      background: #111217;
-      padding: 8px;
-      border-radius: 4px;
-      margin: 8px 0;
+      background: #0f1017;
+      padding: 10px;
+      border-radius: 6px;
+      margin: 10px 0;
       overflow-x: auto;
       font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: 12.5px;
+      border: 1px solid var(--border-color);
     }
 
-    .ai-input-area {
-      padding: 10px;
-      border-top: 1px solid var(--border-color);
+    /* Antigravity Floating Center Input Box */
+    .ai-floating-input-bar {
+      padding: 16px 20px 20px;
+      background: linear-gradient(180deg, transparent 0%, var(--bg-dark) 40%);
+    }
+
+    .ai-input-card {
+      background: #171823;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+      padding: 10px 14px;
       display: flex;
       flex-direction: column;
       gap: 8px;
+      transition: border-color 0.2s;
+    }
+
+    .ai-input-card:focus-within {
+      border-color: var(--accent-color);
     }
 
     .ai-textarea {
-      background: #121319;
-      border: 1px solid var(--border-color);
+      background: transparent;
+      border: none;
       color: #fff;
-      padding: 8px 10px;
-      border-radius: 6px;
       resize: none;
-      height: 70px;
-      font-size: 13px;
+      height: 60px;
+      font-size: 14px;
       outline: none;
-    }
-
-    .ai-textarea:focus {
-      border-color: var(--accent-color);
+      font-family: inherit;
+      line-height: 1.4;
     }
 
     .ai-controls {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      padding-top: 4px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
     }
 
-    /* Image Tab Form */
+    /* Image Studio Side Panel */
+    #image-panel {
+      width: 380px;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border-color);
+      display: none;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .image-panel-header {
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
     .image-gen-area {
       flex: 1;
       overflow-y: auto;
@@ -466,9 +518,22 @@
       object-fit: contain;
     }
 
+    /* Layout View Modes */
+    /* Mode 1: Split (Both Editor & Centered Chat side-by-side) */
+    .view-split #editor-container { display: flex; flex: 1.1; }
+    .view-split #chat-container { display: flex; flex: 1; }
+
+    /* Mode 2: Code Only */
+    .view-code #editor-container { display: flex; flex: 1; border-right: none; }
+    .view-code #chat-container { display: none; }
+
+    /* Mode 3: Chat Focus (Antigravity Center View) */
+    .view-chat #editor-container { display: none; }
+    .view-chat #chat-container { display: flex; flex: 1; }
+
     /* Status Bar */
     footer {
-      background: #0f1015;
+      background: #0d0e13;
       border-top: 1px solid var(--border-color);
       height: 26px;
       display: flex;
@@ -582,7 +647,7 @@
     }
   </style>
 </head>
-<body>
+<body class="view-split">
 
   <!-- Top App Bar -->
   <header>
@@ -602,16 +667,31 @@
       </button>
     </div>
 
+    <!-- Center View Mode Switcher (Google Antigravity Style) -->
+    <div class="header-center">
+      <div class="view-mode-tabs">
+        <button class="view-mode-btn active" data-view="split" title="Split view with Editor and AI Chat">
+          <i class="fa-solid fa-table-columns"></i> Split
+        </button>
+        <button class="view-mode-btn" data-view="chat" title="Focused Center Chat (Antigravity)">
+          <i class="fa-solid fa-comments"></i> Center Chat
+        </button>
+        <button class="view-mode-btn" data-view="code" title="Editor Only">
+          <i class="fa-solid fa-code"></i> Editor
+        </button>
+      </div>
+    </div>
+
     <div class="header-right">
       <!-- Permissions Toggle -->
       <div class="badge-perm badge-rw" id="perm-toggle" title="Click to manage disk permissions">
         <i class="fa-solid fa-lock-open"></i> <span id="perm-label">Access: Read / Write</span>
       </div>
+      <button class="btn" id="btn-toggle-image" title="Toggle Image Generation Studio">
+        <i class="fa-solid fa-image"></i> Images
+      </button>
       <button class="btn" id="btn-settings" title="Configure APIs">
         <i class="fa-solid fa-gear"></i> API Config
-      </button>
-      <button class="btn" id="btn-toggle-ai" title="Toggle AI Hub">
-        <i class="fa-solid fa-wand-magic-sparkles"></i> AI Studio
       </button>
     </div>
   </header>
@@ -633,84 +713,83 @@
       </div>
     </div>
 
-    <!-- Editor Area -->
-    <div id="editor-container">
-      <div class="tab-bar" id="tab-bar">
-        <!-- Tabs rendered dynamically -->
+    <!-- Center Stage: Editor and/or Centered Antigravity Chat -->
+    <div id="center-stage">
+      <!-- 1. Code Editor Area -->
+      <div id="editor-container">
+        <div class="tab-bar" id="tab-bar">
+          <!-- Tabs rendered dynamically -->
+        </div>
+        <div class="cm-wrapper" id="cm-wrapper">
+          <div class="empty-state" id="editor-empty">
+            <i class="fa-solid fa-code"></i>
+            <div>
+              <h3 style="margin-bottom: 6px;">No File Selected</h3>
+              <p>Select a file from the explorer on the left or create a new file.</p>
+            </div>
+          </div>
+          <textarea id="code-editor" style="display: none;"></textarea>
+        </div>
       </div>
-      <div class="cm-wrapper" id="cm-wrapper">
-        <div class="empty-state" id="editor-empty">
-          <i class="fa-solid fa-code"></i>
-          <div>
-            <h3 style="margin-bottom: 6px;">No File Selected</h3>
-            <p>Select a file from the explorer on the left or create a new file.</p>
+
+      <!-- 2. Centered Antigravity AI Chat Area -->
+      <div id="chat-container">
+        <div class="chat-inner-wrap">
+          <div class="ai-chat-messages" id="ai-chat">
+            <div class="msg msg-assistant">
+              Hello! I am your AI coding partner. Open a file, ask questions, or request code modifications.
+            </div>
+          </div>
+          <div class="ai-floating-input-bar">
+            <div class="ai-input-card">
+              <textarea class="ai-textarea" id="ai-input" placeholder="Ask AI a question or request code changes (Ctrl+Enter to send)..."></textarea>
+              <div class="ai-controls">
+                <button class="btn" id="btn-add-context" title="Attach active file to prompt" style="font-size: 11px; padding: 4px 8px;">
+                  <i class="fa-solid fa-paperclip"></i> Attach File
+                </button>
+                <button class="btn btn-primary" id="btn-send-ai" style="padding: 5px 14px;">
+                  Send <i class="fa-solid fa-paper-plane"></i>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
-        <textarea id="code-editor" style="display: none;"></textarea>
       </div>
     </div>
 
-    <!-- AI Hub / Studio Panel -->
-    <div id="ai-panel">
-      <div class="ai-nav">
-        <div class="ai-nav-tab active" data-tab="chat">
-          <i class="fa-solid fa-robot"></i> Code Chat
-        </div>
-        <div class="ai-nav-tab" data-tab="image">
-          <i class="fa-solid fa-image"></i> Image Studio
-        </div>
+    <!-- Side Panel: Image Studio -->
+    <div id="image-panel">
+      <div class="image-panel-header">
+        <span><i class="fa-solid fa-image"></i> Image Generation Studio</span>
+        <button class="sidebar-icon-btn" id="btn-close-image"><i class="fa-solid fa-xmark"></i></button>
       </div>
-
-      <!-- Tab 1: AI Chat -->
-      <div class="ai-tab-content active" id="tab-ai-chat">
-        <div class="ai-chat-messages" id="ai-chat">
-          <div class="msg msg-assistant">
-            Hello! I am your AI coding partner. Open a file, ask questions, or request code refactorings.
-          </div>
+      <div class="image-gen-area">
+        <div class="form-group">
+          <label>Image Prompt</label>
+          <textarea class="form-control" id="img-prompt" rows="3" placeholder="Describe the image (e.g. A futuristic cybernetic logo, 8k resolution, minimalist...)"></textarea>
         </div>
-        <div class="ai-input-area">
-          <textarea class="ai-textarea" id="ai-input" placeholder="Type prompt (Ctrl+Enter to send)..."></textarea>
-          <div class="ai-controls">
-            <button class="btn" id="btn-add-context" title="Attach active file to prompt" style="font-size: 11px; padding: 4px 8px;">
-              <i class="fa-solid fa-paperclip"></i> Attach File
-            </button>
-            <button class="btn btn-primary" id="btn-send-ai" style="padding: 4px 12px;">
-              Send <i class="fa-solid fa-paper-plane"></i>
-            </button>
-          </div>
+        <div class="form-group">
+          <label>Model / Engine</label>
+          <input type="text" class="form-control" id="img-model" placeholder="dall-e-3, civitai:urn, or flux-schnell">
         </div>
-      </div>
-
-      <!-- Tab 2: Image Generation Studio -->
-      <div class="ai-tab-content" id="tab-ai-image">
-        <div class="image-gen-area">
-          <div class="form-group">
-            <label>Image Prompt</label>
-            <textarea class="form-control" id="img-prompt" rows="3" placeholder="Describe the image (e.g. A futuristic cybernetic logo, 8k resolution, minimalist...)"></textarea>
-          </div>
-          <div class="form-group">
-            <label>Model / Engine</label>
-            <input type="text" class="form-control" id="img-model" placeholder="dall-e-3, civitai:urn, or flux-schnell">
-          </div>
-          <div class="form-group">
-            <label>Negative Prompt (Optional)</label>
-            <input type="text" class="form-control" id="img-neg-prompt" placeholder="blurry, distorted, low quality...">
-          </div>
-          <div class="form-group">
-            <button class="btn btn-primary" id="btn-generate-image">
-              <i class="fa-solid fa-wand-magic-sparkles"></i> Generate Image
-            </button>
-          </div>
-
-          <div class="image-preview-box" id="img-preview-container">
-            <span style="color: var(--text-muted); font-size: 12px;" id="img-placeholder-text">Preview will appear here</span>
-            <img id="img-preview" style="display: none;" alt="Generated Image" />
-          </div>
-
-          <button class="btn" id="btn-save-image-project" style="display: none;">
-            <i class="fa-solid fa-download"></i> Save to Project Folder
+        <div class="form-group">
+          <label>Negative Prompt (Optional)</label>
+          <input type="text" class="form-control" id="img-neg-prompt" placeholder="blurry, distorted, low quality...">
+        </div>
+        <div class="form-group">
+          <button class="btn btn-primary" id="btn-generate-image">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Generate Image
           </button>
         </div>
+
+        <div class="image-preview-box" id="img-preview-container">
+          <span style="color: var(--text-muted); font-size: 12px;" id="img-placeholder-text">Preview will appear here</span>
+          <img id="img-preview" style="display: none;" alt="Generated Image" />
+        </div>
+
+        <button class="btn" id="btn-save-image-project" style="display: none;">
+          <i class="fa-solid fa-download"></i> Save to Project Folder
+        </button>
       </div>
     </div>
   </div>
@@ -848,7 +927,6 @@
 
     function sanitizeFileName(name) {
       if (!name) return null;
-      // Remove null bytes, slashes, backslashes, and path traversal sequences
       const clean = name.replace(/[\/\\]/g, '').replace(/\0/g, '').replace(/\.\.+/g, '').trim();
       return clean.length > 0 ? clean : null;
     }
@@ -858,10 +936,10 @@
        =================================================================== */
     const state = {
       rootHandle: null,
-      openFiles: new Map(), // name -> { handle, content, savedContent, dirty: false }
+      openFiles: new Map(),
       activeFile: null,
       editor: null,
-      permissions: 'rw', // 'rw' or 'ro'
+      permissions: 'rw',
       lastGeneratedImageBlob: null,
       settings: {
         endpoint: safeStore.getItem('vibe_endpoint') || 'https://router.requesty.ai/v1/chat/completions',
@@ -925,6 +1003,26 @@
         if (state.rootHandle) renderFileTree(state.rootHandle);
       });
 
+      // View mode buttons (Split, Chat, Code)
+      document.querySelectorAll('.view-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.view-mode-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const view = btn.getAttribute('data-view');
+          document.body.className = `view-${view}`;
+          if (state.editor) setTimeout(() => state.editor.refresh(), 100);
+        });
+      });
+
+      // Image Studio toggle
+      const imgPanel = document.getElementById('image-panel');
+      document.getElementById('btn-toggle-image').addEventListener('click', () => {
+        imgPanel.style.display = imgPanel.style.display === 'flex' ? 'none' : 'flex';
+      });
+      document.getElementById('btn-close-image').addEventListener('click', () => {
+        imgPanel.style.display = 'none';
+      });
+
       // Permission modal
       const permModal = document.getElementById('modal-perm');
       document.getElementById('perm-toggle').addEventListener('click', () => permModal.style.display = 'flex');
@@ -941,22 +1039,6 @@
       document.getElementById('btn-close-settings').addEventListener('click', () => settingsModal.style.display = 'none');
       document.getElementById('btn-cancel-settings').addEventListener('click', () => settingsModal.style.display = 'none');
       document.getElementById('btn-save-settings').addEventListener('click', saveSettings);
-
-      // AI panel toggles & tabs
-      const aiPanel = document.getElementById('ai-panel');
-      document.getElementById('btn-toggle-ai').addEventListener('click', () => {
-        aiPanel.style.display = aiPanel.style.display === 'none' ? 'flex' : 'none';
-      });
-
-      document.querySelectorAll('.ai-nav-tab').forEach(tabBtn => {
-        tabBtn.addEventListener('click', () => {
-          document.querySelectorAll('.ai-nav-tab').forEach(b => b.classList.remove('active'));
-          document.querySelectorAll('.ai-tab-content').forEach(c => c.classList.remove('active'));
-          tabBtn.classList.add('active');
-          const tabId = tabBtn.getAttribute('data-tab');
-          document.getElementById(`tab-ai-${tabId}`).classList.add('active');
-        });
-      });
 
       // Chat controls
       document.getElementById('btn-send-ai').addEventListener('click', sendAIMessage);
@@ -1274,7 +1356,7 @@
     }
 
     /* ===================================================================
-       AI Hub & Chat Workflow (XSS-Safe)
+       AI Hub & Chat Workflow (XSS-Safe, Centered Input)
        =================================================================== */
     function attachCurrentFileContext() {
       if (!state.activeFile) {
@@ -1336,7 +1418,6 @@
         const data = await response.json();
         const rawContent = data.choices?.[0]?.message?.content || 'No response returned from model.';
         
-        // Parse with marked and sanitize thoroughly against XSS
         const rawHtml = marked.parse(rawContent);
         assistantMsgElem.innerHTML = sanitizeHTML(rawHtml);
 
@@ -1418,7 +1499,6 @@
       saveBtn.style.display = 'none';
 
       try {
-        // Build payload
         const payload = {
           model: modelInput,
           prompt: promptInput,
@@ -1458,7 +1538,6 @@
         let imageUrl = '';
         if (imgItem.b64_json) {
           imageUrl = `data:image/png;base64,${imgItem.b64_json}`;
-          // Convert b64 to blob for local file saving
           const byteChars = atob(imgItem.b64_json);
           const byteNums = new Array(byteChars.length);
           for (let i = 0; i < byteChars.length; i++) {
@@ -1467,7 +1546,6 @@
           state.lastGeneratedImageBlob = new Blob([new Uint8Array(byteNums)], { type: 'image/png' });
         } else if (imgItem.url) {
           imageUrl = imgItem.url;
-          // Fetch blob
           const blobRes = await fetch(imageUrl);
           state.lastGeneratedImageBlob = await blobRes.blob();
         }
