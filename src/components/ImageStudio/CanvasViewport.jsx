@@ -371,7 +371,7 @@ export default function CanvasViewport() {
             title="Save into project folder"
           >
             <Save className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">In Projekt speichern</span>
+            <span className="hidden md:inline">Save to Project</span>
           </button>
         </div>
       </div>
@@ -388,7 +388,7 @@ export default function CanvasViewport() {
               }`}
             >
               <Paintbrush className="w-3.5 h-3.5" />
-              <span>Pinsel</span>
+              <span>Brush</span>
             </button>
             <button
               type="button"
@@ -398,12 +398,12 @@ export default function CanvasViewport() {
               }`}
             >
               <Eraser className="w-3.5 h-3.5" />
-              <span>Radieren</span>
+              <span>Eraser</span>
             </button>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-gray-400 text-[11px]">Größe: {brushSize}px</span>
+            <span className="text-gray-400 text-[11px]">Size: {brushSize}px</span>
             <input
               type="range"
               min="5"
@@ -421,10 +421,10 @@ export default function CanvasViewport() {
               className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] transition-colors ${
                 maskTarget === 'modify' ? 'bg-purple-600 text-white font-medium' : 'text-gray-400 hover:text-white'
               }`}
-              title="Markierten Bereich neu generieren"
+              title="Regenerate highlighted area"
             >
               <Wand2 className="w-3 h-3" />
-              <span>Ändere Markiertes</span>
+              <span>Modify Selected</span>
             </button>
             <button
               type="button"
@@ -432,10 +432,10 @@ export default function CanvasViewport() {
               className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] transition-colors ${
                 maskTarget === 'protect' ? 'bg-purple-600 text-white font-medium' : 'text-gray-400 hover:text-white'
               }`}
-              title="Markierten Bereich schützen"
+              title="Protect highlighted area"
             >
               <Shield className="w-3 h-3" />
-              <span>Schütze Markiertes</span>
+              <span>Protect Selected</span>
             </button>
           </div>
 
@@ -443,7 +443,7 @@ export default function CanvasViewport() {
             type="button"
             onClick={handleInvertMask}
             className="p-1.5 rounded hover:bg-ide-card text-gray-400 hover:text-white transition-colors"
-            title="Maske invertieren"
+            title="Invert mask"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -451,7 +451,7 @@ export default function CanvasViewport() {
             type="button"
             onClick={handleClearMask}
             className="p-1.5 rounded hover:bg-ide-card text-gray-400 hover:text-red-400 transition-colors"
-            title="Maske löschen"
+            title="Clear mask"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -484,7 +484,7 @@ export default function CanvasViewport() {
             </div>
             <h2 className="text-base font-semibold text-white mb-1">AI Image Creation Studio</h2>
             <p className="text-xs text-gray-400 mb-4">
-              Wähle einen Modus (Text to Image, Image to Image, Inpaint & Mask oder Clothes Swap), um atemberaubende Grafiken zu generieren.
+              Select a mode (Text to Image, Image to Image, Inpaint & Mask or Clothes Swap) to generate stunning artwork.
             </p>
             <div className="grid grid-cols-2 gap-2 text-left">
               <div className="p-2.5 rounded-lg bg-ide-card border border-ide-border hover:border-purple-500 transition-colors cursor-pointer">
@@ -569,7 +569,7 @@ export default function CanvasViewport() {
                 type="button"
                 onClick={() => setStudioMode('inpaint')}
                 className="px-2 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-pink-600 transition-colors shadow flex items-center gap-1"
-                title="Maske zeichnen / Inpainting"
+                title="Draw mask / Inpainting"
               >
                 <Paintbrush className="w-3 h-3" />
                 <span>Inpaint</span>
@@ -578,10 +578,10 @@ export default function CanvasViewport() {
                 type="button"
                 onClick={() => setStudioMode('clothes')}
                 className="px-2 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-indigo-600 transition-colors shadow flex items-center gap-1"
-                title="Kleidung wechseln"
+                title="Swap clothes"
               >
                 <Shirt className="w-3 h-3" />
-                <span>Kleider</span>
+                <span>Clothes</span>
               </button>
             </div>
 

@@ -128,7 +128,7 @@ export default function ParamsBar() {
               max="2048"
               step="64"
               className="w-14 bg-ide-card border border-ide-border text-xs rounded px-1 py-0.5 text-center text-white"
-              title="Breite"
+              title="Width"
             />
             <span className="text-gray-500">×</span>
             <input
@@ -143,7 +143,7 @@ export default function ParamsBar() {
               max="2048"
               step="64"
               className="w-14 bg-ide-card border border-ide-border text-xs rounded px-1 py-0.5 text-center text-white"
-              title="Höhe"
+              title="Height"
             />
           </div>
         )}
@@ -163,15 +163,15 @@ export default function ParamsBar() {
               const val = parseInt(e.target.value, 10);
               setSeed(isNaN(val) ? -1 : val);
             }}
-            placeholder="Zufall (-1)"
+            placeholder="Random (-1)"
             className="w-24 bg-transparent px-2 py-1 text-xs text-white placeholder-gray-500 focus:outline-none"
-            title="Seed für reproduzierbare Ergebnisse"
+            title="Seed for reproducible results"
           />
           <button
             type="button"
             onClick={handleRandomSeed}
             className="p-1.5 text-gray-400 hover:text-white hover:bg-ide-subpanel transition-colors border-l border-ide-border"
-            title="Zufälligen Seed erzeugen"
+            title="Generate random seed"
           >
             <Dices className="w-3.5 h-3.5 text-purple-400" />
           </button>
@@ -179,7 +179,7 @@ export default function ParamsBar() {
       </div>
 
       {/* 4. Style Adherence / CFG Scale */}
-      <div className="flex items-center gap-2" title="Bestimmt, wie strikt sich die KI an den Style und Prompt hält">
+      <div className="flex items-center gap-2" title="Determines how strictly the AI adheres to the style and prompt">
         <span className="text-gray-400 font-medium flex items-center gap-1">
           <Sliders className="w-3.5 h-3.5 text-cyan-400" />
           <span>Style Adherence:</span>

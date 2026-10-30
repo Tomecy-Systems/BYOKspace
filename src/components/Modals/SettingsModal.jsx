@@ -1491,26 +1491,64 @@ export default function SettingsModal() {
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
                       <Bot className="w-3.5 h-3.5 text-purple-400" />
                       <span>Aktives Chat-Modell:</span>
+                      {formData.endpoint?.includes('requesty.ai') && requestyApprovedModels.length > 0 && (
+                        <span className="text-[9px] px-1 py-0.2 rounded bg-purple-500/20 text-purple-300">
+                          {requestyApprovedModels.length} approved
+                        </span>
+                      )}
                     </label>
-                    <input
-                      type="text"
-                      value={formData.model}
-                      onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                    />
+                    {formData.endpoint?.includes('requesty.ai') && requestyApprovedModels.length > 0 ? (
+                      <select
+                        value={formData.model}
+                        onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+                        className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                      >
+                        {requestyApprovedModels.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.id}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        value={formData.model}
+                        onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+                        className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                      />
+                    )}
                   </div>
 
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
                       <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
                       <span>Aktives Bild-Modell:</span>
+                      {formData.imgEndpoint?.includes('requesty.ai') && requestyApprovedImageModels.length > 0 && (
+                        <span className="text-[9px] px-1 py-0.2 rounded bg-pink-500/20 text-pink-300">
+                          {requestyApprovedImageModels.length} approved
+                        </span>
+                      )}
                     </label>
-                    <input
-                      type="text"
-                      value={formData.defaultImgModel}
-                      onChange={(e) => setFormData({ ...formData, defaultImgModel: e.target.value })}
-                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                    />
+                    {formData.imgEndpoint?.includes('requesty.ai') && requestyApprovedImageModels.length > 0 ? (
+                      <select
+                        value={formData.defaultImgModel}
+                        onChange={(e) => setFormData({ ...formData, defaultImgModel: e.target.value })}
+                        className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                      >
+                        {requestyApprovedImageModels.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.id}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        value={formData.defaultImgModel}
+                        onChange={(e) => setFormData({ ...formData, defaultImgModel: e.target.value })}
+                        className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                      />
+                    )}
                   </div>
                 </div>
               </div>
