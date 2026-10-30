@@ -1020,6 +1020,224 @@
       font-size: 15px;
     }
 
+    /* ===================================================================
+       Image to Image (Img2Img) Styles
+       =================================================================== */
+    .iw-ref-container {
+      background: #111218;
+      border: 1px solid var(--accent-color);
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 2px 10px rgba(99, 102, 241, 0.2);
+      animation: fadeInRef 0.2s ease-in-out;
+    }
+
+    @keyframes fadeInRef {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .iw-ref-preview-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .iw-ref-thumb-box {
+      width: 48px;
+      height: 48px;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      position: relative;
+      background: #0f1015;
+    }
+
+    .iw-ref-thumb-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .iw-ref-btn-close {
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      width: 18px;
+      height: 18px;
+      background: #ef4444;
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 11px;
+      line-height: 1;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s;
+    }
+
+    .iw-ref-btn-close:hover {
+      transform: scale(1.15);
+      background: #dc2626;
+    }
+
+    .iw-ref-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .iw-ref-tag {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #a78bfa;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .iw-ref-filename {
+      font-size: 12px;
+      color: #e2e8f0;
+      font-weight: 500;
+      max-width: 140px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .iw-ref-slider-group {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      border-left: 1px solid rgba(255, 255, 255, 0.1);
+      padding-left: 14px;
+    }
+
+    .iw-ref-slider-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .iw-ref-slider-header label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+
+    .iw-strength-display {
+      background: rgba(99, 102, 241, 0.25);
+      color: #c7d2fe;
+      border: 1px solid rgba(99, 102, 241, 0.4);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .iw-strength-slider {
+      width: 100%;
+      height: 5px;
+      border-radius: 3px;
+      background: #232636;
+      outline: none;
+      accent-color: var(--accent-color);
+      cursor: pointer;
+    }
+
+    .iw-ref-slider-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    /* Drag & Drop over viewport */
+    .iw-viewport.drag-over {
+      outline: 2px dashed var(--accent-color);
+      outline-offset: -8px;
+      background-color: rgba(99, 102, 241, 0.08);
+    }
+
+    /* Floating Image Action Overlay */
+    .iw-image-actions-overlay {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      gap: 6px;
+      opacity: 0;
+      transition: opacity 0.2s ease-in-out;
+      z-index: 10;
+    }
+
+    .iw-image-wrapper:hover .iw-image-actions-overlay {
+      opacity: 1;
+    }
+
+    .iw-overlay-btn {
+      background: rgba(16, 17, 24, 0.85);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s;
+    }
+
+    .iw-overlay-btn:hover {
+      background: var(--accent-color);
+      border-color: var(--accent-color);
+      transform: translateY(-1px);
+    }
+
+    .iw-thumb-remix-btn {
+      position: absolute;
+      bottom: 2px;
+      right: 2px;
+      width: 16px;
+      height: 16px;
+      background: rgba(0, 0, 0, 0.7);
+      color: #cbd5e1;
+      border: none;
+      border-radius: 3px;
+      font-size: 9px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .iw-thumb-item:hover .iw-thumb-remix-btn {
+      display: flex;
+    }
+
+    .iw-thumb-remix-btn:hover {
+      background: var(--accent-color);
+      color: #fff;
+    }
+
     /* Status Bar */
     footer {
       background: #0d0e13;
@@ -1357,6 +1575,13 @@
             </div>
 
             <div class="iw-canvas-tools">
+              <input type="file" id="iw-file-ref-input" accept="image/*" style="display: none;">
+              <button class="btn" id="iw-btn-upload-ref" title="Upload Reference Image for Image-to-Image" style="font-size: 11px; padding: 4px 8px;">
+                <i class="fa-solid fa-upload"></i> Upload Ref
+              </button>
+              <button class="btn" id="iw-btn-use-as-ref" title="Use active canvas image as reference for Image-to-Image" style="font-size: 11px; padding: 4px 8px;">
+                <i class="fa-solid fa-arrows-rotate"></i> Remix Active
+              </button>
               <button class="btn" id="iw-btn-zoom-fit" title="Fit to Screen" style="font-size: 11px; padding: 4px 8px;">
                 <i class="fa-solid fa-compress"></i> Fit
               </button>
@@ -1377,13 +1602,13 @@
         </div>
 
         <!-- Main Viewport Canvas -->
-        <div class="iw-viewport" id="iw-viewport">
+        <div class="iw-viewport" id="iw-viewport" title="Drag & drop an image here to use as reference">
           <div class="iw-canvas-container" id="iw-canvas-container">
             <!-- Empty state when no image has been generated yet -->
             <div class="iw-empty-state" id="iw-empty-state">
               <div class="iw-empty-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
               <h3>AI Image Creation Workbench</h3>
-              <p>Your editor is now an AI image creation tool. Enter a prompt below or pick an inspiration preset to start:</p>
+              <p>Create images from scratch or drop a reference image to use <strong>Image-to-Image (Img2Img)</strong>:</p>
               <div class="iw-inspiration-grid">
                 <div class="iw-inspiration-card" data-prompt="Futuristic glowing neon holographic user interface in a dark cyber lab, 8k resolution, cinematic lighting, sleek UI elements" data-style="Cyberpunk aesthetic, neon glow, intricate high-tech details">
                   <span class="iw-insp-tag">Cyberpunk</span>
@@ -1415,6 +1640,11 @@
 
             <!-- Active Image Display -->
             <div class="iw-image-wrapper" id="iw-image-wrapper" style="display: none;">
+              <div class="iw-image-actions-overlay">
+                <button class="iw-overlay-btn" id="iw-btn-overlay-remix" title="Use as reference for Image-to-Image">
+                  <i class="fa-solid fa-arrows-rotate"></i> Remix (Img2Img)
+                </button>
+              </div>
               <img id="iw-main-image" src="" alt="AI Generated Graphic" />
               <div class="iw-image-overlay-info" id="iw-image-overlay-info">
                 <span id="iw-info-res">1024 × 1024</span>
@@ -1436,6 +1666,35 @@
 
         <!-- Bottom Prompt & Generation Dock -->
         <div class="iw-prompt-dock">
+          <!-- Img2Img Reference Image Container -->
+          <div class="iw-ref-container" id="iw-ref-container" style="display: none;">
+            <div class="iw-ref-preview-card">
+              <div class="iw-ref-thumb-box">
+                <img id="iw-ref-thumb" src="" alt="Reference Image" />
+                <button type="button" class="iw-ref-btn-close" id="iw-btn-remove-ref" title="Remove reference image">&times;</button>
+              </div>
+              <div class="iw-ref-meta">
+                <div class="iw-ref-tag"><i class="fa-solid fa-arrows-rotate"></i> Img2Img Active</div>
+                <div class="iw-ref-filename" id="iw-ref-filename">reference.png</div>
+              </div>
+            </div>
+
+            <div class="iw-ref-slider-group">
+              <div class="iw-ref-slider-header">
+                <label for="iw-strength-slider">
+                  <i class="fa-solid fa-sliders"></i> Transformation Strength (Denoising):
+                </label>
+                <span class="iw-strength-display" id="iw-strength-display">0.65</span>
+              </div>
+              <input type="range" class="iw-strength-slider" id="iw-strength-slider" min="0.10" max="0.95" step="0.05" value="0.65" />
+              <div class="iw-ref-slider-labels">
+                <span>0.1 (Subtle tweak)</span>
+                <span>0.5 (Balanced)</span>
+                <span>0.95 (Creative reimagining)</span>
+              </div>
+            </div>
+          </div>
+
           <!-- Style Presets Chips -->
           <div class="iw-styles-row">
             <span class="iw-styles-label"><i class="fa-solid fa-palette"></i> Style:</span>
@@ -1453,9 +1712,12 @@
 
           <div class="iw-prompt-input-row">
             <div class="iw-prompt-textarea-wrap">
-              <textarea id="iw-prompt-input" rows="2" placeholder="Describe the image you want to generate... (e.g. A futuristic neon code editor logo with glowing brackets, 8k)"></textarea>
+              <textarea id="iw-prompt-input" rows="2" placeholder="Describe how to transform the image or what to create... (e.g. Turn into a cyberpunk oil painting with vibrant neon glows, 8k)"></textarea>
               
               <div class="iw-prompt-addons">
+                <button class="iw-mini-btn" id="iw-btn-quick-ref" title="Select or upload reference image for Image-to-Image">
+                  <i class="fa-solid fa-image-portrait"></i> Reference Image
+                </button>
                 <button class="iw-mini-btn" id="iw-btn-enhance-prompt" title="Enhance prompt with AI (expands details for better generation)">
                   <i class="fa-solid fa-wand-magic"></i> Enhance Prompt
                 </button>
@@ -1471,7 +1733,7 @@
 
             <button class="btn btn-primary iw-generate-btn" id="iw-btn-generate">
               <i class="fa-solid fa-wand-magic-sparkles"></i>
-              <span>Generate Image</span>
+              <span id="iw-btn-generate-label">Generate Image</span>
             </button>
           </div>
         </div>
@@ -1795,10 +2057,22 @@
       activeImageItem: null,
       imageHistory: [],
       lastGeneratedImageBlob: null,
+      referenceImageBlob: null,
+      referenceImageDataUrl: null,
+      referenceImageName: '',
+      img2imgStrength: 0.65,
       settings: {
         endpoint: safeStore.getItem('vibe_endpoint') || 'https://router.requesty.ai/v1/chat/completions',
+        imgEndpoint: safeStore.getItem('vibe_img_endpoint') || '',
         apiKey: safeStore.getItem('vibe_apikey') || '',
+        keys: {
+          openai: safeStore.getItem('vibe_key_openai') || '',
+          anthropic: safeStore.getItem('vibe_key_anthropic') || '',
+          deepseek: safeStore.getItem('vibe_key_deepseek') || '',
+          image: safeStore.getItem('vibe_key_image') || ''
+        },
         model: safeStore.getItem('vibe_model') || 'openai/gpt-4o-mini',
+        defaultImgModel: safeStore.getItem('vibe_default_img_model') || 'dall-e-3',
         corsMode: safeStore.getItem('vibe_cors_mode') || 'auto',
         sysPrompt: safeStore.getItem('vibe_sysprompt') || 'You are an expert pair-programmer. Provide clean, secure, and production-ready code with concise explanations.'
       }
@@ -1929,6 +2203,83 @@
       document.getElementById('iw-btn-download').addEventListener('click', downloadWorkbenchImage);
       document.getElementById('iw-btn-save-project').addEventListener('click', saveWorkbenchImageToProject);
 
+      // Image Studio Workbench: Image-to-Image (Img2Img) Controls
+      const fileRefInput = document.getElementById('iw-file-ref-input');
+      const triggerRefUpload = () => fileRefInput.click();
+      document.getElementById('iw-btn-upload-ref').addEventListener('click', triggerRefUpload);
+      const quickRefBtn = document.getElementById('iw-btn-quick-ref');
+      if (quickRefBtn) quickRefBtn.addEventListener('click', triggerRefUpload);
+
+      fileRefInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          setReferenceImageFromFile(e.target.files[0]);
+        }
+      });
+
+      const handleRemixActive = () => {
+        if (!state.activeImageItem && !state.lastGeneratedImageBlob) {
+          alert('No image on the canvas to remix. Upload an image or generate one first!');
+          return;
+        }
+        const dataUrl = state.activeImageItem?.dataUrl || document.getElementById('iw-main-image').src;
+        const blob = state.lastGeneratedImageBlob || state.activeImageItem?.blob;
+        const name = state.activeImageItem?.name || `remix-${Date.now().toString().slice(-4)}.png`;
+        setReferenceImage(dataUrl, blob, name);
+      };
+
+      document.getElementById('iw-btn-use-as-ref').addEventListener('click', handleRemixActive);
+      const overlayRemixBtn = document.getElementById('iw-btn-overlay-remix');
+      if (overlayRemixBtn) overlayRemixBtn.addEventListener('click', handleRemixActive);
+
+      document.getElementById('iw-btn-remove-ref').addEventListener('click', clearReferenceImage);
+
+      // Strength Slider
+      const strengthSlider = document.getElementById('iw-strength-slider');
+      const strengthDisplay = document.getElementById('iw-strength-display');
+      strengthSlider.addEventListener('input', (e) => {
+        state.img2imgStrength = parseFloat(e.target.value);
+        strengthDisplay.textContent = Number(e.target.value).toFixed(2);
+      });
+
+      // Viewport Drag & Drop
+      const viewport = document.getElementById('iw-viewport');
+      ['dragenter', 'dragover'].forEach(name => {
+        viewport.addEventListener(name, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          viewport.classList.add('drag-over');
+        });
+      });
+      ['dragleave', 'drop'].forEach(name => {
+        viewport.addEventListener(name, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          viewport.classList.remove('drag-over');
+        });
+      });
+      viewport.addEventListener('drop', (e) => {
+        const files = e.dataTransfer?.files;
+        if (files && files.length > 0 && files[0].type.startsWith('image/')) {
+          setReferenceImageFromFile(files[0]);
+        }
+      });
+
+      // Paste from Clipboard (Ctrl + V)
+      window.addEventListener('paste', (e) => {
+        if (state.appMode !== 'images') return;
+        const items = e.clipboardData?.items;
+        if (!items) return;
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type.startsWith('image/')) {
+            const file = items[i].getAsFile();
+            if (file) {
+              setReferenceImageFromFile(file);
+              break;
+            }
+          }
+        }
+      });
+
       // Image Studio Workbench: Style Chips
       document.querySelectorAll('.iw-style-chip').forEach(chip => {
         chip.addEventListener('click', () => {
@@ -1982,12 +2333,51 @@
         permModal.style.display = 'none';
       });
 
-      // Settings modal
+      // Settings modal & tabs
       const settingsModal = document.getElementById('modal-settings');
-      document.getElementById('btn-settings').addEventListener('click', () => settingsModal.style.display = 'flex');
+      document.getElementById('btn-settings').addEventListener('click', () => {
+        loadSettingsUI();
+        settingsModal.style.display = 'flex';
+      });
       document.getElementById('btn-close-settings').addEventListener('click', () => settingsModal.style.display = 'none');
       document.getElementById('btn-cancel-settings').addEventListener('click', () => settingsModal.style.display = 'none');
       document.getElementById('btn-save-settings').addEventListener('click', saveSettings);
+
+      // Modal Tab Switching
+      document.querySelectorAll('.modal-tab-btn').forEach(tabBtn => {
+        tabBtn.addEventListener('click', () => {
+          document.querySelectorAll('.modal-tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.modal-tab-content').forEach(c => c.classList.remove('active'));
+          tabBtn.classList.add('active');
+          const tabId = `tab-content-${tabBtn.getAttribute('data-tab')}`;
+          const targetContent = document.getElementById(tabId);
+          if (targetContent) targetContent.classList.add('active');
+        });
+      });
+
+      // Show / Hide password toggles
+      document.querySelectorAll('.btn-toggle-pw').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-target');
+          const input = document.getElementById(targetId);
+          if (!input) return;
+          if (input.type === 'password') {
+            input.type = 'text';
+            btn.innerHTML = '<i class="fa-regular fa-eye-slash"></i>';
+          } else {
+            input.type = 'password';
+            btn.innerHTML = '<i class="fa-regular fa-eye"></i>';
+          }
+        });
+      });
+
+      // Export / Import Settings handlers
+      document.getElementById('btn-export-settings').addEventListener('click', exportSettingsToFile);
+      document.getElementById('btn-copy-settings-clipboard').addEventListener('click', copySettingsToClipboard);
+      document.getElementById('btn-trigger-import').addEventListener('click', () => {
+        document.getElementById('file-import-settings').click();
+      });
+      document.getElementById('file-import-settings').addEventListener('change', importSettingsFromFile);
 
       // Chat controls
       document.getElementById('btn-send-ai').addEventListener('click', sendAIMessage);
@@ -2291,14 +2681,34 @@
     }
 
     /* ===================================================================
-       API Configuration Handlers
+       API Configuration Handlers & Multiple Key Management
        =================================================================== */
+    function getEffectiveApiKey(category = 'chat') {
+      if (category === 'image') {
+        return state.settings.keys?.image || state.settings.keys?.openai || state.settings.apiKey || '';
+      }
+      return state.settings.apiKey || state.settings.keys?.openai || state.settings.keys?.anthropic || state.settings.keys?.deepseek || '';
+    }
+
+    function getEffectiveImageEndpoint() {
+      if (state.settings.imgEndpoint && state.settings.imgEndpoint.trim()) {
+        return state.settings.imgEndpoint.trim();
+      }
+      return state.settings.endpoint.replace('/chat/completions', '/images/generations');
+    }
+
     function loadSettingsUI() {
-      document.getElementById('cfg-endpoint').value = state.settings.endpoint;
-      document.getElementById('cfg-apikey').value = state.settings.apiKey;
-      document.getElementById('cfg-model').value = state.settings.model;
-      document.getElementById('cfg-cors-mode').value = state.settings.corsMode;
-      document.getElementById('cfg-sysprompt').value = state.settings.sysPrompt;
+      document.getElementById('cfg-endpoint').value = state.settings.endpoint || '';
+      document.getElementById('cfg-img-endpoint').value = state.settings.imgEndpoint || '';
+      document.getElementById('cfg-apikey').value = state.settings.apiKey || '';
+      document.getElementById('cfg-key-openai').value = state.settings.keys?.openai || '';
+      document.getElementById('cfg-key-anthropic').value = state.settings.keys?.anthropic || '';
+      document.getElementById('cfg-key-deepseek').value = state.settings.keys?.deepseek || '';
+      document.getElementById('cfg-key-image').value = state.settings.keys?.image || '';
+      document.getElementById('cfg-model').value = state.settings.model || '';
+      document.getElementById('cfg-default-img-model').value = state.settings.defaultImgModel || 'dall-e-3';
+      document.getElementById('cfg-cors-mode').value = state.settings.corsMode || 'auto';
+      document.getElementById('cfg-sysprompt').value = state.settings.sysPrompt || '';
     }
 
     function saveSettings() {
@@ -2312,18 +2722,144 @@
       }
 
       state.settings.endpoint = endpoint || 'https://router.requesty.ai/v1/chat/completions';
+      state.settings.imgEndpoint = document.getElementById('cfg-img-endpoint').value.trim();
       state.settings.apiKey = document.getElementById('cfg-apikey').value.trim();
-      state.settings.model = document.getElementById('cfg-model').value.trim();
+      state.settings.keys = {
+        openai: document.getElementById('cfg-key-openai').value.trim(),
+        anthropic: document.getElementById('cfg-key-anthropic').value.trim(),
+        deepseek: document.getElementById('cfg-key-deepseek').value.trim(),
+        image: document.getElementById('cfg-key-image').value.trim()
+      };
+      state.settings.model = document.getElementById('cfg-model').value.trim() || 'openai/gpt-4o-mini';
+      state.settings.defaultImgModel = document.getElementById('cfg-default-img-model').value.trim() || 'dall-e-3';
       state.settings.corsMode = document.getElementById('cfg-cors-mode').value;
       state.settings.sysPrompt = document.getElementById('cfg-sysprompt').value.trim();
 
+      // Persist in safe storage
       safeStore.setItem('vibe_endpoint', state.settings.endpoint);
+      safeStore.setItem('vibe_img_endpoint', state.settings.imgEndpoint);
       safeStore.setItem('vibe_apikey', state.settings.apiKey);
+      safeStore.setItem('vibe_key_openai', state.settings.keys.openai);
+      safeStore.setItem('vibe_key_anthropic', state.settings.keys.anthropic);
+      safeStore.setItem('vibe_key_deepseek', state.settings.keys.deepseek);
+      safeStore.setItem('vibe_key_image', state.settings.keys.image);
       safeStore.setItem('vibe_model', state.settings.model);
+      safeStore.setItem('vibe_default_img_model', state.settings.defaultImgModel);
       safeStore.setItem('vibe_cors_mode', state.settings.corsMode);
       safeStore.setItem('vibe_sysprompt', state.settings.sysPrompt);
 
       document.getElementById('modal-settings').style.display = 'none';
+    }
+
+    /* ===================================================================
+       Settings Export & Import (JSON)
+       =================================================================== */
+    function getExportableSettingsPayload() {
+      return {
+        version: '1.0',
+        exportedAt: new Date().toISOString(),
+        appName: 'Mosaicoder',
+        settings: {
+          endpoint: document.getElementById('cfg-endpoint').value.trim() || state.settings.endpoint,
+          imgEndpoint: document.getElementById('cfg-img-endpoint').value.trim() || state.settings.imgEndpoint,
+          apiKey: document.getElementById('cfg-apikey').value.trim() || state.settings.apiKey,
+          keys: {
+            openai: document.getElementById('cfg-key-openai').value.trim() || state.settings.keys?.openai || '',
+            anthropic: document.getElementById('cfg-key-anthropic').value.trim() || state.settings.keys?.anthropic || '',
+            deepseek: document.getElementById('cfg-key-deepseek').value.trim() || state.settings.keys?.deepseek || '',
+            image: document.getElementById('cfg-key-image').value.trim() || state.settings.keys?.image || ''
+          },
+          model: document.getElementById('cfg-model').value.trim() || state.settings.model,
+          defaultImgModel: document.getElementById('cfg-default-img-model').value.trim() || state.settings.defaultImgModel,
+          corsMode: document.getElementById('cfg-cors-mode').value || state.settings.corsMode,
+          sysPrompt: document.getElementById('cfg-sysprompt').value.trim() || state.settings.sysPrompt
+        }
+      };
+    }
+
+    function exportSettingsToFile() {
+      const payload = getExportableSettingsPayload();
+      const jsonString = JSON.stringify(payload, null, 2);
+      const blob = new Blob([jsonString], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.download = `mosaicoder-settings-${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function copySettingsToClipboard() {
+      const payload = getExportableSettingsPayload();
+      const jsonString = JSON.stringify(payload, null, 2);
+      navigator.clipboard.writeText(jsonString).then(() => {
+        const btn = document.getElementById('btn-copy-settings-clipboard');
+        const orig = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> Kopiert!';
+        setTimeout(() => btn.innerHTML = orig, 1800);
+      }).catch(err => {
+        alert('Konnte nicht kopiert werden: ' + err.message);
+      });
+    }
+
+    function importSettingsFromFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const raw = JSON.parse(e.target.result);
+          const imported = raw.settings || raw; // support wrapped or plain object
+
+          if (!imported || typeof imported !== 'object') {
+            throw new Error('Ungültiges Einstellungsformat in JSON');
+          }
+
+          if (imported.endpoint !== undefined) state.settings.endpoint = imported.endpoint;
+          if (imported.imgEndpoint !== undefined) state.settings.imgEndpoint = imported.imgEndpoint;
+          if (imported.apiKey !== undefined) state.settings.apiKey = imported.apiKey;
+          if (imported.keys && typeof imported.keys === 'object') {
+            state.settings.keys = {
+              openai: imported.keys.openai || '',
+              anthropic: imported.keys.anthropic || '',
+              deepseek: imported.keys.deepseek || '',
+              image: imported.keys.image || ''
+            };
+          }
+          if (imported.model !== undefined) state.settings.model = imported.model;
+          if (imported.defaultImgModel !== undefined) state.settings.defaultImgModel = imported.defaultImgModel;
+          if (imported.corsMode !== undefined) state.settings.corsMode = imported.corsMode;
+          if (imported.sysPrompt !== undefined) state.settings.sysPrompt = imported.sysPrompt;
+
+          // Save to safe storage
+          safeStore.setItem('vibe_endpoint', state.settings.endpoint);
+          safeStore.setItem('vibe_img_endpoint', state.settings.imgEndpoint);
+          safeStore.setItem('vibe_apikey', state.settings.apiKey);
+          safeStore.setItem('vibe_key_openai', state.settings.keys.openai || '');
+          safeStore.setItem('vibe_key_anthropic', state.settings.keys.anthropic || '');
+          safeStore.setItem('vibe_key_deepseek', state.settings.keys.deepseek || '');
+          safeStore.setItem('vibe_key_image', state.settings.keys.image || '');
+          safeStore.setItem('vibe_model', state.settings.model);
+          safeStore.setItem('vibe_default_img_model', state.settings.defaultImgModel);
+          safeStore.setItem('vibe_cors_mode', state.settings.corsMode);
+          safeStore.setItem('vibe_sysprompt', state.settings.sysPrompt);
+
+          loadSettingsUI();
+          const statusText = document.getElementById('import-status-text');
+          statusText.style.color = 'var(--success)';
+          statusText.innerHTML = '<i class="fa-solid fa-check"></i> Einstellungen erfolgreich importiert!';
+          setTimeout(() => { statusText.innerHTML = ''; }, 3500);
+        } catch (err) {
+          alert('Import fehlgeschlagen: ' + err.message);
+        } finally {
+          event.target.value = ''; // Reset file input
+        }
+      };
+      reader.readAsText(file);
     }
 
     /* ===================================================================
@@ -2345,7 +2881,8 @@
       const text = input.value.trim();
       if (!text) return;
 
-      if (!state.settings.apiKey) {
+      const activeKey = getEffectiveApiKey('chat');
+      if (!activeKey) {
         alert('Please enter your API Key under "API Config" first.');
         document.getElementById('modal-settings').style.display = 'flex';
         return;
@@ -2360,7 +2897,7 @@
         let requestUrl = state.settings.endpoint;
         const reqHeaders = {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${state.settings.apiKey}`
+          'Authorization': `Bearer ${activeKey}`
         };
 
         if (state.settings.corsMode === 'auto' || window.location.protocol.startsWith('http')) {
@@ -2442,8 +2979,116 @@
     }
 
     /* ===================================================================
-       Image Creation Studio / Workbench Core Logic
+       Image Creation Studio & Img2Img Core Logic
        =================================================================== */
+    function dataURLtoBlob(dataUrl) {
+      try {
+        const arr = dataUrl.split(',');
+        const mime = arr[0].match(/:(.*?);/)?.[1] || 'image/png';
+        const bstr = atob(arr[1]);
+        let n = bstr.length;
+        const u8arr = new Uint8Array(n);
+        while (n--) {
+          u8arr[n] = bstr.charCodeAt(n);
+        }
+        return new Blob([u8arr], { type: mime });
+      } catch (err) {
+        console.error('dataURLtoBlob failed:', err);
+        return null;
+      }
+    }
+
+    function optimizeImageForImg2Img(dataUrl, filename, callback) {
+      const img = new Image();
+      img.onload = () => {
+        const MAX_DIM = 1024;
+        let width = img.width;
+        let height = img.height;
+
+        if (width > MAX_DIM || height > MAX_DIM) {
+          if (width > height) {
+            height = Math.round((height * MAX_DIM) / width);
+            width = MAX_DIM;
+          } else {
+            width = Math.round((width * MAX_DIM) / height);
+            height = MAX_DIM;
+          }
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const optimizedDataUrl = canvas.toDataURL('image/png', 0.92);
+        canvas.toBlob((blob) => {
+          callback(optimizedDataUrl, blob);
+        }, 'image/png', 0.92);
+      };
+      img.onerror = () => {
+        callback(dataUrl, dataURLtoBlob(dataUrl));
+      };
+      img.src = dataUrl;
+    }
+
+    function setReferenceImage(dataUrl, blob, name = 'reference.png') {
+      state.referenceImageDataUrl = dataUrl;
+      state.referenceImageBlob = blob || dataURLtoBlob(dataUrl);
+      state.referenceImageName = name;
+
+      const container = document.getElementById('iw-ref-container');
+      const thumb = document.getElementById('iw-ref-thumb');
+      const filename = document.getElementById('iw-ref-filename');
+      const btnLabel = document.getElementById('iw-btn-generate-label');
+
+      thumb.src = dataUrl;
+      filename.textContent = name;
+      container.style.display = 'flex';
+      if (btnLabel) btnLabel.textContent = 'Transform Image (Img2Img)';
+
+      if (state.appMode !== 'images') {
+        setAppMode('images');
+      }
+
+      const promptInput = document.getElementById('iw-prompt-input');
+      if (!promptInput.value.trim()) {
+        promptInput.placeholder = 'Describe how to transform this image (e.g. Cyberpunk oil painting, 8k, neon reflections)...';
+      }
+      promptInput.focus();
+    }
+
+    function clearReferenceImage() {
+      state.referenceImageDataUrl = null;
+      state.referenceImageBlob = null;
+      state.referenceImageName = '';
+
+      const container = document.getElementById('iw-ref-container');
+      const btnLabel = document.getElementById('iw-btn-generate-label');
+      const promptInput = document.getElementById('iw-prompt-input');
+
+      container.style.display = 'none';
+      if (btnLabel) btnLabel.textContent = 'Generate Image';
+      promptInput.placeholder = 'Describe how to transform the image or what to create... (e.g. A futuristic neon code editor logo with glowing brackets, 8k)';
+
+      const fileInput = document.getElementById('iw-file-ref-input');
+      if (fileInput) fileInput.value = '';
+    }
+
+    function setReferenceImageFromFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        alert('Please choose a valid image file (PNG, JPG, WebP, etc.).');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        optimizeImageForImg2Img(e.target.result, file.name, (optimizedDataUrl, optimizedBlob) => {
+          setReferenceImage(optimizedDataUrl, optimizedBlob, file.name);
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+
     function displayWorkbenchImage(item) {
       state.activeImageItem = item;
       if (item.blob) state.lastGeneratedImageBlob = item.blob;
@@ -2475,13 +3120,24 @@
         const thumb = document.createElement('div');
         thumb.className = `iw-thumb-item ${state.activeImageItem?.id === item.id ? 'active' : ''}`;
         thumb.title = `${item.prompt} (${item.model || ''})`;
-        thumb.innerHTML = `<img src="${item.dataUrl}" alt="thumb" />`;
+        thumb.innerHTML = `
+          <img src="${item.dataUrl}" alt="thumb" />
+          <button type="button" class="iw-thumb-remix-btn" title="Use as Img2Img Reference Image"><i class="fa-solid fa-arrows-rotate"></i></button>
+        `;
 
         thumb.addEventListener('click', () => {
           displayWorkbenchImage(item);
           document.querySelectorAll('.iw-thumb-item').forEach(t => t.classList.remove('active'));
           thumb.classList.add('active');
         });
+
+        const remixBtn = thumb.querySelector('.iw-thumb-remix-btn');
+        if (remixBtn) {
+          remixBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setReferenceImage(item.dataUrl, item.blob, item.name || `history-${item.id}.png`);
+          });
+        }
 
         container.appendChild(thumb);
       });
@@ -2495,13 +3151,19 @@
         : modelSelect;
       const negPrompt = document.getElementById('iw-neg-input').value.trim();
 
+      const isImg2Img = !!state.referenceImageDataUrl;
+      const strength = state.img2imgStrength || 0.65;
+
       if (!promptInput) {
-        alert('Please describe what you want to create in the prompt box.');
+        alert(isImg2Img 
+          ? 'Please enter instructions on how to modify the reference image (e.g., "Add neon glowing highlights, synthwave style").' 
+          : 'Please describe what you want to create in the prompt box.');
         document.getElementById('iw-prompt-input').focus();
         return;
       }
 
-      if (!state.settings.apiKey) {
+      const activeKey = getEffectiveApiKey('image');
+      if (!activeKey) {
         alert('Please enter your API Key under "API Config" first.');
         document.getElementById('modal-settings').style.display = 'flex';
         return;
@@ -2529,38 +3191,84 @@
       emptyState.style.display = 'none';
       imageWrapper.style.display = 'none';
       loadingState.style.display = 'flex';
-      loadingMsg.textContent = `Synthesizing image with ${modelInput}...`;
+      loadingMsg.textContent = isImg2Img 
+        ? `Remixing reference image with ${modelInput} (Strength: ${strength.toFixed(2)})...` 
+        : `Synthesizing image with ${modelInput}...`;
 
       try {
-        const payload = {
-          model: modelInput,
-          prompt: fullPrompt,
-          n: 1,
-          size: reqSize,
-          response_format: "b64_json"
-        };
-
-        if (negPrompt) {
-          payload.negative_prompt = negPrompt;
-        }
-
-        let endpoint = state.settings.endpoint.replace('/chat/completions', '/images/generations');
+        let endpoint = getEffectiveImageEndpoint();
         let requestUrl = endpoint;
-        const reqHeaders = {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${state.settings.apiKey}`
-        };
+        let fetchOptions = {};
 
-        if (state.settings.corsMode === 'auto' || window.location.protocol.startsWith('http')) {
-          requestUrl = '/api/chat';
-          reqHeaders['x-api-endpoint'] = endpoint;
+        // Check if OpenAI standard multipart edits endpoint is needed
+        const isOpenAIEndpoint = endpoint.includes('api.openai.com');
+
+        if (isImg2Img && isOpenAIEndpoint) {
+          // OpenAI /v1/images/edits multipart workflow
+          const editsEndpoint = endpoint.replace('/images/generations', '/images/edits');
+          requestUrl = editsEndpoint;
+
+          const formData = new FormData();
+          const refBlob = state.referenceImageBlob || dataURLtoBlob(state.referenceImageDataUrl);
+          formData.append('image', refBlob, 'reference.png');
+          formData.append('prompt', fullPrompt);
+          formData.append('n', '1');
+          formData.append('size', '1024x1024');
+          formData.append('response_format', 'b64_json');
+
+          const reqHeaders = {
+            'Authorization': `Bearer ${activeKey}`
+          };
+
+          if (state.settings.corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+            requestUrl = '/api/chat';
+            reqHeaders['x-api-endpoint'] = editsEndpoint;
+          }
+
+          fetchOptions = {
+            method: 'POST',
+            headers: reqHeaders,
+            body: formData
+          };
+        } else {
+          // Standard JSON API (Requesty, Civitai, OpenRouter, Stability, etc.)
+          const payload = {
+            model: modelInput,
+            prompt: fullPrompt,
+            n: 1,
+            size: reqSize,
+            response_format: "b64_json"
+          };
+
+          if (isImg2Img) {
+            payload.image = state.referenceImageDataUrl;
+            payload.init_images = [state.referenceImageDataUrl];
+            payload.strength = strength;
+            payload.denoising_strength = strength;
+          }
+
+          if (negPrompt) {
+            payload.negative_prompt = negPrompt;
+          }
+
+          const reqHeaders = {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${activeKey}`
+          };
+
+          if (state.settings.corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+            requestUrl = '/api/chat';
+            reqHeaders['x-api-endpoint'] = endpoint;
+          }
+
+          fetchOptions = {
+            method: 'POST',
+            headers: reqHeaders,
+            body: JSON.stringify(payload)
+          };
         }
 
-        const res = await fetch(requestUrl, {
-          method: 'POST',
-          headers: reqHeaders,
-          body: JSON.stringify(payload)
-        });
+        const res = await fetch(requestUrl, fetchOptions);
 
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
@@ -2597,9 +3305,10 @@
           blob: blob,
           prompt: promptInput,
           fullPrompt: fullPrompt,
-          model: modelInput,
+          model: modelInput + (isImg2Img ? ' (Img2Img)' : ''),
           ratio: state.currentRatio,
           size: reqSize,
+          isImg2Img: isImg2Img,
           timestamp: new Date().toLocaleTimeString()
         };
 
@@ -2628,7 +3337,8 @@
         return;
       }
 
-      if (!state.settings.apiKey) {
+      const activeKey = getEffectiveApiKey('chat');
+      if (!activeKey) {
         alert('Please configure your API Key in API Config first.');
         document.getElementById('modal-settings').style.display = 'flex';
         return;
@@ -2643,7 +3353,7 @@
         let requestUrl = state.settings.endpoint;
         const reqHeaders = {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${state.settings.apiKey}`
+          'Authorization': `Bearer ${activeKey}`
         };
 
         if (state.settings.corsMode === 'auto' || window.location.protocol.startsWith('http')) {

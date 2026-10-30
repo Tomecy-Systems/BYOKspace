@@ -14,7 +14,7 @@ Mosaicoder is organized as a clean, modular web application ready for Vercel dep
 - **True Local File System Access:** Powered by the Chromium `File System Access API` to open, edit, and create files on your actual disk.
 - **Granular Security Controls:** Instant switching between **Full Access (Read/Write)** and **Protected (Read-Only)** workspace modes.
 - **Multi-Model AI Hub:** Compatible with Requesty, OpenRouter, OpenAI, Anthropic, and DeepSeek.
-- **AI Image Creation Workbench:** High-resolution canvas viewer, zoom & fit controls, aspect ratio selector (1:1, 16:9, 9:16, 4:3), style chips, AI Prompt Enhancer, session filmstrip history, and 1-click saving directly into your opened local project folder.
+- **AI Image Creation & Image-to-Image (Img2Img) Workbench:** High-resolution canvas viewer, zoom & fit controls, aspect ratio selector (1:1, 16:9, 9:16, 4:3), style chips, AI Prompt Enhancer, native **Image-to-Image (Img2Img)** transformation with denoising strength slider, drag & drop image upload, clipboard paste, 1-click active image remixing, session filmstrip history, and 1-click saving directly into your opened local project folder.
 - **Serverless Edge Relay:** Outbound edge proxy on Vercel (`api/chat.js`) with SSRF domain whitelisting and payload limits to eliminate browser CORS issues.
 
 ---

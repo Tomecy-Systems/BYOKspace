@@ -10,7 +10,9 @@ const ALLOWED_DOMAINS = [
   'openrouter.ai',
   'api.deepseek.com',
   'api.anthropic.com',
-  'civitai.com'
+  'civitai.com',
+  'stability.ai',
+  'api.stability.ai'
 ];
 
 function isAllowedUrl(urlString) {
@@ -65,7 +67,7 @@ export default async function handler(req) {
     if (!isAllowedUrl(customEndpoint)) {
       return new Response(
         JSON.stringify({
-          error: 'Forbidden endpoint. Only secure outbound connections to approved AI providers (Requesty, OpenAI, OpenRouter, Anthropic, DeepSeek, Civitai) are permitted.'
+          error: 'Forbidden endpoint. Only secure outbound connections to approved AI providers (Requesty, OpenAI, OpenRouter, Anthropic, DeepSeek, Civitai, Stability AI) are permitted.'
         }),
         {
           status: 403,
@@ -74,33 +76,50 @@ export default async function handler(req) {
       );
     }
 
-    // Limit payload size to prevent DOS (max 2MB)
-    const bodyText = await req.text();
-    if (bodyText.length > 2 * 1024 * 1024) {
-      return new Response(JSON.stringify({ error: 'Payload too large (max 2MB)' }), {
-        status: 413,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
+    const contentType = req.headers.get('content-type') || 'application/json';
+    const isMultipart = contentType.includes('multipart/form-data');
+    const outboundHeaders = {
+      'Authorization': authHeader,
+    };
 
-    let parsedBody;
-    try {
-      parsedBody = JSON.parse(bodyText);
-    } catch {
-      return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    let upstreamBody;
+    const MAX_SIZE = 10 * 1024 * 1024; // 10MB limit for image-to-image payloads
+
+    if (isMultipart) {
+      outboundHeaders['Content-Type'] = contentType;
+      upstreamBody = await req.arrayBuffer();
+      if (upstreamBody.byteLength > MAX_SIZE) {
+        return new Response(JSON.stringify({ error: 'Payload too large (max 10MB)' }), {
+          status: 413,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+    } else {
+      outboundHeaders['Content-Type'] = 'application/json';
+      const bodyText = await req.text();
+      if (bodyText.length > MAX_SIZE) {
+        return new Response(JSON.stringify({ error: 'Payload too large (max 10MB)' }), {
+          status: 413,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      try {
+        JSON.parse(bodyText);
+      } catch {
+        return new Response(JSON.stringify({ error: 'Invalid JSON payload' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      upstreamBody = bodyText;
     }
 
     // Server-side call to upstream provider
     const upstreamResponse = await fetch(customEndpoint, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': authHeader,
-      },
-      body: JSON.stringify(parsedBody),
+      headers: outboundHeaders,
+      body: upstreamBody,
     });
 
     const responseData = await upstreamResponse.text();
