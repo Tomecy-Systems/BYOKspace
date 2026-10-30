@@ -520,22 +520,24 @@
 
     /* Primary App Mode & Layout View Modes */
     /* Mode handling: Code vs Images */
-    body.mode-code #editor-container { display: flex; }
+    body.mode-code #editor-container { display: flex !important; }
     body.mode-code #image-workbench { display: none !important; }
 
     body.mode-images #editor-container { display: none !important; }
-    body.mode-images #image-workbench { display: flex; }
+    body.mode-images #image-workbench { display: flex !important; }
 
     /* Layout View Modes (Split, Code/Full Stage, Chat) */
-    .view-split.mode-code #editor-container { display: flex; flex: 1.1; }
-    .view-split.mode-images #image-workbench { display: flex; flex: 1.1; }
+    .view-split.mode-code #editor-container { display: flex !important; flex: 1.1; }
+    .view-split.mode-images #image-workbench { display: flex !important; flex: 1.2; }
     .view-split #chat-container { display: flex; flex: 1; }
 
-    .view-code.mode-code #editor-container { display: flex; flex: 1; border-right: none; }
-    .view-code.mode-images #image-workbench { display: flex; flex: 1; border-right: none; }
-    .view-code #chat-container { display: none; }
+    .view-code.mode-code #editor-container { display: flex !important; flex: 1; border-right: none; }
+    .view-code.mode-images #image-workbench { display: flex !important; flex: 1; border-right: none; }
+    .view-code #chat-container { display: none !important; }
 
-    .view-chat #editor-container, .view-chat #image-workbench { display: none !important; }
+    .view-chat:not(.mode-images) #editor-container, .view-chat:not(.mode-images) #image-workbench { display: none !important; }
+    .view-chat.mode-images #image-workbench { display: flex !important; flex: 1.2; }
+    .view-chat.mode-images #editor-container { display: none !important; }
     .view-chat #chat-container { display: flex; flex: 1; }
 
     /* ===================================================================
@@ -1238,6 +1240,461 @@
       color: #fff;
     }
 
+    /* ===================================================================
+       Studio Mode Bar (Txt2Img, Img2Img, Inpaint, Clothes Swap)
+       =================================================================== */
+    .iw-mode-bar {
+      background: #12131b;
+      border-bottom: 1px solid var(--border-color);
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .iw-mode-tabs {
+      display: flex;
+      background: #0d0e14;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 3px;
+    }
+
+    .iw-mode-tab {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 5px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .iw-mode-tab:hover:not(.active) {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .iw-mode-tab.active {
+      background: var(--accent-color);
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(99, 102, 241, 0.4);
+    }
+
+    /* ===================================================================
+       Parameter & Format Settings Bar (Format, Dims, Seed, CFG, Count)
+       =================================================================== */
+    .iw-params-bar {
+      background: #141622;
+      border-bottom: 1px solid var(--border-color);
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 11px;
+    }
+
+    .iw-param-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .iw-param-item label {
+      color: var(--text-muted);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .iw-select-sm {
+      padding: 3px 6px;
+      font-size: 11px;
+      height: 26px;
+      background: #0f1015;
+      border-color: var(--border-color);
+    }
+
+    .iw-input-dim {
+      width: 58px;
+      padding: 3px 4px;
+      font-size: 11px;
+      height: 26px;
+      text-align: center;
+      background: #0f1015;
+    }
+
+    .iw-seed-box {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .iw-input-seed {
+      width: 90px;
+      padding: 3px 6px;
+      font-size: 11px;
+      height: 26px;
+      background: #0f1015;
+    }
+
+    .iw-param-slider-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 140px;
+    }
+
+    .iw-slider-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+    }
+
+    .iw-badge-val {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: #a78bfa;
+      background: rgba(167, 139, 250, 0.15);
+      border: 1px solid rgba(167, 139, 250, 0.3);
+      padding: 0 4px;
+      border-radius: 3px;
+    }
+
+    .iw-slider-sm {
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      background: #232636;
+      accent-color: var(--accent-color);
+      cursor: pointer;
+    }
+
+    .iw-batch-group {
+      display: flex;
+      background: #0f1015;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 2px;
+    }
+
+    .iw-batch-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      width: 24px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: all 0.15s;
+    }
+
+    .iw-batch-btn.active {
+      background: #312e81;
+      color: #e0e7ff;
+      border: 1px solid #4338ca;
+    }
+
+    .iw-batch-btn:hover:not(.active) {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    /* ===================================================================
+       Floating Inpainting Brush Toolbar & Canvas Overlay
+       =================================================================== */
+    .iw-brush-toolbar {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(17, 18, 25, 0.95);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--accent-color);
+      border-radius: 8px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 50;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+      animation: fadeInRef 0.2s ease-in-out;
+    }
+
+    .iw-brush-tool-group, .iw-brush-mode-toggle {
+      display: flex;
+      background: #0c0d12;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 2px;
+    }
+
+    .iw-tool-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 3px 8px;
+      font-size: 11px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s;
+    }
+
+    .iw-tool-btn:hover:not(.active) {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .iw-tool-btn.active {
+      background: #4f46e5;
+      color: #fff;
+    }
+
+    .iw-brush-slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .iw-brush-slider-wrap input {
+      width: 70px;
+      accent-color: #ec4899;
+      cursor: pointer;
+    }
+
+    #iw-mask-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      z-index: 15;
+      touch-action: none;
+    }
+
+    /* ===================================================================
+       Clothes Swap Wardrobe Panel
+       =================================================================== */
+    .iw-clothes-panel {
+      background: #111218;
+      border: 1px solid #7c3aed;
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 4px 16px rgba(124, 58, 237, 0.2);
+      animation: fadeInRef 0.2s ease-in-out;
+    }
+
+    .iw-clothes-header {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .iw-clothes-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #c084fc;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .iw-clothes-subtitle {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .iw-clothes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 6px;
+      max-height: 140px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .iw-outfit-card {
+      background: #171822;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 6px 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      font-size: 11px;
+      color: #e2e8f0;
+    }
+
+    .iw-outfit-card:hover {
+      border-color: #7c3aed;
+      background: #1f2030;
+      transform: translateY(-1px);
+    }
+
+    .iw-outfit-card.active {
+      border-color: #a855f7;
+      background: rgba(168, 85, 247, 0.2);
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .iw-clothes-options {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      padding-top: 6px;
+      flex-wrap: wrap;
+    }
+
+    .iw-clothes-sub-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .iw-clothes-opt-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .iw-color-pills {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .iw-color-pill {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--c, #333);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      cursor: pointer;
+      font-size: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      transition: transform 0.15s;
+    }
+
+    .iw-color-pill:hover {
+      transform: scale(1.2);
+    }
+
+    .iw-color-pill.active {
+      border: 2px solid #fff;
+      box-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
+    }
+
+    .iw-fabric-chips {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+    }
+
+    .iw-fabric-chip {
+      background: #0f1015;
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .iw-fabric-chip.active {
+      background: rgba(124, 58, 237, 0.25);
+      border-color: #7c3aed;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    /* ===================================================================
+       Batch Grid Container (Multi-image Generation)
+       =================================================================== */
+    .iw-batch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      width: 100%;
+      max-width: 900px;
+      max-height: 60vh;
+      overflow-y: auto;
+      padding: 6px;
+    }
+
+    .iw-batch-item {
+      background: #111218;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      overflow: hidden;
+      cursor: pointer;
+      position: relative;
+      aspect-ratio: 1;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .iw-batch-item:hover {
+      border-color: var(--accent-color);
+      transform: scale(1.02);
+    }
+
+    .iw-batch-item.active {
+      border: 2px solid var(--accent-color);
+      box-shadow: 0 0 12px rgba(99, 102, 241, 0.6);
+    }
+
+    .iw-batch-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .iw-batch-badge {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
     /* Status Bar */
     footer {
       background: #0d0e13;
@@ -1661,28 +2118,13 @@
       </div>
 
       <!-- 2. Image Creation Studio / Workbench (Editor Replacement) -->
-      <div id="image-workbench" style="display: none;">
-        <!-- Workbench Top Bar -->
+      <div id="image-workbench">
+        <!-- Workbench Top Header Bar -->
         <div class="iw-header">
           <div class="iw-header-left">
             <span class="iw-title">
-              <i class="fa-solid fa-wand-magic-sparkles"></i> Image Studio Workbench
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Mosaicoder Image Studio
             </span>
-            <!-- Aspect Ratio Selector -->
-            <div class="iw-ratio-group" title="Select Aspect Ratio">
-              <button class="iw-ratio-btn active" data-ratio="1:1" data-size="1024x1024">
-                <i class="fa-regular fa-square"></i> 1:1
-              </button>
-              <button class="iw-ratio-btn" data-ratio="16:9" data-size="1344x768">
-                <i class="fa-solid fa-panorama"></i> 16:9
-              </button>
-              <button class="iw-ratio-btn" data-ratio="9:16" data-size="768x1344">
-                <i class="fa-solid fa-mobile-screen"></i> 9:16
-              </button>
-              <button class="iw-ratio-btn" data-ratio="4:3" data-size="1152x864">
-                <i class="fa-solid fa-rectangle-wide"></i> 4:3
-              </button>
-            </div>
           </div>
 
           <div class="iw-header-right">
@@ -1701,7 +2143,7 @@
             <div class="iw-canvas-tools">
               <input type="file" id="iw-file-ref-input" accept="image/*" style="display: none;">
               <button class="btn" id="iw-btn-upload-ref" title="Upload Reference Image for Image-to-Image" style="font-size: 11px; padding: 4px 8px;">
-                <i class="fa-solid fa-upload"></i> Upload Ref
+                <i class="fa-solid fa-upload"></i> Upload Bild
               </button>
               <button class="btn" id="iw-btn-use-as-ref" title="Use active canvas image as reference for Image-to-Image" style="font-size: 11px; padding: 4px 8px;">
                 <i class="fa-solid fa-arrows-rotate"></i> Remix Active
@@ -1719,20 +2161,137 @@
                 <i class="fa-solid fa-download"></i> Download
               </button>
               <button class="btn btn-primary" id="iw-btn-save-project" title="Save image directly into project folder" style="font-size: 11px; padding: 4px 10px;">
-                <i class="fa-solid fa-floppy-disk"></i> Save to Project
+                <i class="fa-solid fa-floppy-disk"></i> In Projekt speichern
               </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Studio Mode Switcher: Txt2Img / Img2Img / Inpaint / Clothes Swap -->
+        <div class="iw-mode-bar">
+          <div class="iw-mode-tabs" id="iw-mode-tabs">
+            <button type="button" class="iw-mode-tab active" data-imode="txt2img" id="tab-imode-txt2img">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Text to Image
+            </button>
+            <button type="button" class="iw-mode-tab" data-imode="img2img" id="tab-imode-img2img">
+              <i class="fa-solid fa-arrows-rotate"></i> Image to Image
+            </button>
+            <button type="button" class="iw-mode-tab" data-imode="inpaint" id="tab-imode-inpaint">
+              <i class="fa-solid fa-paintbrush"></i> Inpaint & Mask (Zeichnen)
+            </button>
+            <button type="button" class="iw-mode-tab" data-imode="clothes" id="tab-imode-clothes">
+              <i class="fa-solid fa-shirt"></i> Clothes Swap (Kleider wechseln)
+            </button>
+          </div>
+        </div>
+
+        <!-- Parameter & Format Settings Bar -->
+        <div class="iw-params-bar">
+          <!-- 1. Format / Aspect Ratio -->
+          <div class="iw-param-item">
+            <label><i class="fa-regular fa-square"></i> Format:</label>
+            <div class="iw-ratio-group" id="iw-ratio-buttons">
+              <button type="button" class="iw-ratio-btn active" data-ratio="1:1" data-size="1024x1024" title="1:1 Quadrat (1024x1024)">1:1</button>
+              <button type="button" class="iw-ratio-btn" data-ratio="16:9" data-size="1344x768" title="16:9 Landscape (1344x768)">16:9</button>
+              <button type="button" class="iw-ratio-btn" data-ratio="9:16" data-size="768x1344" title="9:16 Portrait / Story (768x1344)">9:16</button>
+              <button type="button" class="iw-ratio-btn" data-ratio="4:3" data-size="1152x864" title="4:3 Classic (1152x864)">4:3</button>
+              <button type="button" class="iw-ratio-btn" data-ratio="3:2" data-size="1200x800" title="3:2 Foto (1200x800)">3:2</button>
+              <button type="button" class="iw-ratio-btn" data-ratio="21:9" data-size="1536x656" title="21:9 Ultrawide (1536x656)">21:9</button>
+            </div>
+          </div>
+
+          <!-- 2. Dimensionen -->
+          <div class="iw-param-item">
+            <label><i class="fa-solid fa-ruler-combined"></i> Dimensionen:</label>
+            <select id="iw-dim-select" class="form-control iw-select-sm">
+              <option value="1024x1024">1024 × 1024 (HD)</option>
+              <option value="1344x768">1344 × 768 (16:9 HD)</option>
+              <option value="768x1344">768 × 1344 (9:16 HD)</option>
+              <option value="1152x864">1152 × 864 (4:3)</option>
+              <option value="1200x800">1200 × 800 (3:2)</option>
+              <option value="1536x656">1536 × 656 (21:9)</option>
+              <option value="512x512">512 × 512 (SD)</option>
+              <option value="768x768">768 × 768 (Mid)</option>
+              <option value="custom">Benutzerdefiniert...</option>
+            </select>
+            <div id="iw-custom-dims" style="display: none; align-items: center; gap: 4px;">
+              <input type="number" id="iw-dim-w" class="form-control iw-input-dim" value="1024" min="256" max="2048" step="64" title="Breite">
+              <span style="color: var(--text-muted); font-size: 11px;">×</span>
+              <input type="number" id="iw-dim-h" class="form-control iw-input-dim" value="1024" min="256" max="2048" step="64" title="Höhe">
+            </div>
+          </div>
+
+          <!-- 3. Seed Nummer -->
+          <div class="iw-param-item">
+            <label><i class="fa-solid fa-hashtag"></i> Seed:</label>
+            <div class="iw-seed-box">
+              <input type="number" id="iw-seed-input" class="form-control iw-input-seed" placeholder="Zufall (-1)" title="Seed für reproduzierbare Ergebnisse (-1 für zufällig)">
+              <button type="button" class="btn iw-mini-btn" id="iw-btn-seed-random" title="Zufälligen Seed erzeugen"><i class="fa-solid fa-dice"></i></button>
+            </div>
+          </div>
+
+          <!-- 4. Style Adherence / CFG Scale Schieberegler -->
+          <div class="iw-param-item iw-param-slider-item" title="Bestimmt, wie strikt sich die KI an den Style und Prompt hält">
+            <div class="iw-slider-top">
+              <label><i class="fa-solid fa-sliders"></i> Style Adherence:</label>
+              <span class="iw-badge-val" id="iw-cfg-val">7.0</span>
+            </div>
+            <input type="range" class="iw-slider-sm" id="iw-cfg-slider" min="1.0" max="20.0" step="0.5" value="7.0">
+          </div>
+
+          <!-- 5. Anzahl der Bilder -->
+          <div class="iw-param-item">
+            <label><i class="fa-solid fa-images"></i> Anzahl:</label>
+            <div class="iw-batch-group" id="iw-batch-buttons">
+              <button type="button" class="iw-batch-btn active" data-count="1">1</button>
+              <button type="button" class="iw-batch-btn" data-count="2">2</button>
+              <button type="button" class="iw-batch-btn" data-count="3">3</button>
+              <button type="button" class="iw-batch-btn" data-count="4">4</button>
             </div>
           </div>
         </div>
 
         <!-- Main Viewport Canvas -->
         <div class="iw-viewport" id="iw-viewport" title="Drag & drop an image here to use as reference">
+          <!-- Floating Inpainting Brush Toolbar (appears in inpaint mode) -->
+          <div class="iw-brush-toolbar" id="iw-brush-toolbar" style="display: none;">
+            <div class="iw-brush-tool-group">
+              <button type="button" class="iw-tool-btn active" id="iw-tool-brush" title="Pinsel (Bereich markieren)">
+                <i class="fa-solid fa-paintbrush"></i> Pinsel
+              </button>
+              <button type="button" class="iw-tool-btn" id="iw-tool-eraser" title="Radiergummi (Maske entfernen)">
+                <i class="fa-solid fa-eraser"></i> Radieren
+              </button>
+            </div>
+
+            <div class="iw-brush-slider-wrap">
+              <label for="iw-brush-size"><i class="fa-solid fa-circle" style="font-size: 8px;"></i> Größe: <span id="iw-brush-size-val">30px</span></label>
+              <input type="range" id="iw-brush-size" min="5" max="100" value="30">
+            </div>
+
+            <div class="iw-brush-mode-toggle">
+              <button type="button" class="iw-tool-btn active" id="iw-mask-target-modify" title="Markierten Bereich ändern (Inpaint)">
+                <i class="fa-solid fa-wand-magic"></i> Ändere Markiertes
+              </button>
+              <button type="button" class="iw-tool-btn" id="iw-mask-target-protect" title="Markierten Bereich schützen (Rest ändern)">
+                <i class="fa-solid fa-shield-halved"></i> Schütze Markiertes
+              </button>
+            </div>
+
+            <button type="button" class="iw-tool-btn" id="iw-btn-mask-invert" title="Maske invertieren">
+              <i class="fa-solid fa-circle-half-stroke"></i> Invertieren
+            </button>
+            <button type="button" class="iw-tool-btn" id="iw-btn-mask-clear" title="Maske löschen">
+              <i class="fa-solid fa-trash-can"></i> Maske löschen
+            </button>
+          </div>
+
           <div class="iw-canvas-container" id="iw-canvas-container">
             <!-- Empty state when no image has been generated yet -->
             <div class="iw-empty-state" id="iw-empty-state">
               <div class="iw-empty-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
               <h3>AI Image Creation Workbench</h3>
-              <p>Create images from scratch or drop a reference image to use <strong>Image-to-Image (Img2Img)</strong>:</p>
+              <p>Wähle einen Modus (Text to Image, Image to Image, Inpaint & Maske oder Clothes Swap), um zu beginnen:</p>
               <div class="iw-inspiration-grid">
                 <div class="iw-inspiration-card" data-prompt="Futuristic glowing neon holographic user interface in a dark cyber lab, 8k resolution, cinematic lighting, sleek UI elements" data-style="Cyberpunk aesthetic, neon glow, intricate high-tech details">
                   <span class="iw-insp-tag">Cyberpunk</span>
@@ -1762,19 +2321,29 @@
               </div>
             </div>
 
-            <!-- Active Image Display -->
+            <!-- Active Single Image Display with Inpaint Canvas -->
             <div class="iw-image-wrapper" id="iw-image-wrapper" style="display: none;">
               <div class="iw-image-actions-overlay">
                 <button class="iw-overlay-btn" id="iw-btn-overlay-remix" title="Use as reference for Image-to-Image">
                   <i class="fa-solid fa-arrows-rotate"></i> Remix (Img2Img)
                 </button>
+                <button class="iw-overlay-btn" id="iw-btn-overlay-inpaint" title="Maske zeichnen / Inpaint">
+                  <i class="fa-solid fa-paintbrush"></i> Inpaint Maske
+                </button>
+                <button class="iw-overlay-btn" id="iw-btn-overlay-clothes" title="Kleidung wechseln">
+                  <i class="fa-solid fa-shirt"></i> Kleider wechseln
+                </button>
               </div>
               <img id="iw-main-image" src="" alt="AI Generated Graphic" />
+              <canvas id="iw-mask-canvas" style="display: none;"></canvas>
               <div class="iw-image-overlay-info" id="iw-image-overlay-info">
                 <span id="iw-info-res">1024 × 1024</span>
                 <span id="iw-info-model">DALL-E 3</span>
               </div>
             </div>
+
+            <!-- Batch Grid Display (when generating 2, 3 or 4 images) -->
+            <div class="iw-batch-grid" id="iw-batch-grid" style="display: none;"></div>
           </div>
         </div>
 
@@ -1798,7 +2367,7 @@
                 <button type="button" class="iw-ref-btn-close" id="iw-btn-remove-ref" title="Remove reference image">&times;</button>
               </div>
               <div class="iw-ref-meta">
-                <div class="iw-ref-tag"><i class="fa-solid fa-arrows-rotate"></i> Img2Img Active</div>
+                <div class="iw-ref-tag"><i class="fa-solid fa-arrows-rotate"></i> <span id="iw-ref-mode-tag">Img2Img Active</span></div>
                 <div class="iw-ref-filename" id="iw-ref-filename">reference.png</div>
               </div>
             </div>
@@ -1812,9 +2381,90 @@
               </div>
               <input type="range" class="iw-strength-slider" id="iw-strength-slider" min="0.10" max="0.95" step="0.05" value="0.65" />
               <div class="iw-ref-slider-labels">
-                <span>0.1 (Subtle tweak)</span>
-                <span>0.5 (Balanced)</span>
-                <span>0.95 (Creative reimagining)</span>
+                <span>0.1 (Subtile Nuancen)</span>
+                <span>0.5 (Ausgewogen)</span>
+                <span>0.95 (Vollständige Neuschöpfung)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Clothes Swap Wardrobe Selector -->
+          <div class="iw-clothes-panel" id="iw-clothes-panel" style="display: none;">
+            <div class="iw-clothes-header">
+              <span class="iw-clothes-title"><i class="fa-solid fa-shirt"></i> Virtual Wardrobe & Outfit Swap</span>
+              <span class="iw-clothes-subtitle">Wähle ein Outfit oder passe Farbe & Material an – die KI tauscht die Kleidung der Person aus:</span>
+            </div>
+
+            <div class="iw-clothes-grid" id="iw-clothes-grid">
+              <div class="iw-outfit-card active" data-outfit="Tailored Italian business suit with crisp white dress shirt and silk tie">
+                <span class="outfit-icon">👔</span>
+                <span class="outfit-name">Business Anzug</span>
+              </div>
+              <div class="iw-outfit-card" data-outfit="Futuristic cyberpunk leather jacket with high collar and neon glowing trim">
+                <span class="outfit-icon">🧥</span>
+                <span class="outfit-name">Cyberpunk Jacke</span>
+              </div>
+              <div class="iw-outfit-card" data-outfit="Flowy lightweight floral summer sundress with delicate straps">
+                <span class="outfit-icon">👗</span>
+                <span class="outfit-name">Sommerkleid</span>
+              </div>
+              <div class="iw-outfit-card" data-outfit="Oversized casual black streetwear hoodie with designer dark wash denim jeans">
+                <span class="outfit-icon">🦺</span>
+                <span class="outfit-name">Streetwear Hoodie</span>
+              </div>
+              <div class="iw-outfit-card" data-outfit="Glamorous luxury satin red carpet evening dress with gold embroidery">
+                <span class="outfit-icon">💃</span>
+                <span class="outfit-name">Abendkleid</span>
+              </div>
+              <div class="iw-outfit-card" data-outfit="Authentic Japanese silk kimono with sakura flower patterns and golden obi belt">
+                <span class="outfit-icon">👘</span>
+                <span class="outfit-name">Seiden Kimono</span>
+              </div>
+              <div class="iw-outfit-card" data-outfit="Professional clean white medical doctor lab coat with stethoscope around neck">
+                <span class="outfit-icon">🥼</span>
+                <span class="outfit-name">Arztkittel</span>
+              </div>
+              <div class="iw-outfit-card" data-outfit="Detailed NASA astronaut space suit with metallic helmet and mission patches">
+                <span class="outfit-icon">🧑‍🚀</span>
+                <span class="outfit-name">Astronautenanzug</span>
+              </div>
+              <div class="iw-outfit-card" data-outfit="Medieval fantasy knight steel plate armor with engraved ornaments and velvet cloak">
+                <span class="outfit-icon">🛡️</span>
+                <span class="outfit-name">Ritterrüstung</span>
+              </div>
+              <div class="iw-outfit-card" data-outfit="Retro 70s vintage corduroy jacket with wide collar and patterned flared trousers">
+                <span class="outfit-icon">🕺</span>
+                <span class="outfit-name">70s Vintage</span>
+              </div>
+            </div>
+
+            <!-- Colors & Fabrics -->
+            <div class="iw-clothes-options">
+              <div class="iw-clothes-sub-item">
+                <span class="iw-clothes-opt-label">Farbe:</span>
+                <div class="iw-color-pills" id="iw-color-pills">
+                  <button type="button" class="iw-color-pill active" data-color="" title="Automatisch / Natürlich">Auto</button>
+                  <button type="button" class="iw-color-pill" data-color="Black" style="--c: #111;" title="Schwarz"></button>
+                  <button type="button" class="iw-color-pill" data-color="Crisp White" style="--c: #fff;" title="Weiß"></button>
+                  <button type="button" class="iw-color-pill" data-color="Navy Blue" style="--c: #1e3a8a;" title="Marineblau"></button>
+                  <button type="button" class="iw-color-pill" data-color="Crimson Red" style="--c: #dc2626;" title="Karmesinrot"></button>
+                  <button type="button" class="iw-color-pill" data-color="Emerald Green" style="--c: #059669;" title="Smaragdgrün"></button>
+                  <button type="button" class="iw-color-pill" data-color="Royal Gold" style="--c: #d97706;" title="Gold"></button>
+                  <button type="button" class="iw-color-pill" data-color="Pastel Pink" style="--c: #f472b6;" title="Rosa"></button>
+                </div>
+              </div>
+              <div class="iw-clothes-sub-item">
+                <span class="iw-clothes-opt-label">Material:</span>
+                <div class="iw-fabric-chips" id="iw-fabric-chips">
+                  <button type="button" class="iw-fabric-chip active" data-fabric="">Standard</button>
+                  <button type="button" class="iw-fabric-chip" data-fabric="Silk">Seide</button>
+                  <button type="button" class="iw-fabric-chip" data-fabric="Leather">Leder</button>
+                  <button type="button" class="iw-fabric-chip" data-fabric="Denim">Jeans / Denim</button>
+                  <button type="button" class="iw-fabric-chip" data-fabric="Linen">Leinen</button>
+                  <button type="button" class="iw-fabric-chip" data-fabric="Velvet">Samt</button>
+                  <button type="button" class="iw-fabric-chip" data-fabric="Satin">Satin</button>
+                  <button type="button" class="iw-fabric-chip" data-fabric="Wool">Wolle</button>
+                </div>
               </div>
             </div>
           </div>
@@ -1823,39 +2473,43 @@
           <div class="iw-styles-row">
             <span class="iw-styles-label"><i class="fa-solid fa-palette"></i> Style:</span>
             <div class="iw-style-chips">
-              <button class="iw-style-chip active" data-style="">None</button>
-              <button class="iw-style-chip" data-style="Photorealistic, ultra-detailed 8k, cinematic lighting">Photoreal</button>
-              <button class="iw-style-chip" data-style="3D isometric render, smooth blender clay, studio lighting">3D Render</button>
-              <button class="iw-style-chip" data-style="Cyberpunk aesthetic, neon glow, intricate high-tech details">Cyberpunk</button>
-              <button class="iw-style-chip" data-style="Anime visual novel style, vibrant colors, clean linework by Makoto Shinkai">Anime</button>
-              <button class="iw-style-chip" data-style="Minimalist vector illustration, clean lines, flat design, icon badge">Vector / Icon</button>
-              <button class="iw-style-chip" data-style="Fantasy concept art, digital painting, dramatic atmosphere, ArtStation trending">Fantasy</button>
-              <button class="iw-style-chip" data-style="Retro 16-bit pixel art, nostalgic arcade aesthetic, sharp pixels">Pixel Art</button>
+              <button type="button" class="iw-style-chip active" data-style="">None</button>
+              <button type="button" class="iw-style-chip" data-style="Photorealistic, ultra-detailed 8k, cinematic lighting">Photoreal</button>
+              <button type="button" class="iw-style-chip" data-style="Cinematic movie still, dramatic lighting, 35mm photograph">Cinematic</button>
+              <button type="button" class="iw-style-chip" data-style="3D isometric render, smooth blender clay, studio lighting">3D Render</button>
+              <button type="button" class="iw-style-chip" data-style="Cyberpunk aesthetic, neon glow, intricate high-tech details">Cyberpunk</button>
+              <button type="button" class="iw-style-chip" data-style="Anime visual novel style, vibrant colors, clean linework by Makoto Shinkai">Anime</button>
+              <button type="button" class="iw-style-chip" data-style="Oil painting masterpiece, visible brushstrokes, textured canvas, classical art">Ölgemälde</button>
+              <button type="button" class="iw-style-chip" data-style="Watercolor dreamscape, soft color bleeding, textured paper">Aquarell</button>
+              <button type="button" class="iw-style-chip" data-style="Minimalist vector illustration, clean lines, flat design, icon badge">Vector / Icon</button>
+              <button type="button" class="iw-style-chip" data-style="Fantasy concept art, digital painting, dramatic atmosphere, ArtStation trending">Fantasy</button>
+              <button type="button" class="iw-style-chip" data-style="Retro 16-bit pixel art, nostalgic arcade aesthetic, sharp pixels">Pixel Art</button>
+              <button type="button" class="iw-style-chip" data-style="Dark gothic baroque art, dramatic shadows, moody chiaroscuro">Gothic</button>
             </div>
           </div>
 
           <div class="iw-prompt-input-row">
             <div class="iw-prompt-textarea-wrap">
-              <textarea id="iw-prompt-input" rows="2" placeholder="Describe how to transform the image or what to create... (e.g. Turn into a cyberpunk oil painting with vibrant neon glows, 8k)"></textarea>
+              <textarea id="iw-prompt-input" rows="2" placeholder="Beschreibe, was erstellt oder wie das Bild transformiert werden soll... (Strg + Enter zum Generieren)"></textarea>
               
               <div class="iw-prompt-addons">
-                <button class="iw-mini-btn" id="iw-btn-quick-ref" title="Select or upload reference image for Image-to-Image">
-                  <i class="fa-solid fa-image-portrait"></i> Reference Image
+                <button type="button" class="iw-mini-btn" id="iw-btn-quick-ref" title="Referenzbild für Image-to-Image laden">
+                  <i class="fa-solid fa-image-portrait"></i> Referenzbild
                 </button>
-                <button class="iw-mini-btn" id="iw-btn-enhance-prompt" title="Enhance prompt with AI (expands details for better generation)">
+                <button type="button" class="iw-mini-btn" id="iw-btn-enhance-prompt" title="Prompt mit KI verfeinern und anreichern">
                   <i class="fa-solid fa-wand-magic"></i> Enhance Prompt
                 </button>
-                <button class="iw-mini-btn" id="iw-btn-toggle-neg" title="Toggle negative prompt">
-                  <i class="fa-solid fa-ban"></i> Negative Prompt
+                <button type="button" class="iw-mini-btn" id="iw-btn-toggle-neg" title="Negativen Prompt anzeigen">
+                  <i class="fa-solid fa-ban"></i> Negativer Prompt
                 </button>
               </div>
 
               <div id="iw-neg-wrap" style="display: none; margin-top: 6px;">
-                <input type="text" id="iw-neg-input" class="form-control" placeholder="Negative prompt (e.g. blurry, distorted, low quality, deformed hands, watermark)">
+                <input type="text" id="iw-neg-input" class="form-control" placeholder="Negativer Prompt (z.B. verschwommen, schlechte Anatomie, Artefakte, Text, Wasserzeichen)">
               </div>
             </div>
 
-            <button class="btn btn-primary iw-generate-btn" id="iw-btn-generate">
+            <button type="button" class="btn btn-primary iw-generate-btn" id="iw-btn-generate">
               <i class="fa-solid fa-wand-magic-sparkles"></i>
               <span id="iw-btn-generate-label">Generate Image</span>
             </button>
@@ -2176,6 +2830,17 @@
       editor: null,
       permissions: 'rw',
       appMode: 'code', // 'code' or 'images'
+      studioMode: 'txt2img', // 'txt2img', 'img2img', 'inpaint', 'clothes'
+      brushSize: 30,
+      brushMode: 'brush', // 'brush' or 'eraser'
+      maskTarget: 'modify', // 'modify' (change drawn area) or 'protect' (protect drawn area)
+      cfgScale: 7.0,
+      batchCount: 1,
+      seed: -1,
+      selectedOutfit: 'Tailored Italian business suit with crisp white dress shirt and silk tie',
+      selectedOutfitColor: '',
+      selectedOutfitFabric: '',
+      hasDrawnMask: false,
       currentRatio: '1:1',
       currentSize: '1024x1024',
       currentStyle: '',
@@ -2273,8 +2938,19 @@
         btnImages.classList.add('active');
         btnCode.classList.remove('active');
         document.getElementById('status-mode').textContent = 'IMAGE STUDIO';
+
+        // Ensure image workbench is visible: if user is in chat view, switch to split
+        const activeViewBtn = document.querySelector('.view-mode-btn.active');
+        if (activeViewBtn && activeViewBtn.getAttribute('data-view') === 'chat') {
+          document.querySelectorAll('.view-mode-btn').forEach(b => {
+            b.classList.toggle('active', b.getAttribute('data-view') === 'split');
+          });
+        }
       }
       updateLayoutClasses();
+      if (mode === 'images') {
+        setTimeout(syncMaskCanvasSize, 60);
+      }
     }
 
     function initEvents() {
@@ -2298,15 +2974,188 @@
         });
       });
 
-      // Image Studio Workbench: Aspect Ratio Pills
+      // Studio Mode Switcher
+      document.querySelectorAll('#iw-mode-tabs .iw-mode-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          setStudioMode(tab.getAttribute('data-imode'));
+        });
+      });
+
+      // Quick Overlay Action buttons
+      const overlayInpaintBtn = document.getElementById('iw-btn-overlay-inpaint');
+      if (overlayInpaintBtn) overlayInpaintBtn.addEventListener('click', () => setStudioMode('inpaint'));
+      const overlayClothesBtn = document.getElementById('iw-btn-overlay-clothes');
+      if (overlayClothesBtn) overlayClothesBtn.addEventListener('click', () => setStudioMode('clothes'));
+
+      // Image Studio Workbench: Aspect Ratio & Dimensions
+      const dimSelect = document.getElementById('iw-dim-select');
+      const customDims = document.getElementById('iw-custom-dims');
+      const dimW = document.getElementById('iw-dim-w');
+      const dimH = document.getElementById('iw-dim-h');
+
       document.querySelectorAll('.iw-ratio-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('.iw-ratio-btn').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
           state.currentRatio = btn.getAttribute('data-ratio');
           state.currentSize = btn.getAttribute('data-size');
+
+          if (dimSelect) {
+            let matched = false;
+            for (let opt of dimSelect.options) {
+              if (opt.value === state.currentSize) {
+                dimSelect.value = state.currentSize;
+                matched = true;
+                break;
+              }
+            }
+            if (matched && customDims) customDims.style.display = 'none';
+          }
         });
       });
+
+      if (dimSelect) {
+        dimSelect.addEventListener('change', () => {
+          if (dimSelect.value === 'custom') {
+            if (customDims) customDims.style.display = 'inline-flex';
+            const w = dimW ? dimW.value : 1024;
+            const h = dimH ? dimH.value : 1024;
+            state.currentSize = `${w}x${h}`;
+          } else {
+            if (customDims) customDims.style.display = 'none';
+            state.currentSize = dimSelect.value;
+            document.querySelectorAll('.iw-ratio-btn').forEach(b => {
+              if (b.getAttribute('data-size') === dimSelect.value) {
+                document.querySelectorAll('.iw-ratio-btn').forEach(x => x.classList.remove('active'));
+                b.classList.add('active');
+                state.currentRatio = b.getAttribute('data-ratio');
+              }
+            });
+          }
+        });
+      }
+
+      const updateCustomDims = () => {
+        const w = dimW ? (parseInt(dimW.value, 10) || 1024) : 1024;
+        const h = dimH ? (parseInt(dimH.value, 10) || 1024) : 1024;
+        state.currentSize = `${w}x${h}`;
+      };
+      if (dimW) dimW.addEventListener('input', updateCustomDims);
+      if (dimH) dimH.addEventListener('input', updateCustomDims);
+
+      // Seed Input & Randomizer Dice
+      const seedInput = document.getElementById('iw-seed-input');
+      const seedRandomBtn = document.getElementById('iw-btn-seed-random');
+      if (seedInput) {
+        seedInput.addEventListener('input', () => {
+          const val = parseInt(seedInput.value, 10);
+          state.seed = isNaN(val) ? -1 : val;
+        });
+      }
+      if (seedRandomBtn && seedInput) {
+        seedRandomBtn.addEventListener('click', () => {
+          const randSeed = Math.floor(Math.random() * 2147483647);
+          seedInput.value = randSeed;
+          state.seed = randSeed;
+        });
+      }
+
+      // Style Adherence / CFG Scale Slider
+      const cfgSlider = document.getElementById('iw-cfg-slider');
+      const cfgVal = document.getElementById('iw-cfg-val');
+      if (cfgSlider && cfgVal) {
+        cfgSlider.addEventListener('input', (e) => {
+          state.cfgScale = parseFloat(e.target.value);
+          cfgVal.textContent = state.cfgScale.toFixed(1);
+        });
+      }
+
+      // Batch Count Buttons (1 - 4 images)
+      document.querySelectorAll('#iw-batch-buttons .iw-batch-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#iw-batch-buttons .iw-batch-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.batchCount = parseInt(btn.getAttribute('data-count'), 10) || 1;
+        });
+      });
+
+      // Inpaint Brush Tools
+      const brushBtn = document.getElementById('iw-tool-brush');
+      const eraserBtn = document.getElementById('iw-tool-eraser');
+      const brushSizeInput = document.getElementById('iw-brush-size');
+      const brushSizeVal = document.getElementById('iw-brush-size-val');
+      const targetModifyBtn = document.getElementById('iw-mask-target-modify');
+      const targetProtectBtn = document.getElementById('iw-mask-target-protect');
+      const invertMaskBtn = document.getElementById('iw-btn-mask-invert');
+      const clearMaskBtn = document.getElementById('iw-btn-mask-clear');
+
+      if (brushBtn && eraserBtn) {
+        brushBtn.addEventListener('click', () => {
+          state.brushMode = 'brush';
+          brushBtn.classList.add('active');
+          eraserBtn.classList.remove('active');
+        });
+        eraserBtn.addEventListener('click', () => {
+          state.brushMode = 'eraser';
+          eraserBtn.classList.add('active');
+          brushBtn.classList.remove('active');
+        });
+      }
+
+      if (brushSizeInput && brushSizeVal) {
+        brushSizeInput.addEventListener('input', (e) => {
+          state.brushSize = parseInt(e.target.value, 10) || 30;
+          brushSizeVal.textContent = `${state.brushSize}px`;
+        });
+      }
+
+      if (targetModifyBtn && targetProtectBtn) {
+        targetModifyBtn.addEventListener('click', () => {
+          state.maskTarget = 'modify';
+          targetModifyBtn.classList.add('active');
+          targetProtectBtn.classList.remove('active');
+        });
+        targetProtectBtn.addEventListener('click', () => {
+          state.maskTarget = 'protect';
+          targetProtectBtn.classList.add('active');
+          targetModifyBtn.classList.remove('active');
+        });
+      }
+
+      if (invertMaskBtn) invertMaskBtn.addEventListener('click', invertMaskCanvas);
+      if (clearMaskBtn) clearMaskBtn.addEventListener('click', clearMaskCanvas);
+
+      // Wardrobe / Clothes Swap Items
+      document.querySelectorAll('#iw-clothes-grid .iw-outfit-card').forEach(card => {
+        card.addEventListener('click', () => {
+          document.querySelectorAll('#iw-clothes-grid .iw-outfit-card').forEach(c => c.classList.remove('active'));
+          card.classList.add('active');
+          state.selectedOutfit = card.getAttribute('data-outfit');
+          updateClothesPrompt();
+        });
+      });
+
+      document.querySelectorAll('#iw-color-pills .iw-color-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          document.querySelectorAll('#iw-color-pills .iw-color-pill').forEach(p => p.classList.remove('active'));
+          pill.classList.add('active');
+          state.selectedOutfitColor = pill.getAttribute('data-color') || '';
+          updateClothesPrompt();
+        });
+      });
+
+      document.querySelectorAll('#iw-fabric-chips .iw-fabric-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          document.querySelectorAll('#iw-fabric-chips .iw-fabric-chip').forEach(c => c.classList.remove('active'));
+          chip.classList.add('active');
+          state.selectedOutfitFabric = chip.getAttribute('data-fabric') || '';
+          updateClothesPrompt();
+        });
+      });
+
+      initMaskCanvas();
+      const mainImg = document.getElementById('iw-main-image');
+      if (mainImg) mainImg.addEventListener('load', syncMaskCanvasSize);
 
       // Image Studio Workbench: Model Selector
       const modelSelect = document.getElementById('iw-model-select');
@@ -3497,6 +4346,323 @@
       img.src = dataUrl;
     }
 
+    let maskCanvas = null;
+    let maskCtx = null;
+    let isDrawingMask = false;
+    let lastMaskX = 0;
+    let lastMaskY = 0;
+
+    function initMaskCanvas() {
+      maskCanvas = document.getElementById('iw-mask-canvas');
+      if (!maskCanvas) return;
+      maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+
+      const getCoords = (e) => {
+        const rect = maskCanvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+          x: (clientX - rect.left) * (maskCanvas.width / (rect.width || 1)),
+          y: (clientY - rect.top) * (maskCanvas.height / (rect.height || 1))
+        };
+      };
+
+      const startDraw = (e) => {
+        if (state.studioMode !== 'inpaint' && state.studioMode !== 'clothes') return;
+        isDrawingMask = true;
+        const { x, y } = getCoords(e);
+        lastMaskX = x;
+        lastMaskY = y;
+        drawMaskPoint(x, y);
+        if (e.cancelable) e.preventDefault();
+      };
+
+      const drawMaskPoint = (x, y) => {
+        if (!maskCtx) return;
+        maskCtx.save();
+        if (state.brushMode === 'eraser') {
+          maskCtx.globalCompositeOperation = 'destination-out';
+          maskCtx.fillStyle = 'rgba(0,0,0,1)';
+        } else {
+          maskCtx.globalCompositeOperation = 'source-over';
+          maskCtx.fillStyle = 'rgba(236, 72, 153, 0.65)';
+        }
+        maskCtx.beginPath();
+        maskCtx.arc(x, y, (state.brushSize || 30) / 2, 0, Math.PI * 2);
+        maskCtx.fill();
+        maskCtx.restore();
+        state.hasDrawnMask = true;
+      };
+
+      const moveDraw = (e) => {
+        if (!isDrawingMask || !maskCtx) return;
+        const { x, y } = getCoords(e);
+        maskCtx.save();
+        if (state.brushMode === 'eraser') {
+          maskCtx.globalCompositeOperation = 'destination-out';
+          maskCtx.strokeStyle = 'rgba(0,0,0,1)';
+        } else {
+          maskCtx.globalCompositeOperation = 'source-over';
+          maskCtx.strokeStyle = 'rgba(236, 72, 153, 0.65)';
+        }
+        maskCtx.lineWidth = state.brushSize || 30;
+        maskCtx.lineCap = 'round';
+        maskCtx.lineJoin = 'round';
+        maskCtx.beginPath();
+        maskCtx.moveTo(lastMaskX, lastMaskY);
+        maskCtx.lineTo(x, y);
+        maskCtx.stroke();
+        maskCtx.restore();
+        lastMaskX = x;
+        lastMaskY = y;
+        state.hasDrawnMask = true;
+        if (e.cancelable) e.preventDefault();
+      };
+
+      const endDraw = () => {
+        isDrawingMask = false;
+      };
+
+      maskCanvas.addEventListener('mousedown', startDraw);
+      maskCanvas.addEventListener('mousemove', moveDraw);
+      window.addEventListener('mouseup', endDraw);
+
+      maskCanvas.addEventListener('touchstart', startDraw, { passive: false });
+      maskCanvas.addEventListener('touchmove', moveDraw, { passive: false });
+      window.addEventListener('touchend', endDraw);
+    }
+
+    function syncMaskCanvasSize() {
+      const img = document.getElementById('iw-main-image');
+      const canvas = document.getElementById('iw-mask-canvas');
+      if (!img || !canvas) return;
+
+      const w = img.naturalWidth || img.clientWidth || 1024;
+      const h = img.naturalHeight || img.clientHeight || 1024;
+
+      if (w > 0 && h > 0 && (canvas.width !== w || canvas.height !== h)) {
+        let tempCanvas = null;
+        if (canvas.width > 0 && canvas.height > 0 && state.hasDrawnMask && maskCtx) {
+          tempCanvas = document.createElement('canvas');
+          tempCanvas.width = canvas.width;
+          tempCanvas.height = canvas.height;
+          tempCanvas.getContext('2d').drawImage(canvas, 0, 0);
+        }
+
+        canvas.width = w;
+        canvas.height = h;
+
+        if (tempCanvas && maskCtx) {
+          maskCtx.drawImage(tempCanvas, 0, 0, w, h);
+        }
+      }
+    }
+
+    function clearMaskCanvas() {
+      if (!maskCanvas || !maskCtx) return;
+      maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+      state.hasDrawnMask = false;
+    }
+
+    function invertMaskCanvas() {
+      if (!maskCanvas || !maskCtx) return;
+      const w = maskCanvas.width;
+      const h = maskCanvas.height;
+      if (!w || !h) return;
+      const imgData = maskCtx.getImageData(0, 0, w, h);
+      const data = imgData.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const alpha = data[i + 3];
+        if (alpha > 20) {
+          data[i] = 0;
+          data[i + 1] = 0;
+          data[i + 2] = 0;
+          data[i + 3] = 0;
+        } else {
+          data[i] = 236;
+          data[i + 1] = 72;
+          data[i + 2] = 153;
+          data[i + 3] = 165;
+        }
+      }
+      maskCtx.putImageData(imgData, 0, 0);
+      state.hasDrawnMask = true;
+    }
+
+    function getInpaintMaskData(callback) {
+      if (!maskCanvas || !state.hasDrawnMask || !maskCtx) {
+        callback(null, null);
+        return;
+      }
+      const w = maskCanvas.width;
+      const h = maskCanvas.height;
+
+      const bwCanvas = document.createElement('canvas');
+      bwCanvas.width = w;
+      bwCanvas.height = h;
+      const bwCtx = bwCanvas.getContext('2d');
+      const srcData = maskCtx.getImageData(0, 0, w, h).data;
+      const bwImgData = bwCtx.createImageData(w, h);
+      const bwPixels = bwImgData.data;
+
+      const oaiCanvas = document.createElement('canvas');
+      oaiCanvas.width = w;
+      oaiCanvas.height = h;
+      const oaiCtx = oaiCanvas.getContext('2d');
+      const oaiImgData = oaiCtx.createImageData(w, h);
+      const oaiPixels = oaiImgData.data;
+
+      const targetModify = (state.maskTarget === 'modify');
+
+      for (let i = 0; i < srcData.length; i += 4) {
+        const isDrawn = srcData[i + 3] > 20;
+        const shouldEdit = targetModify ? isDrawn : !isDrawn;
+
+        if (shouldEdit) {
+          bwPixels[i] = 255;
+          bwPixels[i + 1] = 255;
+          bwPixels[i + 2] = 255;
+          bwPixels[i + 3] = 255;
+
+          oaiPixels[i] = 0;
+          oaiPixels[i + 1] = 0;
+          oaiPixels[i + 2] = 0;
+          oaiPixels[i + 3] = 0;
+        } else {
+          bwPixels[i] = 0;
+          bwPixels[i + 1] = 0;
+          bwPixels[i + 2] = 0;
+          bwPixels[i + 3] = 255;
+
+          oaiPixels[i] = 255;
+          oaiPixels[i + 1] = 255;
+          oaiPixels[i + 2] = 255;
+          oaiPixels[i + 3] = 255;
+        }
+      }
+
+      bwCtx.putImageData(bwImgData, 0, 0);
+      oaiCtx.putImageData(oaiImgData, 0, 0);
+
+      const bwDataUrl = bwCanvas.toDataURL('image/png');
+      oaiCanvas.toBlob((oaiBlob) => {
+        callback(oaiBlob, bwDataUrl);
+      }, 'image/png');
+    }
+
+    function setStudioMode(mode) {
+      state.studioMode = mode;
+
+      document.querySelectorAll('#iw-mode-tabs .iw-mode-tab').forEach(tab => {
+        tab.classList.toggle('active', tab.getAttribute('data-imode') === mode);
+      });
+
+      const refContainer = document.getElementById('iw-ref-container');
+      const brushToolbar = document.getElementById('iw-brush-toolbar');
+      const maskCanvasElem = document.getElementById('iw-mask-canvas');
+      const clothesPanel = document.getElementById('iw-clothes-panel');
+      const btnLabel = document.getElementById('iw-btn-generate-label');
+      const promptInput = document.getElementById('iw-prompt-input');
+
+      brushToolbar.style.display = 'none';
+      if (maskCanvasElem) maskCanvasElem.style.display = 'none';
+      clothesPanel.style.display = 'none';
+
+      if (mode === 'txt2img') {
+        refContainer.style.display = 'none';
+        btnLabel.textContent = 'Text to Image Generieren';
+        promptInput.placeholder = 'Beschreibe das Bild, das du erstellen möchtest... (z.B. Cyberpunk Hacker im Neon-Labor, 8k)';
+      } else if (mode === 'img2img') {
+        refContainer.style.display = 'flex';
+        btnLabel.textContent = 'Transform Image (Img2Img)';
+        promptInput.placeholder = 'Beschreibe, wie das Referenzbild transformiert werden soll...';
+        if (!state.referenceImageDataUrl && (state.activeImageItem || document.getElementById('iw-main-image').src)) {
+          const src = state.activeImageItem?.dataUrl || document.getElementById('iw-main-image').src;
+          if (src && !src.endsWith('#') && !src.endsWith('empty')) {
+            setReferenceImage(src, state.lastGeneratedImageBlob, state.activeImageItem?.name || 'canvas-image.png');
+          }
+        }
+      } else if (mode === 'inpaint') {
+        refContainer.style.display = 'flex';
+        brushToolbar.style.display = 'flex';
+        if (maskCanvasElem) maskCanvasElem.style.display = 'block';
+        btnLabel.textContent = 'Inpaint & Mask (Bereich neu generieren)';
+        promptInput.placeholder = 'Beschreibe, was im markierten Bereich eingefügt oder geändert werden soll...';
+
+        const mainImg = document.getElementById('iw-main-image');
+        if (!state.activeImageItem && !mainImg.src && state.referenceImageDataUrl) {
+          displayWorkbenchImage({
+            id: Date.now(),
+            dataUrl: state.referenceImageDataUrl,
+            blob: state.referenceImageBlob,
+            prompt: 'Reference for inpainting',
+            model: 'Inpaint Base'
+          });
+        } else if (state.activeImageItem && !state.referenceImageDataUrl) {
+          setReferenceImage(state.activeImageItem.dataUrl, state.activeImageItem.blob, state.activeImageItem.name || 'inpaint-base.png');
+        }
+        setTimeout(syncMaskCanvasSize, 50);
+      } else if (mode === 'clothes') {
+        refContainer.style.display = 'flex';
+        clothesPanel.style.display = 'flex';
+        btnLabel.textContent = 'Swap Outfit (Kleider wechseln)';
+        promptInput.placeholder = 'Kleidungsauswahl aktiv. Ergänze Details oder drücke Generieren...';
+
+        if (!state.referenceImageDataUrl && (state.activeImageItem || document.getElementById('iw-main-image').src)) {
+          const src = state.activeImageItem?.dataUrl || document.getElementById('iw-main-image').src;
+          if (src && !src.endsWith('#') && !src.endsWith('empty')) {
+            setReferenceImage(src, state.lastGeneratedImageBlob, state.activeImageItem?.name || 'person-image.png');
+          }
+        }
+        updateClothesPrompt();
+      }
+    }
+
+    function updateClothesPrompt() {
+      const outfit = state.selectedOutfit || 'Tailored Italian business suit with crisp white dress shirt and silk tie';
+      const color = state.selectedOutfitColor ? `${state.selectedOutfitColor} ` : '';
+      const fabric = state.selectedOutfitFabric ? `${state.selectedOutfitFabric} ` : '';
+      const promptInput = document.getElementById('iw-prompt-input');
+
+      promptInput.value = `Change clothing to: ${color}${fabric}${outfit}, photorealistic high fashion clothing, elegant tailoring, realistic fabric texture, natural fit on body`;
+    }
+
+    function displayBatchImages(items) {
+      const emptyState = document.getElementById('iw-empty-state');
+      const imageWrapper = document.getElementById('iw-image-wrapper');
+      const loadingState = document.getElementById('iw-loading-state');
+      const batchGrid = document.getElementById('iw-batch-grid');
+
+      emptyState.style.display = 'none';
+      loadingState.style.display = 'none';
+      imageWrapper.style.display = 'none';
+      batchGrid.style.display = 'grid';
+      batchGrid.innerHTML = '';
+
+      items.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = `iw-batch-item ${idx === 0 ? 'active' : ''}`;
+        card.innerHTML = `
+          <img src="${item.dataUrl}" alt="Batch result ${idx + 1}" />
+          <span class="iw-batch-badge">#${idx + 1}</span>
+        `;
+
+        card.addEventListener('click', () => {
+          document.querySelectorAll('.iw-batch-item').forEach(c => c.classList.remove('active'));
+          card.classList.add('active');
+          batchGrid.style.display = 'none';
+          displayWorkbenchImage(item);
+        });
+
+        batchGrid.appendChild(card);
+      });
+
+      if (items[0]) {
+        state.activeImageItem = items[0];
+        state.lastGeneratedImageBlob = items[0].blob;
+      }
+    }
+
     function setReferenceImage(dataUrl, blob, name = 'reference.png') {
       state.referenceImageDataUrl = dataUrl;
       state.referenceImageBlob = blob || dataURLtoBlob(dataUrl);
@@ -3510,14 +4676,14 @@
       thumb.src = dataUrl;
       filename.textContent = name;
       container.style.display = 'flex';
-      if (btnLabel) btnLabel.textContent = 'Transform Image (Img2Img)';
+      if (btnLabel && state.studioMode === 'img2img') btnLabel.textContent = 'Transform Image (Img2Img)';
 
       if (state.appMode !== 'images') {
         setAppMode('images');
       }
 
       const promptInput = document.getElementById('iw-prompt-input');
-      if (!promptInput.value.trim()) {
+      if (!promptInput.value.trim() && state.studioMode === 'img2img') {
         promptInput.placeholder = 'Describe how to transform this image (e.g. Cyberpunk oil painting, 8k, neon reflections)...';
       }
       promptInput.focus();
@@ -3560,6 +4726,8 @@
 
       document.getElementById('iw-empty-state').style.display = 'none';
       document.getElementById('iw-loading-state').style.display = 'none';
+      const batchGrid = document.getElementById('iw-batch-grid');
+      if (batchGrid) batchGrid.style.display = 'none';
 
       const wrapper = document.getElementById('iw-image-wrapper');
       wrapper.style.display = 'inline-block';
@@ -3573,6 +4741,7 @@
       if (item.prompt && !item.prompt.startsWith('Asset from project:')) {
         document.getElementById('iw-prompt-input').value = item.prompt;
       }
+      setTimeout(syncMaskCanvasSize, 50);
     }
 
     function renderFilmstrip() {
@@ -3608,6 +4777,107 @@
       });
     }
 
+    async function generateSingleImageRequest({ prompt, model, size, negPrompt, isImg2Img, isMasked, maskBlob, maskDataUrl, activeKey, endpoint, seed }) {
+      const isOpenAIEndpoint = endpoint.includes('api.openai.com');
+
+      if ((isImg2Img || isMasked) && isOpenAIEndpoint) {
+        const editsEndpoint = endpoint.replace('/images/generations', '/images/edits');
+        let requestUrl = editsEndpoint;
+        const formData = new FormData();
+        const refBlob = state.referenceImageBlob || dataURLtoBlob(state.referenceImageDataUrl);
+        formData.append('image', refBlob, 'reference.png');
+
+        if (isMasked && maskBlob) {
+          formData.append('mask', maskBlob, 'mask.png');
+        }
+
+        formData.append('prompt', prompt);
+        formData.append('n', '1');
+        formData.append('size', '1024x1024');
+        formData.append('response_format', 'b64_json');
+
+        const reqHeaders = {
+          'Authorization': `Bearer ${activeKey}`
+        };
+
+        if (state.settings.corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+          requestUrl = '/api/chat';
+          reqHeaders['x-api-endpoint'] = editsEndpoint;
+        }
+
+        const res = await fetch(requestUrl, {
+          method: 'POST',
+          headers: reqHeaders,
+          body: formData
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error?.message || errData.error || `HTTP ${res.status}: ${res.statusText}`);
+        }
+        return await res.json();
+      } else {
+        let requestUrl = endpoint;
+        const payload = {
+          model: model,
+          prompt: prompt,
+          n: 1,
+          size: size,
+          response_format: 'b64_json'
+        };
+
+        if (state.cfgScale) {
+          payload.guidance_scale = state.cfgScale;
+          payload.cfg_scale = state.cfgScale;
+        }
+
+        if (seed !== undefined && seed !== -1) {
+          payload.seed = seed;
+        } else if (state.seed !== -1) {
+          payload.seed = state.seed;
+        }
+
+        if (isImg2Img || isMasked) {
+          payload.image = state.referenceImageDataUrl;
+          payload.init_images = [state.referenceImageDataUrl];
+          payload.strength = state.img2imgStrength || 0.65;
+          payload.denoising_strength = state.img2imgStrength || 0.65;
+        }
+
+        if (isMasked && maskDataUrl) {
+          payload.mask = maskDataUrl;
+          payload.mask_image = maskDataUrl;
+          payload.init_mask = maskDataUrl;
+        }
+
+        if (negPrompt) {
+          payload.negative_prompt = negPrompt;
+        }
+
+        const reqHeaders = {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${activeKey}`
+        };
+
+        if (state.settings.corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+          requestUrl = '/api/chat';
+          reqHeaders['x-api-endpoint'] = endpoint;
+        }
+
+        const res = await fetch(requestUrl, {
+          method: 'POST',
+          headers: reqHeaders,
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error?.message || errData.error || `HTTP ${res.status}: ${res.statusText}`);
+        }
+        return await res.json();
+      }
+    }
+
     async function generateImageFromWorkbench() {
       const promptInput = document.getElementById('iw-prompt-input').value.trim();
       const modelSelect = document.getElementById('iw-model-select').value;
@@ -3617,19 +4887,19 @@
       const negPrompt = document.getElementById('iw-neg-input').value.trim();
 
       const isImg2Img = !!state.referenceImageDataUrl;
-      const strength = state.img2imgStrength || 0.65;
+      const isMasked = (state.studioMode === 'inpaint' || (state.studioMode === 'clothes' && state.hasDrawnMask)) && state.hasDrawnMask;
 
-      if (!promptInput) {
+      if (!promptInput && state.studioMode !== 'clothes') {
         alert(isImg2Img 
-          ? 'Please enter instructions on how to modify the reference image (e.g., "Add neon glowing highlights, synthwave style").' 
-          : 'Please describe what you want to create in the prompt box.');
+          ? 'Bitte gib eine Anweisung ein, wie das Referenzbild transformiert werden soll.' 
+          : 'Bitte beschreibe im Prompt-Feld, was generiert werden soll.');
         document.getElementById('iw-prompt-input').focus();
         return;
       }
 
       const activeKey = getEffectiveApiKey('image');
       if (!activeKey) {
-        alert('Please enter your API Key under "API Config" first.');
+        alert('Bitte hinterlege zuerst deinen API-Key in den Einstellungen.');
         document.getElementById('modal-settings').style.display = 'flex';
         return;
       }
@@ -3652,144 +4922,108 @@
       const imageWrapper = document.getElementById('iw-image-wrapper');
       const loadingState = document.getElementById('iw-loading-state');
       const loadingMsg = document.getElementById('iw-loading-msg');
+      const batchGrid = document.getElementById('iw-batch-grid');
 
       emptyState.style.display = 'none';
       imageWrapper.style.display = 'none';
+      if (batchGrid) batchGrid.style.display = 'none';
       loadingState.style.display = 'flex';
-      loadingMsg.textContent = isImg2Img 
-        ? `Remixing reference image with ${modelInput} (Strength: ${strength.toFixed(2)})...` 
-        : `Synthesizing image with ${modelInput}...`;
 
-      try {
-        let endpoint = getEffectiveImageEndpoint();
-        let requestUrl = endpoint;
-        let fetchOptions = {};
+      const batchCount = state.batchCount || 1;
+      loadingMsg.textContent = `Generiere ${batchCount > 1 ? batchCount + ' Bilder' : 'Bild'} mit ${modelInput}...`;
 
-        // Check if OpenAI standard multipart edits endpoint is needed
-        const isOpenAIEndpoint = endpoint.includes('api.openai.com');
+      const endpoint = getEffectiveImageEndpoint();
 
-        if (isImg2Img && isOpenAIEndpoint) {
-          // OpenAI /v1/images/edits multipart workflow
-          const editsEndpoint = endpoint.replace('/images/generations', '/images/edits');
-          requestUrl = editsEndpoint;
-
-          const formData = new FormData();
-          const refBlob = state.referenceImageBlob || dataURLtoBlob(state.referenceImageDataUrl);
-          formData.append('image', refBlob, 'reference.png');
-          formData.append('prompt', fullPrompt);
-          formData.append('n', '1');
-          formData.append('size', '1024x1024');
-          formData.append('response_format', 'b64_json');
-
-          const reqHeaders = {
-            'Authorization': `Bearer ${activeKey}`
-          };
-
-          if (state.settings.corsMode === 'auto' || window.location.protocol.startsWith('http')) {
-            requestUrl = '/api/chat';
-            reqHeaders['x-api-endpoint'] = editsEndpoint;
+      getInpaintMaskData(async (maskBlob, maskDataUrl) => {
+        try {
+          const promises = [];
+          for (let i = 0; i < batchCount; i++) {
+            const itemSeed = state.seed !== -1 ? (state.seed + i) : -1;
+            promises.push(generateSingleImageRequest({
+              prompt: fullPrompt,
+              model: modelInput,
+              size: reqSize,
+              negPrompt,
+              isImg2Img,
+              isMasked,
+              maskBlob,
+              maskDataUrl,
+              activeKey,
+              endpoint,
+              seed: itemSeed
+            }));
           }
 
-          fetchOptions = {
-            method: 'POST',
-            headers: reqHeaders,
-            body: formData
-          };
-        } else {
-          // Standard JSON API (Requesty, Civitai, OpenRouter, Stability, etc.)
-          const payload = {
-            model: modelInput,
-            prompt: fullPrompt,
-            n: 1,
-            size: reqSize,
-            response_format: "b64_json"
-          };
+          const results = await Promise.all(promises);
+          const generatedItems = [];
 
-          if (isImg2Img) {
-            payload.image = state.referenceImageDataUrl;
-            payload.init_images = [state.referenceImageDataUrl];
-            payload.strength = strength;
-            payload.denoising_strength = strength;
+          for (let i = 0; i < results.length; i++) {
+            const data = results[i];
+            const rawItems = data.data || [];
+            for (const imgItem of rawItems) {
+              let imageUrl = '';
+              let blob = null;
+
+              if (imgItem.b64_json) {
+                imageUrl = `data:image/png;base64,${imgItem.b64_json}`;
+                const byteChars = atob(imgItem.b64_json);
+                const byteNums = new Array(byteChars.length);
+                for (let k = 0; k < byteChars.length; k++) {
+                  byteNums[k] = byteChars.charCodeAt(k);
+                }
+                blob = new Blob([new Uint8Array(byteNums)], { type: 'image/png' });
+              } else if (imgItem.url) {
+                imageUrl = imgItem.url;
+                const bRes = await fetch(imageUrl).catch(() => null);
+                if (bRes && bRes.ok) blob = await bRes.blob();
+              }
+
+              if (imageUrl) {
+                let modeLabel = '';
+                if (isMasked) modeLabel = ' (Inpaint)';
+                else if (state.studioMode === 'clothes') modeLabel = ' (Clothes Swap)';
+                else if (isImg2Img) modeLabel = ' (Img2Img)';
+
+                const newItem = {
+                  id: Date.now() + i * 10 + Math.floor(Math.random() * 9),
+                  dataUrl: imageUrl,
+                  blob: blob,
+                  prompt: promptInput,
+                  fullPrompt: fullPrompt,
+                  model: modelInput + modeLabel,
+                  ratio: state.currentRatio,
+                  size: reqSize,
+                  isImg2Img: isImg2Img,
+                  timestamp: new Date().toLocaleTimeString()
+                };
+                generatedItems.push(newItem);
+                state.imageHistory.unshift(newItem);
+              }
+            }
           }
 
-          if (negPrompt) {
-            payload.negative_prompt = negPrompt;
+          if (generatedItems.length === 0) {
+            throw new Error('Keine Bilddaten vom Provider erhalten.');
           }
 
-          const reqHeaders = {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${activeKey}`
-          };
+          renderFilmstrip();
 
-          if (state.settings.corsMode === 'auto' || window.location.protocol.startsWith('http')) {
-            requestUrl = '/api/chat';
-            reqHeaders['x-api-endpoint'] = endpoint;
+          if (generatedItems.length > 1) {
+            displayBatchImages(generatedItems);
+          } else {
+            displayWorkbenchImage(generatedItems[0]);
           }
 
-          fetchOptions = {
-            method: 'POST',
-            headers: reqHeaders,
-            body: JSON.stringify(payload)
-          };
+        } catch (err) {
+          loadingState.style.display = 'none';
+          alert('Bilderstellung fehlgeschlagen: ' + err.message);
+          if (state.imageHistory.length > 0) {
+            displayWorkbenchImage(state.imageHistory[0]);
+          } else {
+            emptyState.style.display = 'block';
+          }
         }
-
-        const res = await fetch(requestUrl, fetchOptions);
-
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error?.message || errData.error || `HTTP ${res.status}: ${res.statusText}`);
-        }
-
-        const data = await res.json();
-        const imgItem = data.data?.[0];
-
-        if (!imgItem) throw new Error('No image data returned from provider.');
-
-        let imageUrl = '';
-        let blob = null;
-
-        if (imgItem.b64_json) {
-          imageUrl = `data:image/png;base64,${imgItem.b64_json}`;
-          const byteChars = atob(imgItem.b64_json);
-          const byteNums = new Array(byteChars.length);
-          for (let i = 0; i < byteChars.length; i++) {
-            byteNums[i] = byteChars.charCodeAt(i);
-          }
-          blob = new Blob([new Uint8Array(byteNums)], { type: 'image/png' });
-        } else if (imgItem.url) {
-          imageUrl = imgItem.url;
-          const blobRes = await fetch(imageUrl);
-          blob = await blobRes.blob();
-        }
-
-        state.lastGeneratedImageBlob = blob;
-
-        const newItem = {
-          id: Date.now(),
-          dataUrl: imageUrl,
-          blob: blob,
-          prompt: promptInput,
-          fullPrompt: fullPrompt,
-          model: modelInput + (isImg2Img ? ' (Img2Img)' : ''),
-          ratio: state.currentRatio,
-          size: reqSize,
-          isImg2Img: isImg2Img,
-          timestamp: new Date().toLocaleTimeString()
-        };
-
-        state.imageHistory.unshift(newItem);
-        displayWorkbenchImage(newItem);
-        renderFilmstrip();
-
-      } catch (err) {
-        loadingState.style.display = 'none';
-        alert('Image generation failed: ' + err.message);
-        if (state.imageHistory.length > 0) {
-          displayWorkbenchImage(state.imageHistory[0]);
-        } else {
-          emptyState.style.display = 'block';
-        }
-      }
+      });
     }
 
     async function enhancePromptWithAI() {
