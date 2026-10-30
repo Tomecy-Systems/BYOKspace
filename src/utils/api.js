@@ -748,11 +748,17 @@ export async function fetchProviderModels({
       ]);
 
       const chatList = chatRes.status === 'fulfilled' && Array.isArray(chatRes.value.result)
-        ? chatRes.value.result.map(m => ({ id: m.id || m.name, label: m.name || m.id, description: m.description || '' }))
+        ? chatRes.value.result.map(m => {
+            const modelName = m.name || m.id;
+            return { id: modelName, label: modelName, description: m.description || '' };
+          })
         : [];
 
       const imgList = imgRes.status === 'fulfilled' && Array.isArray(imgRes.value.result)
-        ? imgRes.value.result.map(m => ({ id: m.id || m.name, label: m.name || m.id, description: m.description || '' }))
+        ? imgRes.value.result.map(m => {
+            const modelName = m.name || m.id;
+            return { id: modelName, label: modelName, description: m.description || '' };
+          })
         : [];
 
       return {

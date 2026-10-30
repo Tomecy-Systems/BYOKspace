@@ -803,6 +803,9 @@ export default function SettingsModal() {
                             ? `https://api.cloudflare.com/client/v4/accounts/${cfAccountId || '<ACCOUNT_ID>'}/ai/run/${cfImgModel}`
                             : `https://gateway.ai.cloudflare.com/v1/${cfAccountId || '<ACCOUNT_ID>'}/${cfGatewayName || 'my-gateway'}/openai/images/generations`}
                         </div>
+                        <div className="text-gray-400 font-mono text-[9px] pt-0.5">
+                          <span className="text-yellow-400/80">Target Model:</span> {cfChatModel}
+                        </div>
                       </div>
 
                       {/* Action & Test Buttons */}
