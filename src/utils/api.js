@@ -416,6 +416,14 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
       } else {
         payload = { prompt: 'ping', max_tokens: 2 };
       }
+    } else if (endpoint.includes('api.anthropic.com')) {
+      headers['x-api-key'] = apiKey.trim();
+      headers['anthropic-version'] = '2023-06-01';
+      payload = {
+        model: model || 'claude-3-5-sonnet-20241022',
+        messages: [{ role: 'user', content: 'Ping' }],
+        max_tokens: 3
+      };
     } else if (endpoint.includes('requesty.ai')) {
       if (type === 'image') {
         // Instant non-credit consuming check via Requesty image catalog

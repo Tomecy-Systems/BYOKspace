@@ -84,19 +84,19 @@ export default function SettingsModal() {
 
   // Cloudflare wizard sub-state
   const [cfMode, setCfMode] = useState('direct'); // 'direct' | 'gateway'
-  const [cfAccountId, setCfAccountId] = useState(settings.keys.cloudflareAccount || '');
-  const [cfToken, setCfToken] = useState(settings.keys.cloudflareToken || settings.apiKey || '');
-  const [cfGatewayName, setCfGatewayName] = useState(settings.keys.cloudflareGateway || 'my-gateway');
+  const [cfAccountId, setCfAccountId] = useState(settings.keys?.cloudflareAccount || '');
+  const [cfToken, setCfToken] = useState(settings.keys?.cloudflareToken || '');
+  const [cfGatewayName, setCfGatewayName] = useState(settings.keys?.cloudflareGateway || 'my-gateway');
   const [cfChatModel, setCfChatModel] = useState('@cf/meta/llama-3.3-70b-instruct');
   const [cfImgModel, setCfImgModel] = useState('@cf/black-forest-labs/flux-1-schnell');
 
   // OpenAI wizard sub-state
-  const [openAiKey, setOpenAiKey] = useState(settings.keys.openai || settings.apiKey || '');
+  const [openAiKey, setOpenAiKey] = useState(settings.keys?.openai || '');
   const [openAiChatModel, setOpenAiChatModel] = useState('gpt-4o-mini');
   const [openAiImgModel, setOpenAiImgModel] = useState('dall-e-3');
 
   // Requesty wizard sub-state
-  const [requestyKey, setRequestyKey] = useState(settings.apiKey || '');
+  const [requestyKey, setRequestyKey] = useState(settings.keys?.requesty || '');
   const [requestyChatModel, setRequestyChatModel] = useState('openai/gpt-4o-mini');
   const [requestyImgModel, setRequestyImgModel] = useState(
     settings.imgEndpoint?.includes('requesty.ai') && settings.defaultImgModel && settings.defaultImgModel !== 'dall-e-3'
@@ -105,8 +105,18 @@ export default function SettingsModal() {
   );
 
   // Stability wizard sub-state
-  const [stabilityKey, setStabilityKey] = useState(settings.keys.stability || '');
+  const [stabilityKey, setStabilityKey] = useState(settings.keys?.stability || '');
   const [stabilityImgModel, setStabilityImgModel] = useState('sdxl-1.0');
+
+  // Anthropic wizard sub-state
+  const [anthropicKey, setAnthropicKey] = useState(settings.keys?.anthropic || '');
+  const [anthropicChatModel, setAnthropicChatModel] = useState('claude-3-5-sonnet-20241022');
+
+  // Custom wizard sub-state
+  const [customKey, setCustomKey] = useState(settings.keys?.custom || '');
+  const [customEndpoint, setCustomEndpoint] = useState(settings.endpoint || '');
+  const [customImgEndpoint, setCustomImgEndpoint] = useState(settings.imgEndpoint || '');
+  const [customChatModel, setCustomChatModel] = useState(settings.model || '');
 
   // Diagnostics test states
   const [testStatus, setTestStatus] = useState(null); // { loading: boolean, success: boolean, message: string, latencyMs?: number, type?: string }
@@ -116,17 +126,22 @@ export default function SettingsModal() {
   useEffect(() => {
     if (isSettingsOpen) {
       setFormData(settings);
-      setCfAccountId(settings.keys.cloudflareAccount || '');
-      setCfToken(settings.keys.cloudflareToken || settings.apiKey || '');
-      setCfGatewayName(settings.keys.cloudflareGateway || 'my-gateway');
-      setOpenAiKey(settings.keys.openai || settings.apiKey || '');
-      setRequestyKey(settings.apiKey || '');
+      setCfAccountId(settings.keys?.cloudflareAccount || '');
+      setCfToken(settings.keys?.cloudflareToken || '');
+      setCfGatewayName(settings.keys?.cloudflareGateway || 'my-gateway');
+      setOpenAiKey(settings.keys?.openai || '');
+      setRequestyKey(settings.keys?.requesty || '');
+      setStabilityKey(settings.keys?.stability || '');
+      setAnthropicKey(settings.keys?.anthropic || '');
+      setCustomKey(settings.keys?.custom || '');
+      setCustomEndpoint(settings.endpoint || '');
+      setCustomImgEndpoint(settings.imgEndpoint || '');
+      setCustomChatModel(settings.model || '');
       setRequestyImgModel(
         settings.imgEndpoint?.includes('requesty.ai') && settings.defaultImgModel && settings.defaultImgModel !== 'dall-e-3'
           ? settings.defaultImgModel
           : 'azure/openai/gpt-image-1'
       );
-      setStabilityKey(settings.keys.stability || '');
       setTestStatus(null);
     }
   }, [isSettingsOpen, settings]);
@@ -136,6 +151,35 @@ export default function SettingsModal() {
   const handleSave = () => {
     updateSettings(formData);
     setIsSettingsOpen(false);
+  };
+
+  const resolveKeyForEndpoint = (epUrl, type = 'chat') => {
+    if (type === 'image' && formData.keys?.image && formData.keys.image.trim()) {
+      return formData.keys.image.trim();
+    }
+    const ep = (epUrl || '').toLowerCase();
+    if (ep.includes('requesty.ai')) {
+      return formData.keys?.requesty || formData.apiKey || '';
+    }
+    if (ep.includes('api.openai.com')) {
+      return formData.keys?.openai || formData.apiKey || '';
+    }
+    if (ep.includes('cloudflare.com')) {
+      return formData.keys?.cloudflareToken || formData.apiKey || '';
+    }
+    if (ep.includes('stability.ai')) {
+      return formData.keys?.stability || formData.apiKey || '';
+    }
+    if (ep.includes('anthropic.com')) {
+      return formData.keys?.anthropic || formData.apiKey || '';
+    }
+    if (ep.includes('deepseek.com')) {
+      return formData.keys?.deepseek || formData.apiKey || '';
+    }
+    if (ep.includes('civitai.com')) {
+      return formData.keys?.civitai || formData.apiKey || '';
+    }
+    return formData.keys?.custom || formData.apiKey || '';
   };
 
   // Run connection test
@@ -187,15 +231,14 @@ export default function SettingsModal() {
       ...formData,
       endpoint: ep,
       imgEndpoint: imgEp,
-      apiKey: token || formData.apiKey,
+      apiKey: token,
       model: cfChatModel,
       defaultImgModel: cfImgModel,
       keys: {
         ...formData.keys,
         cloudflareToken: token,
         cloudflareAccount: acc,
-        cloudflareGateway: gw,
-        image: token
+        cloudflareGateway: gw
       }
     };
 
@@ -214,13 +257,12 @@ export default function SettingsModal() {
       ...formData,
       endpoint: 'https://api.openai.com/v1/chat/completions',
       imgEndpoint: 'https://api.openai.com/v1/images/generations',
-      apiKey: key || formData.apiKey,
+      apiKey: key,
       model: openAiChatModel,
       defaultImgModel: openAiImgModel,
       keys: {
         ...formData.keys,
-        openai: key,
-        image: key
+        openai: key
       }
     };
 
@@ -243,12 +285,12 @@ export default function SettingsModal() {
       ...formData,
       endpoint: 'https://router.requesty.ai/v1/chat/completions',
       imgEndpoint: 'https://router.requesty.ai/v1/images/generations',
-      apiKey: key || formData.apiKey,
+      apiKey: key,
       model: requestyChatModel,
       defaultImgModel: effectiveImgModel,
       keys: {
         ...formData.keys,
-        image: key
+        requesty: key
       }
     };
 
@@ -269,8 +311,7 @@ export default function SettingsModal() {
       defaultImgModel: stabilityImgModel,
       keys: {
         ...formData.keys,
-        stability: key,
-        image: key
+        stability: key
       }
     };
 
@@ -279,6 +320,51 @@ export default function SettingsModal() {
     setTestStatus({
       success: true,
       message: 'Stability AI Konfiguration übernommen & gespeichert!'
+    });
+  };
+
+  // Apply Anthropic Wizard configuration
+  const applyAnthropicWizard = () => {
+    const key = anthropicKey.trim();
+    const updated = {
+      ...formData,
+      endpoint: 'https://api.anthropic.com/v1/messages',
+      apiKey: key,
+      model: anthropicChatModel,
+      keys: {
+        ...formData.keys,
+        anthropic: key
+      }
+    };
+
+    setFormData(updated);
+    updateSettings(updated);
+    setTestStatus({
+      success: true,
+      message: 'Anthropic Claude Konfiguration übernommen & gespeichert!'
+    });
+  };
+
+  // Apply Custom Wizard configuration
+  const applyCustomWizard = () => {
+    const key = customKey.trim();
+    const updated = {
+      ...formData,
+      endpoint: customEndpoint.trim() || formData.endpoint,
+      imgEndpoint: customImgEndpoint.trim() || formData.imgEndpoint,
+      apiKey: key,
+      model: customChatModel.trim() || formData.model,
+      keys: {
+        ...formData.keys,
+        custom: key
+      }
+    };
+
+    setFormData(updated);
+    updateSettings(updated);
+    setTestStatus({
+      success: true,
+      message: 'Eigene Konfiguration übernommen & gespeichert!'
     });
   };
 
@@ -915,51 +1001,163 @@ export default function SettingsModal() {
                     </div>
                   )}
 
-                  {/* ANTHROPIC / CUSTOM WIZARDS */}
-                  {(selectedWizardId === 'anthropic' || selectedWizardId === 'custom') && (
+                  {/* ANTHROPIC WIZARD */}
+                  {selectedWizardId === 'anthropic' && (
                     <div className="space-y-4">
                       <div className="pb-2 border-b border-ide-border">
-                        <h4 className="text-xs font-semibold text-blue-400">
-                          {selectedWizardId === 'anthropic' ? 'Anthropic Claude Setup' : 'Eigener Endpoint / Proxy Setup'}
-                        </h4>
+                        <h4 className="text-xs font-semibold text-amber-400">Anthropic Claude Konfiguration</h4>
                         <p className="text-[11px] text-gray-400 mt-0.5">
-                          Trage die URL und den Token direkt ein oder passe sie im Tab "Endpoints & Prompt" an.
+                          Nutze Claude 3.5 Sonnet & Haiku mit deinem eigenen Anthropic API-Key.
+                        </p>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-medium text-gray-300">Anthropic API Key (sk-ant-...):</label>
+                        <div className="relative">
+                          <input
+                            type={showKey ? 'text' : 'password'}
+                            value={anthropicKey}
+                            onChange={(e) => setAnthropicKey(e.target.value.trim())}
+                            placeholder="sk-ant-api03-..."
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-amber-500 font-mono text-xs pr-12"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowKey(!showKey)}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
+                          >
+                            {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-medium text-gray-300">Chat Modell:</label>
+                        <select
+                          value={anthropicChatModel}
+                          onChange={(e) => setAnthropicChatModel(e.target.value)}
+                          className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-amber-500"
+                        >
+                          <option value="claude-3-5-sonnet-20241022">claude-3-5-sonnet-20241022 (Empfohlen)</option>
+                          <option value="claude-3-5-haiku-20241022">claude-3-5-haiku-20241022 (Schnell)</option>
+                          <option value="claude-3-opus-20240229">claude-3-opus-20240229</option>
+                        </select>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2">
+                        <button
+                          type="button"
+                          disabled={!anthropicKey || testStatus?.loading}
+                          onClick={() => {
+                            runTest({
+                              endpoint: 'https://api.anthropic.com/v1/messages',
+                              apiKey: anthropicKey,
+                              model: anthropicChatModel,
+                              type: 'chat'
+                            });
+                          }}
+                          className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
+                        >
+                          {testStatus?.loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 text-amber-400" />}
+                          <span>Verbindung testen</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={!anthropicKey}
+                          onClick={applyAnthropicWizard}
+                          className="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Als aktiven Provider übernehmen</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* CUSTOM WIZARD */}
+                  {selectedWizardId === 'custom' && (
+                    <div className="space-y-4">
+                      <div className="pb-2 border-b border-ide-border">
+                        <h4 className="text-xs font-semibold text-blue-400">Eigener Endpoint / Proxy Setup</h4>
+                        <p className="text-[11px] text-gray-400 mt-0.5">
+                          Verbinde beliebige OpenAI-kompatible Server wie Ollama, LM Studio, vLLM oder eigene Proxies.
                         </p>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300">Chat Endpoint:</label>
+                          <label className="text-[11px] font-medium text-gray-300">Chat Endpoint URL:</label>
                           <input
                             type="text"
-                            value={formData.endpoint}
-                            onChange={(e) => setFormData({ ...formData, endpoint: e.target.value })}
+                            value={customEndpoint}
+                            onChange={(e) => setCustomEndpoint(e.target.value)}
+                            placeholder="https://..."
                             className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
                           />
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300">API Key:</label>
+                          <label className="text-[11px] font-medium text-gray-300">Image Endpoint URL (optional):</label>
                           <input
-                            type="password"
-                            value={formData.apiKey}
-                            onChange={(e) => setFormData({ ...formData, apiKey: e.target.value })}
+                            type="text"
+                            value={customImgEndpoint}
+                            onChange={(e) => setCustomImgEndpoint(e.target.value)}
+                            placeholder="https://..."
                             className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
                           />
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-end pt-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-medium text-gray-300">Custom API Key:</label>
+                          <input
+                            type="password"
+                            value={customKey}
+                            onChange={(e) => setCustomKey(e.target.value)}
+                            placeholder="API-Key oder leer lassen bei lokalem Server"
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-medium text-gray-300">Modell-Name:</label>
+                          <input
+                            type="text"
+                            value={customChatModel}
+                            onChange={(e) => setCustomChatModel(e.target.value)}
+                            placeholder="z.B. llama3, qwen2.5-coder..."
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2">
                         <button
                           type="button"
+                          disabled={!customEndpoint || testStatus?.loading}
                           onClick={() => {
-                            updateSettings(formData);
-                            setTestStatus({ success: true, message: 'Einstellungen aktualisiert!' });
+                            runTest({
+                              endpoint: customEndpoint,
+                              apiKey: customKey,
+                              model: customChatModel,
+                              type: 'chat'
+                            });
                           }}
+                          className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
+                        >
+                          {testStatus?.loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 text-blue-400" />}
+                          <span>Verbindung testen</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={applyCustomWizard}
                           className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md transition-colors flex items-center gap-1.5"
                         >
                           <Check className="w-3.5 h-3.5" />
-                          <span>Speichern</span>
+                          <span>Als aktiven Provider übernehmen</span>
                         </button>
                       </div>
                     </div>
@@ -1009,19 +1207,23 @@ export default function SettingsModal() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Universal / Fallback Key */}
+                  {/* Requesty Key */}
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <Key className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Universal / Active API Key:</span>
+                      <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+                      <span>Requesty Router API Key:</span>
                     </label>
                     <input
                       type="password"
-                      value={formData.apiKey}
-                      onChange={(e) => setFormData({ ...formData, apiKey: e.target.value })}
-                      placeholder="sk-..."
+                      value={formData.keys?.requesty || ''}
+                      onChange={(e) => setFormData({
+                        ...formData,
+                        keys: { ...formData.keys, requesty: e.target.value }
+                      })}
+                      placeholder="req_..."
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
+                    <p className="text-[10px] text-gray-500">Router für Claude, GPT, DeepSeek, DALL-E</p>
                   </div>
 
                   {/* OpenAI Key */}
@@ -1032,7 +1234,7 @@ export default function SettingsModal() {
                     </label>
                     <input
                       type="password"
-                      value={formData.keys.openai || ''}
+                      value={formData.keys?.openai || ''}
                       onChange={(e) => setFormData({
                         ...formData,
                         keys: { ...formData.keys, openai: e.target.value }
@@ -1040,17 +1242,18 @@ export default function SettingsModal() {
                       placeholder="sk-..."
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
+                    <p className="text-[10px] text-gray-500">Direkter Key für OpenAI / DALL-E</p>
                   </div>
 
                   {/* Cloudflare Token */}
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <Key className="w-3.5 h-3.5 text-orange-400" />
+                      <Zap className="w-3.5 h-3.5 text-orange-400" />
                       <span>Cloudflare Workers AI Token:</span>
                     </label>
                     <input
                       type="password"
-                      value={formData.keys.cloudflareToken || ''}
+                      value={formData.keys?.cloudflareToken || ''}
                       onChange={(e) => setFormData({
                         ...formData,
                         keys: { ...formData.keys, cloudflareToken: e.target.value }
@@ -1058,6 +1261,7 @@ export default function SettingsModal() {
                       placeholder="Cloudflare API Token..."
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
+                    <p className="text-[10px] text-gray-500">Token für Workers AI oder AI Gateway</p>
                   </div>
 
                   {/* Cloudflare Account ID */}
@@ -1068,7 +1272,7 @@ export default function SettingsModal() {
                     </label>
                     <input
                       type="text"
-                      value={formData.keys.cloudflareAccount || ''}
+                      value={formData.keys?.cloudflareAccount || ''}
                       onChange={(e) => setFormData({
                         ...formData,
                         keys: { ...formData.keys, cloudflareAccount: e.target.value.trim() }
@@ -1076,17 +1280,37 @@ export default function SettingsModal() {
                       placeholder="32-stellige Account ID..."
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
+                    <p className="text-[10px] text-gray-500">Cloudflare Dashboard Account-ID</p>
+                  </div>
+
+                  {/* Anthropic Key */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                      <Bot className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Anthropic Claude API Key:</span>
+                    </label>
+                    <input
+                      type="password"
+                      value={formData.keys?.anthropic || ''}
+                      onChange={(e) => setFormData({
+                        ...formData,
+                        keys: { ...formData.keys, anthropic: e.target.value }
+                      })}
+                      placeholder="sk-ant-..."
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                    />
+                    <p className="text-[10px] text-gray-500">Claude 3.5 Sonnet / Haiku direkt</p>
                   </div>
 
                   {/* Stability AI Key */}
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <Key className="w-3.5 h-3.5 text-pink-400" />
+                      <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
                       <span>Stability AI Key:</span>
                     </label>
                     <input
                       type="password"
-                      value={formData.keys.stability || ''}
+                      value={formData.keys?.stability || ''}
                       onChange={(e) => setFormData({
                         ...formData,
                         keys: { ...formData.keys, stability: e.target.value }
@@ -1094,24 +1318,80 @@ export default function SettingsModal() {
                       placeholder="sk-..."
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
+                    <p className="text-[10px] text-gray-500">SDXL & Inpainting API</p>
+                  </div>
+
+                  {/* DeepSeek Key */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                      <Key className="w-3.5 h-3.5 text-cyan-400" />
+                      <span>DeepSeek API Key:</span>
+                    </label>
+                    <input
+                      type="password"
+                      value={formData.keys?.deepseek || ''}
+                      onChange={(e) => setFormData({
+                        ...formData,
+                        keys: { ...formData.keys, deepseek: e.target.value }
+                      })}
+                      placeholder="sk-..."
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                    />
+                    <p className="text-[10px] text-gray-500">DeepSeek Direct API</p>
+                  </div>
+
+                  {/* Custom / Eigener Key */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                      <Server className="w-3.5 h-3.5 text-blue-400" />
+                      <span>Custom / Eigener Endpoint Key:</span>
+                    </label>
+                    <input
+                      type="password"
+                      value={formData.keys?.custom || ''}
+                      onChange={(e) => setFormData({
+                        ...formData,
+                        keys: { ...formData.keys, custom: e.target.value }
+                      })}
+                      placeholder="API-Key für eigenen Server..."
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                    />
+                    <p className="text-[10px] text-gray-500">Für Ollama, LM Studio oder Custom Proxy</p>
                   </div>
 
                   {/* Dedicated Image Key */}
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <ImageIcon className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Dedicated Image Key (optional):</span>
+                      <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
+                      <span>Dedicated Image Key (optionaler Override):</span>
                     </label>
                     <input
                       type="password"
-                      value={formData.keys.image || ''}
+                      value={formData.keys?.image || ''}
                       onChange={(e) => setFormData({
                         ...formData,
                         keys: { ...formData.keys, image: e.target.value }
                       })}
-                      placeholder="Standard-Key wird sonst verwendet"
+                      placeholder="Standardmäßig wird der jeweilige Provider-Key genutzt"
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
+                    <p className="text-[10px] text-gray-500">Überschreibt bei Bedarf den Key für Bildgenerierung</p>
+                  </div>
+
+                  {/* Universal / Active Key */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                      <Key className="w-3.5 h-3.5 text-gray-400" />
+                      <span>Aktiver Provider Key (Universal):</span>
+                    </label>
+                    <input
+                      type="password"
+                      value={formData.apiKey || ''}
+                      onChange={(e) => setFormData({ ...formData, apiKey: e.target.value })}
+                      placeholder="Aktiver Token..."
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                    />
+                    <p className="text-[10px] text-gray-500">Wird automatisch vom gewählten aktiven Provider gesetzt</p>
                   </div>
                 </div>
 
@@ -1239,7 +1519,7 @@ export default function SettingsModal() {
                       onClick={() => {
                         runTest({
                           endpoint: formData.endpoint,
-                          apiKey: formData.apiKey,
+                          apiKey: resolveKeyForEndpoint(formData.endpoint, 'chat'),
                           model: formData.model,
                           type: 'chat'
                         });
@@ -1275,10 +1555,9 @@ export default function SettingsModal() {
                       type="button"
                       disabled={testStatus?.loading}
                       onClick={() => {
-                        const effectiveKey = formData.keys.image || formData.keys.cloudflareToken || formData.apiKey;
                         runTest({
                           endpoint: formData.imgEndpoint,
-                          apiKey: effectiveKey,
+                          apiKey: resolveKeyForEndpoint(formData.imgEndpoint, 'image'),
                           model: formData.defaultImgModel,
                           type: 'image'
                         });

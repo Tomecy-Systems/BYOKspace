@@ -115,11 +115,17 @@ export function AppProvider({ children }) {
   });
 
   const [settings, setSettings] = useState(() => {
+    const savedEndpoint = localStorage.getItem('vibe_endpoint') || 'https://router.requesty.ai/v1/chat/completions';
+    const legacyApiKey = localStorage.getItem('vibe_apikey') || '';
+    // Migration: If requesty key not yet saved separately but endpoint was requesty, use legacyApiKey
+    const initialRequestyKey = localStorage.getItem('vibe_key_requesty') || (savedEndpoint.includes('requesty.ai') ? legacyApiKey : '');
+
     return {
-      endpoint: localStorage.getItem('vibe_endpoint') || 'https://router.requesty.ai/v1/chat/completions',
+      endpoint: savedEndpoint,
       imgEndpoint: localStorage.getItem('vibe_img_endpoint') || 'https://router.requesty.ai/v1/images/generations',
-      apiKey: localStorage.getItem('vibe_apikey') || '',
+      apiKey: legacyApiKey,
       keys: {
+        requesty: initialRequestyKey,
         openai: localStorage.getItem('vibe_key_openai') || '',
         anthropic: localStorage.getItem('vibe_key_anthropic') || '',
         deepseek: localStorage.getItem('vibe_key_deepseek') || '',
@@ -128,7 +134,8 @@ export function AppProvider({ children }) {
         cloudflareAccount: localStorage.getItem('vibe_key_cf_account') || '',
         cloudflareGateway: localStorage.getItem('vibe_key_cf_gateway') || 'my-gateway',
         stability: localStorage.getItem('vibe_key_stability') || '',
-        civitai: localStorage.getItem('vibe_key_civitai') || ''
+        civitai: localStorage.getItem('vibe_key_civitai') || '',
+        custom: localStorage.getItem('vibe_key_custom') || ''
       },
       model: localStorage.getItem('vibe_model') || 'openai/gpt-4o-mini',
       defaultImgModel: (() => {
@@ -191,42 +198,54 @@ export function AppProvider({ children }) {
     setSettings(newSettings);
     localStorage.setItem('vibe_endpoint', newSettings.endpoint);
     localStorage.setItem('vibe_img_endpoint', newSettings.imgEndpoint);
-    localStorage.setItem('vibe_apikey', newSettings.apiKey);
-    localStorage.setItem('vibe_key_openai', newSettings.keys.openai || '');
-    localStorage.setItem('vibe_key_anthropic', newSettings.keys.anthropic || '');
-    localStorage.setItem('vibe_key_deepseek', newSettings.keys.deepseek || '');
-    localStorage.setItem('vibe_key_image', newSettings.keys.image || '');
-    localStorage.setItem('vibe_key_cf_token', newSettings.keys.cloudflareToken || '');
-    localStorage.setItem('vibe_key_cf_account', newSettings.keys.cloudflareAccount || '');
-    localStorage.setItem('vibe_key_cf_gateway', newSettings.keys.cloudflareGateway || '');
-    localStorage.setItem('vibe_key_stability', newSettings.keys.stability || '');
-    localStorage.setItem('vibe_key_civitai', newSettings.keys.civitai || '');
+    localStorage.setItem('vibe_apikey', newSettings.apiKey || '');
+    localStorage.setItem('vibe_key_requesty', newSettings.keys?.requesty || '');
+    localStorage.setItem('vibe_key_openai', newSettings.keys?.openai || '');
+    localStorage.setItem('vibe_key_anthropic', newSettings.keys?.anthropic || '');
+    localStorage.setItem('vibe_key_deepseek', newSettings.keys?.deepseek || '');
+    localStorage.setItem('vibe_key_custom', newSettings.keys?.custom || '');
+    localStorage.setItem('vibe_key_image', newSettings.keys?.image || '');
+    localStorage.setItem('vibe_key_cf_token', newSettings.keys?.cloudflareToken || '');
+    localStorage.setItem('vibe_key_cf_account', newSettings.keys?.cloudflareAccount || '');
+    localStorage.setItem('vibe_key_cf_gateway', newSettings.keys?.cloudflareGateway || '');
+    localStorage.setItem('vibe_key_stability', newSettings.keys?.stability || '');
+    localStorage.setItem('vibe_key_civitai', newSettings.keys?.civitai || '');
     localStorage.setItem('vibe_model', newSettings.model);
     localStorage.setItem('vibe_default_img_model', newSettings.defaultImgModel);
     localStorage.setItem('vibe_sysprompt', newSettings.sysPrompt);
   };
 
   const getEffectiveApiKey = (type = 'chat') => {
-    const ep = type === 'image' ? (settings.imgEndpoint || '') : (settings.endpoint || '');
+    // If a dedicated override key is set for images and this is an image request:
+    if (type === 'image' && settings.keys?.image && settings.keys.image.trim()) {
+      return settings.keys.image.trim();
+    }
+
+    const ep = (type === 'image' ? (settings.imgEndpoint || '') : (settings.endpoint || '')).toLowerCase();
+
+    if (ep.includes('requesty.ai')) {
+      return settings.keys?.requesty || settings.apiKey || '';
+    }
+    if (ep.includes('api.openai.com')) {
+      return settings.keys?.openai || settings.apiKey || '';
+    }
     if (ep.includes('cloudflare.com')) {
-      return settings.keys.cloudflareToken || settings.apiKey || '';
+      return settings.keys?.cloudflareToken || settings.apiKey || '';
     }
     if (ep.includes('stability.ai')) {
-      return settings.keys.stability || settings.apiKey || '';
+      return settings.keys?.stability || settings.apiKey || '';
+    }
+    if (ep.includes('anthropic.com')) {
+      return settings.keys?.anthropic || settings.apiKey || '';
+    }
+    if (ep.includes('deepseek.com')) {
+      return settings.keys?.deepseek || settings.apiKey || '';
     }
     if (ep.includes('civitai.com')) {
-      return settings.keys.civitai || settings.apiKey || '';
+      return settings.keys?.civitai || settings.apiKey || '';
     }
-    if (type === 'image') {
-      return (
-        settings.keys.image ||
-        (settings.defaultImgModel?.includes('dall-e') && settings.keys.openai) ||
-        settings.keys.openai ||
-        settings.apiKey ||
-        ''
-      );
-    }
-    return settings.apiKey || settings.keys.openai || '';
+
+    return settings.keys?.custom || settings.apiKey || '';
   };
 
   const getEffectiveImageEndpoint = () => {
