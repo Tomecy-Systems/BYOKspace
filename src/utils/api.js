@@ -354,3 +354,92 @@ export async function enhancePromptWithAI({ prompt, endpoint, apiKey, model, cor
   const enhanced = data.choices?.[0]?.message?.content?.trim();
   return enhanced || prompt;
 }
+
+export async function testProviderConnection({ endpoint, apiKey, model, type = 'chat', corsMode = 'auto' }) {
+  if (!apiKey || !apiKey.trim()) {
+    return { success: false, message: 'Bitte gib zuerst einen API-Key oder Token ein.' };
+  }
+  if (!endpoint || !endpoint.trim()) {
+    return { success: false, message: 'Kein Endpoint angegeben.' };
+  }
+  if (endpoint.includes('{ACCOUNT_ID}')) {
+    return { success: false, message: 'In der URL steht noch der Platzhalter {ACCOUNT_ID}. Bitte trage deine echte Cloudflare Account-ID ein.' };
+  }
+
+  const startTime = Date.now();
+  let requestUrl = endpoint.trim();
+  const headers = {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${apiKey.trim()}`
+  };
+
+  if (corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+    requestUrl = '/api/chat';
+    headers['x-api-endpoint'] = endpoint.trim();
+  }
+
+  try {
+    let payload;
+    const isCloudflareDirect = endpoint.includes('api.cloudflare.com');
+
+    if (isCloudflareDirect) {
+      if (type === 'image') {
+        payload = { prompt: 'minimal test ping' };
+      } else {
+        payload = { prompt: 'ping', max_tokens: 2 };
+      }
+    } else if (type === 'image') {
+      payload = {
+        model: model || 'dall-e-3',
+        prompt: 'test ping',
+        n: 1,
+        size: '1024x1024'
+      };
+    } else {
+      payload = {
+        model: model || 'openai/gpt-4o-mini',
+        messages: [{ role: 'user', content: 'Ping' }],
+        max_tokens: 3,
+        stream: false
+      };
+    }
+
+    const res = await fetch(requestUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload)
+    });
+
+    const latencyMs = Date.now() - startTime;
+
+    if (!res.ok) {
+      let errMsg = `HTTP ${res.status}: ${res.statusText}`;
+      try {
+        const err = await res.json();
+        if (err.error?.message) errMsg = err.error.message;
+        else if (typeof err.error === 'string') errMsg = err.error;
+        else if (Array.isArray(err.errors) && err.errors.length > 0) errMsg = err.errors.map(e => e.message || e.code).join(' | ');
+        else if (err.message) errMsg = err.message;
+        else errMsg = JSON.stringify(err);
+      } catch {
+        const text = await res.text().catch(() => '');
+        if (text) errMsg = text;
+      }
+      return { success: false, status: res.status, latencyMs, message: errMsg };
+    }
+
+    return {
+      success: true,
+      status: res.status,
+      latencyMs,
+      message: `Erfolgreich verbunden (${latencyMs}ms)`
+    };
+  } catch (err) {
+    return {
+      success: false,
+      status: 0,
+      latencyMs: Date.now() - startTime,
+      message: `Verbindungsfehler: ${err.message}`
+    };
+  }
+}

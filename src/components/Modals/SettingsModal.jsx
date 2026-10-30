@@ -1,12 +1,126 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { X, Settings, Key, Globe, Shield, Bot, Image as ImageIcon } from 'lucide-react';
+import { testProviderConnection } from '../../utils/api';
+import {
+  X,
+  Settings,
+  Key,
+  Globe,
+  Bot,
+  Image as ImageIcon,
+  Sparkles,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  RefreshCw,
+  Sliders,
+  Cpu,
+  Layers,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Zap,
+  Check,
+  Server
+} from 'lucide-react';
+
+const WIZARD_PROVIDERS = [
+  {
+    id: 'cloudflare',
+    name: 'Cloudflare Workers AI',
+    tag: 'Empfohlen & Günstig',
+    color: 'from-orange-500/20 to-amber-500/10 border-orange-500/40 text-orange-400',
+    icon: '⚡',
+    description: 'Flux Schnell & Llama 3.3 direkt über dein Cloudflare Dashboard oder AI Gateway ausführen.'
+  },
+  {
+    id: 'openai',
+    name: 'OpenAI Direct',
+    tag: 'Standard',
+    color: 'from-emerald-500/20 to-teal-500/10 border-emerald-500/40 text-emerald-400',
+    icon: '🤖',
+    description: 'DALL-E 3 & GPT-4o direkt über deinen OpenAI API-Schlüssel.'
+  },
+  {
+    id: 'requesty',
+    name: 'Requesty Router',
+    tag: 'Multi-Model',
+    color: 'from-purple-500/20 to-indigo-500/10 border-purple-500/40 text-purple-400',
+    icon: '🔀',
+    description: 'Ein einziger API-Key für Claude 3.5, GPT-4o, DeepSeek und DALL-E.'
+  },
+  {
+    id: 'stability',
+    name: 'Stability AI',
+    tag: 'SDXL High-Res',
+    color: 'from-pink-500/20 to-rose-500/10 border-pink-500/40 text-pink-400',
+    icon: '🎨',
+    description: 'Stable Diffusion XL 1.0 mit ultra-schneller Inpainting & Bild-Generierung.'
+  },
+  {
+    id: 'anthropic',
+    name: 'Anthropic Claude',
+    tag: 'Code & Reasoning',
+    color: 'from-amber-500/20 to-orange-500/10 border-amber-500/40 text-amber-400',
+    icon: '🧠',
+    description: 'Claude 3.5 Sonnet für erstklassigen Code und Pair-Programming.'
+  },
+  {
+    id: 'custom',
+    name: 'Custom / Eigener Endpoint',
+    tag: 'Beliebig',
+    color: 'from-blue-500/20 to-cyan-500/10 border-blue-500/40 text-blue-400',
+    icon: '🌐',
+    description: 'Beliebige OpenAI-kompatible Proxies, LM Studio, Ollama oder vLLM.'
+  }
+];
 
 export default function SettingsModal() {
   const { isSettingsOpen, setIsSettingsOpen, settings, updateSettings, providers } = useApp();
+
   const [formData, setFormData] = useState(settings);
-  const [activeTab, setActiveTab] = useState('general');
+  const [activeTab, setActiveTab] = useState('wizard'); // 'wizard' | 'keys' | 'endpoints' | 'diagnostics'
+  const [selectedWizardId, setSelectedWizardId] = useState('cloudflare');
+
+  // Cloudflare wizard sub-state
+  const [cfMode, setCfMode] = useState('direct'); // 'direct' | 'gateway'
+  const [cfAccountId, setCfAccountId] = useState(settings.keys.cloudflareAccount || '');
+  const [cfToken, setCfToken] = useState(settings.keys.cloudflareToken || settings.apiKey || '');
+  const [cfGatewayName, setCfGatewayName] = useState(settings.keys.cloudflareGateway || 'my-gateway');
+  const [cfChatModel, setCfChatModel] = useState('@cf/meta/llama-3.3-70b-instruct');
+  const [cfImgModel, setCfImgModel] = useState('@cf/black-forest-labs/flux-1-schnell');
+
+  // OpenAI wizard sub-state
+  const [openAiKey, setOpenAiKey] = useState(settings.keys.openai || settings.apiKey || '');
+  const [openAiChatModel, setOpenAiChatModel] = useState('gpt-4o-mini');
+  const [openAiImgModel, setOpenAiImgModel] = useState('dall-e-3');
+
+  // Requesty wizard sub-state
+  const [requestyKey, setRequestyKey] = useState(settings.apiKey || '');
+  const [requestyChatModel, setRequestyChatModel] = useState('openai/gpt-4o-mini');
+  const [requestyImgModel, setRequestyImgModel] = useState('dall-e-3');
+
+  // Stability wizard sub-state
+  const [stabilityKey, setStabilityKey] = useState(settings.keys.stability || '');
+  const [stabilityImgModel, setStabilityImgModel] = useState('sdxl-1.0');
+
+  // Diagnostics test states
+  const [testStatus, setTestStatus] = useState(null); // { loading: boolean, success: boolean, message: string, latencyMs?: number, type?: string }
   const [showKey, setShowKey] = useState(false);
+
+  // Sync state whenever settings modal opens
+  useEffect(() => {
+    if (isSettingsOpen) {
+      setFormData(settings);
+      setCfAccountId(settings.keys.cloudflareAccount || '');
+      setCfToken(settings.keys.cloudflareToken || settings.apiKey || '');
+      setCfGatewayName(settings.keys.cloudflareGateway || 'my-gateway');
+      setOpenAiKey(settings.keys.openai || settings.apiKey || '');
+      setRequestyKey(settings.apiKey || '');
+      setStabilityKey(settings.keys.stability || '');
+      setTestStatus(null);
+    }
+  }, [isSettingsOpen, settings]);
 
   if (!isSettingsOpen) return null;
 
@@ -15,203 +129,1184 @@ export default function SettingsModal() {
     setIsSettingsOpen(false);
   };
 
-  const selectProviderPreset = (provider) => {
-    let ep = provider.endpoint || '';
-    let imgEp = provider.imgEndpoint || '';
+  // Run connection test
+  const runTest = async (testConfig) => {
+    setTestStatus({ loading: true, message: 'Verbindung wird getestet...' });
+    try {
+      const result = await testProviderConnection({
+        endpoint: testConfig.endpoint,
+        apiKey: testConfig.apiKey,
+        model: testConfig.model,
+        type: testConfig.type || 'chat',
+        corsMode: 'auto'
+      });
+      setTestStatus({
+        loading: false,
+        success: result.success,
+        message: result.message,
+        latencyMs: result.latencyMs,
+        type: testConfig.type || 'chat'
+      });
+    } catch (err) {
+      setTestStatus({
+        loading: false,
+        success: false,
+        message: err.message || 'Unbekannter Testfehler',
+        type: testConfig.type || 'chat'
+      });
+    }
+  };
 
-    if (ep.includes('{ACCOUNT_ID}') || imgEp.includes('{ACCOUNT_ID}')) {
-      const accId = prompt('Bitte gib deine Cloudflare Account-ID ein (zu finden rechts in der Cloudflare Dashboard URL oder Übersicht):');
-      if (accId && accId.trim()) {
-        ep = ep.replaceAll('{ACCOUNT_ID}', accId.trim());
-        imgEp = imgEp.replaceAll('{ACCOUNT_ID}', accId.trim());
-      }
+  // Apply Cloudflare Wizard configuration
+  const applyCloudflareWizard = () => {
+    const acc = cfAccountId.trim();
+    const token = cfToken.trim();
+    const gw = cfGatewayName.trim() || 'my-gateway';
+
+    let ep = '';
+    let imgEp = '';
+
+    if (cfMode === 'direct') {
+      ep = `https://api.cloudflare.com/client/v4/accounts/${acc || '{ACCOUNT_ID}'}/ai/run/${cfChatModel}`;
+      imgEp = `https://api.cloudflare.com/client/v4/accounts/${acc || '{ACCOUNT_ID}'}/ai/run/${cfImgModel}`;
+    } else {
+      ep = `https://gateway.ai.cloudflare.com/v1/${acc || '{ACCOUNT_ID}'}/${gw}/openai/chat/completions`;
+      imgEp = `https://gateway.ai.cloudflare.com/v1/${acc || '{ACCOUNT_ID}'}/${gw}/openai/images/generations`;
     }
 
-    if (ep.includes('{GATEWAY_NAME}') || imgEp.includes('{GATEWAY_NAME}')) {
-      const gwName = prompt('Bitte gib deinen Cloudflare AI Gateway Namen ein:') || 'my-gateway';
-      if (gwName && gwName.trim()) {
-        ep = ep.replaceAll('{GATEWAY_NAME}', gwName.trim());
-        imgEp = imgEp.replaceAll('{GATEWAY_NAME}', gwName.trim());
+    const updated = {
+      ...formData,
+      endpoint: ep,
+      imgEndpoint: imgEp,
+      apiKey: token || formData.apiKey,
+      model: cfChatModel,
+      defaultImgModel: cfImgModel,
+      keys: {
+        ...formData.keys,
+        cloudflareToken: token,
+        cloudflareAccount: acc,
+        cloudflareGateway: gw,
+        image: token
       }
-    }
+    };
 
-    setFormData(prev => ({
-      ...prev,
-      endpoint: ep || prev.endpoint,
-      imgEndpoint: imgEp || prev.imgEndpoint,
-      model: provider.defaultModel || prev.model,
-      defaultImgModel: provider.defaultImgModel || prev.defaultImgModel
-    }));
+    setFormData(updated);
+    updateSettings(updated);
+    setTestStatus({
+      success: true,
+      message: 'Cloudflare Konfiguration übernommen & gespeichert!'
+    });
+  };
+
+  // Apply OpenAI Wizard configuration
+  const applyOpenAiWizard = () => {
+    const key = openAiKey.trim();
+    const updated = {
+      ...formData,
+      endpoint: 'https://api.openai.com/v1/chat/completions',
+      imgEndpoint: 'https://api.openai.com/v1/images/generations',
+      apiKey: key || formData.apiKey,
+      model: openAiChatModel,
+      defaultImgModel: openAiImgModel,
+      keys: {
+        ...formData.keys,
+        openai: key,
+        image: key
+      }
+    };
+
+    setFormData(updated);
+    updateSettings(updated);
+    setTestStatus({
+      success: true,
+      message: 'OpenAI Konfiguration übernommen & gespeichert!'
+    });
+  };
+
+  // Apply Requesty Wizard configuration
+  const applyRequestyWizard = () => {
+    const key = requestyKey.trim();
+    const updated = {
+      ...formData,
+      endpoint: 'https://router.requesty.ai/v1/chat/completions',
+      imgEndpoint: 'https://router.requesty.ai/v1/images/generations',
+      apiKey: key || formData.apiKey,
+      model: requestyChatModel,
+      defaultImgModel: requestyImgModel,
+      keys: {
+        ...formData.keys,
+        image: key
+      }
+    };
+
+    setFormData(updated);
+    updateSettings(updated);
+    setTestStatus({
+      success: true,
+      message: 'Requesty Konfiguration übernommen & gespeichert!'
+    });
+  };
+
+  // Apply Stability Wizard configuration
+  const applyStabilityWizard = () => {
+    const key = stabilityKey.trim();
+    const updated = {
+      ...formData,
+      imgEndpoint: 'https://api.stability.ai/v1/generation/stable-diffusion-xl-1024-v1-0/text-to-image',
+      defaultImgModel: stabilityImgModel,
+      keys: {
+        ...formData.keys,
+        stability: key,
+        image: key
+      }
+    };
+
+    setFormData(updated);
+    updateSettings(updated);
+    setTestStatus({
+      success: true,
+      message: 'Stability AI Konfiguration übernommen & gespeichert!'
+    });
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-ide-panel border border-ide-border rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Header */}
-        <div className="p-4 border-b border-ide-border flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Settings className="w-5 h-5 text-purple-400" />
-            <h2 className="text-sm font-semibold text-white">API & Provider Configuration</h2>
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fade-in">
+      <div className="bg-[#12131a] border border-ide-border rounded-2xl w-full max-w-5xl h-[84vh] min-h-[580px] shadow-2xl overflow-hidden flex flex-col">
+        {/* Modal Top Header */}
+        <div className="px-5 py-3.5 border-b border-ide-border/80 bg-ide-panel/90 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500/20 to-blue-500/20 border border-purple-500/30 flex items-center justify-center text-purple-400">
+              <Settings className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                API & AI Provider Hub
+                <span className="text-[10px] font-normal px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-300 border border-purple-500/20">
+                  Wizard & Health Check
+                </span>
+              </h2>
+              <p className="text-[11px] text-gray-400">
+                Verwalte deine AI-Verbindungen für Code-Generierung, Chat und Bildsynthese.
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={() => setIsSettingsOpen(false)}
-            className="p-1 rounded text-gray-400 hover:text-white hover:bg-ide-card transition-colors"
+            className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-ide-card transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Preset Providers Quick Select */}
-        <div className="p-3 bg-ide-subpanel border-b border-ide-border">
-          <span className="text-[11px] font-medium text-gray-400 block mb-1.5">Preset Providers:</span>
-          <div className="flex items-center gap-1.5 overflow-x-auto">
-            {providers.map(p => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => selectProviderPreset(p)}
-                className="px-2.5 py-1 rounded bg-ide-card border border-ide-border text-xs text-gray-300 hover:text-white hover:border-purple-500 whitespace-nowrap transition-colors"
-              >
-                {p.name}
-              </button>
-            ))}
+        {/* Modal Main Content (2-Column Layout) */}
+        <div className="flex-1 flex overflow-hidden">
+          {/* Left Navigation Sidebar */}
+          <div className="w-56 sm:w-64 border-r border-ide-border bg-[#0d0e14] p-3 flex flex-col gap-1 select-none">
+            <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider px-2 py-1">
+              Menü
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('wizard')}
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all text-left ${
+                activeTab === 'wizard'
+                  ? 'bg-ide-accent/15 text-purple-300 border border-ide-accent/40 shadow-sm'
+                  : 'text-gray-400 hover:text-gray-200 hover:bg-ide-card/50'
+              }`}
+            >
+              <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
+              <div>
+                <div>Provider Wizard</div>
+                <div className="text-[10px] text-gray-500 font-normal">Geführte Einrichtung</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('keys')}
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all text-left ${
+                activeTab === 'keys'
+                  ? 'bg-ide-accent/15 text-purple-300 border border-ide-accent/40 shadow-sm'
+                  : 'text-gray-400 hover:text-gray-200 hover:bg-ide-card/50'
+              }`}
+            >
+              <Key className="w-4 h-4 text-emerald-400 shrink-0" />
+              <div>
+                <div>API Keys & Modelle</div>
+                <div className="text-[10px] text-gray-500 font-normal">Übersicht aller Schlüssel</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('endpoints')}
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all text-left ${
+                activeTab === 'endpoints'
+                  ? 'bg-ide-accent/15 text-purple-300 border border-ide-accent/40 shadow-sm'
+                  : 'text-gray-400 hover:text-gray-200 hover:bg-ide-card/50'
+              }`}
+            >
+              <Globe className="w-4 h-4 text-blue-400 shrink-0" />
+              <div>
+                <div>Endpoints & Prompt</div>
+                <div className="text-[10px] text-gray-500 font-normal">URLs & System Prompt</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('diagnostics')}
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all text-left ${
+                activeTab === 'diagnostics'
+                  ? 'bg-ide-accent/15 text-purple-300 border border-ide-accent/40 shadow-sm'
+                  : 'text-gray-400 hover:text-gray-200 hover:bg-ide-card/50'
+              }`}
+            >
+              <RefreshCw className="w-4 h-4 text-pink-400 shrink-0" />
+              <div>
+                <div>Diagnose & Test</div>
+                <div className="text-[10px] text-gray-500 font-normal">Verbindung prüfen</div>
+              </div>
+            </button>
+
+            {/* Current Active Status Indicator in Sidebar */}
+            <div className="mt-auto p-3 rounded-xl bg-ide-panel/60 border border-ide-border/60 text-[11px] space-y-2">
+              <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider block">
+                Aktiver Status
+              </span>
+              <div className="flex items-center gap-2 text-gray-300">
+                <Bot className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                <span className="truncate text-[10px] font-mono" title={formData.model}>
+                  {formData.model || 'Kein Chat Modell'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-gray-300">
+                <ImageIcon className="w-3.5 h-3.5 text-pink-400 shrink-0" />
+                <span className="truncate text-[10px] font-mono" title={formData.defaultImgModel}>
+                  {formData.defaultImgModel || 'Kein Bild Modell'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Main Panel Body */}
+          <div className="flex-1 overflow-y-auto p-5 bg-[#12131a] space-y-5">
+            {/* TAB 1: PROVIDER WIZARD */}
+            {activeTab === 'wizard' && (
+              <div className="space-y-5">
+                <div>
+                  <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-purple-400" />
+                    Wähle deinen AI-Anbieter
+                  </h3>
+                  <p className="text-xs text-gray-400">
+                    Wähle eine Plattform aus, um sie in wenigen Klicks schlüsselfertig einzurichten.
+                  </p>
+                </div>
+
+                {/* Visual Provider Cards Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {WIZARD_PROVIDERS.map((prov) => {
+                    const isSelected = selectedWizardId === prov.id;
+                    return (
+                      <button
+                        key={prov.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedWizardId(prov.id);
+                          setTestStatus(null);
+                        }}
+                        className={`text-left p-3 rounded-xl border transition-all relative overflow-hidden flex flex-col justify-between ${
+                          isSelected
+                            ? 'bg-ide-card border-purple-500 shadow-md ring-1 ring-purple-500/50'
+                            : 'bg-ide-card/50 border-ide-border hover:border-gray-600 hover:bg-ide-card'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between mb-2">
+                          <span className="text-xl">{prov.icon}</span>
+                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-ide-panel text-gray-300 font-medium border border-ide-border">
+                            {prov.tag}
+                          </span>
+                        </div>
+                        <div>
+                          <div className="text-xs font-semibold text-white">{prov.name}</div>
+                          <div className="text-[10px] text-gray-400 line-clamp-2 mt-0.5">
+                            {prov.description}
+                          </div>
+                        </div>
+                        {isSelected && (
+                          <div className="absolute top-1.5 right-1.5 text-purple-400">
+                            <CheckCircle2 className="w-3.5 h-3.5 fill-purple-400 text-black" />
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Sub-Panel: Dedicated Wizard for Selected Provider */}
+                <div className="border border-ide-border rounded-xl p-4 bg-ide-panel/80 space-y-4">
+                  {/* CLOUDFLARE WIZARD */}
+                  {selectedWizardId === 'cloudflare' && (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between pb-2 border-b border-ide-border">
+                        <div>
+                          <h4 className="text-xs font-semibold text-orange-400 flex items-center gap-1.5">
+                            <span>⚡ Cloudflare Workers AI Konfiguration</span>
+                          </h4>
+                          <p className="text-[11px] text-gray-400 mt-0.5">
+                            Kein manuelles URL-Ersetzen mehr nötig! Gib einfach Account-ID und Token ein.
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1 bg-ide-card p-1 rounded-lg border border-ide-border text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() => setCfMode('direct')}
+                            className={`px-2.5 py-1 rounded transition-colors ${
+                              cfMode === 'direct'
+                                ? 'bg-orange-500/20 text-orange-300 font-semibold'
+                                : 'text-gray-400 hover:text-white'
+                            }`}
+                          >
+                            Workers AI Direkt
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCfMode('gateway')}
+                            className={`px-2.5 py-1 rounded transition-colors ${
+                              cfMode === 'gateway'
+                                ? 'bg-orange-500/20 text-orange-300 font-semibold'
+                                : 'text-gray-400 hover:text-white'
+                            }`}
+                          >
+                            AI Gateway
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Account ID & Token Inputs */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
+                            <span>Cloudflare Account-ID:</span>
+                            <span className="text-red-400">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            value={cfAccountId}
+                            onChange={(e) => setCfAccountId(e.target.value.trim())}
+                            placeholder="z.B. a1b2c3d4e5f60718293a4b5c6d7e8f90"
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-orange-500 font-mono text-xs"
+                          />
+                          <p className="text-[10px] text-gray-500">
+                            Findest du im Cloudflare Dashboard rechts in der Sidebar oder in der Browser-URL.
+                          </p>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
+                            <span>Cloudflare API Token:</span>
+                            <span className="text-red-400">*</span>
+                          </label>
+                          <div className="relative">
+                            <input
+                              type={showKey ? 'text' : 'password'}
+                              value={cfToken}
+                              onChange={(e) => setCfToken(e.target.value.trim())}
+                              placeholder="Bearer Token..."
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-orange-500 font-mono text-xs pr-12"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowKey(!showKey)}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
+                            >
+                              {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            </button>
+                          </div>
+                          <p className="text-[10px] text-gray-500">
+                            Token mit der Berechtigung: <code className="text-orange-400">Workers AI: Read</code>
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* AI Gateway Specific Name */}
+                      {cfMode === 'gateway' && (
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-medium text-gray-300">
+                            Gateway Name:
+                          </label>
+                          <input
+                            type="text"
+                            value={cfGatewayName}
+                            onChange={(e) => setCfGatewayName(e.target.value.trim())}
+                            placeholder="z.B. my-gateway"
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-orange-500"
+                          />
+                        </div>
+                      )}
+
+                      {/* Model Selection for Cloudflare */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-medium text-gray-300">Chat / LLM Modell:</label>
+                          <select
+                            value={cfChatModel}
+                            onChange={(e) => setCfChatModel(e.target.value)}
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-orange-500"
+                          >
+                            <option value="@cf/meta/llama-3.3-70b-instruct">@cf/meta/llama-3.3-70b-instruct (Empfohlen)</option>
+                            <option value="@cf/meta/llama-3.1-8b-instruct">@cf/meta/llama-3.1-8b-instruct (Ultra schnell)</option>
+                            <option value="@cf/qwen/qwen2.5-coder-32b-instruct">@cf/qwen/qwen2.5-coder-32b-instruct (Top für Code)</option>
+                            <option value="@cf/deepseek-ai/deepseek-r1-distill-qwen-32b">@cf/deepseek-ai/deepseek-r1-distill-qwen-32b</option>
+                          </select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-medium text-gray-300">Bilderstellung Modell:</label>
+                          <select
+                            value={cfImgModel}
+                            onChange={(e) => setCfImgModel(e.target.value)}
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-orange-500"
+                          >
+                            <option value="@cf/black-forest-labs/flux-1-schnell">@cf/black-forest-labs/flux-1-schnell (Empfohlen)</option>
+                            <option value="@cf/bytedance/stable-diffusion-xl-lightning">@cf/bytedance/stable-diffusion-xl-lightning</option>
+                            <option value="@cf/stabilityai/stable-diffusion-xl-base-1.0">@cf/stabilityai/stable-diffusion-xl-base-1.0</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      {/* Live Generated URL Preview */}
+                      <div className="p-2.5 rounded-lg bg-ide-card/70 border border-ide-border/60 text-[11px] space-y-1">
+                        <span className="text-[10px] font-medium text-gray-400 block">Generierte Endpoints:</span>
+                        <div className="text-gray-300 font-mono break-all text-[10px]">
+                          <span className="text-blue-400">Chat:</span>{' '}
+                          {cfMode === 'direct'
+                            ? `https://api.cloudflare.com/client/v4/accounts/${cfAccountId || '<ACCOUNT_ID>'}/ai/run/${cfChatModel}`
+                            : `https://gateway.ai.cloudflare.com/v1/${cfAccountId || '<ACCOUNT_ID>'}/${cfGatewayName || 'my-gateway'}/openai/chat/completions`}
+                        </div>
+                        <div className="text-gray-300 font-mono break-all text-[10px]">
+                          <span className="text-pink-400">Bild:</span>{' '}
+                          {cfMode === 'direct'
+                            ? `https://api.cloudflare.com/client/v4/accounts/${cfAccountId || '<ACCOUNT_ID>'}/ai/run/${cfImgModel}`
+                            : `https://gateway.ai.cloudflare.com/v1/${cfAccountId || '<ACCOUNT_ID>'}/${cfGatewayName || 'my-gateway'}/openai/images/generations`}
+                        </div>
+                      </div>
+
+                      {/* Action & Test Buttons */}
+                      <div className="flex items-center justify-between pt-2">
+                        <button
+                          type="button"
+                          disabled={!cfAccountId || !cfToken || testStatus?.loading}
+                          onClick={() => {
+                            const ep = cfMode === 'direct'
+                              ? `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/run/${cfChatModel}`
+                              : `https://gateway.ai.cloudflare.com/v1/${cfAccountId}/${cfGatewayName}/openai/chat/completions`;
+                            runTest({ endpoint: ep, apiKey: cfToken, model: cfChatModel, type: 'chat' });
+                          }}
+                          className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
+                        >
+                          {testStatus?.loading ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-orange-400" />
+                          ) : (
+                            <RefreshCw className="w-3.5 h-3.5 text-orange-400" />
+                          )}
+                          <span>Verbindung testen</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={!cfAccountId || !cfToken}
+                          onClick={applyCloudflareWizard}
+                          className="px-4 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Als aktiven Provider übernehmen</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* OPENAI WIZARD */}
+                  {selectedWizardId === 'openai' && (
+                    <div className="space-y-4">
+                      <div className="pb-2 border-b border-ide-border">
+                        <h4 className="text-xs font-semibold text-emerald-400">OpenAI Direct Konfiguration</h4>
+                        <p className="text-[11px] text-gray-400 mt-0.5">
+                          Verbinde direkt mit OpenAI für DALL-E 3 und GPT-4o.
+                        </p>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-medium text-gray-300">OpenAI API Key (sk-...):</label>
+                        <div className="relative">
+                          <input
+                            type={showKey ? 'text' : 'password'}
+                            value={openAiKey}
+                            onChange={(e) => setOpenAiKey(e.target.value.trim())}
+                            placeholder="sk-proj-..."
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-emerald-500 font-mono text-xs pr-12"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowKey(!showKey)}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
+                          >
+                            {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-medium text-gray-300">Chat Modell:</label>
+                          <select
+                            value={openAiChatModel}
+                            onChange={(e) => setOpenAiChatModel(e.target.value)}
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-emerald-500"
+                          >
+                            <option value="gpt-4o-mini">gpt-4o-mini (Schnell & Günstig)</option>
+                            <option value="gpt-4o">gpt-4o (Volle Leistung)</option>
+                            <option value="o3-mini">o3-mini (Reasoning & Code)</option>
+                          </select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-medium text-gray-300">Bild Modell:</label>
+                          <select
+                            value={openAiImgModel}
+                            onChange={(e) => setOpenAiImgModel(e.target.value)}
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-emerald-500"
+                          >
+                            <option value="dall-e-3">dall-e-3 (1024x1024 High Quality)</option>
+                            <option value="dall-e-2">dall-e-2 (512x512 / Inpainting)</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2">
+                        <button
+                          type="button"
+                          disabled={!openAiKey || testStatus?.loading}
+                          onClick={() => {
+                            runTest({
+                              endpoint: 'https://api.openai.com/v1/chat/completions',
+                              apiKey: openAiKey,
+                              model: openAiChatModel,
+                              type: 'chat'
+                            });
+                          }}
+                          className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
+                        >
+                          {testStatus?.loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 text-emerald-400" />}
+                          <span>Verbindung testen</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={!openAiKey}
+                          onClick={applyOpenAiWizard}
+                          className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Als aktiven Provider übernehmen</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* REQUESTY WIZARD */}
+                  {selectedWizardId === 'requesty' && (
+                    <div className="space-y-4">
+                      <div className="pb-2 border-b border-ide-border">
+                        <h4 className="text-xs font-semibold text-purple-400">Requesty Router Konfiguration</h4>
+                        <p className="text-[11px] text-gray-400 mt-0.5">
+                          Verwende einen universellen Key für mehrere AI-Modelle über Requesty.
+                        </p>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-medium text-gray-300">Requesty Router API Key:</label>
+                        <div className="relative">
+                          <input
+                            type={showKey ? 'text' : 'password'}
+                            value={requestyKey}
+                            onChange={(e) => setRequestyKey(e.target.value.trim())}
+                            placeholder="req_..."
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-purple-500 font-mono text-xs pr-12"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowKey(!showKey)}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
+                          >
+                            {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-medium text-gray-300">Chat Modell:</label>
+                          <input
+                            type="text"
+                            value={requestyChatModel}
+                            onChange={(e) => setRequestyChatModel(e.target.value.trim())}
+                            placeholder="openai/gpt-4o-mini"
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-medium text-gray-300">Bild Modell:</label>
+                          <input
+                            type="text"
+                            value={requestyImgModel}
+                            onChange={(e) => setRequestyImgModel(e.target.value.trim())}
+                            placeholder="dall-e-3"
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2">
+                        <button
+                          type="button"
+                          disabled={!requestyKey || testStatus?.loading}
+                          onClick={() => {
+                            runTest({
+                              endpoint: 'https://router.requesty.ai/v1/chat/completions',
+                              apiKey: requestyKey,
+                              model: requestyChatModel,
+                              type: 'chat'
+                            });
+                          }}
+                          className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
+                        >
+                          {testStatus?.loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 text-purple-400" />}
+                          <span>Verbindung testen</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={!requestyKey}
+                          onClick={applyRequestyWizard}
+                          className="px-4 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Als aktiven Provider übernehmen</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* STABILITY AI WIZARD */}
+                  {selectedWizardId === 'stability' && (
+                    <div className="space-y-4">
+                      <div className="pb-2 border-b border-ide-border">
+                        <h4 className="text-xs font-semibold text-pink-400">Stability AI Konfiguration</h4>
+                        <p className="text-[11px] text-gray-400 mt-0.5">
+                          Offizielle Stability AI API für SDXL 1.0 und Bild-Inpainting.
+                        </p>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-medium text-gray-300">Stability API Key:</label>
+                        <div className="relative">
+                          <input
+                            type={showKey ? 'text' : 'password'}
+                            value={stabilityKey}
+                            onChange={(e) => setStabilityKey(e.target.value.trim())}
+                            placeholder="sk-..."
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-pink-500 font-mono text-xs pr-12"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowKey(!showKey)}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
+                          >
+                            {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2">
+                        <button
+                          type="button"
+                          disabled={!stabilityKey || testStatus?.loading}
+                          onClick={() => {
+                            runTest({
+                              endpoint: 'https://api.stability.ai/v1/generation/stable-diffusion-xl-1024-v1-0/text-to-image',
+                              apiKey: stabilityKey,
+                              model: 'sdxl-1.0',
+                              type: 'image'
+                            });
+                          }}
+                          className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
+                        >
+                          {testStatus?.loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 text-pink-400" />}
+                          <span>Verbindung testen</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={!stabilityKey}
+                          onClick={applyStabilityWizard}
+                          className="px-4 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Als aktiven Provider übernehmen</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ANTHROPIC / CUSTOM WIZARDS */}
+                  {(selectedWizardId === 'anthropic' || selectedWizardId === 'custom') && (
+                    <div className="space-y-4">
+                      <div className="pb-2 border-b border-ide-border">
+                        <h4 className="text-xs font-semibold text-blue-400">
+                          {selectedWizardId === 'anthropic' ? 'Anthropic Claude Setup' : 'Eigener Endpoint / Proxy Setup'}
+                        </h4>
+                        <p className="text-[11px] text-gray-400 mt-0.5">
+                          Trage die URL und den Token direkt ein oder passe sie im Tab "Endpoints & Prompt" an.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-medium text-gray-300">Chat Endpoint:</label>
+                          <input
+                            type="text"
+                            value={formData.endpoint}
+                            onChange={(e) => setFormData({ ...formData, endpoint: e.target.value })}
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-medium text-gray-300">API Key:</label>
+                          <input
+                            type="password"
+                            value={formData.apiKey}
+                            onChange={(e) => setFormData({ ...formData, apiKey: e.target.value })}
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end pt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateSettings(formData);
+                            setTestStatus({ success: true, message: 'Einstellungen aktualisiert!' });
+                          }}
+                          className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md transition-colors flex items-center gap-1.5"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Speichern</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Status / Feedback Banner */}
+                {testStatus && (
+                  <div
+                    className={`p-3 rounded-xl border text-xs flex items-center gap-2.5 transition-all ${
+                      testStatus.loading
+                        ? 'bg-blue-500/10 border-blue-500/30 text-blue-300'
+                        : testStatus.success
+                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                        : 'bg-red-500/10 border-red-500/30 text-red-300'
+                    }`}
+                  >
+                    {testStatus.loading ? (
+                      <Loader2 className="w-4 h-4 animate-spin text-blue-400 shrink-0" />
+                    ) : testStatus.success ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                    )}
+                    <div className="flex-1 text-[11px]">
+                      <span>{testStatus.message}</span>
+                      {testStatus.latencyMs && (
+                        <span className="ml-2 font-mono opacity-75">({testStatus.latencyMs}ms)</span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 2: API KEYS & MODELS */}
+            {activeTab === 'keys' && (
+              <div className="space-y-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
+                    <Key className="w-4 h-4 text-emerald-400" />
+                    API-Schlüssel & Modellzuweisungen
+                  </h3>
+                  <p className="text-xs text-gray-400">
+                    Hier kannst du alle gespeicherten Schlüssel und Standardmodelle direkt einsehen und anpassen.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Universal / Fallback Key */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                      <Key className="w-3.5 h-3.5 text-purple-400" />
+                      <span>Universal / Active API Key:</span>
+                    </label>
+                    <input
+                      type="password"
+                      value={formData.apiKey}
+                      onChange={(e) => setFormData({ ...formData, apiKey: e.target.value })}
+                      placeholder="sk-..."
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                    />
+                  </div>
+
+                  {/* OpenAI Key */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                      <Key className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>OpenAI API Key:</span>
+                    </label>
+                    <input
+                      type="password"
+                      value={formData.keys.openai || ''}
+                      onChange={(e) => setFormData({
+                        ...formData,
+                        keys: { ...formData.keys, openai: e.target.value }
+                      })}
+                      placeholder="sk-..."
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                    />
+                  </div>
+
+                  {/* Cloudflare Token */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                      <Key className="w-3.5 h-3.5 text-orange-400" />
+                      <span>Cloudflare Workers AI Token:</span>
+                    </label>
+                    <input
+                      type="password"
+                      value={formData.keys.cloudflareToken || ''}
+                      onChange={(e) => setFormData({
+                        ...formData,
+                        keys: { ...formData.keys, cloudflareToken: e.target.value }
+                      })}
+                      placeholder="Cloudflare API Token..."
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                    />
+                  </div>
+
+                  {/* Cloudflare Account ID */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                      <Cpu className="w-3.5 h-3.5 text-orange-400" />
+                      <span>Cloudflare Account ID:</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.keys.cloudflareAccount || ''}
+                      onChange={(e) => setFormData({
+                        ...formData,
+                        keys: { ...formData.keys, cloudflareAccount: e.target.value.trim() }
+                      })}
+                      placeholder="32-stellige Account ID..."
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                    />
+                  </div>
+
+                  {/* Stability AI Key */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                      <Key className="w-3.5 h-3.5 text-pink-400" />
+                      <span>Stability AI Key:</span>
+                    </label>
+                    <input
+                      type="password"
+                      value={formData.keys.stability || ''}
+                      onChange={(e) => setFormData({
+                        ...formData,
+                        keys: { ...formData.keys, stability: e.target.value }
+                      })}
+                      placeholder="sk-..."
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                    />
+                  </div>
+
+                  {/* Dedicated Image Key */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5 text-purple-400" />
+                      <span>Dedicated Image Key (optional):</span>
+                    </label>
+                    <input
+                      type="password"
+                      value={formData.keys.image || ''}
+                      onChange={(e) => setFormData({
+                        ...formData,
+                        keys: { ...formData.keys, image: e.target.value }
+                      })}
+                      placeholder="Standard-Key wird sonst verwendet"
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                    />
+                  </div>
+                </div>
+
+                <div className="border-t border-ide-border pt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                      <Bot className="w-3.5 h-3.5 text-purple-400" />
+                      <span>Aktives Chat-Modell:</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.model}
+                      onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
+                      <span>Aktives Bild-Modell:</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.defaultImgModel}
+                      onChange={(e) => setFormData({ ...formData, defaultImgModel: e.target.value })}
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: ENDPOINTS & PROMPT */}
+            {activeTab === 'endpoints' && (
+              <div className="space-y-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-blue-400" />
+                    Endpoints & Systemsteuerung
+                  </h3>
+                  <p className="text-xs text-gray-400">
+                    Direkte Konfiguration der Ziel-URLs und des globalen System Prompts.
+                  </p>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                      <Globe className="w-3.5 h-3.5 text-blue-400" />
+                      <span>Chat Completion Endpoint URL:</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.endpoint}
+                      onChange={(e) => setFormData({ ...formData, endpoint: e.target.value })}
+                      placeholder="https://..."
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
+                      <span>Image Generations Endpoint URL:</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.imgEndpoint}
+                      onChange={(e) => setFormData({ ...formData, imgEndpoint: e.target.value })}
+                      placeholder="https://..."
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                      <Sliders className="w-3.5 h-3.5 text-purple-400" />
+                      <span>System Prompt für Code-Assistent:</span>
+                    </label>
+                    <textarea
+                      value={formData.sysPrompt}
+                      onChange={(e) => setFormData({ ...formData, sysPrompt: e.target.value })}
+                      rows={4}
+                      className="w-full bg-ide-card border border-ide-border rounded-lg p-3 text-white text-xs focus:outline-none focus:border-ide-accent resize-none leading-relaxed"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 4: DIAGNOSTICS & HEALTH CHECK */}
+            {activeTab === 'diagnostics' && (
+              <div className="space-y-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
+                    <RefreshCw className="w-4 h-4 text-pink-400" />
+                    Live Health Check & Verbindungsdiagnose
+                  </h3>
+                  <p className="text-xs text-gray-400">
+                    Teste direkt aus dem Browser, ob deine konfigurierten Endpoints und Tokens antworten.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Chat Check Card */}
+                  <div className="p-4 rounded-xl border border-ide-border bg-ide-panel/80 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                        <Bot className="w-4 h-4 text-purple-400" />
+                        Chat Endpoint Test
+                      </span>
+                      <span className="text-[10px] px-2 py-0.5 rounded bg-ide-card text-gray-300 font-mono">
+                        {formData.model}
+                      </span>
+                    </div>
+
+                    <div className="text-[11px] font-mono text-gray-400 truncate bg-ide-card p-2 rounded-lg border border-ide-border/50">
+                      {formData.endpoint || 'Kein Endpoint konfiguriert'}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={testStatus?.loading}
+                      onClick={() => {
+                        runTest({
+                          endpoint: formData.endpoint,
+                          apiKey: formData.apiKey,
+                          model: formData.model,
+                          type: 'chat'
+                        });
+                      }}
+                      className="w-full py-2 rounded-lg bg-ide-card hover:bg-ide-subpanel border border-ide-border text-xs text-gray-200 font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                    >
+                      {testStatus?.loading && testStatus?.type === 'chat' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-400" />
+                      ) : (
+                        <RefreshCw className="w-3.5 h-3.5 text-purple-400" />
+                      )}
+                      <span>Chat Ping ausführen</span>
+                    </button>
+                  </div>
+
+                  {/* Image Check Card */}
+                  <div className="p-4 rounded-xl border border-ide-border bg-ide-panel/80 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                        <ImageIcon className="w-4 h-4 text-pink-400" />
+                        Image Endpoint Test
+                      </span>
+                      <span className="text-[10px] px-2 py-0.5 rounded bg-ide-card text-gray-300 font-mono">
+                        {formData.defaultImgModel}
+                      </span>
+                    </div>
+
+                    <div className="text-[11px] font-mono text-gray-400 truncate bg-ide-card p-2 rounded-lg border border-ide-border/50">
+                      {formData.imgEndpoint || 'Kein Endpoint konfiguriert'}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={testStatus?.loading}
+                      onClick={() => {
+                        const effectiveKey = formData.keys.image || formData.keys.cloudflareToken || formData.apiKey;
+                        runTest({
+                          endpoint: formData.imgEndpoint,
+                          apiKey: effectiveKey,
+                          model: formData.defaultImgModel,
+                          type: 'image'
+                        });
+                      }}
+                      className="w-full py-2 rounded-lg bg-ide-card hover:bg-ide-subpanel border border-ide-border text-xs text-gray-200 font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                    >
+                      {testStatus?.loading && testStatus?.type === 'image' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-pink-400" />
+                      ) : (
+                        <RefreshCw className="w-3.5 h-3.5 text-pink-400" />
+                      )}
+                      <span>Image Ping ausführen</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Test Feedback Display */}
+                {testStatus && (
+                  <div
+                    className={`p-3.5 rounded-xl border text-xs flex items-center gap-3 transition-all ${
+                      testStatus.loading
+                        ? 'bg-blue-500/10 border-blue-500/30 text-blue-300'
+                        : testStatus.success
+                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                        : 'bg-red-500/10 border-red-500/30 text-red-300'
+                    }`}
+                  >
+                    {testStatus.loading ? (
+                      <Loader2 className="w-5 h-5 animate-spin text-blue-400 shrink-0" />
+                    ) : testStatus.success ? (
+                      <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
+                    )}
+                    <div className="flex-1">
+                      <div className="font-semibold text-xs">
+                        {testStatus.loading
+                          ? 'Diagnosetest läuft...'
+                          : testStatus.success
+                          ? 'Verbindung erfolgreich hergestellt!'
+                          : 'Verbindungstest fehlgeschlagen'}
+                      </div>
+                      <div className="text-[11px] mt-0.5 opacity-90 break-all">{testStatus.message}</div>
+                    </div>
+                    {testStatus.latencyMs && (
+                      <div className="font-mono text-xs px-2 py-1 rounded bg-black/30 border border-current opacity-80">
+                        {testStatus.latencyMs}ms
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Settings Body */}
-        <div className="p-4 overflow-y-auto space-y-4 text-xs flex-1">
-          {/* Main API Key */}
-          <div className="space-y-1">
-            <label className="text-gray-300 font-medium flex items-center gap-1.5">
-              <Key className="w-3.5 h-3.5 text-purple-400" />
-              <span>Universal / Provider API Key:</span>
-            </label>
-            <div className="relative">
-              <input
-                type={showKey ? 'text' : 'password'}
-                value={formData.apiKey}
-                onChange={(e) => setFormData({ ...formData, apiKey: e.target.value })}
-                placeholder="sk-..."
-                className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-ide-accent font-mono text-xs pr-16"
-              />
-              <button
-                type="button"
-                onClick={() => setShowKey(!showKey)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-gray-400 hover:text-white px-1.5 py-0.5 rounded bg-ide-subpanel"
-              >
-                {showKey ? 'Hide' : 'Show'}
-              </button>
-            </div>
-            <p className="text-[10px] text-gray-500">
-              Works directly with Requesty, OpenAI, Civitai, DeepSeek, or Stability.
-            </p>
+        {/* Modal Bottom Footer */}
+        <div className="px-5 py-3 bg-[#0d0e14] border-t border-ide-border flex items-center justify-between">
+          <div className="flex items-center gap-2 text-[11px] text-gray-400">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span>Änderungen werden lokal in deinem Browser verschlüsselt/gespeichert.</span>
           </div>
 
-          {/* Endpoints */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-gray-300 font-medium flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-blue-400" />
-                <span>Chat Endpoint:</span>
-              </label>
-              <input
-                type="text"
-                value={formData.endpoint}
-                onChange={(e) => setFormData({ ...formData, endpoint: e.target.value })}
-                className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-1.5 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-gray-300 font-medium flex items-center gap-1.5">
-                <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
-                <span>Image Endpoint:</span>
-              </label>
-              <input
-                type="text"
-                value={formData.imgEndpoint}
-                onChange={(e) => setFormData({ ...formData, imgEndpoint: e.target.value })}
-                className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-1.5 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-              />
-            </div>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setIsSettingsOpen(false)}
+              className="px-4 py-1.5 rounded-lg border border-ide-border text-gray-300 hover:text-white hover:bg-ide-card text-xs font-medium transition-colors"
+            >
+              Abbrechen
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              className="px-5 py-1.5 rounded-lg bg-ide-accent hover:bg-ide-accentHover text-white text-xs font-semibold shadow-md transition-colors flex items-center gap-1.5"
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>Speichern & Schließen</span>
+            </button>
           </div>
-
-          {/* Dedicated Image Key */}
-          <div className="space-y-1">
-            <label className="text-gray-300 font-medium flex items-center gap-1.5">
-              <Key className="w-3.5 h-3.5 text-pink-400" />
-              <span>Dedicated Image API Key (optional):</span>
-            </label>
-            <input
-              type="password"
-              value={formData.keys.image}
-              onChange={(e) => setFormData({
-                ...formData,
-                keys: { ...formData.keys, image: e.target.value }
-              })}
-              placeholder="Leave blank to use universal API key"
-              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-ide-accent font-mono text-xs"
-            />
-          </div>
-
-          {/* Models */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-gray-300 font-medium flex items-center gap-1.5">
-                <Bot className="w-3.5 h-3.5 text-purple-400" />
-                <span>Default Chat Model:</span>
-              </label>
-              <input
-                type="text"
-                value={formData.model}
-                onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-                className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-1.5 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-gray-300 font-medium flex items-center gap-1.5">
-                <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
-                <span>Default Image Model:</span>
-              </label>
-              <input
-                type="text"
-                value={formData.defaultImgModel}
-                onChange={(e) => setFormData({ ...formData, defaultImgModel: e.target.value })}
-                className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-1.5 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-              />
-            </div>
-          </div>
-
-          {/* System Prompt */}
-          <div className="space-y-1">
-            <label className="text-gray-300 font-medium">System Prompt:</label>
-            <textarea
-              value={formData.sysPrompt}
-              onChange={(e) => setFormData({ ...formData, sysPrompt: e.target.value })}
-              rows={2}
-              className="w-full bg-ide-card border border-ide-border rounded-lg p-2.5 text-white text-xs focus:outline-none focus:border-ide-accent resize-none"
-            />
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="p-3 bg-ide-subpanel border-t border-ide-border flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => setIsSettingsOpen(false)}
-            className="px-4 py-1.5 rounded-lg border border-ide-border text-gray-300 hover:text-white hover:bg-ide-card text-xs font-medium transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            className="px-4 py-1.5 rounded-lg bg-ide-accent hover:bg-ide-accentHover text-white text-xs font-semibold shadow-md transition-colors"
-          >
-            Save Configuration
-          </button>
         </div>
       </div>
     </div>

@@ -123,7 +123,12 @@ export function AppProvider({ children }) {
         openai: localStorage.getItem('vibe_key_openai') || '',
         anthropic: localStorage.getItem('vibe_key_anthropic') || '',
         deepseek: localStorage.getItem('vibe_key_deepseek') || '',
-        image: localStorage.getItem('vibe_key_image') || ''
+        image: localStorage.getItem('vibe_key_image') || '',
+        cloudflareToken: localStorage.getItem('vibe_key_cf_token') || '',
+        cloudflareAccount: localStorage.getItem('vibe_key_cf_account') || '',
+        cloudflareGateway: localStorage.getItem('vibe_key_cf_gateway') || 'my-gateway',
+        stability: localStorage.getItem('vibe_key_stability') || '',
+        civitai: localStorage.getItem('vibe_key_civitai') || ''
       },
       model: localStorage.getItem('vibe_model') || 'openai/gpt-4o-mini',
       defaultImgModel: localStorage.getItem('vibe_default_img_model') || 'dall-e-3',
@@ -180,16 +185,31 @@ export function AppProvider({ children }) {
     localStorage.setItem('vibe_endpoint', newSettings.endpoint);
     localStorage.setItem('vibe_img_endpoint', newSettings.imgEndpoint);
     localStorage.setItem('vibe_apikey', newSettings.apiKey);
-    localStorage.setItem('vibe_key_openai', newSettings.keys.openai);
-    localStorage.setItem('vibe_key_anthropic', newSettings.keys.anthropic);
-    localStorage.setItem('vibe_key_deepseek', newSettings.keys.deepseek);
-    localStorage.setItem('vibe_key_image', newSettings.keys.image);
+    localStorage.setItem('vibe_key_openai', newSettings.keys.openai || '');
+    localStorage.setItem('vibe_key_anthropic', newSettings.keys.anthropic || '');
+    localStorage.setItem('vibe_key_deepseek', newSettings.keys.deepseek || '');
+    localStorage.setItem('vibe_key_image', newSettings.keys.image || '');
+    localStorage.setItem('vibe_key_cf_token', newSettings.keys.cloudflareToken || '');
+    localStorage.setItem('vibe_key_cf_account', newSettings.keys.cloudflareAccount || '');
+    localStorage.setItem('vibe_key_cf_gateway', newSettings.keys.cloudflareGateway || '');
+    localStorage.setItem('vibe_key_stability', newSettings.keys.stability || '');
+    localStorage.setItem('vibe_key_civitai', newSettings.keys.civitai || '');
     localStorage.setItem('vibe_model', newSettings.model);
     localStorage.setItem('vibe_default_img_model', newSettings.defaultImgModel);
     localStorage.setItem('vibe_sysprompt', newSettings.sysPrompt);
   };
 
   const getEffectiveApiKey = (type = 'chat') => {
+    const ep = type === 'image' ? (settings.imgEndpoint || '') : (settings.endpoint || '');
+    if (ep.includes('cloudflare.com')) {
+      return settings.keys.cloudflareToken || settings.apiKey || '';
+    }
+    if (ep.includes('stability.ai')) {
+      return settings.keys.stability || settings.apiKey || '';
+    }
+    if (ep.includes('civitai.com')) {
+      return settings.keys.civitai || settings.apiKey || '';
+    }
     if (type === 'image') {
       return (
         settings.keys.image ||
