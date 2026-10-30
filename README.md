@@ -1,68 +1,70 @@
 # Mosaicoder
 
-> **Portable Web-IDE & Creative Studio** mit nativem Zugriff auf dein lokales Dateisystem (File System Access API), integriertem AI-Coding-Partner und Civitai / Image Generation Anbindung.
+> **Portable Web-based Code Studio & Creative Workspace** featuring native local file system access (File System Access API), an integrated AI coding partner, and image generation integrations.
 
 ---
 
-## 🌟 Was ist Mosaicoder?
+## 🌟 What is Mosaicoder?
 
-**Mosaicoder** schließt die Lücke zwischen modernen Code-Editoren und visuellen Generierungs-Tools:
-- **Zero Install:** Läuft vollständig im Browser – keine Installation von Node.js, Python oder Desktop-Programmen nötig.
-- **Echter lokaler Dateisystem-Zugriff:** Über die native Chromium `File System Access API` öffnest und bearbeitest du echte lokale Ordner direkt auf deiner Festplatte (Windows, Linux, macOS).
-- **Dateisystem-Berechtigungen (Permissions):** Flexibler Wechsel zwischen **Vollzugriff (Read/Write)** und **Schreibschutz (Read-Only)** direkt in der UI.
-- **Multi-Model AI Hub:** Integrierter Assistent für Code-Erklärungen, Refactoring und Generierung (kompatibel mit Requesty, OpenRouter, OpenAI, DeepSeek & Co.).
-- **Bildgenerierung im Workflow:** Erzeuge visuelle Assets über Civitai- oder Cloud-Image-APIs und speichere sie mit 1 Klick direkt im Projektverzeichnis.
-- **Serverless Edge Proxy:** Kein CORS-Ärger (`origin 'null' blocked`), keine Tracking-Prevention-Meldungen.
+**Mosaicoder** bridges the gap between modern lightweight code editors and visual generative AI tools:
+
+- **Zero Installation:** Runs entirely inside your browser — no Node.js, Python, or local runtime installation required.
+- **True Local File System Access:** Powered by the modern Chromium `File System Access API`, opening and modifying actual local directories directly on your disk (Windows, Linux, macOS).
+- **Granular Permission Controls:** Easily toggle between **Full Access (Read/Write)** and **Protected (Read-Only)** mode to prevent accidental overwrites.
+- **Multi-Model AI Hub:** Integrated assistant for instant code explanations, refactoring, and generation (compatible with Requesty, OpenRouter, OpenAI, DeepSeek, and more).
+- **Generative Media Workflow:** Connect image generation APIs (Civitai, Flux, DALL-E) and save generated assets directly into your project's local assets folder with one click.
+- **Serverless Edge Relay:** Zero CORS errors (`origin 'null' blocked`) and no tracking prevention warnings when hosted.
 
 ---
 
-## 🚀 Schnelleinstieg
+## 🚀 Quick Start
 
-### 1. Lokal öffnen (Schnelltest)
-Öffne einfach [`index.html`](file:///d:/www/CODE/VibeCoding/index.html) in einem Chromium-basierten Browser (Google Chrome, Microsoft Edge, Brave, Opera).
+### 1. Run Locally (Instant Test)
+Simply open [`index.html`](file:///d:/www/CODE/VibeCoding/index.html) in any Chromium-based browser (Google Chrome, Microsoft Edge, Brave, Opera).
 
-### 2. Auf Vercel deployen (Empfohlen für vollen Funktionsumfang & Proxy)
-Mosaicoder ist vorkonfiguriert für Zero-Config-Deployment auf Vercel:
+### 2. Deploy to Vercel (Recommended for full proxy & zero-config setup)
+Mosaicoder is pre-configured for instant deployment on Vercel:
 
-#### Option A: Über GitHub (1 Klick)
-1. Forke oder verknüpfe dieses Repository auf [Vercel](https://vercel.com).
-2. Klicke auf **"Deploy"**.
-3. Du erhältst sofort deine produktive HTTPS-URL (z. B. `https://mosaicoder.vercel.app`).
+#### Option A: Via GitHub (1-Click)
+1. Fork or import this repository on [Vercel](https://vercel.com).
+2. Click **"Deploy"**.
+3. You will immediately receive your production HTTPS URL (e.g., `https://mosaicoder.vercel.app`).
 
-#### Option B: Über Vercel CLI
+#### Option B: Via Vercel CLI
 ```bash
 npx vercel
 ```
 
 ---
 
-## 🛠️ Projektstruktur
+## 🛠️ Project Structure
 
 ```text
 Mosaicoder/
-├── index.html          # Vollständige Single-Page Web-IDE (CodeMirror, Tree, Tabs, AI)
+├── index.html          # Standalone Web IDE (CodeMirror, Tree, Tabs, AI Assistant, Permissions)
 ├── api/
-│   └── chat.js         # Vercel Edge Function für CORS-freie API-Weiterleitungen
-├── vercel.json         # Routing & Deployment-Konfiguration
-├── package.json        # Projekt-Metadaten & Scripts
-├── .gitignore          # Git-Ignore-Regeln
-└── README.md           # Projektdokumentation
+│   └── chat.js         # Vercel Edge Function for CORS-free server-side API relay
+├── vercel.json         # Routing & Edge deployment configuration
+├── package.json        # Project metadata & scripts
+├── .gitignore          # Git exclusion rules
+└── README.md           # Project documentation
 ```
 
 ---
 
-## ⚙️ Konfiguration (BYOK - Bring Your Own Key)
+## ⚙️ Configuration (BYOK - Bring Your Own Key)
 
-In der App oben rechts unter **"API Konfig"** kannst du deine Zugangsdaten hinterlegen (diese werden nur lokal in deinem Browser gespeichert):
-- **API Endpoint:** z. B. `https://router.requesty.ai/v1/chat/completions` oder `https://api.openai.com/v1/chat/completions`
-- **API Key:** Dein persönlicher Token (`sk-...`)
-- **Modell:** z. B. `openai/gpt-4o`, `anthropic/claude-3-5-sonnet`, `deepseek-chat`
-- **Verbindungsmodus:** 
-  - `Automatisch (Vercel Backend /api/chat)`: Sicherer serverseitiger Relay ohne CORS-Einschränkungen.
-  - `Direkt an Ziel-API`: Bei lokalen Endpunkten oder APIs mit aktiviertem CORS.
+Click the **"API Config"** button in the top-right corner to customize your setup (stored securely and locally in your browser):
+
+- **API Endpoint:** e.g., `https://router.requesty.ai/v1/chat/completions` or `https://api.openai.com/v1/chat/completions`
+- **API Key:** Your personal access token (`sk-...`)
+- **Model Name:** e.g., `openai/gpt-4o`, `anthropic/claude-3-5-sonnet`, `deepseek-chat`
+- **Connection Mode:**
+  - `Automatic (Vercel Backend /api/chat)`: Server-side relay bypassing browser CORS restrictions.
+  - `Direct`: Direct client-to-API calls (useful for local endpoints or CORS-enabled APIs).
 
 ---
 
-## 📄 Lizenz
+## 📄 License
 
-MIT License - frei für persönliche und kommerzielle Nutzung.
+MIT License - free for personal and commercial use.
