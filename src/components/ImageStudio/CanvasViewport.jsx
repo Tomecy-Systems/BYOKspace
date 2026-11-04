@@ -18,7 +18,8 @@ import {
   Sparkles,
   Loader2,
   Shirt,
-  User
+  User,
+  X
 } from 'lucide-react';
 
 export default function CanvasViewport() {
@@ -72,7 +73,17 @@ export default function CanvasViewport() {
   const [isDragOver, setIsDragOver] = useState(false);
   const [modelDragOver, setModelDragOver] = useState(false);
   const [clothesDragOver, setClothesDragOver] = useState(false);
-  const [showClothesSetup, setShowClothesSetup] = useState(false);
+  const [showClothesSetup, setShowClothesSetup] = useState(true);
+
+  // In Clothes Swap mode, keep the 2 upload fields visible until both are loaded AND user opens canvas
+  const isClothesSetup = studioMode === 'clothes' && (showClothesSetup || !clothesImage || (!referenceImage && !activeImageItem));
+
+  // Reset to 2-field setup view whenever switching to Clothes Swap mode
+  useEffect(() => {
+    if (studioMode === 'clothes') {
+      setShowClothesSetup(true);
+    }
+  }, [studioMode]);
   const fileInputRef = useRef(null);
   const modelFileInputRef = useRef(null);
   const clothesFileInputRef = useRef(null);
@@ -244,6 +255,7 @@ export default function CanvasViewport() {
           prompt: file.name
         });
         handleClearMask();
+        setShowClothesSetup(true);
       });
     };
     reader.readAsDataURL(file);
@@ -259,6 +271,7 @@ export default function CanvasViewport() {
           blob: optBlob,
           name: file.name
         });
+        setShowClothesSetup(true);
       });
     };
     reader.readAsDataURL(file);
@@ -549,7 +562,7 @@ export default function CanvasViewport() {
         )}
 
         {/* Empty State / Mode-specific Center View */}
-        {(!currentDisplayItem || (studioMode === 'clothes' && showClothesSetup)) && !showBatch && (
+        {((!currentDisplayItem && studioMode !== 'clothes') || isClothesSetup) && !showBatch && (
           isImg2ImgMode ? (
             studioMode === 'clothes' ? (
               /* Clothes Swap: 2 Upload Fields ("Model" & "Clothes") */
@@ -614,7 +627,20 @@ export default function CanvasViewport() {
                             alt="Model"
                             className="w-full h-full object-cover"
                           />
-                          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setReferenceImage(null);
+                              setActiveImageItem(null);
+                              setShowClothesSetup(true);
+                            }}
+                            className="absolute top-2 right-2 p-1 rounded-full bg-black/75 text-white hover:bg-red-600 transition-colors z-20"
+                            title="Model entfernen"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center gap-2 pointer-events-none">
                             <span className="text-xs text-white font-medium bg-black/70 px-2.5 py-1 rounded">Model ersetzen</span>
                           </div>
                         </div>
@@ -692,7 +718,19 @@ export default function CanvasViewport() {
                             alt="Clothes"
                             className="w-full h-full object-cover"
                           />
-                          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setClothesImage(null);
+                              setShowClothesSetup(true);
+                            }}
+                            className="absolute top-2 right-2 p-1 rounded-full bg-black/75 text-white hover:bg-red-600 transition-colors z-20"
+                            title="Clothes entfernen"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center gap-2 pointer-events-none">
                             <span className="text-xs text-white font-medium bg-black/70 px-2.5 py-1 rounded">Clothes ersetzen</span>
                           </div>
                         </div>
@@ -899,7 +937,7 @@ export default function CanvasViewport() {
         )}
 
         {/* Single Image View with Inpaint Mask Canvas */}
-        {currentDisplayItem && !showBatch && !(studioMode === 'clothes' && showClothesSetup) && (
+        {currentDisplayItem && !showBatch && !isClothesSetup && (
           <div className={`relative inline-block rounded-xl overflow-hidden border border-ide-border group shadow-2xl ${
             isZoom100 ? 'max-w-none' : 'max-h-[75vh]'
           }`}>
