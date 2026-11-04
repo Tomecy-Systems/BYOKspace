@@ -158,6 +158,49 @@ export function AppProvider({ children }) {
     };
   });
 
+  const getEffectiveApiKey = (type = 'chat') => {
+    // If a dedicated override key is set for images and this is an image request:
+    if (type === 'image' && settings.keys?.image && settings.keys.image.trim()) {
+      return settings.keys.image.trim();
+    }
+
+    const ep = (type === 'image' ? (settings.imgEndpoint || '') : (settings.endpoint || '')).toLowerCase();
+
+    if (ep.includes('requesty.ai')) {
+      return settings.keys?.requesty || settings.apiKey || '';
+    }
+    if (ep.includes('api.openai.com')) {
+      return settings.keys?.openai || settings.apiKey || '';
+    }
+    if (ep.includes('cloudflare.com')) {
+      return settings.keys?.cloudflareToken || settings.apiKey || '';
+    }
+    if (ep.includes('stability.ai')) {
+      return settings.keys?.stability || settings.apiKey || '';
+    }
+    if (ep.includes('anthropic.com')) {
+      return settings.keys?.anthropic || settings.apiKey || '';
+    }
+    if (ep.includes('deepseek.com')) {
+      return settings.keys?.deepseek || settings.apiKey || '';
+    }
+    if (ep.includes('civitai.com')) {
+      return settings.keys?.civitai || settings.apiKey || '';
+    }
+
+    return settings.keys?.custom || settings.apiKey || '';
+  };
+
+  const getEffectiveImageEndpoint = () => {
+    if (settings.imgEndpoint && settings.imgEndpoint.trim()) {
+      return settings.imgEndpoint.trim();
+    }
+    if (settings.defaultImgModel?.includes('dall-e') || settings.keys.openai) {
+      return 'https://api.openai.com/v1/images/generations';
+    }
+    return 'https://router.requesty.ai/v1/images/generations';
+  };
+
   // Universal Provider Models Cache (Cloudflare, OpenAI, Requesty, Anthropic, DeepSeek, Custom)
   const [providerModelsCache, setProviderModelsCache] = useState(() => {
     try {
@@ -424,49 +467,6 @@ export function AppProvider({ children }) {
     localStorage.setItem('vibe_model', newSettings.model);
     localStorage.setItem('vibe_default_img_model', newSettings.defaultImgModel);
     localStorage.setItem('vibe_sysprompt', newSettings.sysPrompt);
-  };
-
-  const getEffectiveApiKey = (type = 'chat') => {
-    // If a dedicated override key is set for images and this is an image request:
-    if (type === 'image' && settings.keys?.image && settings.keys.image.trim()) {
-      return settings.keys.image.trim();
-    }
-
-    const ep = (type === 'image' ? (settings.imgEndpoint || '') : (settings.endpoint || '')).toLowerCase();
-
-    if (ep.includes('requesty.ai')) {
-      return settings.keys?.requesty || settings.apiKey || '';
-    }
-    if (ep.includes('api.openai.com')) {
-      return settings.keys?.openai || settings.apiKey || '';
-    }
-    if (ep.includes('cloudflare.com')) {
-      return settings.keys?.cloudflareToken || settings.apiKey || '';
-    }
-    if (ep.includes('stability.ai')) {
-      return settings.keys?.stability || settings.apiKey || '';
-    }
-    if (ep.includes('anthropic.com')) {
-      return settings.keys?.anthropic || settings.apiKey || '';
-    }
-    if (ep.includes('deepseek.com')) {
-      return settings.keys?.deepseek || settings.apiKey || '';
-    }
-    if (ep.includes('civitai.com')) {
-      return settings.keys?.civitai || settings.apiKey || '';
-    }
-
-    return settings.keys?.custom || settings.apiKey || '';
-  };
-
-  const getEffectiveImageEndpoint = () => {
-    if (settings.imgEndpoint && settings.imgEndpoint.trim()) {
-      return settings.imgEndpoint.trim();
-    }
-    if (settings.defaultImgModel?.includes('dall-e') || settings.keys.openai) {
-      return 'https://api.openai.com/v1/images/generations';
-    }
-    return 'https://router.requesty.ai/v1/images/generations';
   };
 
   // Switch App Mode Helper
