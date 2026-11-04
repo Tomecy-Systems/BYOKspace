@@ -2,7 +2,7 @@
  * API Client for Chat Completions and Image Generation
  */
 
-import { dataURLtoBlob } from './maskUtils';
+import { dataURLtoBlob, createImg2ImgDitherMask } from './maskUtils';
 
 /**
  * Detects the active image provider from endpoint and/or model ID
@@ -156,16 +156,16 @@ export function getAvailableImageModelsForMode({
   } else if (provider === 'requesty') {
     if (Array.isArray(dynamicModels) && dynamicModels.length > 0) {
       candidates = dynamicModels.map(m => ({
-        id: m.id,
-        label: m.label || m.id
-      }));
+        id: typeof m === 'string' ? m : (m?.id || m?.name || ''),
+        label: typeof m === 'string' ? m : (m?.label || m?.name || m?.id || '')
+      })).filter(m => !!m.id);
     } else {
       candidates = [
+        { id: 'openai/dall-e-2', label: 'openai/dall-e-2 (Img2Img & Inpaint)' },
+        { id: 'stabilityai/stable-diffusion-xl-base-1.0', label: 'stabilityai/stable-diffusion-xl-base-1.0 (SDXL)' },
+        { id: 'black-forest-labs/flux-1-schnell', label: 'black-forest-labs/flux-1-schnell (Flux)' },
         { id: 'azure/openai/gpt-image-1', label: 'azure/openai/gpt-image-1 (DALL-E 3 Proxy)' },
-        { id: 'openai/dall-e-3', label: 'openai/dall-e-3' },
-        { id: 'openai/dall-e-2', label: 'openai/dall-e-2' },
-        { id: 'black-forest-labs/flux-1-schnell', label: 'black-forest-labs/flux-1-schnell' },
-        { id: 'stabilityai/stable-diffusion-xl-base-1.0', label: 'stabilityai/stable-diffusion-xl-base-1.0' }
+        { id: 'openai/dall-e-3', label: 'openai/dall-e-3' }
       ];
     }
   } else if (provider === 'cloudflare') {
@@ -319,28 +319,40 @@ export async function generateImageRequest({
 
   const isImg2Img = !!referenceImageDataUrl;
   const isOpenAI = targetEndpoint.includes('api.openai.com');
+  const isRequesty = targetEndpoint.includes('requesty.ai');
   const isCloudflareDirect = targetEndpoint.includes('api.cloudflare.com');
 
-  if ((isImg2Img || isMasked) && isOpenAI) {
+  let targetModel = model || (isOpenAI ? 'dall-e-3' : 'azure/openai/gpt-image-1');
+
+  // Align DALL-E model IDs on Requesty router
+  if (isRequesty) {
+    if (!targetModel || targetModel === 'dall-e-3') {
+      targetModel = 'azure/openai/gpt-image-1';
+    } else if (targetModel === 'dall-e-2') {
+      targetModel = 'openai/dall-e-2';
+    }
+  }
+
+  const isDallE2 = (targetModel === 'dall-e-2' || targetModel === 'openai/dall-e-2' || targetModel.includes('dall-e-2'));
+  const useEditsEndpoint = (isImg2Img || isMasked) && (isOpenAI || (isRequesty && isDallE2));
+
+  if (useEditsEndpoint) {
     const editsEndpoint = targetEndpoint.replace('/images/generations', '/images/edits');
     let requestUrl = editsEndpoint;
     const formData = new FormData();
     const refBlob = referenceImageBlob || dataURLtoBlob(referenceImageDataUrl);
     formData.append('image', refBlob, 'reference.png');
 
-    // OpenAI edits API requires a mask or an image with alpha transparency.
-    // If no mask was drawn by the user, provide a transparent PNG mask so the whole image can be remixed.
+    // In DALL-E 2 edits:
+    // When masked (inpaint/clothes): user-drawn mask determines edit area (alpha 0 = edit, alpha 255 = keep)
+    // When unmasked (pure img2img): use a Bayer dither anchor mask so reference image pixels are anchored
+    // according to (1 - strength) and DALL-E 2 transforms the reference image rather than ignoring it!
     let finalMask = (isMasked && maskBlob) ? maskBlob : null;
     if (!finalMask && typeof document !== 'undefined') {
       try {
-        const c = document.createElement('canvas');
-        c.width = 1024;
-        c.height = 1024;
-        const ctx = c.getContext('2d');
-        ctx.clearRect(0, 0, 1024, 1024);
-        finalMask = await new Promise(res => c.toBlob(res, 'image/png'));
+        finalMask = await createImg2ImgDitherMask(strength);
       } catch (err) {
-        console.warn('Could not generate transparent fallback mask:', err);
+        console.warn('Could not generate dithered anchor mask:', err);
       }
     }
 
@@ -348,7 +360,7 @@ export async function generateImageRequest({
       formData.append('mask', finalMask, 'mask.png');
     }
 
-    formData.append('model', 'dall-e-2');
+    formData.append('model', isRequesty ? 'openai/dall-e-2' : 'dall-e-2');
     formData.append('prompt', prompt);
     formData.append('n', '1');
     formData.append('size', '1024x1024');
@@ -424,7 +436,6 @@ export async function generateImageRequest({
       if (seed !== -1 && seed !== undefined) {
         payload.seed = seed;
       }
-      // Flux Schnell on Cloudflare accepts ONLY prompt and optionally steps (4-8) / seed
       if (!isFlux) {
         if (negPrompt) {
           payload.negative_prompt = negPrompt;
@@ -432,24 +443,22 @@ export async function generateImageRequest({
         if (cfgScale) {
           payload.guidance = cfgScale;
         }
+        if (isImg2Img) {
+          payload.image = referenceImageDataUrl;
+          payload.strength = strength;
+        }
+        if (isMasked && maskDataUrl) {
+          payload.mask = maskDataUrl;
+        }
       } else {
         payload.steps = 4;
       }
     } else {
-      // Standard OpenAI / Gateway schema
-      let targetModel = model || 'azure/openai/gpt-image-1';
-
-      // Auto-map unsupported generic names on Requesty router:
-      if (targetEndpoint.includes('requesty.ai')) {
-        if (!targetModel || targetModel === 'dall-e-3' || targetModel === 'dall-e-2') {
-          targetModel = 'azure/openai/gpt-image-1';
-        }
-      }
-
-      const isStrictOpenAiSchema = targetEndpoint.includes('api.openai.com') || targetEndpoint.includes('requesty.ai');
+      // Standard OpenAI / Gateway schema (Requesty, SDXL, Stability, Civitai, Custom)
+      const isDallE3Strict = targetModel.includes('dall-e-3') || targetModel.includes('gpt-image-1');
 
       let validSize = size || '1024x1024';
-      if (isStrictOpenAiSchema && (targetModel.includes('dall-e') || targetModel.includes('gpt-image'))) {
+      if (isDallE3Strict) {
         if (validSize !== '1024x1024' && validSize !== '1792x1024' && validSize !== '1024x1792') {
           const [w, h] = String(validSize).split('x').map(Number);
           if (w && h) {
@@ -470,8 +479,8 @@ export async function generateImageRequest({
         response_format: 'b64_json'
       };
 
-      // Only attach extended parameters (guidance/seed/negPrompt) for providers that support them (SD, Civitai, etc.)
-      if (!isStrictOpenAiSchema) {
+      // Extended parameters (guidance/seed/negPrompt/image/strength) for all models that support them
+      if (!isDallE3Strict) {
         if (cfgScale) {
           payload.guidance_scale = cfgScale;
           payload.cfg_scale = cfgScale;
@@ -484,6 +493,7 @@ export async function generateImageRequest({
         if (isImg2Img || isMasked) {
           payload.image = referenceImageDataUrl;
           payload.init_images = [referenceImageDataUrl];
+          payload.init_image = referenceImageDataUrl;
           payload.strength = strength;
           payload.denoising_strength = strength;
         }

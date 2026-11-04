@@ -118,3 +118,47 @@ export function exportMasks(maskCanvas, maskTarget = 'modify', callback) {
     callback(oaiBlob, bwDataUrl);
   }, 'image/png');
 }
+
+/**
+ * Creates a dithered anchor mask for DALL-E 2 img2img when no manual mask was drawn.
+ * Preserves anchor pixels from the reference image according to (1 - strength),
+ * forcing DALL-E 2 to respect the composition, face, and colors of the original image.
+ */
+export function createImg2ImgDitherMask(strength = 0.65) {
+  if (typeof document === 'undefined') return Promise.resolve(null);
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 1024;
+  const ctx = c.getContext('2d');
+  const imgData = ctx.createImageData(1024, 1024);
+  const data = imgData.data;
+
+  // 4x4 Bayer Matrix
+  const bayer = [
+    [  0/16,  8/16,  2/16, 10/16 ],
+    [ 12/16,  4/16, 14/16,  6/16 ],
+    [  3/16, 11/16,  1/16,  9/16 ],
+    [ 15/16,  7/16, 13/16,  5/16 ]
+  ];
+
+  const clamped = Math.max(0.15, Math.min(0.85, strength));
+
+  let ptr = 0;
+  for (let y = 0; y < 1024; y++) {
+    const by = y % 4;
+    for (let x = 0; x < 1024; x++) {
+      const bx = x % 4;
+      const threshold = bayer[by][bx];
+      // alpha 0 = edit/repaint; alpha 255 = keep original image pixel
+      const isEdit = threshold < clamped;
+      data[ptr] = 0;
+      data[ptr + 1] = 0;
+      data[ptr + 2] = 0;
+      data[ptr + 3] = isEdit ? 0 : 255;
+      ptr += 4;
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
