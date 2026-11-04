@@ -71,18 +71,22 @@ export default function CanvasViewport() {
 
   // Sync canvas dimensions with image natural/client bounds
   const syncCanvas = useCallback(() => {
-    const img = imgRef.current;
     const canvas = canvasRef.current;
-    if (!img || !canvas) return;
+    if (!canvas) return;
+    const img = imgRef.current;
 
-    const w = img.naturalWidth || img.clientWidth || 1024;
-    const h = img.naturalHeight || img.clientHeight || 1024;
+    const w = img?.naturalWidth || img?.clientWidth || 1024;
+    const h = img?.naturalHeight || img?.clientHeight || 1024;
 
     if (w > 0 && h > 0 && (canvas.width !== w || canvas.height !== h)) {
       canvas.width = w;
       canvas.height = h;
     }
   }, []);
+
+  useEffect(() => {
+    syncCanvas();
+  }, [currentDisplayItem, studioMode, syncCanvas]);
 
   // Inpaint drawing logic
   useEffect(() => {

@@ -22,30 +22,30 @@ export function dataURLtoBlob(dataUrl) {
 export function optimizeImageForImg2Img(dataUrl, callback) {
   const img = new Image();
   img.onload = () => {
-    const MAX_DIM = 1024;
-    let width = img.width;
-    let height = img.height;
-
-    if (width > MAX_DIM || height > MAX_DIM) {
-      if (width > height) {
-        height = Math.round((height * MAX_DIM) / width);
-        width = MAX_DIM;
-      } else {
-        width = Math.round((width * MAX_DIM) / height);
-        height = MAX_DIM;
-      }
-    }
-
+    const TARGET = 1024;
     const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
+    canvas.width = TARGET;
+    canvas.height = TARGET;
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(img, 0, 0, width, height);
 
-    const optimizedDataUrl = canvas.toDataURL('image/png', 0.92);
+    // Fill background (transparent/neutral)
+    ctx.clearRect(0, 0, TARGET, TARGET);
+
+    // Maintain aspect ratio centered in 1024x1024 square
+    const scale = Math.min(TARGET / (img.width || 1), TARGET / (img.height || 1));
+    const nw = Math.max(1, Math.round(img.width * scale));
+    const nh = Math.max(1, Math.round(img.height * scale));
+    const nx = Math.round((TARGET - nw) / 2);
+    const ny = Math.round((TARGET - nh) / 2);
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, nx, ny, nw, nh);
+
+    const optimizedDataUrl = canvas.toDataURL('image/png', 0.95);
     canvas.toBlob((blob) => {
       callback(optimizedDataUrl, blob);
-    }, 'image/png', 0.92);
+    }, 'image/png', 0.95);
   };
   img.onerror = () => {
     callback(dataUrl, dataURLtoBlob(dataUrl));
@@ -161,4 +161,46 @@ export function createImg2ImgDitherMask(strength = 0.65) {
 
   ctx.putImageData(imgData, 0, 0);
   return new Promise(res => c.toBlob(res, 'image/png'));
+}
+
+/**
+ * Creates an intelligent clothing-area auto-mask for Clothes Swap when no manual mask was drawn.
+ * Preserves the person's head, face, hair, and background (opaque = keep),
+ * while marking the body/torso/garment area (transparent = edit) to be replaced with the new clothes.
+ */
+export function createClothesSwapAutoMask(width = 1024, height = 1024) {
+  if (typeof document === 'undefined') return Promise.resolve({ maskBlob: null, maskDataUrl: null });
+  const c = document.createElement('canvas');
+  c.width = width;
+  c.height = height;
+  const ctx = c.getContext('2d');
+
+  // Fill with opaque white (keep head, face, hair, background)
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, width, height);
+
+  // Clear the clothing/body zone (transparent in OpenAI edits = edit/replace area)
+  // Keeps top 22% (head/face) and bottom 12% untouched
+  const startY = Math.round(height * 0.22);
+  const endY = Math.round(height * 0.88);
+  const startX = Math.round(width * 0.10);
+  const bodyWidth = Math.round(width * 0.80);
+  ctx.clearRect(startX, startY, bodyWidth, endY - startY);
+
+  // B&W mask for SDXL (white = edit, black = keep)
+  const bwCanvas = document.createElement('canvas');
+  bwCanvas.width = width;
+  bwCanvas.height = height;
+  const bwCtx = bwCanvas.getContext('2d');
+  bwCtx.fillStyle = '#000000';
+  bwCtx.fillRect(0, 0, width, height);
+  bwCtx.fillStyle = '#ffffff';
+  bwCtx.fillRect(startX, startY, bodyWidth, endY - startY);
+
+  const bwDataUrl = bwCanvas.toDataURL('image/png');
+  return new Promise(res => {
+    c.toBlob(blob => {
+      res({ maskBlob: blob, maskDataUrl: bwDataUrl });
+    }, 'image/png');
+  });
 }

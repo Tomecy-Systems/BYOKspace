@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { generateImageRequest, enhancePromptWithAI, checkImageModelImg2ImgSupport, checkImageModelSupport } from '../../utils/api';
-import { exportMasks } from '../../utils/maskUtils';
+import { exportMasks, createClothesSwapAutoMask } from '../../utils/maskUtils';
 import {
   Wand2,
   Sparkles,
@@ -76,9 +76,13 @@ export default function PromptDock() {
     if (studioMode === 'clothes') {
       const color = selectedOutfitColor ? `${selectedOutfitColor} ` : '';
       const fabric = selectedOutfitFabric ? `${selectedOutfitFabric} ` : '';
-      const outfitDesc = selectedOutfit || 'custom clothing';
-      const clothesRefNote = clothesImage?.name ? ` matching uploaded clothes reference (${clothesImage.name})` : '';
-      setPrompt(`Change clothing to: ${color}${fabric}${outfitDesc}${clothesRefNote}, photorealistic high fashion clothing, elegant tailoring, realistic fabric texture, natural fit on body`);
+      if (clothesImage) {
+        const cleanName = (clothesImage.name || 'reference clothes').replace(/\.[^/.]+$/, '');
+        setPrompt(`High-fashion outfit swap: replace the clothing on the model with ${color}${fabric}${cleanName}, elegant tailoring, realistic fabric folds, photorealistic texture, maintaining original face, hair, and pose`);
+      } else {
+        const outfitDesc = selectedOutfit || 'custom clothing';
+        setPrompt(`High-fashion outfit swap: change the clothing on the model to: ${color}${fabric}${outfitDesc}, elegant tailoring, realistic fabric folds, photorealistic texture, maintaining original face, hair, and pose`);
+      }
     }
   }, [studioMode, selectedOutfit, selectedOutfitColor, selectedOutfitFabric, clothesImage]);
 
@@ -121,6 +125,11 @@ export default function PromptDock() {
       return;
     }
 
+    if (studioMode === 'inpaint' && !hasDrawnMask) {
+      alert('Bitte markiere zuerst mit dem Pinsel auf dem Bild den Bereich, der neu generiert werden soll (Inpaint-Maske).');
+      return;
+    }
+
     if (isImg2ImgMode && !img2imgCheck.supported) {
       alert(img2imgCheck.reason);
       setIsSettingsOpen(true);
@@ -157,7 +166,6 @@ export default function PromptDock() {
 
     const endpoint = getEffectiveImageEndpoint();
     const canvas = document.querySelector('canvas.cursor-crosshair');
-    const isMasked = (studioMode === 'inpaint' || (studioMode === 'clothes' && hasDrawnMask)) && hasDrawnMask;
 
     const activeRef = referenceImage || (isImg2ImgMode && activeImageItem ? {
       dataUrl: activeImageItem.dataUrl,
@@ -165,7 +173,7 @@ export default function PromptDock() {
       name: activeImageItem.name || 'reference.png'
     } : null);
 
-    exportMasks(isMasked ? canvas : null, maskTarget, async (maskBlob, maskDataUrl) => {
+    const executeGeneration = async (finalMaskBlob, finalMaskDataUrl, maskedFlag) => {
       try {
         const promises = [];
         for (let i = 0; i < batchCount; i++) {
@@ -179,9 +187,9 @@ export default function PromptDock() {
             cfgScale,
             referenceImageDataUrl: activeRef?.dataUrl || null,
             referenceImageBlob: activeRef?.blob || null,
-            isMasked,
-            maskBlob,
-            maskDataUrl,
+            isMasked: maskedFlag,
+            maskBlob: finalMaskBlob,
+            maskDataUrl: finalMaskDataUrl,
             strength: img2imgStrength,
             endpoint,
             apiKey,
@@ -215,7 +223,7 @@ export default function PromptDock() {
 
             if (imageUrl) {
               let modeLabel = '';
-              if (isMasked) modeLabel = ' (Inpaint)';
+              if (maskedFlag) modeLabel = studioMode === 'clothes' ? ' (Clothes Swap)' : ' (Inpaint)';
               else if (studioMode === 'clothes') modeLabel = ' (Clothes Swap)';
               else if (referenceImage) modeLabel = ' (Img2Img)';
 
@@ -252,7 +260,18 @@ export default function PromptDock() {
       } finally {
         setIsGeneratingImage(false);
       }
-    });
+    };
+
+    if (studioMode === 'clothes' && !hasDrawnMask) {
+      // In Clothes Swap without manual mask: auto-mask clothing/torso area, protecting head/face/hair
+      const { maskBlob, maskDataUrl } = await createClothesSwapAutoMask(1024, 1024);
+      executeGeneration(maskBlob, maskDataUrl, true);
+    } else {
+      const isMasked = (studioMode === 'inpaint' || (studioMode === 'clothes' && hasDrawnMask)) && hasDrawnMask;
+      exportMasks(isMasked ? canvas : null, maskTarget, (maskBlob, maskDataUrl) => {
+        executeGeneration(maskBlob, maskDataUrl, isMasked);
+      });
+    }
   };
 
   const getButtonLabel = () => {
