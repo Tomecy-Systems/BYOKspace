@@ -5,13 +5,82 @@
 import { dataURLtoBlob } from './maskUtils';
 
 /**
+ * Detects the active image provider from endpoint and/or model ID
+ */
+export function getImageProviderFromEndpoint(endpoint = '', defaultImgModel = '') {
+  const ep = (endpoint || '').toLowerCase().trim();
+  const m = (defaultImgModel || '').toLowerCase().trim();
+
+  if (ep.includes('api.openai.com')) return 'openai';
+  if (ep.includes('requesty.ai')) return 'requesty';
+  if (ep.includes('cloudflare.com')) return 'cloudflare';
+  if (ep.includes('stability.ai')) return 'stability';
+  if (ep.includes('civitai.com')) return 'civitai';
+  if (ep.includes('anthropic.com')) return 'anthropic';
+  if (ep.includes('deepseek.com')) return 'deepseek';
+
+  if (m.includes('dall-e')) return 'openai';
+  if (m.includes('flux') || m.includes('@cf/')) return 'cloudflare';
+  if (m.includes('sdxl') || m.includes('civitai')) return 'civitai';
+
+  return 'custom';
+}
+
+/**
+ * Checks whether a specific model supports a given Studio mode:
+ * 'txt2img' | 'img2img' | 'inpaint' | 'clothes'
+ */
+export function checkModelSupportsMode(modelId = '', mode = 'txt2img', endpoint = '') {
+  const m = (modelId || '').toLowerCase().trim();
+  const ep = (endpoint || '').toLowerCase().trim();
+  const provider = getImageProviderFromEndpoint(ep, m);
+
+  if (!m) return false;
+
+  // 1. Text to Image (txt2img): Supported by all image generation models
+  if (mode === 'txt2img') {
+    return true;
+  }
+
+  // DALL-E 3 cannot do img2img, inpaint, or clothes swap (OpenAI API restriction)
+  if (m === 'dall-e-3' || m.includes('dall-e-3') || m.includes('gpt-image')) {
+    return false;
+  }
+
+  // Cloudflare Workers AI Flux 1 Schnell is prompt-only (no init_image / mask support)
+  if (provider === 'cloudflare' && m.includes('flux')) {
+    return false;
+  }
+
+  // 2. Inpaint & Clothes Swap: Requires mask / inpainting capabilities
+  if (mode === 'inpaint' || mode === 'clothes') {
+    if (m === 'dall-e-2' || m.includes('dall-e-2')) return true;
+    if (m.includes('sdxl') || m.includes('stable-diffusion') || m.includes('civitai')) return true;
+    if (m.includes('inpaint') || m.includes('edit')) return true;
+    if (provider === 'stability' || provider === 'civitai') return true;
+    if (m.includes('flux')) return m.includes('fill') || m.includes('inpaint');
+    return false;
+  }
+
+  // 3. Image to Image (img2img): Requires reference image / init_image support
+  if (mode === 'img2img') {
+    if (m === 'dall-e-2' || m.includes('dall-e-2')) return true;
+    if (m.includes('sdxl') || m.includes('stable-diffusion') || m.includes('civitai')) return true;
+    if (provider === 'stability' || provider === 'civitai') return true;
+    if (m.includes('flux') && provider !== 'cloudflare') return true;
+    return false;
+  }
+
+  return true;
+}
+
+/**
  * Checks if a given image model & endpoint support Image-to-Image / Inpainting
  */
-export function checkImageModelImg2ImgSupport(model, endpoint) {
+export function checkImageModelSupport(model, endpoint, mode = 'txt2img') {
   const m = (model || '').toLowerCase().trim();
   const ep = (endpoint || '').toLowerCase().trim();
 
-  // If no model configured at all
   if (!m) {
     return {
       supported: false,
@@ -19,31 +88,123 @@ export function checkImageModelImg2ImgSupport(model, endpoint) {
     };
   }
 
-  // DALL-E 3 does not support img2img or edits API in OpenAI standard API
-  if (m === 'dall-e-3' || m.includes('dall-e-3')) {
+  if (mode === 'txt2img') {
+    return { supported: true, reason: '' };
+  }
+
+  if (m === 'dall-e-3' || m.includes('dall-e-3') || m.includes('gpt-image')) {
     return {
       supported: false,
-      reason: 'DALL-E 3 unterstützt über die API kein Image-to-Image oder Inpainting. Bitte wechsle zu einem kompatiblen Modell (z. B. dall-e-2, SDXL oder Flux).'
+      reason: `${model} unterstützt über die API kein ${mode === 'inpaint' ? 'Inpainting' : mode === 'clothes' ? 'Clothes Swap' : 'Image-to-Image'}. Bitte wechsle zu einem kompatiblen Modell (z. B. DALL-E 2 oder SDXL).`
     };
   }
 
-  // Known models that DO support img2img / inpaint
-  const isSdxlOrFlux = m.includes('sdxl') || m.includes('stable-diffusion') || m.includes('flux') || m.includes('civitai');
-  const isOpenAiEdits = m.includes('dall-e-2') || ep.includes('openai.com') || ep.includes('stability.ai');
-  const isGeminiVision = m.includes('imagen') || m.includes('gemini');
+  if (ep.includes('cloudflare.com') && m.includes('flux')) {
+    return {
+      supported: false,
+      reason: 'Cloudflare Flux 1 Schnell unterstützt nur Text-zu-Bild. Bitte wechsle zu Cloudflare SDXL.'
+    };
+  }
 
-  // If endpoint is Anthropic or DeepSeek without custom image proxy
   if (ep.includes('anthropic.com') || ep.includes('deepseek.com')) {
     return {
       supported: false,
-      reason: 'Der aktuelle Provider bietet keine native Image-to-Image Generierung.'
+      reason: 'Der aktuelle Provider bietet keine native Bild-Generierung.'
     };
   }
 
+  const supported = checkModelSupportsMode(model, mode, endpoint);
   return {
-    supported: true,
-    reason: ''
+    supported,
+    reason: supported ? '' : `${model} unterstützt den Modus "${mode}" nicht.`
   };
+}
+
+export function checkImageModelImg2ImgSupport(model, endpoint) {
+  return checkImageModelSupport(model, endpoint, 'img2img');
+}
+
+/**
+ * Returns ONLY the models available for the active API endpoint and the given Studio mode
+ */
+export function getAvailableImageModelsForMode({
+  providerId = '',
+  endpoint = '',
+  dynamicModels = [],
+  mode = 'txt2img'
+}) {
+  const provider = providerId || getImageProviderFromEndpoint(endpoint);
+  let candidates = [];
+
+  if (provider === 'openai') {
+    candidates = [
+      { id: 'dall-e-3', label: 'DALL-E 3 (OpenAI)' },
+      { id: 'dall-e-2', label: 'DALL-E 2 (OpenAI)' }
+    ];
+    if (Array.isArray(dynamicModels) && dynamicModels.length > 0) {
+      const oaiImgModels = dynamicModels.filter(m => m.id && m.id.toLowerCase().includes('dall-e'));
+      if (oaiImgModels.length > 0) {
+        candidates = oaiImgModels.map(m => {
+          const isD3 = m.id.toLowerCase().includes('dall-e-3');
+          return {
+            id: m.id,
+            label: isD3 ? 'DALL-E 3 (OpenAI)' : 'DALL-E 2 (OpenAI)'
+          };
+        });
+      }
+    }
+  } else if (provider === 'requesty') {
+    if (Array.isArray(dynamicModels) && dynamicModels.length > 0) {
+      candidates = dynamicModels.map(m => ({
+        id: m.id,
+        label: m.label || m.id
+      }));
+    } else {
+      candidates = [
+        { id: 'azure/openai/gpt-image-1', label: 'azure/openai/gpt-image-1 (DALL-E 3 Proxy)' },
+        { id: 'openai/dall-e-3', label: 'openai/dall-e-3' },
+        { id: 'openai/dall-e-2', label: 'openai/dall-e-2' },
+        { id: 'black-forest-labs/flux-1-schnell', label: 'black-forest-labs/flux-1-schnell' },
+        { id: 'stabilityai/stable-diffusion-xl-base-1.0', label: 'stabilityai/stable-diffusion-xl-base-1.0' }
+      ];
+    }
+  } else if (provider === 'cloudflare') {
+    if (Array.isArray(dynamicModels) && dynamicModels.length > 0) {
+      candidates = dynamicModels.map(m => ({
+        id: m.id,
+        label: m.label || m.id
+      }));
+    } else {
+      candidates = [
+        { id: '@cf/black-forest-labs/flux-1-schnell', label: 'Cloudflare Flux 1 Schnell' },
+        { id: '@cf/stabilityai/stable-diffusion-xl-base-1.0', label: 'Cloudflare SDXL 1.0' },
+        { id: '@cf/bytedance/stable-diffusion-xl-lightning', label: 'Cloudflare SDXL Lightning' }
+      ];
+    }
+  } else if (provider === 'stability') {
+    candidates = [
+      { id: 'sdxl-1.0', label: 'Stability SDXL 1.0' },
+      { id: 'stable-diffusion-v1-6', label: 'Stability SD 1.6' }
+    ];
+  } else if (provider === 'civitai') {
+    candidates = [
+      { id: 'urn:air:sdxl:checkpoint:civitai:101055@128078', label: 'Civitai SDXL Checkpoint' }
+    ];
+  } else {
+    // Custom endpoint
+    if (Array.isArray(dynamicModels) && dynamicModels.length > 0) {
+      candidates = dynamicModels.map(m => ({ id: m.id, label: m.label || m.id }));
+    } else {
+      candidates = [
+        { id: 'dall-e-3', label: 'DALL-E 3' },
+        { id: 'dall-e-2', label: 'DALL-E 2' },
+        { id: 'sdxl-1.0', label: 'SDXL 1.0' }
+      ];
+    }
+  }
+
+  // Filter candidates by capability for current mode
+  return candidates.filter(m => checkModelSupportsMode(m.id, mode, endpoint));
 }
 
 export async function streamChatCompletion({
@@ -167,10 +328,27 @@ export async function generateImageRequest({
     const refBlob = referenceImageBlob || dataURLtoBlob(referenceImageDataUrl);
     formData.append('image', refBlob, 'reference.png');
 
-    if (isMasked && maskBlob) {
-      formData.append('mask', maskBlob, 'mask.png');
+    // OpenAI edits API requires a mask or an image with alpha transparency.
+    // If no mask was drawn by the user, provide a transparent PNG mask so the whole image can be remixed.
+    let finalMask = (isMasked && maskBlob) ? maskBlob : null;
+    if (!finalMask && typeof document !== 'undefined') {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 1024;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, 1024, 1024);
+        finalMask = await new Promise(res => c.toBlob(res, 'image/png'));
+      } catch (err) {
+        console.warn('Could not generate transparent fallback mask:', err);
+      }
     }
 
+    if (finalMask) {
+      formData.append('mask', finalMask, 'mask.png');
+    }
+
+    formData.append('model', 'dall-e-2');
     formData.append('prompt', prompt);
     formData.append('n', '1');
     formData.append('size', '1024x1024');

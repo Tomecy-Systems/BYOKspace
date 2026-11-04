@@ -21,65 +21,95 @@ import {
   EyeOff,
   Zap,
   Check,
-  Server
+  Server,
+  ArrowRight,
+  ArrowLeft,
+  Download,
+  Upload,
+  Plus,
+  Trash2,
+  Info,
+  ShieldCheck,
+  FileText
 } from 'lucide-react';
 
 const WIZARD_PROVIDERS = [
   {
     id: 'cloudflare',
     name: 'Cloudflare Workers AI',
-    tag: 'Recommended & Affordable',
+    tag: 'Empfohlen & Günstig',
     color: 'from-orange-500/20 to-amber-500/10 border-orange-500/40 text-orange-400',
+    badgeColor: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
     icon: '⚡',
-    description: 'Run Flux Schnell & Llama 3.3 directly via your Cloudflare Dashboard or AI Gateway.'
+    description: 'Flux Schnell & Llama 3.3 direkt über Workers AI oder AI Gateway betreiben.',
+    docsUrl: 'https://dash.cloudflare.com/',
+    keyHint: 'API Token mit der Berechtigung "Workers AI: Read". Account ID findest du im Dashboard.'
   },
   {
     id: 'openai',
     name: 'OpenAI Direct',
     tag: 'Standard',
     color: 'from-emerald-500/20 to-teal-500/10 border-emerald-500/40 text-emerald-400',
+    badgeColor: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
     icon: '🤖',
-    description: 'DALL-E 3 & GPT-4o directly using your OpenAI API key.'
+    description: 'DALL-E 3 & GPT-4o direkt mit deinem offiziellen OpenAI API-Key nutzen.',
+    docsUrl: 'https://platform.openai.com/api-keys',
+    keyHint: 'Beginnt mit "sk-proj-..." oder "sk-...".'
   },
   {
     id: 'requesty',
     name: 'Requesty Router',
-    tag: 'Multi-Model',
+    tag: 'All-in-One Multi-Model',
     color: 'from-purple-500/20 to-indigo-500/10 border-purple-500/40 text-purple-400',
+    badgeColor: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
     icon: '🔀',
-    description: 'A single unified API key for Claude 3.5, GPT-4o, DeepSeek, and DALL-E.'
-  },
-  {
-    id: 'stability',
-    name: 'Stability AI',
-    tag: 'SDXL High-Res',
-    color: 'from-pink-500/20 to-rose-500/10 border-pink-500/40 text-pink-400',
-    icon: '🎨',
-    description: 'Stable Diffusion XL 1.0 with ultra-fast inpainting & image generation.'
+    description: 'Ein einziger API-Key für Claude 3.5, GPT-4o, DeepSeek und DALL-E/Flux.',
+    docsUrl: 'https://requesty.ai',
+    keyHint: 'Beginnt typischerweise mit "req_...".'
   },
   {
     id: 'anthropic',
     name: 'Anthropic Claude',
     tag: 'Code & Reasoning',
     color: 'from-amber-500/20 to-orange-500/10 border-amber-500/40 text-amber-400',
+    badgeColor: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
     icon: '🧠',
-    description: 'Claude 3.5 Sonnet for first-class code generation and pair programming.'
+    description: 'Claude 3.5 Sonnet / 3.7 Sonnet für Spitzenklasse beim Programmieren.',
+    docsUrl: 'https://console.anthropic.com/settings/keys',
+    keyHint: 'Beginnt typischerweise mit "sk-ant-...".'
   },
   {
     id: 'deepseek',
     name: 'DeepSeek Direct',
     tag: 'Coder & Reasoner',
     color: 'from-cyan-500/20 to-blue-500/10 border-cyan-500/40 text-cyan-400',
+    badgeColor: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
     icon: '🐋',
-    description: 'DeepSeek-V3 and DeepSeek-R1 directly via DeepSeek API.'
+    description: 'DeepSeek-V3 & DeepSeek-R1 direkt per DeepSeek API – extrem kostengünstig.',
+    docsUrl: 'https://platform.deepseek.com/api_keys',
+    keyHint: 'Beginnt mit "sk-...".'
+  },
+  {
+    id: 'stability',
+    name: 'Stability AI',
+    tag: 'SDXL High-Res',
+    color: 'from-pink-500/20 to-rose-500/10 border-pink-500/40 text-pink-400',
+    badgeColor: 'bg-pink-500/15 text-pink-300 border-pink-500/30',
+    icon: '🎨',
+    description: 'Stable Diffusion XL 1.0 mit ultra-schnellem Inpainting & Generierung.',
+    docsUrl: 'https://platform.stability.ai/account/keys',
+    keyHint: 'Beginnt mit "sk-...".'
   },
   {
     id: 'custom',
-    name: 'Custom / Self-Hosted Endpoint',
-    tag: 'Any',
+    name: 'Custom / Lokales Endpoint',
+    tag: 'Ollama, LM Studio & Proxies',
     color: 'from-blue-500/20 to-cyan-500/10 border-blue-500/40 text-blue-400',
+    badgeColor: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
     icon: '🌐',
-    description: 'Any OpenAI-compatible proxy, LM Studio, Ollama, or vLLM.'
+    description: 'Beliebige OpenAI-kompatible Server wie Ollama, LM Studio, vLLM oder eigene Proxies.',
+    docsUrl: 'https://ollama.com/',
+    keyHint: 'Bei lokalen Modellen (z. B. Ollama) kann der Key leer gelassen werden.'
   }
 ];
 
@@ -89,7 +119,6 @@ export default function SettingsModal() {
     setIsSettingsOpen,
     settings,
     updateSettings,
-    providers,
     providerModelsCache,
     isLoadingModels,
     syncProviderModels,
@@ -100,7 +129,15 @@ export default function SettingsModal() {
   } = useApp();
 
   const [formData, setFormData] = useState(settings);
-  const [activeTab, setActiveTab] = useState('wizard'); // 'wizard' | 'keys' | 'endpoints' | 'diagnostics'
+  const [activeTab, setActiveTab] = useState('wizard'); // 'wizard' | 'cards' | 'keys' | 'endpoints' | 'diagnostics'
+
+  // Wizard Multistep state
+  // Step 1: Provider Selection
+  // Step 2: Credentials (Key / Account ID)
+  // Step 3: Model Configuration
+  // Step 4: Verification & Test Ping
+  // Step 5: Finished & Add as Card
+  const [wizardStep, setWizardStep] = useState(1);
   const [selectedWizardId, setSelectedWizardId] = useState('cloudflare');
 
   // Cloudflare wizard sub-state
@@ -144,9 +181,19 @@ export default function SettingsModal() {
   const [customChatModel, setCustomChatModel] = useState(settings.model || '');
   const [customImgModel, setCustomImgModel] = useState(settings.defaultImgModel || '');
 
+  // Saved Provider Profiles / Cards
+  const [savedProfiles, setSavedProfiles] = useState(() => {
+    try {
+      const saved = localStorage.getItem('vibe_configured_profiles');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [];
+  });
+
   // Diagnostics test states
   const [testStatus, setTestStatus] = useState(null); // { loading: boolean, success: boolean, message: string, latencyMs?: number, type?: string }
   const [showKey, setShowKey] = useState(false);
+  const [importNotice, setImportNotice] = useState(null);
 
   // Cached Provider Models helpers
   const cfChatList = providerModelsCache?.cloudflare?.chatModels || [];
@@ -180,6 +227,7 @@ export default function SettingsModal() {
           : 'azure/openai/gpt-image-1'
       );
       setTestStatus(null);
+      setWizardStep(1);
     }
   }, [isSettingsOpen, settings]);
 
@@ -190,33 +238,13 @@ export default function SettingsModal() {
     setIsSettingsOpen(false);
   };
 
-  const resolveKeyForEndpoint = (epUrl, type = 'chat') => {
-    if (type === 'image' && formData.keys?.image && formData.keys.image.trim()) {
-      return formData.keys.image.trim();
+  const saveProfilesToStorage = (profiles) => {
+    setSavedProfiles(profiles);
+    try {
+      localStorage.setItem('vibe_configured_profiles', JSON.stringify(profiles));
+    } catch (e) {
+      console.warn('Could not persist profiles:', e);
     }
-    const ep = (epUrl || '').toLowerCase();
-    if (ep.includes('requesty.ai')) {
-      return formData.keys?.requesty || formData.apiKey || '';
-    }
-    if (ep.includes('api.openai.com')) {
-      return formData.keys?.openai || formData.apiKey || '';
-    }
-    if (ep.includes('cloudflare.com')) {
-      return formData.keys?.cloudflareToken || formData.apiKey || '';
-    }
-    if (ep.includes('stability.ai')) {
-      return formData.keys?.stability || formData.apiKey || '';
-    }
-    if (ep.includes('anthropic.com')) {
-      return formData.keys?.anthropic || formData.apiKey || '';
-    }
-    if (ep.includes('deepseek.com')) {
-      return formData.keys?.deepseek || formData.apiKey || '';
-    }
-    if (ep.includes('civitai.com')) {
-      return formData.keys?.civitai || formData.apiKey || '';
-    }
-    return formData.keys?.custom || formData.apiKey || '';
   };
 
   // Run connection test
@@ -237,200 +265,275 @@ export default function SettingsModal() {
         latencyMs: result.latencyMs,
         type: testConfig.type || 'chat'
       });
+      return result;
     } catch (err) {
-      setTestStatus({
+      const fail = {
         loading: false,
         success: false,
         message: err.message || 'Unbekannter Testfehler',
         type: testConfig.type || 'chat'
-      });
+      };
+      setTestStatus(fail);
+      return fail;
     }
   };
 
-  // Apply Cloudflare Wizard configuration
-  const applyCloudflareWizard = () => {
-    const acc = cfAccountId.trim();
-    const token = cfToken.trim();
-    const gw = cfGatewayName.trim() || 'my-gateway';
-
+  // Get current wizard payload based on selected provider
+  const getWizardPayload = () => {
     let ep = '';
     let imgEp = '';
+    let key = '';
+    let chatModel = '';
+    let imgModel = '';
+    let name = '';
 
-    if (cfMode === 'direct') {
-      ep = `https://api.cloudflare.com/client/v4/accounts/${acc || '{ACCOUNT_ID}'}/ai/v1/chat/completions`;
-      imgEp = `https://api.cloudflare.com/client/v4/accounts/${acc || '{ACCOUNT_ID}'}/ai/run/${cfImgModel}`;
-    } else {
-      ep = `https://gateway.ai.cloudflare.com/v1/${acc || '{ACCOUNT_ID}'}/${gw}/compat/chat/completions`;
-      imgEp = `https://gateway.ai.cloudflare.com/v1/${acc || '{ACCOUNT_ID}'}/${gw}/openai/images/generations`;
+    if (selectedWizardId === 'cloudflare') {
+      name = `Cloudflare (${cfMode === 'direct' ? 'Direct' : 'Gateway'})`;
+      const acc = cfAccountId.trim();
+      key = cfToken.trim();
+      const gw = cfGatewayName.trim() || 'my-gateway';
+      if (cfMode === 'direct') {
+        ep = `https://api.cloudflare.com/client/v4/accounts/${acc || '{ACCOUNT_ID}'}/ai/v1/chat/completions`;
+        imgEp = `https://api.cloudflare.com/client/v4/accounts/${acc || '{ACCOUNT_ID}'}/ai/run/${cfImgModel}`;
+      } else {
+        ep = `https://gateway.ai.cloudflare.com/v1/${acc || '{ACCOUNT_ID}'}/${gw}/compat/chat/completions`;
+        imgEp = `https://gateway.ai.cloudflare.com/v1/${acc || '{ACCOUNT_ID}'}/${gw}/openai/images/generations`;
+      }
+      chatModel = cfChatModel;
+      imgModel = cfImgModel;
+    } else if (selectedWizardId === 'openai') {
+      name = 'OpenAI Direct';
+      ep = 'https://api.openai.com/v1/chat/completions';
+      imgEp = 'https://api.openai.com/v1/images/generations';
+      key = openAiKey.trim();
+      chatModel = openAiChatModel;
+      imgModel = openAiImgModel;
+    } else if (selectedWizardId === 'requesty') {
+      name = 'Requesty Router';
+      ep = 'https://router.requesty.ai/v1/chat/completions';
+      imgEp = 'https://router.requesty.ai/v1/images/generations';
+      key = requestyKey.trim();
+      chatModel = requestyChatModel;
+      imgModel = (requestyImgModel === 'dall-e-3' || !requestyImgModel) ? 'azure/openai/gpt-image-1' : requestyImgModel;
+    } else if (selectedWizardId === 'stability') {
+      name = 'Stability AI';
+      imgEp = 'https://api.stability.ai/v1/generation/stable-diffusion-xl-1024-v1-0/text-to-image';
+      key = stabilityKey.trim();
+      chatModel = formData.model; // preserve chat
+      imgModel = stabilityImgModel;
+    } else if (selectedWizardId === 'anthropic') {
+      name = 'Anthropic Claude';
+      ep = 'https://api.anthropic.com/v1/messages';
+      key = anthropicKey.trim();
+      chatModel = anthropicChatModel;
+      imgModel = formData.defaultImgModel;
+    } else if (selectedWizardId === 'deepseek') {
+      name = 'DeepSeek Direct';
+      ep = 'https://api.deepseek.com/chat/completions';
+      key = deepseekKey.trim();
+      chatModel = deepseekChatModel;
+      imgModel = formData.defaultImgModel;
+    } else if (selectedWizardId === 'custom') {
+      name = 'Custom Endpoint';
+      ep = customEndpoint.trim() || formData.endpoint;
+      imgEp = customImgEndpoint.trim() || formData.imgEndpoint;
+      key = customKey.trim();
+      chatModel = customChatModel.trim() || formData.model;
+      imgModel = customImgModel.trim() || formData.defaultImgModel;
+    }
+
+    return {
+      providerId: selectedWizardId,
+      name,
+      endpoint: ep,
+      imgEndpoint: imgEp,
+      apiKey: key,
+      model: chatModel,
+      defaultImgModel: imgModel
+    };
+  };
+
+  // Perform Connection Test for Current Wizard Step
+  const testCurrentWizardConfig = async () => {
+    const payload = getWizardPayload();
+    if (payload.providerId === 'cloudflare') {
+      const ep = cfMode === 'direct'
+        ? `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/v1/chat/completions`
+        : `https://gateway.ai.cloudflare.com/v1/${cfAccountId}/${cfGatewayName}/compat/chat/completions`;
+      const targetModel = cfMode === 'direct' ? cfChatModel : (cfChatModel.startsWith('workers-ai/') ? cfChatModel : `workers-ai/${cfChatModel}`);
+      return await runTest({ endpoint: ep, apiKey: cfToken, model: targetModel, type: 'chat' });
+    }
+    if (payload.providerId === 'stability') {
+      return await runTest({
+        endpoint: payload.imgEndpoint,
+        apiKey: payload.apiKey,
+        model: payload.defaultImgModel,
+        type: 'image'
+      });
+    }
+    return await runTest({
+      endpoint: payload.endpoint,
+      apiKey: payload.apiKey,
+      model: payload.model,
+      type: 'chat'
+    });
+  };
+
+  // Apply and optionally add as Card
+  const applyAndSaveWizard = () => {
+    const payload = getWizardPayload();
+    const updatedKeys = { ...formData.keys };
+
+    if (payload.providerId === 'cloudflare') {
+      updatedKeys.cloudflareToken = cfToken.trim();
+      updatedKeys.cloudflareAccount = cfAccountId.trim();
+      updatedKeys.cloudflareGateway = cfGatewayName.trim();
+    } else if (payload.providerId === 'openai') {
+      updatedKeys.openai = openAiKey.trim();
+    } else if (payload.providerId === 'requesty') {
+      updatedKeys.requesty = requestyKey.trim();
+    } else if (payload.providerId === 'stability') {
+      updatedKeys.stability = stabilityKey.trim();
+    } else if (payload.providerId === 'anthropic') {
+      updatedKeys.anthropic = anthropicKey.trim();
+    } else if (payload.providerId === 'deepseek') {
+      updatedKeys.deepseek = deepseekKey.trim();
+    } else if (payload.providerId === 'custom') {
+      updatedKeys.custom = customKey.trim();
     }
 
     const updated = {
       ...formData,
-      endpoint: ep,
-      imgEndpoint: imgEp,
-      apiKey: token,
-      model: cfChatModel,
-      defaultImgModel: cfImgModel,
-      keys: {
-        ...formData.keys,
-        cloudflareToken: token,
-        cloudflareAccount: acc,
-        cloudflareGateway: gw
-      }
+      endpoint: payload.endpoint || formData.endpoint,
+      imgEndpoint: payload.imgEndpoint || formData.imgEndpoint,
+      apiKey: payload.apiKey || formData.apiKey,
+      model: payload.model || formData.model,
+      defaultImgModel: payload.defaultImgModel || formData.defaultImgModel,
+      keys: updatedKeys
     };
 
     setFormData(updated);
     updateSettings(updated);
-    setTestStatus({
-      success: true,
-      message: 'Cloudflare configuration applied & saved!'
-    });
+
+    // Save as Card / Profile
+    const newProfile = {
+      id: `${payload.providerId}_${Date.now()}`,
+      providerId: payload.providerId,
+      name: payload.name,
+      endpoint: payload.endpoint,
+      imgEndpoint: payload.imgEndpoint,
+      model: payload.model,
+      defaultImgModel: payload.defaultImgModel,
+      apiKey: payload.apiKey,
+      createdAt: new Date().toLocaleDateString('de-DE')
+    };
+
+    const existingIndex = savedProfiles.findIndex(p => p.providerId === payload.providerId);
+    let updatedProfiles;
+    if (existingIndex >= 0) {
+      updatedProfiles = [...savedProfiles];
+      updatedProfiles[existingIndex] = newProfile;
+    } else {
+      updatedProfiles = [...savedProfiles, newProfile];
+    }
+
+    saveProfilesToStorage(updatedProfiles);
+    setWizardStep(5);
   };
 
-  // Apply OpenAI Wizard configuration
-  const applyOpenAiWizard = () => {
-    const key = openAiKey.trim();
+  // Activate a saved card
+  const activateCard = (card) => {
+    const updatedKeys = { ...formData.keys };
+    if (card.providerId === 'cloudflare') {
+      updatedKeys.cloudflareToken = card.apiKey;
+    } else if (card.providerId === 'openai') {
+      updatedKeys.openai = card.apiKey;
+    } else if (card.providerId === 'requesty') {
+      updatedKeys.requesty = card.apiKey;
+    } else if (card.providerId === 'stability') {
+      updatedKeys.stability = card.apiKey;
+    } else if (card.providerId === 'anthropic') {
+      updatedKeys.anthropic = card.apiKey;
+    } else if (card.providerId === 'deepseek') {
+      updatedKeys.deepseek = card.apiKey;
+    } else if (card.providerId === 'custom') {
+      updatedKeys.custom = card.apiKey;
+    }
+
     const updated = {
       ...formData,
-      endpoint: 'https://api.openai.com/v1/chat/completions',
-      imgEndpoint: 'https://api.openai.com/v1/images/generations',
-      apiKey: key,
-      model: openAiChatModel,
-      defaultImgModel: openAiImgModel,
-      keys: {
-        ...formData.keys,
-        openai: key
-      }
+      endpoint: card.endpoint || formData.endpoint,
+      imgEndpoint: card.imgEndpoint || formData.imgEndpoint,
+      apiKey: card.apiKey || formData.apiKey,
+      model: card.model || formData.model,
+      defaultImgModel: card.defaultImgModel || formData.defaultImgModel,
+      keys: updatedKeys
     };
 
     setFormData(updated);
     updateSettings(updated);
     setTestStatus({
       success: true,
-      message: 'OpenAI configuration applied & saved!'
+      message: `Profil "${card.name}" erfolgreich als aktiver Provider aktiviert!`
     });
   };
 
-  // Apply Requesty Wizard configuration
-  const applyRequestyWizard = () => {
-    const key = requestyKey.trim();
-    const effectiveImgModel = (requestyImgModel === 'dall-e-3' || !requestyImgModel)
-      ? 'azure/openai/gpt-image-1'
-      : requestyImgModel;
+  // Delete a saved card
+  const deleteCard = (cardId, e) => {
+    e.stopPropagation();
+    const updated = savedProfiles.filter(p => p.id !== cardId);
+    saveProfilesToStorage(updated);
+  };
 
-    const updated = {
-      ...formData,
-      endpoint: 'https://router.requesty.ai/v1/chat/completions',
-      imgEndpoint: 'https://router.requesty.ai/v1/images/generations',
-      apiKey: key,
-      model: requestyChatModel,
-      defaultImgModel: effectiveImgModel,
-      keys: {
-        ...formData.keys,
-        requesty: key
+  // Export Settings as JSON
+  const handleExport = () => {
+    const exportData = {
+      version: '1.0',
+      exportedAt: new Date().toISOString(),
+      settings: formData,
+      profiles: savedProfiles
+    };
+    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `vibecoding-ai-config-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  // Import Settings from JSON
+  const handleImport = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const parsed = JSON.parse(event.target.result);
+        if (parsed.settings) {
+          setFormData(parsed.settings);
+          updateSettings(parsed.settings);
+        }
+        if (Array.isArray(parsed.profiles)) {
+          saveProfilesToStorage(parsed.profiles);
+        }
+        setImportNotice({ success: true, message: 'Konfiguration erfolgreich importiert!' });
+        setTimeout(() => setImportNotice(null), 4000);
+      } catch (err) {
+        setImportNotice({ success: false, message: 'Fehler beim Parsen der Konfigurationsdatei: ' + err.message });
       }
     };
-
-    setFormData(updated);
-    updateSettings(updated);
-    setTestStatus({
-      success: true,
-      message: 'Requesty configuration applied & saved!'
-    });
+    reader.readAsText(file);
+    e.target.value = '';
   };
 
-  // Apply Stability Wizard configuration
-  const applyStabilityWizard = () => {
-    const key = stabilityKey.trim();
-    const updated = {
-      ...formData,
-      imgEndpoint: 'https://api.stability.ai/v1/generation/stable-diffusion-xl-1024-v1-0/text-to-image',
-      defaultImgModel: stabilityImgModel,
-      keys: {
-        ...formData.keys,
-        stability: key
-      }
-    };
-
-    setFormData(updated);
-    updateSettings(updated);
-    setTestStatus({
-      success: true,
-      message: 'Stability AI configuration applied & saved!'
-    });
-  };
-
-  // Apply Anthropic Wizard configuration
-  const applyAnthropicWizard = () => {
-    const key = anthropicKey.trim();
-    const updated = {
-      ...formData,
-      endpoint: 'https://api.anthropic.com/v1/messages',
-      apiKey: key,
-      model: anthropicChatModel,
-      keys: {
-        ...formData.keys,
-        anthropic: key
-      }
-    };
-
-    setFormData(updated);
-    updateSettings(updated);
-    setTestStatus({
-      success: true,
-      message: 'Anthropic Claude configuration applied & saved!'
-    });
-  };
-
-  // Apply DeepSeek Wizard configuration
-  const applyDeepSeekWizard = () => {
-    const key = deepseekKey.trim();
-    const updated = {
-      ...formData,
-      endpoint: 'https://api.deepseek.com/chat/completions',
-      apiKey: key,
-      model: deepseekChatModel,
-      keys: {
-        ...formData.keys,
-        deepseek: key
-      }
-    };
-
-    setFormData(updated);
-    updateSettings(updated);
-    setTestStatus({
-      success: true,
-      message: 'DeepSeek configuration applied & saved!'
-    });
-  };
-
-  // Apply Custom Wizard configuration
-  const applyCustomWizard = () => {
-    const key = customKey.trim();
-    const updated = {
-      ...formData,
-      endpoint: customEndpoint.trim() || formData.endpoint,
-      imgEndpoint: customImgEndpoint.trim() || formData.imgEndpoint,
-      apiKey: key,
-      model: customChatModel.trim() || formData.model,
-      defaultImgModel: customImgModel.trim() || formData.defaultImgModel,
-      keys: {
-        ...formData.keys,
-        custom: key
-      }
-    };
-
-    setFormData(updated);
-    updateSettings(updated);
-    setTestStatus({
-      success: true,
-      message: 'Custom configuration applied & saved!'
-    });
-  };
+  const selectedProvObj = WIZARD_PROVIDERS.find(p => p.id === selectedWizardId) || WIZARD_PROVIDERS[0];
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fade-in">
-      <div className="bg-[#12131a] border border-ide-border rounded-2xl w-full max-w-5xl h-[84vh] min-h-[580px] shadow-2xl overflow-hidden flex flex-col">
+      <div className="bg-[#12131a] border border-ide-border rounded-2xl w-full max-w-5xl h-[86vh] min-h-[600px] shadow-2xl overflow-hidden flex flex-col">
         {/* Modal Top Header */}
         <div className="px-5 py-3.5 border-b border-ide-border/80 bg-ide-panel/90 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -439,33 +542,69 @@ export default function SettingsModal() {
             </div>
             <div>
               <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                API & AI Provider Hub
+                KI Provider & API Setup
                 <span className="text-[10px] font-normal px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-300 border border-purple-500/20">
-                  Wizard & Health Check
+                  Multistep-Wizard & Profile
                 </span>
               </h2>
               <p className="text-[11px] text-gray-400">
-                Manage your AI connections for code generation, chat, and image synthesis.
+                Verbinde KI-Provider in 4 einfachen Schritten, verifiziere sie und sichere deine Einstellungen.
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setIsSettingsOpen(false)}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-ide-card transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {/* Quick Export Button */}
+            <button
+              type="button"
+              onClick={handleExport}
+              title="Einstellungen & Keys als Backup exportieren"
+              className="px-2.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-gray-300 hover:text-white text-xs flex items-center gap-1.5 transition-colors"
+            >
+              <Download className="w-3.5 h-3.5 text-blue-400" />
+              <span className="hidden sm:inline">Export</span>
+            </button>
+
+            {/* Quick Import Button */}
+            <label
+              title="Einstellungen aus JSON wiederherstellen"
+              className="px-2.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-gray-300 hover:text-white text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="hidden sm:inline">Import</span>
+              <input type="file" accept=".json" onChange={handleImport} className="hidden" />
+            </label>
+
+            <button
+              type="button"
+              onClick={() => setIsSettingsOpen(false)}
+              className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-ide-card transition-colors ml-1"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
+
+        {/* Import Banner Feedback */}
+        {importNotice && (
+          <div className={`px-5 py-2 text-xs flex items-center gap-2 border-b ${
+            importNotice.success
+              ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+              : 'bg-red-500/15 border-red-500/30 text-red-300'
+          }`}>
+            {importNotice.success ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+            <span>{importNotice.message}</span>
+          </div>
+        )}
 
         {/* Modal Main Content (2-Column Layout) */}
         <div className="flex-1 flex overflow-hidden">
           {/* Left Navigation Sidebar */}
           <div className="w-56 sm:w-64 border-r border-ide-border bg-[#0d0e14] p-3 flex flex-col gap-1 select-none">
             <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider px-2 py-1">
-              Menu
+              Menü
             </span>
 
+            {/* Multistep Wizard Tab */}
             <button
               type="button"
               onClick={() => setActiveTab('wizard')}
@@ -477,11 +616,36 @@ export default function SettingsModal() {
             >
               <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
               <div>
-                <div>Provider Wizard</div>
-                <div className="text-[10px] text-gray-500 font-normal">Guided Setup</div>
+                <div>Assistent (Wizard)</div>
+                <div className="text-[10px] text-gray-500 font-normal">Schritt für Schritt einrichten</div>
               </div>
             </button>
 
+            {/* Saved Cards / Profiles Tab */}
+            <button
+              type="button"
+              onClick={() => setActiveTab('cards')}
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all text-left ${
+                activeTab === 'cards'
+                  ? 'bg-ide-accent/15 text-purple-300 border border-ide-accent/40 shadow-sm'
+                  : 'text-gray-400 hover:text-gray-200 hover:bg-ide-card/50'
+              }`}
+            >
+              <Layers className="w-4 h-4 text-amber-400 shrink-0" />
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <span>Gespeicherte Profile</span>
+                  {savedProfiles.length > 0 && (
+                    <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 font-mono">
+                      {savedProfiles.length}
+                    </span>
+                  )}
+                </div>
+                <div className="text-[10px] text-gray-500 font-normal">Profile & Karten wechseln</div>
+              </div>
+            </button>
+
+            {/* Keys & Models Tab */}
             <button
               type="button"
               onClick={() => setActiveTab('keys')}
@@ -493,11 +657,12 @@ export default function SettingsModal() {
             >
               <Key className="w-4 h-4 text-emerald-400 shrink-0" />
               <div>
-                <div>API Keys & Models</div>
-                <div className="text-[10px] text-gray-500 font-normal">Overview of all keys</div>
+                <div>API-Keys & Modelle</div>
+                <div className="text-[10px] text-gray-500 font-normal">Direkt-Übersicht aller Keys</div>
               </div>
             </button>
 
+            {/* Endpoints & System Tab */}
             <button
               type="button"
               onClick={() => setActiveTab('endpoints')}
@@ -510,10 +675,11 @@ export default function SettingsModal() {
               <Globe className="w-4 h-4 text-blue-400 shrink-0" />
               <div>
                 <div>Endpoints & Prompt</div>
-                <div className="text-[10px] text-gray-500 font-normal">URLs & System Prompt</div>
+                <div className="text-[10px] text-gray-500 font-normal">URLs & System-Anweisung</div>
               </div>
             </button>
 
+            {/* Diagnostics Tab */}
             <button
               type="button"
               onClick={() => setActiveTab('diagnostics')}
@@ -525,157 +691,317 @@ export default function SettingsModal() {
             >
               <RefreshCw className="w-4 h-4 text-pink-400 shrink-0" />
               <div>
-                <div>Diagnostics & Test</div>
-                <div className="text-[10px] text-gray-500 font-normal">Check Connection</div>
+                <div>Diagnose & Ping</div>
+                <div className="text-[10px] text-gray-500 font-normal">Verbindung prüfen</div>
               </div>
             </button>
 
             {/* Current Active Status Indicator in Sidebar */}
             <div className="mt-auto p-3 rounded-xl bg-ide-panel/60 border border-ide-border/60 text-[11px] space-y-2">
               <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider block">
-                Active Status
+                Aktive Konfiguration
               </span>
               <div className="flex items-center gap-2 text-gray-300">
                 <Bot className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                 <span className="truncate text-[10px] font-mono" title={formData.model}>
-                  {formData.model || 'No Chat Model'}
+                  {formData.model || 'Kein Chat Modell'}
                 </span>
               </div>
               <div className="flex items-center gap-2 text-gray-300">
                 <ImageIcon className="w-3.5 h-3.5 text-pink-400 shrink-0" />
                 <span className="truncate text-[10px] font-mono" title={formData.defaultImgModel}>
-                  {formData.defaultImgModel || 'No Image Model'}
+                  {formData.defaultImgModel || 'Kein Bild Modell'}
                 </span>
               </div>
             </div>
           </div>
 
           {/* Right Main Panel Body */}
-          <div className="flex-1 overflow-y-auto p-5 bg-[#12131a] space-y-5">
-            {/* TAB 1: PROVIDER WIZARD */}
+          <div className="flex-1 overflow-y-auto p-5 sm:p-6 bg-[#12131a] space-y-5">
+            {/* TAB 1: MULTI-STEP WIZARD */}
             {activeTab === 'wizard' && (
-              <div className="space-y-5">
-                <div>
-                  <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-purple-400" />
-                    Choose your AI Provider
-                  </h3>
-                  <p className="text-xs text-gray-400">
-                    Select a platform to set it up turn-key in just a few clicks.
-                  </p>
+              <div className="space-y-6 max-w-3xl mx-auto">
+                {/* Wizard Stepper Progress Bar */}
+                <div className="bg-ide-panel/70 border border-ide-border/80 rounded-xl p-3 sm:p-4">
+                  <div className="flex items-center justify-between text-xs font-medium">
+                    <div className="flex items-center gap-2">
+                      <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                        wizardStep === 1
+                          ? 'bg-purple-600 text-white ring-2 ring-purple-400/30'
+                          : wizardStep > 1
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-ide-card text-gray-400'
+                      }`}>
+                        {wizardStep > 1 ? '✓' : '1'}
+                      </span>
+                      <span className={wizardStep === 1 ? 'text-white font-semibold' : 'text-gray-400'}>
+                        Provider
+                      </span>
+                    </div>
+
+                    <div className="h-0.5 flex-1 mx-2 sm:mx-3 bg-ide-border relative">
+                      <div className={`h-full bg-purple-500 transition-all duration-300 ${
+                        wizardStep >= 2 ? 'w-full' : 'w-0'
+                      }`} />
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                        wizardStep === 2
+                          ? 'bg-purple-600 text-white ring-2 ring-purple-400/30'
+                          : wizardStep > 2
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-ide-card text-gray-400'
+                      }`}>
+                        {wizardStep > 2 ? '✓' : '2'}
+                      </span>
+                      <span className={wizardStep === 2 ? 'text-white font-semibold' : 'text-gray-400'}>
+                        API-Key
+                      </span>
+                    </div>
+
+                    <div className="h-0.5 flex-1 mx-2 sm:mx-3 bg-ide-border relative">
+                      <div className={`h-full bg-purple-500 transition-all duration-300 ${
+                        wizardStep >= 3 ? 'w-full' : 'w-0'
+                      }`} />
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                        wizardStep === 3
+                          ? 'bg-purple-600 text-white ring-2 ring-purple-400/30'
+                          : wizardStep > 3
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-ide-card text-gray-400'
+                      }`}>
+                        {wizardStep > 3 ? '✓' : '3'}
+                      </span>
+                      <span className={wizardStep === 3 ? 'text-white font-semibold' : 'text-gray-400'}>
+                        Modelle
+                      </span>
+                    </div>
+
+                    <div className="h-0.5 flex-1 mx-2 sm:mx-3 bg-ide-border relative">
+                      <div className={`h-full bg-purple-500 transition-all duration-300 ${
+                        wizardStep >= 4 ? 'w-full' : 'w-0'
+                      }`} />
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                        wizardStep === 4
+                          ? 'bg-purple-600 text-white ring-2 ring-purple-400/30'
+                          : wizardStep > 4
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-ide-card text-gray-400'
+                      }`}>
+                        {wizardStep > 4 ? '✓' : '4'}
+                      </span>
+                      <span className={wizardStep === 4 ? 'text-white font-semibold' : 'text-gray-400'}>
+                        Test & Speichern
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
-                {/* Visual Provider Cards Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  {WIZARD_PROVIDERS.map((prov) => {
-                    const isSelected = selectedWizardId === prov.id;
-                    return (
+                {/* STEP 1: PROVIDER AUSWAHL */}
+                {wizardStep === 1 && (
+                  <div className="space-y-4 animate-fade-in">
+                    <div>
+                      <h3 className="text-base font-semibold text-white flex items-center gap-2">
+                        <span>Schritt 1: Wähle deinen KI-Anbieter</span>
+                      </h3>
+                      <p className="text-xs text-gray-400 mt-1">
+                        Wähle die Plattform aus, die du verwenden möchtest. Der Wizard führt dich anschließend durch die passenden Einstellungen.
+                      </p>
+                    </div>
+
+                    {/* Provider Dropdown & Card Selector */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {WIZARD_PROVIDERS.map((prov) => {
+                        const isSelected = selectedWizardId === prov.id;
+                        return (
+                          <div
+                            key={prov.id}
+                            onClick={() => {
+                              setSelectedWizardId(prov.id);
+                              setTestStatus(null);
+                            }}
+                            className={`cursor-pointer p-4 rounded-xl border transition-all relative flex flex-col justify-between ${
+                              isSelected
+                                ? 'bg-ide-card border-purple-500 shadow-lg ring-1 ring-purple-500/50'
+                                : 'bg-ide-card/50 border-ide-border hover:border-gray-600 hover:bg-ide-card'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between mb-2">
+                              <div className="flex items-center gap-2.5">
+                                <span className="text-2xl">{prov.icon}</span>
+                                <div>
+                                  <div className="text-xs font-semibold text-white">{prov.name}</div>
+                                  <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-medium border inline-block mt-0.5 ${prov.badgeColor}`}>
+                                    {prov.tag}
+                                  </span>
+                                </div>
+                              </div>
+                              {isSelected ? (
+                                <div className="text-purple-400">
+                                  <CheckCircle2 className="w-4 h-4 fill-purple-400 text-black" />
+                                </div>
+                              ) : (
+                                <div className="w-4 h-4 rounded-full border border-gray-600" />
+                              )}
+                            </div>
+                            <p className="text-[11px] text-gray-400 mt-1 leading-relaxed">
+                              {prov.description}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Step Navigation Bar */}
+                    <div className="pt-4 flex justify-end">
                       <button
-                        key={prov.id}
                         type="button"
-                        onClick={() => {
-                          setSelectedWizardId(prov.id);
-                          setTestStatus(null);
-                        }}
-                        className={`text-left p-3 rounded-xl border transition-all relative overflow-hidden flex flex-col justify-between ${
-                          isSelected
-                            ? 'bg-ide-card border-purple-500 shadow-md ring-1 ring-purple-500/50'
-                            : 'bg-ide-card/50 border-ide-border hover:border-gray-600 hover:bg-ide-card'
-                        }`}
+                        onClick={() => setWizardStep(2)}
+                        className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-md transition-colors flex items-center gap-2"
                       >
-                        <div className="flex items-start justify-between mb-2">
-                          <span className="text-xl">{prov.icon}</span>
-                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-ide-panel text-gray-300 font-medium border border-ide-border">
-                            {prov.tag}
-                          </span>
-                        </div>
-                        <div>
-                          <div className="text-xs font-semibold text-white">{prov.name}</div>
-                          <div className="text-[10px] text-gray-400 line-clamp-2 mt-0.5">
-                            {prov.description}
-                          </div>
-                        </div>
-                        {isSelected && (
-                          <div className="absolute top-1.5 right-1.5 text-purple-400">
-                            <CheckCircle2 className="w-3.5 h-3.5 fill-purple-400 text-black" />
-                          </div>
-                        )}
+                        <span>Weiter: Zugangsdaten</span>
+                        <ArrowRight className="w-4 h-4" />
                       </button>
-                    );
-                  })}
-                </div>
+                    </div>
+                  </div>
+                )}
 
-                {/* Sub-Panel: Dedicated Wizard for Selected Provider */}
-                <div className="border border-ide-border rounded-xl p-4 bg-ide-panel/80 space-y-4">
-                  {/* CLOUDFLARE WIZARD */}
-                  {selectedWizardId === 'cloudflare' && (
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between pb-2 border-b border-ide-border">
-                        <div>
-                          <h4 className="text-xs font-semibold text-orange-400 flex items-center gap-1.5">
-                            <span>⚡ Cloudflare Workers AI Configuration</span>
-                          </h4>
-                          <p className="text-[11px] text-gray-400 mt-0.5">
-                            No manual URL replacement needed! Simply enter your Account ID and Token.
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1 bg-ide-card p-1 rounded-lg border border-ide-border text-[11px]">
-                          <button
-                            type="button"
-                            onClick={() => setCfMode('direct')}
-                            className={`px-2.5 py-1 rounded transition-colors ${
-                              cfMode === 'direct'
-                                ? 'bg-orange-500/20 text-orange-300 font-semibold'
-                                : 'text-gray-400 hover:text-white'
-                            }`}
+                {/* STEP 2: CREDENTIALS (KEY & ACCOUNT) */}
+                {wizardStep === 2 && (
+                  <div className="space-y-4 animate-fade-in">
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-base font-semibold text-white flex items-center gap-2">
+                          <span>{selectedProvObj.icon}</span>
+                          <span>Schritt 2: Zugangsdaten für {selectedProvObj.name}</span>
+                        </h3>
+                        {selectedProvObj.docsUrl && (
+                          <a
+                            href={selectedProvObj.docsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-purple-400 hover:underline flex items-center gap-1"
                           >
-                            Workers AI Direct
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setCfMode('gateway')}
-                            className={`px-2.5 py-1 rounded transition-colors ${
-                              cfMode === 'gateway'
-                                ? 'bg-orange-500/20 text-orange-300 font-semibold'
-                                : 'text-gray-400 hover:text-white'
-                            }`}
-                          >
-                            AI Gateway
-                          </button>
-                        </div>
+                            <span>Dashboard / Key holen</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
                       </div>
+                      <p className="text-xs text-gray-400 mt-1">
+                        {selectedProvObj.keyHint}
+                      </p>
+                    </div>
 
-                      {/* Account ID & Token Inputs */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
-                            <span>Cloudflare Account ID:</span>
-                            <span className="text-red-400">*</span>
-                          </label>
-                          <input
-                            type="text"
-                            value={cfAccountId}
-                            onChange={(e) => setCfAccountId(e.target.value.trim())}
-                            placeholder="e.g. a1b2c3d4e5f60718293a4b5c6d7e8f90"
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-orange-500 font-mono text-xs"
-                          />
-                          <p className="text-[10px] text-gray-500">
-                            Found in the Cloudflare Dashboard on the right sidebar or in your browser URL.
-                          </p>
+                    {/* Provider-Specific Inputs */}
+                    <div className="p-4 rounded-xl border border-ide-border bg-ide-panel/90 space-y-4">
+                      {/* Cloudflare Step 2 */}
+                      {selectedWizardId === 'cloudflare' && (
+                        <div className="space-y-4">
+                          <div className="flex items-center gap-2 bg-ide-card p-1 rounded-lg border border-ide-border text-xs w-fit">
+                            <button
+                              type="button"
+                              onClick={() => setCfMode('direct')}
+                              className={`px-3 py-1 rounded transition-colors ${
+                                cfMode === 'direct'
+                                  ? 'bg-orange-500/20 text-orange-300 font-semibold'
+                                  : 'text-gray-400 hover:text-white'
+                              }`}
+                            >
+                              Workers AI Direct
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setCfMode('gateway')}
+                              className={`px-3 py-1 rounded transition-colors ${
+                                cfMode === 'gateway'
+                                  ? 'bg-orange-500/20 text-orange-300 font-semibold'
+                                  : 'text-gray-400 hover:text-white'
+                              }`}
+                            >
+                              AI Gateway (Universal)
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="space-y-1">
+                              <label className="text-xs font-medium text-gray-300 flex items-center gap-1">
+                                <span>Cloudflare Account-ID:</span>
+                                <span className="text-red-400">*</span>
+                              </label>
+                              <input
+                                type="text"
+                                value={cfAccountId}
+                                onChange={(e) => setCfAccountId(e.target.value.trim())}
+                                placeholder="z. B. a1b2c3d4e5f60718293a4b5c6d7e8f90"
+                                className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-orange-500 font-mono text-xs"
+                              />
+                              <p className="text-[10px] text-gray-500">
+                                In der Cloudflare-Übersicht ganz rechts unten oder in deiner Browser-URL.
+                              </p>
+                            </div>
+
+                            <div className="space-y-1">
+                              <label className="text-xs font-medium text-gray-300 flex items-center gap-1">
+                                <span>Cloudflare API Token:</span>
+                                <span className="text-red-400">*</span>
+                              </label>
+                              <div className="relative">
+                                <input
+                                  type={showKey ? 'text' : 'password'}
+                                  value={cfToken}
+                                  onChange={(e) => setCfToken(e.target.value.trim())}
+                                  placeholder="Bearer Token..."
+                                  className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-orange-500 font-mono text-xs pr-10"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowKey(!showKey)}
+                                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
+                                >
+                                  {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                                </button>
+                              </div>
+                              <p className="text-[10px] text-gray-500">
+                                Token mit der Berechtigung: <code className="text-orange-400">Workers AI: Read</code>
+                              </p>
+                            </div>
+                          </div>
+
+                          {cfMode === 'gateway' && (
+                            <div className="space-y-1">
+                              <label className="text-xs font-medium text-gray-300">
+                                Gateway Name:
+                              </label>
+                              <input
+                                type="text"
+                                value={cfGatewayName}
+                                onChange={(e) => setCfGatewayName(e.target.value.trim())}
+                                placeholder="z. B. my-gateway"
+                                className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-orange-500"
+                              />
+                            </div>
+                          )}
                         </div>
+                      )}
 
-                        <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
-                            <span>Cloudflare API Token:</span>
-                            <span className="text-red-400">*</span>
-                          </label>
+                      {/* OpenAI Step 2 */}
+                      {selectedWizardId === 'openai' && (
+                        <div className="space-y-2">
+                          <label className="text-xs font-medium text-gray-300">OpenAI API Key (sk-...):</label>
                           <div className="relative">
                             <input
                               type={showKey ? 'text' : 'password'}
-                              value={cfToken}
-                              onChange={(e) => setCfToken(e.target.value.trim())}
-                              placeholder="Bearer Token..."
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-orange-500 font-mono text-xs pr-12"
+                              value={openAiKey}
+                              onChange={(e) => setOpenAiKey(e.target.value.trim())}
+                              placeholder="sk-proj-..."
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-emerald-500 font-mono text-xs pr-10"
                             />
                             <button
                               type="button"
@@ -685,959 +1011,771 @@ export default function SettingsModal() {
                               {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                             </button>
                           </div>
-                          <p className="text-[10px] text-gray-500">
-                            Token with permission: <code className="text-orange-400">Workers AI: Read</code>
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* AI Gateway Specific Name */}
-                      {cfMode === 'gateway' && (
-                        <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300">
-                            Gateway Name:
-                          </label>
-                          <input
-                            type="text"
-                            value={cfGatewayName}
-                            onChange={(e) => setCfGatewayName(e.target.value.trim())}
-                            placeholder="e.g. my-gateway"
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-orange-500"
-                          />
                         </div>
                       )}
 
-                      {/* Model Selection for Cloudflare */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
-                              <span>Chat / LLM Modell:</span>
-                              {cfChatList.length > 0 && (
-                                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-orange-500/20 text-orange-300 font-mono">
-                                  {cfChatList.length} verifiziert
-                                </span>
-                              )}
-                            </label>
+                      {/* Requesty Step 2 */}
+                      {selectedWizardId === 'requesty' && (
+                        <div className="space-y-2">
+                          <label className="text-xs font-medium text-gray-300">Requesty Router API Key:</label>
+                          <div className="relative">
+                            <input
+                              type={showKey ? 'text' : 'password'}
+                              value={requestyKey}
+                              onChange={(e) => setRequestyKey(e.target.value.trim())}
+                              placeholder="req_..."
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-purple-500 font-mono text-xs pr-10"
+                            />
                             <button
                               type="button"
-                              disabled={!cfAccountId || !cfToken || isLoadingModels}
-                              onClick={async () => {
-                                const res = await syncProviderModels('cloudflare', { apiKey: cfToken, accountId: cfAccountId });
-                                if (res.chatModels?.length > 0) setCfChatModel(res.chatModels[0].id);
-                              }}
-                              className="text-[10px] text-orange-400 hover:text-orange-300 flex items-center gap-1 disabled:opacity-40"
-                              title="Modelle direkt von Cloudflare Workers AI abrufen"
+                              onClick={() => setShowKey(!showKey)}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
                             >
-                              <RefreshCw className={`w-2.5 h-2.5 ${isLoadingModels ? 'animate-spin' : ''}`} />
-                              <span>Sync</span>
+                              {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                             </button>
                           </div>
-                          <select
-                            value={cfChatModel}
-                            onChange={(e) => setCfChatModel(e.target.value)}
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-orange-500"
-                          >
-                            {cfChatList.length > 0 ? (
-                              cfChatList.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                  {m.label || m.id}
-                                </option>
-                              ))
-                            ) : (
-                              <>
-                                <option value="@cf/meta/llama-3.3-70b-instruct">@cf/meta/llama-3.3-70b-instruct (Empfohlen)</option>
-                                <option value="@cf/meta/llama-3.1-8b-instruct">@cf/meta/llama-3.1-8b-instruct (Ultra Fast)</option>
-                                <option value="@cf/qwen/qwen2.5-coder-32b-instruct">@cf/qwen/qwen2.5-coder-32b-instruct (Best for Code)</option>
-                                <option value="@cf/deepseek-ai/deepseek-r1-distill-qwen-32b">@cf/deepseek-ai/deepseek-r1-distill-qwen-32b</option>
-                              </>
-                            )}
-                          </select>
                         </div>
+                      )}
 
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
-                              <span>Bilderstellung Modell:</span>
-                              {cfImgList.length > 0 && (
-                                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-orange-500/20 text-orange-300 font-mono">
-                                  {cfImgList.length}
-                                </span>
-                              )}
-                            </label>
+                      {/* Anthropic Step 2 */}
+                      {selectedWizardId === 'anthropic' && (
+                        <div className="space-y-2">
+                          <label className="text-xs font-medium text-gray-300">Anthropic Claude API Key:</label>
+                          <div className="relative">
+                            <input
+                              type={showKey ? 'text' : 'password'}
+                              value={anthropicKey}
+                              onChange={(e) => setAnthropicKey(e.target.value.trim())}
+                              placeholder="sk-ant-api03-..."
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-amber-500 font-mono text-xs pr-10"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowKey(!showKey)}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
+                            >
+                              {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            </button>
                           </div>
-                          <select
-                            value={cfImgModel}
-                            onChange={(e) => setCfImgModel(e.target.value)}
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-orange-500"
-                          >
-                            {cfImgList.length > 0 ? (
-                              cfImgList.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                  {m.label || m.id}
-                                </option>
-                              ))
-                            ) : (
-                              <>
-                                <option value="@cf/black-forest-labs/flux-1-schnell">@cf/black-forest-labs/flux-1-schnell (Empfohlen)</option>
-                                <option value="@cf/bytedance/stable-diffusion-xl-lightning">@cf/bytedance/stable-diffusion-xl-lightning</option>
-                                <option value="@cf/stabilityai/stable-diffusion-xl-base-1.0">@cf/stabilityai/stable-diffusion-xl-base-1.0</option>
-                              </>
-                            )}
-                          </select>
                         </div>
-                      </div>
+                      )}
 
-                      {/* Live Generated URL Preview */}
-                      <div className="p-2.5 rounded-lg bg-ide-card/70 border border-ide-border/60 text-[11px] space-y-1">
-                        <span className="text-[10px] font-medium text-gray-400 block">Generated Endpoints:</span>
-                        <div className="text-gray-300 font-mono break-all text-[10px]">
-                          <span className="text-blue-400">Chat:</span>{' '}
-                          {cfMode === 'direct'
-                            ? `https://api.cloudflare.com/client/v4/accounts/${cfAccountId || '<ACCOUNT_ID>'}/ai/v1/chat/completions`
-                            : `https://gateway.ai.cloudflare.com/v1/${cfAccountId || '<ACCOUNT_ID>'}/${cfGatewayName || 'my-gateway'}/compat/chat/completions`}
+                      {/* DeepSeek Step 2 */}
+                      {selectedWizardId === 'deepseek' && (
+                        <div className="space-y-2">
+                          <label className="text-xs font-medium text-gray-300">DeepSeek API Key:</label>
+                          <div className="relative">
+                            <input
+                              type={showKey ? 'text' : 'password'}
+                              value={deepseekKey}
+                              onChange={(e) => setDeepseekKey(e.target.value.trim())}
+                              placeholder="sk-..."
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-cyan-500 font-mono text-xs pr-10"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowKey(!showKey)}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
+                            >
+                              {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            </button>
+                          </div>
                         </div>
-                        <div className="text-gray-300 font-mono break-all text-[10px]">
-                          <span className="text-pink-400">Image:</span>{' '}
-                          {cfMode === 'direct'
-                            ? `https://api.cloudflare.com/client/v4/accounts/${cfAccountId || '<ACCOUNT_ID>'}/ai/run/${cfImgModel}`
-                            : `https://gateway.ai.cloudflare.com/v1/${cfAccountId || '<ACCOUNT_ID>'}/${cfGatewayName || 'my-gateway'}/openai/images/generations`}
-                        </div>
-                        <div className="text-gray-400 font-mono text-[9px] pt-0.5">
-                          <span className="text-yellow-400/80">Target Model:</span> {cfChatModel}
-                        </div>
-                      </div>
+                      )}
 
-                      {/* Action & Test Buttons */}
-                      <div className="flex items-center justify-between pt-2">
-                        <button
-                          type="button"
-                          disabled={!cfAccountId || !cfToken || testStatus?.loading}
-                          onClick={() => {
-                            const ep = cfMode === 'direct'
-                              ? `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/v1/chat/completions`
-                              : `https://gateway.ai.cloudflare.com/v1/${cfAccountId}/${cfGatewayName}/compat/chat/completions`;
-                            const targetModel = cfMode === 'direct' ? cfChatModel : (cfChatModel.startsWith('workers-ai/') ? cfChatModel : `workers-ai/${cfChatModel}`);
-                            runTest({ endpoint: ep, apiKey: cfToken, model: targetModel, type: 'chat' });
-                          }}
-                          className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
-                        >
-                          {testStatus?.loading ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin text-orange-400" />
-                          ) : (
-                            <RefreshCw className="w-3.5 h-3.5 text-orange-400" />
-                          )}
-                          <span>Test Connection</span>
-                        </button>
+                      {/* Stability Step 2 */}
+                      {selectedWizardId === 'stability' && (
+                        <div className="space-y-2">
+                          <label className="text-xs font-medium text-gray-300">Stability AI API Key:</label>
+                          <div className="relative">
+                            <input
+                              type={showKey ? 'text' : 'password'}
+                              value={stabilityKey}
+                              onChange={(e) => setStabilityKey(e.target.value.trim())}
+                              placeholder="sk-..."
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-pink-500 font-mono text-xs pr-10"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowKey(!showKey)}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
+                            >
+                              {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            </button>
+                          </div>
+                        </div>
+                      )}
 
-                        <button
-                          type="button"
-                          disabled={!cfAccountId || !cfToken}
-                          onClick={applyCloudflareWizard}
-                          className="px-4 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Set as Active Provider</span>
-                        </button>
-                      </div>
+                      {/* Custom Step 2 */}
+                      {selectedWizardId === 'custom' && (
+                        <div className="space-y-3">
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-gray-300">Chat Endpoint URL:</label>
+                            <input
+                              type="text"
+                              value={customEndpoint}
+                              onChange={(e) => setCustomEndpoint(e.target.value)}
+                              placeholder="http://localhost:11434/v1/chat/completions"
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-gray-300">API Key (optional für lokale Server):</label>
+                            <input
+                              type="password"
+                              value={customKey}
+                              onChange={(e) => setCustomKey(e.target.value)}
+                              placeholder="Leer lassen für Ollama / LM Studio"
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                            />
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  )}
 
-                  {/* OPENAI WIZARD */}
-                  {selectedWizardId === 'openai' && (
-                    <div className="space-y-4">
-                      <div className="pb-2 border-b border-ide-border">
-                        <h4 className="text-xs font-semibold text-emerald-400">OpenAI Direct Configuration</h4>
-                        <p className="text-[11px] text-gray-400 mt-0.5">
-                          Connect directly to OpenAI for DALL-E 3 and GPT-4o.
-                        </p>
-                      </div>
+                    {/* Step Navigation Bar */}
+                    <div className="pt-4 flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => setWizardStep(1)}
+                        className="px-4 py-2 rounded-xl border border-ide-border bg-ide-card hover:bg-ide-subpanel text-gray-300 text-xs font-medium transition-colors flex items-center gap-1.5"
+                      >
+                        <ArrowLeft className="w-4 h-4" />
+                        <span>Zurück</span>
+                      </button>
 
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-medium text-gray-300">OpenAI API Key (sk-...):</label>
-                        <div className="relative">
-                          <input
-                            type={showKey ? 'text' : 'password'}
-                            value={openAiKey}
-                            onChange={(e) => setOpenAiKey(e.target.value.trim())}
-                            placeholder="sk-proj-..."
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-emerald-500 font-mono text-xs pr-12"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowKey(!showKey)}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
-                          >
-                            {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
-                              <span>Chat Modell:</span>
-                              {openAiChatList.length > 0 && (
-                                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 font-mono">
-                                  {openAiChatList.length} verifiziert
-                                </span>
-                              )}
-                            </label>
-                            <button
-                              type="button"
-                              disabled={!openAiKey || isLoadingModels}
-                              onClick={async () => {
-                                const res = await syncProviderModels('openai', { apiKey: openAiKey });
-                                if (res.chatModels?.length > 0) setOpenAiChatModel(res.chatModels[0].id);
-                              }}
-                              className="text-[10px] text-emerald-400 hover:text-emerald-300 flex items-center gap-1 disabled:opacity-40"
-                              title="Verfügbare Modelle von OpenAI abrufen"
-                            >
-                              <RefreshCw className={`w-2.5 h-2.5 ${isLoadingModels ? 'animate-spin' : ''}`} />
-                              <span>Sync</span>
-                            </button>
-                          </div>
-                          <select
-                            value={openAiChatModel}
-                            onChange={(e) => setOpenAiChatModel(e.target.value)}
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-emerald-500"
-                          >
-                            {openAiChatList.length > 0 ? (
-                              openAiChatList.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                  {m.label || m.id}
-                                </option>
-                              ))
-                            ) : (
-                              <>
-                                <option value="gpt-4o-mini">gpt-4o-mini (Schnell & Günstig)</option>
-                                <option value="gpt-4o">gpt-4o (Volle Leistung)</option>
-                                <option value="o3-mini">o3-mini (Reasoning & Code)</option>
-                              </>
-                            )}
-                          </select>
-                        </div>
-
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
-                              <span>Bild Modell:</span>
-                              {openAiImgList.length > 0 && (
-                                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 font-mono">
-                                  {openAiImgList.length}
-                                </span>
-                              )}
-                            </label>
-                          </div>
-                          <select
-                            value={openAiImgModel}
-                            onChange={(e) => setOpenAiImgModel(e.target.value)}
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-emerald-500"
-                          >
-                            {openAiImgList.length > 0 ? (
-                              openAiImgList.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                  {m.label || m.id}
-                                </option>
-                              ))
-                            ) : (
-                              <>
-                                <option value="dall-e-3">dall-e-3 (1024x1024 High Quality)</option>
-                                <option value="dall-e-2">dall-e-2 (512x512 / Inpainting)</option>
-                              </>
-                            )}
-                          </select>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-2">
-                        <button
-                          type="button"
-                          disabled={!openAiKey || testStatus?.loading}
-                          onClick={() => {
-                            runTest({
-                              endpoint: 'https://api.openai.com/v1/chat/completions',
-                              apiKey: openAiKey,
-                              model: openAiChatModel,
-                              type: 'chat'
-                            });
-                          }}
-                          className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
-                        >
-                          {testStatus?.loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 text-emerald-400" />}
-                          <span>Test Connection</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={!openAiKey}
-                          onClick={applyOpenAiWizard}
-                          className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Set as Active Provider</span>
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setWizardStep(3)}
+                        className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-md transition-colors flex items-center gap-2"
+                      >
+                        <span>Weiter: Modellwahl</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
                     </div>
-                  )}
+                  </div>
+                )}
 
-                  {/* REQUESTY WIZARD */}
-                  {selectedWizardId === 'requesty' && (
-                    <div className="space-y-4">
-                      <div className="pb-2 border-b border-ide-border">
-                        <h4 className="text-xs font-semibold text-purple-400">Requesty Router Configuration</h4>
-                        <p className="text-[11px] text-gray-400 mt-0.5">
-                          Use a universal key for multiple AI models via Requesty.
-                        </p>
-                      </div>
+                {/* STEP 3: MODEL SELECTION */}
+                {wizardStep === 3 && (
+                  <div className="space-y-4 animate-fade-in">
+                    <div>
+                      <h3 className="text-base font-semibold text-white flex items-center gap-2">
+                        <span>Schritt 3: Modelle konfigurieren ({selectedProvObj.name})</span>
+                      </h3>
+                      <p className="text-xs text-gray-400 mt-1">
+                        Wähle das Standard-Modell für Programmier-Assistent und Bildgenerierung. Du kannst auch den Sync-Button nutzen, um deine freigeschalteten Modelle live abzufragen.
+                      </p>
+                    </div>
 
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-medium text-gray-300">Requesty Router API Key:</label>
-                        <div className="relative">
-                          <input
-                            type={showKey ? 'text' : 'password'}
-                            value={requestyKey}
-                            onChange={(e) => setRequestyKey(e.target.value.trim())}
-                            placeholder="req_..."
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-purple-500 font-mono text-xs pr-12"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowKey(!showKey)}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
-                          >
-                            {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
-                              <span>Approved Chat Models:</span>
-                              {requestyApprovedModels.length > 0 && (
-                                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-purple-500/20 text-purple-300 font-mono">
-                                  {requestyApprovedModels.length} approved
-                                </span>
-                              )}
-                            </label>
-                            <button
-                              type="button"
-                              disabled={!requestyKey || isLoadingRequestyModels}
-                              onClick={async () => {
-                                const res = await syncRequestyModels(requestyKey);
-                                if (res.chatModels?.length > 0) {
-                                  setRequestyChatModel(res.chatModels[0].id);
-                                }
-                              }}
-                              className="text-[10px] text-purple-400 hover:text-purple-300 flex items-center gap-1 disabled:opacity-40"
-                              title="Fetch approved models from your Requesty account"
-                            >
-                              <RefreshCw className={`w-2.5 h-2.5 ${isLoadingRequestyModels ? 'animate-spin' : ''}`} />
-                              <span>Sync</span>
-                            </button>
-                          </div>
-
-                          {requestyApprovedModels.length > 0 ? (
+                    <div className="p-4 rounded-xl border border-ide-border bg-ide-panel/90 space-y-4">
+                      {/* Cloudflare Step 3 */}
+                      {selectedWizardId === 'cloudflare' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-medium text-gray-300">Chat / LLM Modell:</label>
+                              <button
+                                type="button"
+                                disabled={!cfAccountId || !cfToken || isLoadingModels}
+                                onClick={async () => {
+                                  const res = await syncProviderModels('cloudflare', { apiKey: cfToken, accountId: cfAccountId });
+                                  if (res.chatModels?.length > 0) setCfChatModel(res.chatModels[0].id);
+                                }}
+                                className="text-[10px] text-orange-400 hover:text-orange-300 flex items-center gap-1 disabled:opacity-40"
+                              >
+                                <RefreshCw className={`w-3 h-3 ${isLoadingModels ? 'animate-spin' : ''}`} />
+                                <span>Sync</span>
+                              </button>
+                            </div>
                             <select
-                              value={requestyChatModel}
-                              onChange={(e) => setRequestyChatModel(e.target.value)}
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
+                              value={cfChatModel}
+                              onChange={(e) => setCfChatModel(e.target.value)}
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-orange-500"
                             >
-                              {requestyApprovedModels.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                  {m.id}
-                                </option>
-                              ))}
+                              {cfChatList.length > 0 ? (
+                                cfChatList.map((m) => (
+                                  <option key={m.id} value={m.id}>{m.label || m.id}</option>
+                                ))
+                              ) : (
+                                <>
+                                  <option value="@cf/meta/llama-3.3-70b-instruct">@cf/meta/llama-3.3-70b-instruct (Empfohlen)</option>
+                                  <option value="@cf/meta/llama-3.1-8b-instruct">@cf/meta/llama-3.1-8b-instruct (Ultra Fast)</option>
+                                  <option value="@cf/qwen/qwen2.5-coder-32b-instruct">@cf/qwen/qwen2.5-coder-32b-instruct (Best for Code)</option>
+                                  <option value="@cf/deepseek-ai/deepseek-r1-distill-qwen-32b">@cf/deepseek-ai/deepseek-r1-distill-qwen-32b</option>
+                                </>
+                              )}
                             </select>
-                          ) : (
-                            <div className="space-y-1">
+                          </div>
+
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-gray-300">Bilderstellung Modell:</label>
+                            <select
+                              value={cfImgModel}
+                              onChange={(e) => setCfImgModel(e.target.value)}
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-orange-500"
+                            >
+                              {cfImgList.length > 0 ? (
+                                cfImgList.map((m) => (
+                                  <option key={m.id} value={m.id}>{m.label || m.id}</option>
+                                ))
+                              ) : (
+                                <>
+                                  <option value="@cf/black-forest-labs/flux-1-schnell">@cf/black-forest-labs/flux-1-schnell (Empfohlen)</option>
+                                  <option value="@cf/bytedance/stable-diffusion-xl-lightning">@cf/bytedance/stable-diffusion-xl-lightning</option>
+                                  <option value="@cf/stabilityai/stable-diffusion-xl-base-1.0">@cf/stabilityai/stable-diffusion-xl-base-1.0</option>
+                                </>
+                              )}
+                            </select>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* OpenAI Step 3 */}
+                      {selectedWizardId === 'openai' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-medium text-gray-300">Chat Modell:</label>
+                              <button
+                                type="button"
+                                disabled={!openAiKey || isLoadingModels}
+                                onClick={async () => {
+                                  const res = await syncProviderModels('openai', { apiKey: openAiKey });
+                                  if (res.chatModels?.length > 0) setOpenAiChatModel(res.chatModels[0].id);
+                                }}
+                                className="text-[10px] text-emerald-400 hover:text-emerald-300 flex items-center gap-1 disabled:opacity-40"
+                              >
+                                <RefreshCw className={`w-3 h-3 ${isLoadingModels ? 'animate-spin' : ''}`} />
+                                <span>Sync</span>
+                              </button>
+                            </div>
+                            <select
+                              value={openAiChatModel}
+                              onChange={(e) => setOpenAiChatModel(e.target.value)}
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-emerald-500"
+                            >
+                              {openAiChatList.length > 0 ? (
+                                openAiChatList.map((m) => (
+                                  <option key={m.id} value={m.id}>{m.label || m.id}</option>
+                                ))
+                              ) : (
+                                <>
+                                  <option value="gpt-4o-mini">gpt-4o-mini (Schnell & Günstig)</option>
+                                  <option value="gpt-4o">gpt-4o (Volle Leistung)</option>
+                                  <option value="o3-mini">o3-mini (Reasoning & Code)</option>
+                                </>
+                              )}
+                            </select>
+                          </div>
+
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-gray-300">Bild Modell:</label>
+                            <select
+                              value={openAiImgModel}
+                              onChange={(e) => setOpenAiImgModel(e.target.value)}
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-emerald-500"
+                            >
+                              <option value="dall-e-3">dall-e-3 (1024x1024 High Quality)</option>
+                              <option value="dall-e-2">dall-e-2 (512x512 / Inpainting)</option>
+                            </select>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Requesty Step 3 */}
+                      {selectedWizardId === 'requesty' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-medium text-gray-300">Freigeschaltete Chat-Modelle:</label>
                               <button
                                 type="button"
                                 disabled={!requestyKey || isLoadingRequestyModels}
                                 onClick={async () => {
                                   const res = await syncRequestyModels(requestyKey);
-                                  if (res.chatModels?.length > 0) {
-                                    setRequestyChatModel(res.chatModels[0].id);
-                                  }
+                                  if (res.chatModels?.length > 0) setRequestyChatModel(res.chatModels[0].id);
                                 }}
-                                className="w-full py-2 px-3 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-300 hover:bg-purple-500/25 text-xs flex items-center justify-center gap-1.5 disabled:opacity-50 transition-colors"
+                                className="text-[10px] text-purple-400 hover:text-purple-300 flex items-center gap-1 disabled:opacity-40"
                               >
-                                {isLoadingRequestyModels ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-400" />
-                                ) : (
-                                  <RefreshCw className="w-3.5 h-3.5 text-purple-400" />
-                                )}
-                                <span>Load approved models from Requesty</span>
+                                <RefreshCw className={`w-3 h-3 ${isLoadingRequestyModels ? 'animate-spin' : ''}`} />
+                                <span>Sync</span>
                               </button>
-                              <p className="text-[10px] text-gray-500">
-                                Only shows models that are approved in your Requesty dashboard.
-                              </p>
                             </div>
-                          )}
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
-                            <span>Approved Image Model (Images API):</span>
-                            {requestyApprovedImageModels.length > 0 && (
-                              <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-pink-500/20 text-pink-300 font-mono">
-                                {requestyApprovedImageModels.length}
-                              </span>
+                            {requestyApprovedModels.length > 0 ? (
+                              <select
+                                value={requestyChatModel}
+                                onChange={(e) => setRequestyChatModel(e.target.value)}
+                                className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
+                              >
+                                {requestyApprovedModels.map((m) => (
+                                  <option key={m.id} value={m.id}>{m.label || m.id}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                type="text"
+                                value={requestyChatModel}
+                                onChange={(e) => setRequestyChatModel(e.target.value)}
+                                placeholder="openai/gpt-4o-mini"
+                                className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
+                              />
                             )}
-                          </label>
+                          </div>
 
-                          {requestyApprovedImageModels.length > 0 ? (
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-gray-300">Bild-Modell:</label>
                             <select
                               value={requestyImgModel}
                               onChange={(e) => setRequestyImgModel(e.target.value)}
                               className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
                             >
-                              {requestyApprovedImageModels.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                  {m.id}
-                                </option>
-                              ))}
+                              <option value="azure/openai/gpt-image-1">azure/openai/gpt-image-1 (DALL-E 3 Proxy)</option>
+                              <option value="openai/dall-e-3">openai/dall-e-3</option>
+                              <option value="stability/sdxl">stability/sdxl</option>
                             </select>
-                          ) : (
-                            <select
-                              value={requestyImgModel}
-                              onChange={(e) => setRequestyImgModel(e.target.value)}
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
-                            >
-                              <option value="azure/openai/gpt-image-1">azure/openai/gpt-image-1 (DALL-E 3 Azure - Recommended)</option>
-                              <option value="azure/openai/gpt-image-2">azure/openai/gpt-image-2 (GPT Image 2)</option>
-                              <option value="openai/gpt-image-2">openai/gpt-image-2</option>
-                              <option value="vertex/google/gemini-2.5-flash-image">vertex/google/gemini-2.5-flash-image (Gemini Image)</option>
-                              <option value="vertex/google/gemini-3.1-flash-image">vertex/google/gemini-3.1-flash-image</option>
-                              <option value="azure/mai-image-2.5">azure/mai-image-2.5</option>
-                            </select>
-                          )}
+                          </div>
                         </div>
-                      </div>
+                      )}
 
-                      <div className="p-2.5 rounded-lg bg-purple-500/10 border border-purple-500/20 text-[11px] text-purple-200 flex items-center justify-between">
-                        <span>
-                          <span className="font-semibold">Note:</span> Strictly displaying only the chat and image models approved for your Requesty key.
-                        </span>
-                        {requestyApprovedModels.length > 0 && (
-                          <span className="text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono whitespace-nowrap ml-2">
-                            {requestyApprovedModels.length} Chat / {requestyApprovedImageModels.length} Image
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center justify-between pt-2">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={!requestyKey || testStatus?.loading}
-                            onClick={() => {
-                              runTest({
-                                endpoint: 'https://router.requesty.ai/v1/chat/completions',
-                                apiKey: requestyKey,
-                                model: requestyChatModel,
-                                type: 'chat'
-                              });
-                            }}
-                            className="px-3 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
-                          >
-                            {testStatus?.loading && testStatus?.type === 'chat' ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-400" />
-                            ) : (
-                              <RefreshCw className="w-3.5 h-3.5 text-purple-400" />
-                            )}
-                            <span>Test Chat</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={!requestyKey || testStatus?.loading}
-                            onClick={() => {
-                              runTest({
-                                endpoint: 'https://router.requesty.ai/v1/images/generations',
-                                apiKey: requestyKey,
-                                model: requestyImgModel,
-                                type: 'image'
-                              });
-                            }}
-                            className="px-3 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
-                          >
-                            {testStatus?.loading && testStatus?.type === 'image' ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin text-pink-400" />
-                            ) : (
-                              <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
-                            )}
-                            <span>Test Image</span>
-                          </button>
-                        </div>
-
-                        <button
-                          type="button"
-                          disabled={!requestyKey}
-                          onClick={applyRequestyWizard}
-                          className="px-4 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Set as Active Provider</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* STABILITY AI WIZARD */}
-                  {selectedWizardId === 'stability' && (
-                    <div className="space-y-4">
-                      <div className="pb-2 border-b border-ide-border">
-                        <h4 className="text-xs font-semibold text-pink-400">Stability AI Configuration</h4>
-                        <p className="text-[11px] text-gray-400 mt-0.5">
-                          Official Stability AI API for SDXL 1.0 and image inpainting.
-                        </p>
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-medium text-gray-300">Stability API Key:</label>
-                        <div className="relative">
-                          <input
-                            type={showKey ? 'text' : 'password'}
-                            value={stabilityKey}
-                            onChange={(e) => setStabilityKey(e.target.value.trim())}
-                            placeholder="sk-..."
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-pink-500 font-mono text-xs pr-12"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowKey(!showKey)}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
-                          >
-                            {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-2">
-                        <button
-                          type="button"
-                          disabled={!stabilityKey || testStatus?.loading}
-                          onClick={() => {
-                            runTest({
-                              endpoint: 'https://api.stability.ai/v1/generation/stable-diffusion-xl-1024-v1-0/text-to-image',
-                              apiKey: stabilityKey,
-                              model: 'sdxl-1.0',
-                              type: 'image'
-                            });
-                          }}
-                          className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
-                        >
-                          {testStatus?.loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 text-pink-400" />}
-                          <span>Test Connection</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={!stabilityKey}
-                          onClick={applyStabilityWizard}
-                          className="px-4 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Set as Active Provider</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* ANTHROPIC WIZARD */}
-                  {selectedWizardId === 'anthropic' && (
-                    <div className="space-y-4">
-                      <div className="pb-2 border-b border-ide-border">
-                        <h4 className="text-xs font-semibold text-amber-400">Anthropic Claude Configuration</h4>
-                        <p className="text-[11px] text-gray-400 mt-0.5">
-                          Use Claude 3.5 Sonnet & Haiku with your own Anthropic API key.
-                        </p>
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-medium text-gray-300">Anthropic API Key (sk-ant-...):</label>
-                        <div className="relative">
-                          <input
-                            type={showKey ? 'text' : 'password'}
-                            value={anthropicKey}
-                            onChange={(e) => setAnthropicKey(e.target.value.trim())}
-                            placeholder="sk-ant-api03-..."
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-amber-500 font-mono text-xs pr-12"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowKey(!showKey)}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
-                          >
-                            {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between">
-                          <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
-                            <span>Chat Modell:</span>
-                            {anthropicChatList.length > 0 && (
-                              <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 font-mono">
-                                {anthropicChatList.length} verifiziert
-                              </span>
-                            )}
-                          </label>
-                          <button
-                            type="button"
-                            disabled={!anthropicKey || isLoadingModels}
-                            onClick={async () => {
-                              const res = await syncProviderModels('anthropic', { apiKey: anthropicKey });
-                              if (res.chatModels?.length > 0) setAnthropicChatModel(res.chatModels[0].id);
-                            }}
-                            className="text-[10px] text-amber-400 hover:text-amber-300 flex items-center gap-1 disabled:opacity-40"
-                            title="Verfügbare Modelle von Anthropic abrufen"
-                          >
-                            <RefreshCw className={`w-2.5 h-2.5 ${isLoadingModels ? 'animate-spin' : ''}`} />
-                            <span>Sync</span>
-                          </button>
-                        </div>
-                        <select
-                          value={anthropicChatModel}
-                          onChange={(e) => setAnthropicChatModel(e.target.value)}
-                          className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-amber-500"
-                        >
-                          {anthropicChatList.length > 0 ? (
-                            anthropicChatList.map((m) => (
-                              <option key={m.id} value={m.id}>
-                                {m.label || m.id}
-                              </option>
-                            ))
-                          ) : (
-                            <>
-                              <option value="claude-3-7-sonnet-20250219">claude-3-7-sonnet-20250219 (Latest)</option>
-                              <option value="claude-3-5-sonnet-20241022">claude-3-5-sonnet-20241022 (Empfohlen)</option>
-                              <option value="claude-3-5-haiku-20241022">claude-3-5-haiku-20241022 (Fast)</option>
-                              <option value="claude-3-opus-20240229">claude-3-opus-20240229</option>
-                            </>
-                          )}
-                        </select>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-2">
-                        <button
-                          type="button"
-                          disabled={!anthropicKey || testStatus?.loading}
-                          onClick={() => {
-                            runTest({
-                              endpoint: 'https://api.anthropic.com/v1/messages',
-                              apiKey: anthropicKey,
-                              model: anthropicChatModel,
-                              type: 'chat'
-                            });
-                          }}
-                          className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
-                        >
-                          {testStatus?.loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 text-amber-400" />}
-                          <span>Test Connection</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={!anthropicKey}
-                          onClick={applyAnthropicWizard}
-                          className="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Set as Active Provider</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* DEEPSEEK WIZARD */}
-                  {selectedWizardId === 'deepseek' && (
-                    <div className="space-y-4">
-                      <div className="pb-2 border-b border-ide-border">
-                        <h4 className="text-xs font-semibold text-cyan-400">DeepSeek Direct Configuration</h4>
-                        <p className="text-[11px] text-gray-400 mt-0.5">
-                          Nutze DeepSeek-Chat (V3) und DeepSeek-Reasoner (R1) direkt mit deinem API-Key.
-                        </p>
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-medium text-gray-300">DeepSeek API Key (sk-...):</label>
-                        <div className="relative">
-                          <input
-                            type={showKey ? 'text' : 'password'}
-                            value={deepseekKey}
-                            onChange={(e) => setDeepseekKey(e.target.value.trim())}
-                            placeholder="sk-..."
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-cyan-500 font-mono text-xs pr-12"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowKey(!showKey)}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
-                          >
-                            {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between">
-                          <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
-                            <span>Chat Modell:</span>
-                            {deepseekChatList.length > 0 && (
-                              <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 font-mono">
-                                {deepseekChatList.length} verifiziert
-                              </span>
-                            )}
-                          </label>
-                          <button
-                            type="button"
-                            disabled={!deepseekKey || isLoadingModels}
-                            onClick={async () => {
-                              const res = await syncProviderModels('deepseek', { apiKey: deepseekKey });
-                              if (res.chatModels?.length > 0) setDeepseekChatModel(res.chatModels[0].id);
-                            }}
-                            className="text-[10px] text-cyan-400 hover:text-cyan-300 flex items-center gap-1 disabled:opacity-40"
-                            title="Modelle von DeepSeek abrufen"
-                          >
-                            <RefreshCw className={`w-2.5 h-2.5 ${isLoadingModels ? 'animate-spin' : ''}`} />
-                            <span>Sync</span>
-                          </button>
-                        </div>
-                        <select
-                          value={deepseekChatModel}
-                          onChange={(e) => setDeepseekChatModel(e.target.value)}
-                          className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-cyan-500"
-                        >
-                          {deepseekChatList.length > 0 ? (
-                            deepseekChatList.map((m) => (
-                              <option key={m.id} value={m.id}>
-                                {m.label || m.id}
-                              </option>
-                            ))
-                          ) : (
-                            <>
-                              <option value="deepseek-chat">deepseek-chat (DeepSeek-V3)</option>
-                              <option value="deepseek-reasoner">deepseek-reasoner (DeepSeek-R1)</option>
-                            </>
-                          )}
-                        </select>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-2">
-                        <button
-                          type="button"
-                          disabled={!deepseekKey || testStatus?.loading}
-                          onClick={() => {
-                            runTest({
-                              endpoint: 'https://api.deepseek.com/chat/completions',
-                              apiKey: deepseekKey,
-                              model: deepseekChatModel,
-                              type: 'chat'
-                            });
-                          }}
-                          className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
-                        >
-                          {testStatus?.loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 text-cyan-400" />}
-                          <span>Test Connection</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={!deepseekKey}
-                          onClick={applyDeepSeekWizard}
-                          className="px-4 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow-md disabled:opacity-50 transition-colors flex items-center gap-1.5"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Set as Active Provider</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* CUSTOM WIZARD */}
-                  {selectedWizardId === 'custom' && (
-                    <div className="space-y-4">
-                      <div className="pb-2 border-b border-ide-border">
-                        <h4 className="text-xs font-semibold text-blue-400">Custom Endpoint / Proxy Setup</h4>
-                        <p className="text-[11px] text-gray-400 mt-0.5">
-                          Connect any OpenAI-compatible server such as Ollama, LM Studio, vLLM, or custom proxies.
-                        </p>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300">Chat Endpoint URL:</label>
-                          <input
-                            type="text"
-                            value={customEndpoint}
-                            onChange={(e) => setCustomEndpoint(e.target.value)}
-                            placeholder="https://..."
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
-                          />
-                        </div>
-
-                        <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300">Image Endpoint URL (optional):</label>
-                          <input
-                            type="text"
-                            value={customImgEndpoint}
-                            onChange={(e) => setCustomImgEndpoint(e.target.value)}
-                            placeholder="https://..."
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                          <label className="text-[11px] font-medium text-gray-300">Custom API Key:</label>
-                          <input
-                            type="password"
-                            value={customKey}
-                            onChange={(e) => setCustomKey(e.target.value)}
-                            placeholder="API key or leave empty for local servers"
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
-                          />
-                        </div>
-
+                      {/* Anthropic Step 3 */}
+                      {selectedWizardId === 'anthropic' && (
                         <div className="space-y-1">
                           <div className="flex items-center justify-between">
-                            <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1">
-                              <span>Model Name:</span>
-                              {customChatList.length > 0 && (
-                                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-blue-500/20 text-blue-300 font-mono">
-                                  {customChatList.length} geladen
-                                </span>
-                              )}
-                            </label>
+                            <label className="text-xs font-medium text-gray-300">Claude Modell:</label>
                             <button
                               type="button"
-                              disabled={!customEndpoint || isLoadingModels}
+                              disabled={!anthropicKey || isLoadingModels}
                               onClick={async () => {
-                                const res = await syncProviderModels('custom', { endpoint: customEndpoint, apiKey: customKey });
-                                if (res.chatModels?.length > 0) setCustomChatModel(res.chatModels[0].id);
+                                const res = await syncProviderModels('anthropic', { apiKey: anthropicKey });
+                                if (res.chatModels?.length > 0) setAnthropicChatModel(res.chatModels[0].id);
                               }}
-                              className="text-[10px] text-blue-400 hover:text-blue-300 flex items-center gap-1 disabled:opacity-40"
-                              title="Modelle von deinem Server (/v1/models) abrufen"
+                              className="text-[10px] text-amber-400 hover:text-amber-300 flex items-center gap-1 disabled:opacity-40"
                             >
-                              <RefreshCw className={`w-2.5 h-2.5 ${isLoadingModels ? 'animate-spin' : ''}`} />
+                              <RefreshCw className={`w-3 h-3 ${isLoadingModels ? 'animate-spin' : ''}`} />
                               <span>Sync</span>
                             </button>
                           </div>
-                          {customChatList.length > 0 ? (
-                            <select
-                              value={customChatModel}
-                              onChange={(e) => setCustomChatModel(e.target.value)}
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
-                            >
-                              {customChatList.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                  {m.label || m.id}
-                                </option>
-                              ))}
-                            </select>
-                          ) : (
+                          <select
+                            value={anthropicChatModel}
+                            onChange={(e) => setAnthropicChatModel(e.target.value)}
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-amber-500"
+                          >
+                            <option value="claude-3-7-sonnet-20250219">claude-3-7-sonnet-20250219 (Latest)</option>
+                            <option value="claude-3-5-sonnet-20241022">claude-3-5-sonnet-20241022 (Empfohlen)</option>
+                            <option value="claude-3-5-haiku-20241022">claude-3-5-haiku-20241022 (Fast)</option>
+                            <option value="claude-3-opus-20240229">claude-3-opus-20240229</option>
+                          </select>
+                        </div>
+                      )}
+
+                      {/* DeepSeek Step 3 */}
+                      {selectedWizardId === 'deepseek' && (
+                        <div className="space-y-1">
+                          <label className="text-xs font-medium text-gray-300">DeepSeek Modell:</label>
+                          <select
+                            value={deepseekChatModel}
+                            onChange={(e) => setDeepseekChatModel(e.target.value)}
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-cyan-500"
+                          >
+                            <option value="deepseek-chat">deepseek-chat (DeepSeek-V3)</option>
+                            <option value="deepseek-reasoner">deepseek-reasoner (DeepSeek-R1)</option>
+                          </select>
+                        </div>
+                      )}
+
+                      {/* Stability Step 3 */}
+                      {selectedWizardId === 'stability' && (
+                        <div className="space-y-1">
+                          <label className="text-xs font-medium text-gray-300">Stability AI Modell:</label>
+                          <select
+                            value={stabilityImgModel}
+                            onChange={(e) => setStabilityImgModel(e.target.value)}
+                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-pink-500"
+                          >
+                            <option value="sdxl-1.0">Stable Diffusion XL 1.0 (Standard)</option>
+                          </select>
+                        </div>
+                      )}
+
+                      {/* Custom Step 3 */}
+                      {selectedWizardId === 'custom' && (
+                        <div className="space-y-3">
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-gray-300">Modell-Name:</label>
                             <input
                               type="text"
                               value={customChatModel}
                               onChange={(e) => setCustomChatModel(e.target.value)}
-                              placeholder="e.g. llama3, qwen2.5-coder..."
+                              placeholder="z. B. qwen2.5-coder:7b oder llama3.2"
                               className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
                             />
+                          </div>
+
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-gray-300">Optionales Bild-Endpoint URL:</label>
+                            <input
+                              type="text"
+                              value={customImgEndpoint}
+                              onChange={(e) => setCustomImgEndpoint(e.target.value)}
+                              placeholder="http://localhost:11434/v1/images/generations"
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Step Navigation Bar */}
+                    <div className="pt-4 flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => setWizardStep(2)}
+                        className="px-4 py-2 rounded-xl border border-ide-border bg-ide-card hover:bg-ide-subpanel text-gray-300 text-xs font-medium transition-colors flex items-center gap-1.5"
+                      >
+                        <ArrowLeft className="w-4 h-4" />
+                        <span>Zurück</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setWizardStep(4)}
+                        className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-md transition-colors flex items-center gap-2"
+                      >
+                        <span>Weiter: Verbindungstest</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 4: VERIFICATION & TEST PING */}
+                {wizardStep === 4 && (
+                  <div className="space-y-4 animate-fade-in">
+                    <div>
+                      <h3 className="text-base font-semibold text-white flex items-center gap-2">
+                        <span>Schritt 4: Verbindungstest & Speichern</span>
+                      </h3>
+                      <p className="text-xs text-gray-400 mt-1">
+                        Wir testen nun, ob deine Zugangsdaten und Endpoints erreichbar sind. Nach erfolgreichem Test wird dieser Provider sofort als aktiver Provider und Karteikarte hinterlegt.
+                      </p>
+                    </div>
+
+                    {/* Summary Card */}
+                    <div className="p-4 rounded-xl border border-ide-border bg-ide-panel/90 space-y-3">
+                      <div className="flex items-center justify-between border-b border-ide-border/60 pb-3">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-2xl">{selectedProvObj.icon}</span>
+                          <div>
+                            <div className="text-sm font-semibold text-white">{selectedProvObj.name}</div>
+                            <div className="text-[11px] text-gray-400">Konfigurations-Zusammenfassung</div>
+                          </div>
+                        </div>
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full border ${selectedProvObj.badgeColor}`}>
+                          {selectedProvObj.tag}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <div className="bg-ide-card p-2.5 rounded-lg border border-ide-border/40">
+                          <span className="text-gray-400 block text-[10px]">Chat Modell</span>
+                          <span className="text-white font-mono text-[11px]">
+                            {selectedWizardId === 'cloudflare' ? cfChatModel :
+                             selectedWizardId === 'openai' ? openAiChatModel :
+                             selectedWizardId === 'requesty' ? requestyChatModel :
+                             selectedWizardId === 'anthropic' ? anthropicChatModel :
+                             selectedWizardId === 'deepseek' ? deepseekChatModel :
+                             customChatModel || 'Standard'}
+                          </span>
+                        </div>
+
+                        <div className="bg-ide-card p-2.5 rounded-lg border border-ide-border/40">
+                          <span className="text-gray-400 block text-[10px]">Bild Modell</span>
+                          <span className="text-white font-mono text-[11px]">
+                            {selectedWizardId === 'cloudflare' ? cfImgModel :
+                             selectedWizardId === 'openai' ? openAiImgModel :
+                             selectedWizardId === 'requesty' ? requestyImgModel :
+                             selectedWizardId === 'stability' ? stabilityImgModel :
+                             customImgModel || formData.defaultImgModel || 'Standard'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Connection Test Trigger Button */}
+                      <div className="pt-2">
+                        <button
+                          type="button"
+                          disabled={testStatus?.loading}
+                          onClick={testCurrentWizardConfig}
+                          className="w-full py-2.5 rounded-xl border border-purple-500/40 bg-purple-600/20 hover:bg-purple-600/30 text-purple-200 text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                        >
+                          {testStatus?.loading ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin text-purple-400" />
+                              <span>Verbindungstest läuft...</span>
+                            </>
+                          ) : (
+                            <>
+                              <RefreshCw className="w-4 h-4 text-purple-400" />
+                              <span>Jetzt Verbindungstest durchführen</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      {/* Test Result Message Box */}
+                      {testStatus && (
+                        <div
+                          className={`p-3.5 rounded-xl border text-xs flex items-center gap-3 transition-all ${
+                            testStatus.loading
+                              ? 'bg-blue-500/10 border-blue-500/30 text-blue-300'
+                              : testStatus.success
+                              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                              : 'bg-red-500/10 border-red-500/30 text-red-300'
+                          }`}
+                        >
+                          {testStatus.loading ? (
+                            <Loader2 className="w-4 h-4 animate-spin text-blue-400 shrink-0" />
+                          ) : testStatus.success ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                          ) : (
+                            <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                          )}
+                          <div className="flex-1">
+                            <div className="font-semibold text-xs">
+                              {testStatus.loading
+                                ? 'Test läuft...'
+                                : testStatus.success
+                                ? 'Verbindung erfolgreich verifiziert!'
+                                : 'Verbindung fehlgeschlagen'}
+                            </div>
+                            <div className="text-[11px] mt-0.5 opacity-90 break-all">{testStatus.message}</div>
+                          </div>
+                          {testStatus.latencyMs && (
+                            <div className="font-mono text-xs px-2 py-0.5 rounded bg-black/40 border border-current opacity-80">
+                              {testStatus.latencyMs}ms
+                            </div>
                           )}
                         </div>
-
-                        <div className="space-y-1 sm:col-span-2">
-                          <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                            <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
-                            <span>Custom Image Model:</span>
-                          </label>
-                          <input
-                            type="text"
-                            value={customImgModel}
-                            onChange={(e) => setCustomImgModel(e.target.value)}
-                            placeholder="e.g. flux-schnell, sdxl-1.0, dall-e-2..."
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-2">
-                        <button
-                          type="button"
-                          disabled={!customEndpoint || testStatus?.loading}
-                          onClick={() => {
-                            runTest({
-                              endpoint: customEndpoint,
-                              apiKey: customKey,
-                              model: customChatModel,
-                              type: 'chat'
-                            });
-                          }}
-                          className="px-3.5 py-1.5 rounded-lg border border-ide-border bg-ide-card hover:bg-ide-subpanel text-xs text-gray-200 disabled:opacity-50 flex items-center gap-1.5 transition-colors"
-                        >
-                          {testStatus?.loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 text-blue-400" />}
-                          <span>Test Connection</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={applyCustomWizard}
-                          className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md transition-colors flex items-center gap-1.5"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Set as Active Provider</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Status / Feedback Banner */}
-                {testStatus && (
-                  <div
-                    className={`p-3 rounded-xl border text-xs flex items-center gap-2.5 transition-all ${
-                      testStatus.loading
-                        ? 'bg-blue-500/10 border-blue-500/30 text-blue-300'
-                        : testStatus.success
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                        : 'bg-red-500/10 border-red-500/30 text-red-300'
-                    }`}
-                  >
-                    {testStatus.loading ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-blue-400 shrink-0" />
-                    ) : testStatus.success ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    ) : (
-                      <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-                    )}
-                    <div className="flex-1 text-[11px]">
-                      <span>{testStatus.message}</span>
-                      {testStatus.latencyMs && (
-                        <span className="ml-2 font-mono opacity-75">({testStatus.latencyMs}ms)</span>
                       )}
+                    </div>
+
+                    {/* Step Navigation Bar */}
+                    <div className="pt-4 flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => setWizardStep(3)}
+                        className="px-4 py-2 rounded-xl border border-ide-border bg-ide-card hover:bg-ide-subpanel text-gray-300 text-xs font-medium transition-colors flex items-center gap-1.5"
+                      >
+                        <ArrowLeft className="w-4 h-4" />
+                        <span>Zurück</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={applyAndSaveWizard}
+                        className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md transition-colors flex items-center gap-2"
+                      >
+                        <Check className="w-4 h-4" />
+                        <span>Als aktiven Provider speichern & Karte anlegen</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* STEP 5: SUCCESS / FINISHED */}
+                {wizardStep === 5 && (
+                  <div className="p-6 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 text-center space-y-4 animate-fade-in">
+                    <div className="w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto">
+                      <Check className="w-6 h-6" />
+                    </div>
+
+                    <div>
+                      <h3 className="text-base font-semibold text-white">
+                        {selectedProvObj.name} erfolgreich eingerichtet!
+                      </h3>
+                      <p className="text-xs text-gray-300 mt-1 max-w-md mx-auto">
+                        Die Einstellungen wurden angewendet und als gespeichertes Profil hinterlegt. Du kannst deine Konfiguration jederzeit exportieren oder im Tab "Gespeicherte Profile" wechseln.
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-center gap-3 pt-2">
+                      <button
+                        type="button"
+                        onClick={handleExport}
+                        className="px-4 py-2 rounded-xl border border-ide-border bg-ide-card hover:bg-ide-subpanel text-gray-200 text-xs font-medium flex items-center gap-1.5 transition-colors"
+                      >
+                        <Download className="w-3.5 h-3.5 text-blue-400" />
+                        <span>Einstellungen exportieren</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWizardStep(1);
+                          setActiveTab('cards');
+                        }}
+                        className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-md flex items-center gap-1.5 transition-colors"
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                        <span>Zu den Profilkarten</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleSave}
+                        className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md flex items-center gap-1.5 transition-colors"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Fertig & Schließen</span>
+                      </button>
                     </div>
                   </div>
                 )}
               </div>
             )}
 
-            {/* TAB 2: API KEYS & MODELS */}
+            {/* TAB 2: SAVED CARDS / PROFILES */}
+            {activeTab === 'cards' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
+                      <Layers className="w-4 h-4 text-amber-400" />
+                      Gespeicherte Provider-Profile & Karten
+                    </h3>
+                    <p className="text-xs text-gray-400">
+                      Hier siehst du alle gespeicherten Verbindungen. Klicke auf eine Karte, um sie sofort als aktiven Provider zu aktivieren.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWizardStep(1);
+                      setActiveTab('wizard');
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-medium flex items-center gap-1.5 transition-colors shadow-sm"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Neuen Provider anlegen</span>
+                  </button>
+                </div>
+
+                {savedProfiles.length === 0 ? (
+                  <div className="p-8 rounded-xl border border-dashed border-ide-border bg-ide-panel/50 text-center space-y-3">
+                    <Layers className="w-8 h-8 text-gray-500 mx-auto" />
+                    <div className="text-xs text-gray-300 font-medium">Noch keine Profile gespeichert</div>
+                    <p className="text-[11px] text-gray-500 max-w-sm mx-auto">
+                      Nutze den Multistep-Assistenten, um deinen ersten Provider (z. B. Cloudflare oder OpenAI) einzurichten und als Karte zu hinterlegen.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWizardStep(1);
+                        setActiveTab('wizard');
+                      }}
+                      className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors shadow-sm"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Jetzt Provider einrichten</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                    {savedProfiles.map((prof) => {
+                      const meta = WIZARD_PROVIDERS.find(p => p.id === prof.providerId) || {
+                        icon: '🌐',
+                        color: 'from-blue-500/20 to-cyan-500/10 border-blue-500/40 text-blue-400',
+                        tag: 'Profil'
+                      };
+                      const isActive = (formData.endpoint === prof.endpoint && formData.model === prof.model);
+
+                      return (
+                        <div
+                          key={prof.id}
+                          onClick={() => activateCard(prof)}
+                          className={`cursor-pointer p-4 rounded-xl border transition-all relative flex flex-col justify-between ${
+                            isActive
+                              ? 'bg-ide-card border-emerald-500 shadow-md ring-1 ring-emerald-500/40'
+                              : 'bg-ide-card/50 border-ide-border hover:border-gray-500 hover:bg-ide-card'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-start justify-between mb-2">
+                              <div className="flex items-center gap-2">
+                                <span className="text-xl">{meta.icon}</span>
+                                <div>
+                                  <div className="text-xs font-semibold text-white">{prof.name}</div>
+                                  <div className="text-[9px] text-gray-400">Erstellt: {prof.createdAt}</div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                {isActive && (
+                                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-medium border border-emerald-500/40">
+                                    Aktiv
+                                  </span>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={(e) => deleteCard(prof.id, e)}
+                                  title="Profil löschen"
+                                  className="p-1 text-gray-500 hover:text-red-400 transition-colors"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5 text-[11px] mt-2">
+                              <div className="flex items-center gap-1.5 text-gray-300">
+                                <Bot className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                                <span className="font-mono truncate">{prof.model || 'Kein Chat Modell'}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5 text-gray-300">
+                                <ImageIcon className="w-3.5 h-3.5 text-pink-400 shrink-0" />
+                                <span className="font-mono truncate">{prof.defaultImgModel || 'Kein Bild Modell'}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="pt-3 mt-3 border-t border-ide-border/50 flex items-center justify-between">
+                            <span className="text-[10px] text-gray-400 truncate max-w-[150px]">
+                              {prof.endpoint ? prof.endpoint.replace('https://', '').split('/')[0] : 'Lokales Profil'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                activateCard(prof);
+                              }}
+                              className={`text-[10px] px-2 py-0.5 rounded font-medium transition-colors ${
+                                isActive
+                                  ? 'bg-emerald-500/20 text-emerald-300'
+                                  : 'bg-ide-subpanel text-gray-300 hover:bg-purple-600 hover:text-white'
+                              }`}
+                            >
+                              {isActive ? 'Ausgewählt' : 'Aktivieren'}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 3: API KEYS & MODELS */}
             {activeTab === 'keys' && (
               <div className="space-y-4">
                 <div>
                   <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
                     <Key className="w-4 h-4 text-emerald-400" />
-                    API Keys & Model Assignments
+                    API-Keys & Modell-Zuordnungen
                   </h3>
                   <p className="text-xs text-gray-400">
-                    View and customize all stored keys and default models directly.
+                    Alle gespeicherten Tokens und Modelle im Schnellzugriff ansehen und anpassen.
                   </p>
                 </div>
 
@@ -1658,7 +1796,7 @@ export default function SettingsModal() {
                       placeholder="req_..."
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
-                    <p className="text-[10px] text-gray-500">Router for Claude, GPT, DeepSeek, DALL-E</p>
+                    <p className="text-[10px] text-gray-500">Router für Claude, GPT, DeepSeek, DALL-E</p>
                   </div>
 
                   {/* OpenAI Key */}
@@ -1677,7 +1815,7 @@ export default function SettingsModal() {
                       placeholder="sk-..."
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
-                    <p className="text-[10px] text-gray-500">Direct key for OpenAI / DALL-E</p>
+                    <p className="text-[10px] text-gray-500">Direkter Key für OpenAI / DALL-E</p>
                   </div>
 
                   {/* Cloudflare Token */}
@@ -1696,7 +1834,7 @@ export default function SettingsModal() {
                       placeholder="Cloudflare API Token..."
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
-                    <p className="text-[10px] text-gray-500">Token for Workers AI or AI Gateway</p>
+                    <p className="text-[10px] text-gray-500">Token für Workers AI oder AI Gateway</p>
                   </div>
 
                   {/* Cloudflare Account ID */}
@@ -1712,7 +1850,7 @@ export default function SettingsModal() {
                         ...formData,
                         keys: { ...formData.keys, cloudflareAccount: e.target.value.trim() }
                       })}
-                      placeholder="32-character Account ID..."
+                      placeholder="32-Zeichen Account ID..."
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
                     <p className="text-[10px] text-gray-500">Cloudflare Dashboard Account ID</p>
@@ -1788,157 +1926,54 @@ export default function SettingsModal() {
                         ...formData,
                         keys: { ...formData.keys, custom: e.target.value }
                       })}
-                      placeholder="API key for custom server..."
+                      placeholder="API-Key für benutzerdefinierten Server..."
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
-                    <p className="text-[10px] text-gray-500">For Ollama, LM Studio or Custom Proxy</p>
-                  </div>
-
-                  {/* Dedicated Image Key */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
-                      <span>Dedicated Image Key (optional override):</span>
-                    </label>
-                    <input
-                      type="password"
-                      value={formData.keys?.image || ''}
-                      onChange={(e) => setFormData({
-                        ...formData,
-                        keys: { ...formData.keys, image: e.target.value }
-                      })}
-                      placeholder="By default, the active provider key is used"
-                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                    />
-                    <p className="text-[10px] text-gray-500">Overrides the key for image generation if needed</p>
-                  </div>
-
-                  {/* Universal / Active Key */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <Key className="w-3.5 h-3.5 text-gray-400" />
-                      <span>Active Provider Key (Universal):</span>
-                    </label>
-                    <input
-                      type="password"
-                      value={formData.apiKey || ''}
-                      onChange={(e) => setFormData({ ...formData, apiKey: e.target.value })}
-                      placeholder="Active token..."
-                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                    />
-                    <p className="text-[10px] text-gray-500">Automatically populated from chosen active provider</p>
+                    <p className="text-[10px] text-gray-500">Für Ollama, LM Studio oder eigene Proxies</p>
                   </div>
                 </div>
 
+                {/* Active Model Pickers */}
                 <div className="border-t border-ide-border pt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    {(() => {
-                      const ep = (formData.endpoint || '').toLowerCase();
-                      let formProv = 'custom';
-                      if (ep.includes('cloudflare.com')) formProv = 'cloudflare';
-                      else if (ep.includes('api.openai.com')) formProv = 'openai';
-                      else if (ep.includes('anthropic.com')) formProv = 'anthropic';
-                      else if (ep.includes('deepseek.com')) formProv = 'deepseek';
-                      else if (ep.includes('requesty.ai')) formProv = 'requesty';
-
-                      const list = providerModelsCache?.[formProv]?.chatModels || [];
-
-                      return (
-                        <>
-                          <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                            <Bot className="w-3.5 h-3.5 text-purple-400" />
-                            <span>Aktives Chat-Modell ({formProv}):</span>
-                            {list.length > 0 && (
-                              <span className="text-[9px] px-1 py-0.2 rounded bg-purple-500/20 text-purple-300 font-mono">
-                                {list.length} approved
-                              </span>
-                            )}
-                          </label>
-                          {list.length > 0 ? (
-                            <select
-                              value={formData.model}
-                              onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                            >
-                              {list.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                  {m.label || m.id}
-                                </option>
-                              ))}
-                            </select>
-                          ) : (
-                            <input
-                              type="text"
-                              value={formData.model}
-                              onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                            />
-                          )}
-                        </>
-                      );
-                    })()}
+                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                      <Bot className="w-3.5 h-3.5 text-purple-400" />
+                      <span>Aktives Chat-Modell:</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.model}
+                      onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                    />
                   </div>
 
                   <div className="space-y-1">
-                    {(() => {
-                      const ep = (formData.imgEndpoint || '').toLowerCase();
-                      let formProv = 'custom';
-                      if (ep.includes('cloudflare.com')) formProv = 'cloudflare';
-                      else if (ep.includes('api.openai.com')) formProv = 'openai';
-                      else if (ep.includes('stability.ai')) formProv = 'stability';
-                      else if (ep.includes('requesty.ai')) formProv = 'requesty';
-
-                      const list = providerModelsCache?.[formProv]?.imageModels || [];
-
-                      return (
-                        <>
-                          <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                            <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
-                            <span>Aktives Bild-Modell ({formProv}):</span>
-                            {list.length > 0 && (
-                              <span className="text-[9px] px-1 py-0.2 rounded bg-pink-500/20 text-pink-300 font-mono">
-                                {list.length} approved
-                              </span>
-                            )}
-                          </label>
-                          {list.length > 0 ? (
-                            <select
-                              value={formData.defaultImgModel}
-                              onChange={(e) => setFormData({ ...formData, defaultImgModel: e.target.value })}
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                            >
-                              {list.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                  {m.label || m.id}
-                                </option>
-                              ))}
-                            </select>
-                          ) : (
-                            <input
-                              type="text"
-                              value={formData.defaultImgModel}
-                              onChange={(e) => setFormData({ ...formData, defaultImgModel: e.target.value })}
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                            />
-                          )}
-                        </>
-                      );
-                    })()}
+                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
+                      <span>Aktives Bild-Modell:</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.defaultImgModel}
+                      onChange={(e) => setFormData({ ...formData, defaultImgModel: e.target.value })}
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                    />
                   </div>
                 </div>
               </div>
             )}
 
-            {/* TAB 3: ENDPOINTS & PROMPT */}
+            {/* TAB 4: ENDPOINTS & PROMPT */}
             {activeTab === 'endpoints' && (
               <div className="space-y-4">
                 <div>
                   <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
                     <Globe className="w-4 h-4 text-blue-400" />
-                    Endpoints & System Controls
+                    Endpoints & System-Prompt
                   </h3>
                   <p className="text-xs text-gray-400">
-                    Direct configuration of target URLs and global system prompt.
+                    Direkte Konfiguration der Ziel-URLs und des globalen System-Prompts für den Programmierassistenten.
                   </p>
                 </div>
 
@@ -1974,7 +2009,7 @@ export default function SettingsModal() {
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
                       <Sliders className="w-3.5 h-3.5 text-purple-400" />
-                      <span>System Prompt for Code Assistant:</span>
+                      <span>System Prompt für Code-Assistent:</span>
                     </label>
                     <textarea
                       value={formData.sysPrompt}
@@ -1987,16 +2022,16 @@ export default function SettingsModal() {
               </div>
             )}
 
-            {/* TAB 4: DIAGNOSTICS & HEALTH CHECK */}
+            {/* TAB 5: DIAGNOSTICS & TEST */}
             {activeTab === 'diagnostics' && (
               <div className="space-y-4">
                 <div>
                   <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
                     <RefreshCw className="w-4 h-4 text-pink-400" />
-                    Live Health Check & Connection Diagnostics
+                    Live Health Check & Verbindungs-Diagnose
                   </h3>
                   <p className="text-xs text-gray-400">
-                    Test directly from the browser whether your configured endpoints and tokens respond.
+                    Teste direkt aus dem Browser, ob deine konfigurierten Endpoints und Tokens antworten.
                   </p>
                 </div>
 
@@ -2014,16 +2049,24 @@ export default function SettingsModal() {
                     </div>
 
                     <div className="text-[11px] font-mono text-gray-400 truncate bg-ide-card p-2 rounded-lg border border-ide-border/50">
-                      {formData.endpoint || 'No endpoint configured'}
+                      {formData.endpoint || 'Kein Endpoint konfiguriert'}
                     </div>
 
                     <button
                       type="button"
                       disabled={testStatus?.loading}
                       onClick={() => {
+                        let activeKey = formData.apiKey;
+                        const ep = (formData.endpoint || '').toLowerCase();
+                        if (ep.includes('requesty.ai')) activeKey = formData.keys?.requesty || formData.apiKey;
+                        else if (ep.includes('api.openai.com')) activeKey = formData.keys?.openai || formData.apiKey;
+                        else if (ep.includes('cloudflare.com')) activeKey = formData.keys?.cloudflareToken || formData.apiKey;
+                        else if (ep.includes('anthropic.com')) activeKey = formData.keys?.anthropic || formData.apiKey;
+                        else if (ep.includes('deepseek.com')) activeKey = formData.keys?.deepseek || formData.apiKey;
+
                         runTest({
                           endpoint: formData.endpoint,
-                          apiKey: resolveKeyForEndpoint(formData.endpoint, 'chat'),
+                          apiKey: activeKey,
                           model: formData.model,
                           type: 'chat'
                         });
@@ -2035,7 +2078,7 @@ export default function SettingsModal() {
                       ) : (
                         <RefreshCw className="w-3.5 h-3.5 text-purple-400" />
                       )}
-                      <span>Run Chat Ping</span>
+                      <span>Chat Ping starten</span>
                     </button>
                   </div>
 
@@ -2052,16 +2095,23 @@ export default function SettingsModal() {
                     </div>
 
                     <div className="text-[11px] font-mono text-gray-400 truncate bg-ide-card p-2 rounded-lg border border-ide-border/50">
-                      {formData.imgEndpoint || 'No endpoint configured'}
+                      {formData.imgEndpoint || 'Kein Endpoint konfiguriert'}
                     </div>
 
                     <button
                       type="button"
                       disabled={testStatus?.loading}
                       onClick={() => {
+                        let activeKey = formData.apiKey;
+                        const ep = (formData.imgEndpoint || '').toLowerCase();
+                        if (ep.includes('requesty.ai')) activeKey = formData.keys?.requesty || formData.apiKey;
+                        else if (ep.includes('api.openai.com')) activeKey = formData.keys?.openai || formData.apiKey;
+                        else if (ep.includes('cloudflare.com')) activeKey = formData.keys?.cloudflareToken || formData.apiKey;
+                        else if (ep.includes('stability.ai')) activeKey = formData.keys?.stability || formData.apiKey;
+
                         runTest({
                           endpoint: formData.imgEndpoint,
-                          apiKey: resolveKeyForEndpoint(formData.imgEndpoint, 'image'),
+                          apiKey: activeKey,
                           model: formData.defaultImgModel,
                           type: 'image'
                         });
@@ -2073,12 +2123,12 @@ export default function SettingsModal() {
                       ) : (
                         <RefreshCw className="w-3.5 h-3.5 text-pink-400" />
                       )}
-                      <span>Run Image Ping</span>
+                      <span>Bild Ping starten</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Test Feedback Display */}
+                {/* Diagnostics Feedback */}
                 {testStatus && (
                   <div
                     className={`p-3.5 rounded-xl border text-xs flex items-center gap-3 transition-all ${
@@ -2099,10 +2149,10 @@ export default function SettingsModal() {
                     <div className="flex-1">
                       <div className="font-semibold text-xs">
                         {testStatus.loading
-                          ? 'Diagnostic test running...'
+                          ? 'Diagnosetest läuft...'
                           : testStatus.success
-                          ? 'Connection established successfully!'
-                          : 'Connection test failed'}
+                          ? 'Verbindung erfolgreich hergestellt!'
+                          : 'Verbindungstest fehlgeschlagen'}
                       </div>
                       <div className="text-[11px] mt-0.5 opacity-90 break-all">{testStatus.message}</div>
                     </div>
@@ -2122,7 +2172,7 @@ export default function SettingsModal() {
         <div className="px-5 py-3 bg-[#0d0e14] border-t border-ide-border flex items-center justify-between">
           <div className="flex items-center gap-2 text-[11px] text-gray-400">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Changes are saved/encrypted locally in your browser.</span>
+            <span>Änderungen & Profile werden sicher lokal im Browser gespeichert.</span>
           </div>
 
           <div className="flex items-center gap-2.5">
@@ -2131,7 +2181,7 @@ export default function SettingsModal() {
               onClick={() => setIsSettingsOpen(false)}
               className="px-4 py-1.5 rounded-lg border border-ide-border text-gray-300 hover:text-white hover:bg-ide-card text-xs font-medium transition-colors"
             >
-              Cancel
+              Abbrechen
             </button>
             <button
               type="button"
@@ -2139,7 +2189,7 @@ export default function SettingsModal() {
               className="px-5 py-1.5 rounded-lg bg-ide-accent hover:bg-ide-accentHover text-white text-xs font-semibold shadow-md transition-colors flex items-center gap-1.5"
             >
               <Check className="w-3.5 h-3.5" />
-              <span>Save & Close</span>
+              <span>Speichern & Schließen</span>
             </button>
           </div>
         </div>

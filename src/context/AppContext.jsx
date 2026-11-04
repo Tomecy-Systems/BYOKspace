@@ -1,6 +1,11 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { scanDirectoryTree, readFileContent, writeFileContent, createNewFileInDirectory } from '../utils/fileSystem';
-import { fetchProviderModels, fetchRequestyApprovedModels } from '../utils/api';
+import {
+  fetchProviderModels,
+  fetchRequestyApprovedModels,
+  getImageProviderFromEndpoint,
+  getAvailableImageModelsForMode
+} from '../utils/api';
 import { pluginBus } from '../plugins/pluginBus';
 
 const AppContext = createContext(null);
@@ -289,6 +294,86 @@ export function AppProvider({ children }) {
 
   // Image Studio State
   const [studioMode, setStudioMode] = useState('txt2img'); // 'txt2img' | 'img2img' | 'inpaint' | 'clothes'
+  const [modeModelPrefs, setModeModelPrefs] = useState(() => {
+    try {
+      const saved = localStorage.getItem('vibe_mode_model_prefs');
+      return saved ? JSON.parse(saved) : {
+        txt2img: 'dall-e-3',
+        img2img: 'dall-e-2',
+        inpaint: 'dall-e-2',
+        clothes: 'dall-e-2'
+      };
+    } catch {
+      return {
+        txt2img: 'dall-e-3',
+        img2img: 'dall-e-2',
+        inpaint: 'dall-e-2',
+        clothes: 'dall-e-2'
+      };
+    }
+  });
+
+  const activeImageProvider = getImageProviderFromEndpoint(getEffectiveImageEndpoint(), settings.defaultImgModel);
+  const currentImageModels = providerModelsCache[activeImageProvider]?.imageModels || activeImageModels;
+
+  // Compute available models for the current studio mode and active API provider
+  const availableImageModelsForCurrentMode = getAvailableImageModelsForMode({
+    providerId: activeImageProvider,
+    endpoint: getEffectiveImageEndpoint(),
+    dynamicModels: activeImageProvider === 'requesty' ? requestyApprovedImageModels : currentImageModels,
+    mode: studioMode
+  });
+
+  const updateImageModel = (newModelId) => {
+    setSettings(prev => ({ ...prev, defaultImgModel: newModelId }));
+    try { localStorage.setItem('vibe_default_img_model', newModelId); } catch {}
+    setModeModelPrefs(prev => {
+      const next = { ...prev, [studioMode]: newModelId };
+      try { localStorage.setItem('vibe_mode_model_prefs', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
+  const switchStudioMode = (newMode) => {
+    setStudioMode(newMode);
+    const availableForNewMode = getAvailableImageModelsForMode({
+      providerId: activeImageProvider,
+      endpoint: getEffectiveImageEndpoint(),
+      dynamicModels: activeImageProvider === 'requesty' ? requestyApprovedImageModels : currentImageModels,
+      mode: newMode
+    });
+
+    if (availableForNewMode.length > 0) {
+      const preferred = modeModelPrefs[newMode];
+      if (preferred && availableForNewMode.some(m => m.id === preferred)) {
+        setSettings(prev => ({ ...prev, defaultImgModel: preferred }));
+        try { localStorage.setItem('vibe_default_img_model', preferred); } catch {}
+      } else if (!availableForNewMode.some(m => m.id === settings.defaultImgModel)) {
+        const fallback = availableForNewMode[0].id;
+        setSettings(prev => ({ ...prev, defaultImgModel: fallback }));
+        try { localStorage.setItem('vibe_default_img_model', fallback); } catch {}
+      }
+    }
+  };
+
+  // Auto-align selected model if current model is incompatible with the active mode
+  useEffect(() => {
+    if (availableImageModelsForCurrentMode.length > 0) {
+      const isCurrentSupported = availableImageModelsForCurrentMode.some(m => m.id === settings.defaultImgModel);
+      if (!isCurrentSupported) {
+        const preferred = modeModelPrefs[studioMode];
+        if (preferred && availableImageModelsForCurrentMode.some(m => m.id === preferred)) {
+          setSettings(prev => ({ ...prev, defaultImgModel: preferred }));
+          try { localStorage.setItem('vibe_default_img_model', preferred); } catch {}
+        } else {
+          const fallback = availableImageModelsForCurrentMode[0].id;
+          setSettings(prev => ({ ...prev, defaultImgModel: fallback }));
+          try { localStorage.setItem('vibe_default_img_model', fallback); } catch {}
+        }
+      }
+    }
+  }, [studioMode, activeImageProvider, availableImageModelsForCurrentMode.length]);
+
   const [currentRatio, setCurrentRatio] = useState('1:1');
   const [currentSize, setCurrentSize] = useState('1024x1024');
   const [customDims, setCustomDims] = useState({ w: 1024, h: 1024 });
@@ -492,7 +577,9 @@ export function AppProvider({ children }) {
       getEffectiveApiKey, getEffectiveImageEndpoint,
       messages, setMessages,
       isGeneratingChat, setIsGeneratingChat,
-      studioMode, setStudioMode,
+      studioMode, setStudioMode: switchStudioMode,
+      activeImageProvider, availableImageModelsForCurrentMode,
+      updateImageModel, modeModelPrefs,
       currentRatio, setCurrentRatio,
       currentSize, setCurrentSize,
       customDims, setCustomDims,

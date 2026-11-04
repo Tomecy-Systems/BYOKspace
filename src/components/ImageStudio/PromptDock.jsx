@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { generateImageRequest, enhancePromptWithAI, checkImageModelImg2ImgSupport } from '../../utils/api';
+import { generateImageRequest, enhancePromptWithAI, checkImageModelImg2ImgSupport, checkImageModelSupport } from '../../utils/api';
 import { exportMasks } from '../../utils/maskUtils';
 import {
   Wand2,
@@ -101,7 +101,7 @@ export default function PromptDock() {
   };
 
   const isImg2ImgMode = studioMode === 'img2img' || studioMode === 'inpaint' || studioMode === 'clothes';
-  const img2imgCheck = checkImageModelImg2ImgSupport(settings.defaultImgModel, settings.imgEndpoint);
+  const img2imgCheck = checkImageModelSupport(settings.defaultImgModel, settings.imgEndpoint, studioMode);
   const showImg2ImgWarning = isImg2ImgMode && !img2imgCheck.supported;
 
   const handleGenerate = async () => {
@@ -128,11 +128,14 @@ export default function PromptDock() {
     }
 
     let reqSize = currentSize || '1024x1024';
-    const isStrictOpenAiRatio = (settings.defaultImgModel || '').includes('dall-e') ||
+    const isDallE2 = (settings.defaultImgModel || '').toLowerCase().includes('dall-e-2');
+    const isStrictOpenAiRatio = (settings.defaultImgModel || '').includes('dall-e-3') ||
       (settings.defaultImgModel || '').includes('gpt-image') ||
       (settings.defaultImgModel || '').includes('openai');
 
-    if (isStrictOpenAiRatio) {
+    if (isDallE2) {
+      reqSize = '1024x1024';
+    } else if (isStrictOpenAiRatio) {
       if (currentRatio === '16:9') reqSize = '1792x1024';
       else if (currentRatio === '9:16') reqSize = '1024x1792';
       else reqSize = '1024x1024';
