@@ -446,6 +446,47 @@ export function AppProvider({ children }) {
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
   const [imageLoadingMsg, setImageLoadingMsg] = useState('Synthesizing image with AI...');
 
+  // Custom Safetensors from Local Drive (Solution B)
+  const [customSafetensors, setCustomSafetensors] = useState(() => {
+    try {
+      const saved = localStorage.getItem('vibe_custom_safetensors');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const saveCustomSafetensors = (itemsOrFn) => {
+    setCustomSafetensors(prev => {
+      const next = typeof itemsOrFn === 'function' ? itemsOrFn(prev) : itemsOrFn;
+      try {
+        localStorage.setItem('vibe_custom_safetensors', JSON.stringify(next));
+      } catch (e) {
+        console.warn('Could not persist custom safetensors:', e);
+      }
+      return next;
+    });
+  };
+
+  const addCustomSafetensor = (item) => {
+    saveCustomSafetensors(prev => {
+      const filtered = (prev || []).filter(p => (item.hash ? p.hash !== item.hash : p.fileName !== item.fileName));
+      return [item, ...filtered];
+    });
+  };
+
+  const removeCustomSafetensor = (id) => {
+    saveCustomSafetensors(prev => (prev || []).filter(p => p.id !== id));
+  };
+
+  const toggleCustomSafetensor = (id) => {
+    saveCustomSafetensors(prev => (prev || []).map(p => p.id === id ? { ...p, enabled: !p.enabled } : p));
+  };
+
+  const updateCustomSafetensorStrength = (id, strength) => {
+    saveCustomSafetensors(prev => (prev || []).map(p => p.id === id ? { ...p, strength } : p));
+  };
+
   // Modals
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isPermissionsOpen, setIsPermissionsOpen] = useState(false);
@@ -608,6 +649,8 @@ export function AppProvider({ children }) {
       clothesImage, setClothesImage,
       isGeneratingImage, setIsGeneratingImage,
       imageLoadingMsg, setImageLoadingMsg,
+      customSafetensors, addCustomSafetensor, removeCustomSafetensor,
+      toggleCustomSafetensor, updateCustomSafetensorStrength,
       isSettingsOpen, setIsSettingsOpen,
       isPermissionsOpen, setIsPermissionsOpen
     }}>

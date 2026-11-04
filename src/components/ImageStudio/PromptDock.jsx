@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { generateImageRequest, enhancePromptWithAI, checkImageModelImg2ImgSupport, checkImageModelSupport } from '../../utils/api';
 import { exportMasks, createClothesSwapAutoMask } from '../../utils/maskUtils';
+import SafetensorPanel from './SafetensorPanel';
 import {
   Wand2,
   Sparkles,
@@ -48,13 +49,25 @@ export default function PromptDock() {
     settings,
     setIsSettingsOpen,
     getEffectiveApiKey,
-    getEffectiveImageEndpoint
+    getEffectiveImageEndpoint,
+    customSafetensors
   } = useApp();
 
   const [prompt, setPrompt] = useState('');
   const [negPrompt, setNegPrompt] = useState('');
   const [showNegPrompt, setShowNegPrompt] = useState(false);
   const [isEnhancing, setIsEnhancing] = useState(false);
+
+  const handleInsertTriggers = (words) => {
+    if (!words || words.length === 0) return;
+    const addition = words.join(', ');
+    setPrompt(prev => {
+      const trimmed = prev.trim();
+      if (!trimmed) return addition;
+      if (trimmed.toLowerCase().includes(words[0].toLowerCase())) return prev;
+      return `${trimmed}, ${addition}`;
+    });
+  };
 
   const styleChips = [
     { label: 'None', style: '' },
@@ -143,6 +156,20 @@ export default function PromptDock() {
     }
 
     let fullPrompt = prompt.trim();
+
+    // Incorporate active LoRAs from custom Safetensors
+    const activeLoras = (customSafetensors || []).filter(s => s.enabled && s.type === 'LORA');
+    if (activeLoras.length > 0) {
+      const loraTags = activeLoras.map(l => {
+        const cleanName = (l.name || 'lora').replace(/[^a-zA-Z0-9_-]/g, '_');
+        return `<lora:${cleanName}:${(l.strength ?? 0.8).toFixed(2)}>`;
+      }).filter(tag => !fullPrompt.includes(tag));
+
+      if (loraTags.length > 0) {
+        fullPrompt = `${fullPrompt} ${loraTags.join(' ')}`.trim();
+      }
+    }
+
     if (currentStyle && !fullPrompt.toLowerCase().includes(currentStyle.toLowerCase())) {
       fullPrompt = `${fullPrompt}, ${currentStyle}`;
     }
@@ -185,6 +212,7 @@ export default function PromptDock() {
             negPrompt,
             seed: itemSeed,
             cfgScale,
+            activeLoras,
             referenceImageDataUrl: activeRef?.dataUrl || null,
             referenceImageBlob: activeRef?.blob || null,
             isMasked: maskedFlag,
@@ -386,6 +414,9 @@ export default function PromptDock() {
           </div>
         </div>
       )}
+
+      {/* Custom Safetensors & LoRAs Panel from Disk */}
+      <SafetensorPanel onInsertTriggers={handleInsertTriggers} />
 
       {/* Style Chips */}
       <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 text-xs">

@@ -303,6 +303,7 @@ export async function generateImageRequest({
   maskBlob = null,
   maskDataUrl = null,
   strength = 0.65,
+  activeLoras = [],
   endpoint,
   apiKey,
   corsMode = 'auto'
@@ -422,6 +423,18 @@ export async function generateImageRequest({
       };
     }
 
+    // Civitai job results
+    if (json.jobs && Array.isArray(json.jobs)) {
+      const urls = [];
+      for (const j of json.jobs) {
+        if (j.result?.blobUrl) urls.push({ url: j.result.blobUrl });
+        else if (Array.isArray(j.result?.images)) {
+          for (const img of j.result.images) urls.push({ url: img.url || img });
+        }
+      }
+      if (urls.length > 0) return { data: urls };
+    }
+
     return json;
   } else {
     let requestUrl = targetEndpoint;
@@ -507,6 +520,21 @@ export async function generateImageRequest({
         if (negPrompt) {
           payload.negative_prompt = negPrompt;
         }
+
+        // Attach LoRAs / additionalNetworks (Civitai & SDXL)
+        if (Array.isArray(activeLoras) && activeLoras.length > 0) {
+          const networks = {};
+          for (const lora of activeLoras) {
+            const key = lora.air || lora.name;
+            networks[key] = { strength: lora.strength ?? 0.8 };
+          }
+          payload.additionalNetworks = networks;
+          payload.loras = activeLoras.map(l => ({
+            name: l.name,
+            air: l.air,
+            strength: l.strength ?? 0.8
+          }));
+        }
       }
     }
 
@@ -567,6 +595,18 @@ export async function generateImageRequest({
       return {
         data: json.images.map(img => ({ b64_json: img }))
       };
+    }
+
+    // Civitai job results
+    if (json.jobs && Array.isArray(json.jobs)) {
+      const urls = [];
+      for (const j of json.jobs) {
+        if (j.result?.blobUrl) urls.push({ url: j.result.blobUrl });
+        else if (Array.isArray(j.result?.images)) {
+          for (const img of j.result.images) urls.push({ url: img.url || img });
+        }
+      }
+      if (urls.length > 0) return { data: urls };
     }
 
     return json;
