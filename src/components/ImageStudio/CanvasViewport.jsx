@@ -204,48 +204,64 @@ export default function CanvasViewport() {
     const reader = new FileReader();
     reader.onload = (ev) => {
       optimizeImageForImg2Img(ev.target.result, (optDataUrl, optBlob) => {
-        setReferenceImage({
+        const refItem = {
           dataUrl: optDataUrl,
           blob: optBlob,
           name: file.name
+        };
+        setReferenceImage(refItem);
+        setActiveImageItem({
+          id: Date.now(),
+          dataUrl: optDataUrl,
+          blob: optBlob,
+          name: file.name,
+          model: 'Uploaded Reference',
+          size: '1024×1024',
+          prompt: file.name
         });
+        handleClearMask();
       });
     };
     reader.readAsDataURL(file);
+    if (e.target) e.target.value = '';
   };
 
   const handleUseActiveAsRef = () => {
-    if (!activeImageItem) return;
+    const item = activeImageItem || currentDisplayItem;
+    if (!item) return;
     setReferenceImage({
-      dataUrl: activeImageItem.dataUrl,
-      blob: activeImageItem.blob || dataURLtoBlob(activeImageItem.dataUrl),
-      name: activeImageItem.name || `remix-${Date.now().toString().slice(-4)}.png`
+      dataUrl: item.dataUrl,
+      blob: item.blob || dataURLtoBlob(item.dataUrl),
+      name: item.name || `remix-${Date.now().toString().slice(-4)}.png`
     });
   };
 
   const handleDownload = () => {
-    if (!activeImageItem) return;
+    const item = activeImageItem || currentDisplayItem;
+    if (!item) return;
     const a = document.createElement('a');
-    a.href = activeImageItem.dataUrl;
+    a.href = item.dataUrl;
     a.download = `mosaicoder-${Date.now()}.png`;
     a.click();
   };
 
   const handleCopy = () => {
-    if (!activeImageItem) return;
-    navigator.clipboard.writeText(activeImageItem.dataUrl);
+    const item = activeImageItem || currentDisplayItem;
+    if (!item) return;
+    navigator.clipboard.writeText(item.dataUrl);
     alert('Image Data URL copied to clipboard!');
   };
 
   const handleSaveToProject = async () => {
-    if (!activeImageItem) return;
+    const item = activeImageItem || currentDisplayItem;
+    if (!item) return;
     if (!rootHandle) {
       alert('Please open a project folder in the explorer first!');
       return;
     }
     try {
       const filename = `generated-${Date.now().toString().slice(-4)}.png`;
-      const blob = activeImageItem.blob || dataURLtoBlob(activeImageItem.dataUrl);
+      const blob = item.blob || dataURLtoBlob(item.dataUrl);
       const fileHandle = await rootHandle.getFileHandle(filename, { create: true });
       const writable = await fileHandle.createWritable();
       await writable.write(blob);
@@ -265,16 +281,39 @@ export default function CanvasViewport() {
       const reader = new FileReader();
       reader.onload = (ev) => {
         optimizeImageForImg2Img(ev.target.result, (optDataUrl, optBlob) => {
-          setReferenceImage({
+          const refItem = {
             dataUrl: optDataUrl,
             blob: optBlob,
             name: file.name
+          };
+          setReferenceImage(refItem);
+          setActiveImageItem({
+            id: Date.now(),
+            dataUrl: optDataUrl,
+            blob: optBlob,
+            name: file.name,
+            model: 'Uploaded Reference',
+            size: '1024×1024',
+            prompt: file.name
           });
+          handleClearMask();
         });
       };
       reader.readAsDataURL(file);
     }
   };
+
+  const isImg2ImgMode = studioMode === 'img2img' || studioMode === 'inpaint' || studioMode === 'clothes';
+
+  const currentDisplayItem = activeImageItem || (referenceImage ? {
+    id: 'ref-display',
+    dataUrl: referenceImage.dataUrl,
+    blob: referenceImage.blob,
+    name: referenceImage.name,
+    model: 'Uploaded Reference',
+    size: '1024×1024',
+    prompt: referenceImage.name
+  } : null);
 
   const showBatch = batchResults.length > 1;
 
@@ -492,35 +531,142 @@ export default function CanvasViewport() {
           </div>
         )}
 
-        {/* Empty State */}
-        {!activeImageItem && !showBatch && (
-          <div className="max-w-md text-center p-6 bg-ide-panel/60 border border-ide-border rounded-2xl shadow-xl">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-purple-600 to-pink-600 flex items-center justify-center mx-auto mb-3 text-white shadow-lg shadow-purple-900/40">
-              <Sparkles className="w-6 h-6" />
+        {/* Empty State / Mode-specific Center View */}
+        {!currentDisplayItem && !showBatch && (
+          isImg2ImgMode ? (
+            /* Upload Field in the Center for img2img, inpaint, clothes swap */
+            <div
+              onClick={() => fileInputRef.current?.click()}
+              className={`w-full max-w-lg mx-auto p-8 rounded-2xl border-2 border-dashed transition-all cursor-pointer text-center relative group backdrop-blur-sm select-none ${
+                isDragOver
+                  ? 'border-purple-400 bg-purple-950/40 ring-4 ring-purple-500/20 scale-[1.02]'
+                  : 'border-ide-border hover:border-purple-500/80 bg-ide-panel/80 hover:bg-ide-panel/95 shadow-2xl'
+              }`}
+            >
+              {/* Mode-specific Badge */}
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium mb-4 bg-ide-card border border-ide-border text-gray-300">
+                {studioMode === 'clothes' ? (
+                  <>
+                    <Shirt className="w-3.5 h-3.5 text-pink-400" />
+                    <span>Clothes Swap Modus</span>
+                  </>
+                ) : studioMode === 'inpaint' ? (
+                  <>
+                    <Paintbrush className="w-3.5 h-3.5 text-pink-400" />
+                    <span>Inpaint & Mask Modus</span>
+                  </>
+                ) : (
+                  <>
+                    <Repeat className="w-3.5 h-3.5 text-purple-400" />
+                    <span>Image to Image Modus</span>
+                  </>
+                )}
+              </div>
+
+              {/* Glowing Upload Icon */}
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-purple-600/30 to-pink-600/30 border border-purple-500/30 flex items-center justify-center mx-auto mb-4 group-hover:scale-110 group-hover:from-purple-600/50 group-hover:to-pink-600/50 transition-all shadow-lg shadow-purple-950/50">
+                <Upload className="w-8 h-8 text-pink-300 group-hover:text-white transition-colors animate-pulse" />
+              </div>
+
+              {/* Title */}
+              <h2 className="text-base font-semibold text-white mb-2">
+                {studioMode === 'clothes'
+                  ? 'Foto für Clothes Swap hochladen'
+                  : studioMode === 'inpaint'
+                  ? 'Bild für Inpainting & Maskieren hochladen'
+                  : 'Ausgangsbild für Image-to-Image hochladen'}
+              </h2>
+
+              {/* Description */}
+              <p className="text-xs text-gray-400 max-w-md mx-auto mb-6 leading-relaxed">
+                {studioMode === 'clothes'
+                  ? 'Ziehe ein Porträt- oder Ganzkörperfoto hierher oder klicke zum Auswählen, um Kleidung und Outfits gezielt auszutauschen.'
+                  : studioMode === 'inpaint'
+                  ? 'Ziehe ein Bild hierher oder klicke zum Auswählen. Danach kannst du mit dem Pinsel gezielt Bildbereiche markieren, die neu generiert werden sollen.'
+                  : 'Ziehe ein Referenzbild hierher oder klicke zum Auswählen, um Stil, Farben oder Bildinhalte per Prompt zu transformieren.'}
+              </p>
+
+              {/* Primary Upload Button */}
+              <div className="flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    fileInputRef.current?.click();
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-medium text-xs shadow-lg shadow-purple-900/40 flex items-center gap-2 transition-all transform group-hover:scale-105"
+                >
+                  <Upload className="w-4 h-4" />
+                  <span>Bild auswählen</span>
+                </button>
+              </div>
+
+              {/* Hint */}
+              <div className="mt-5 pt-4 border-t border-ide-border/60 flex items-center justify-center gap-3 text-[11px] text-gray-500">
+                <span>PNG, JPG, WEBP</span>
+                <span>•</span>
+                <span>Drag & Drop aktiv</span>
+                <span>•</span>
+                <span>Automatisch optimiert</span>
+              </div>
+
+              {/* Quick History Picker */}
+              {imageHistory && imageHistory.length > 0 && (
+                <div className="mt-4 pt-3 border-t border-ide-border/40" onClick={(e) => e.stopPropagation()}>
+                  <span className="text-[11px] text-gray-400 block mb-2 font-medium">Oder aus bisherigen Bildern wählen:</span>
+                  <div className="flex items-center justify-center gap-2 overflow-x-auto py-1">
+                    {imageHistory.slice(0, 5).map((histItem) => (
+                      <button
+                        key={histItem.id}
+                        type="button"
+                        onClick={() => {
+                          setReferenceImage({
+                            dataUrl: histItem.dataUrl,
+                            blob: histItem.blob || dataURLtoBlob(histItem.dataUrl),
+                            name: `history-${histItem.id}.png`
+                          });
+                          setActiveImageItem(histItem);
+                        }}
+                        className="w-10 h-10 rounded-lg overflow-hidden border border-ide-border hover:border-purple-500 hover:scale-110 transition-all opacity-70 hover:opacity-100 flex-shrink-0"
+                        title={histItem.prompt || 'Bild aus Historie verwenden'}
+                      >
+                        <img src={histItem.dataUrl} alt="History" className="w-full h-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-            <h2 className="text-base font-semibold text-white mb-1">AI Image Creation Studio</h2>
-            <p className="text-xs text-gray-400 mb-4">
-              Select a mode (Text to Image, Image to Image, Inpaint & Mask or Clothes Swap) to generate stunning artwork.
-            </p>
-            <div className="grid grid-cols-2 gap-2 text-left">
-              <div className="p-2.5 rounded-lg bg-ide-card border border-ide-border hover:border-purple-500 transition-colors cursor-pointer">
-                <span className="text-[10px] text-purple-400 font-semibold block mb-0.5">CYBERPUNK</span>
-                <p className="text-[11px] text-gray-300 line-clamp-2">Futuristic glowing neon holographic UI in dark lab...</p>
+          ) : (
+            /* Text to Image Empty State */
+            <div className="max-w-md text-center p-6 bg-ide-panel/60 border border-ide-border rounded-2xl shadow-xl">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-purple-600 to-pink-600 flex items-center justify-center mx-auto mb-3 text-white shadow-lg shadow-purple-900/40">
+                <Sparkles className="w-6 h-6" />
               </div>
-              <div className="p-2.5 rounded-lg bg-ide-card border border-ide-border hover:border-purple-500 transition-colors cursor-pointer">
-                <span className="text-[10px] text-pink-400 font-semibold block mb-0.5">3D RENDER</span>
-                <p className="text-[11px] text-gray-300 line-clamp-2">Isometric potion bottle icon with smooth glassmorphism...</p>
-              </div>
-              <div className="p-2.5 rounded-lg bg-ide-card border border-ide-border hover:border-purple-500 transition-colors cursor-pointer">
-                <span className="text-[10px] text-cyan-400 font-semibold block mb-0.5">PHOTOREAL</span>
-                <p className="text-[11px] text-gray-300 line-clamp-2">Modern developer desk setup with curved ultra-wide monitor...</p>
-              </div>
-              <div className="p-2.5 rounded-lg bg-ide-card border border-ide-border hover:border-purple-500 transition-colors cursor-pointer">
-                <span className="text-[10px] text-emerald-400 font-semibold block mb-0.5">VECTOR LOGO</span>
-                <p className="text-[11px] text-gray-300 line-clamp-2">Minimalist geometric origami fox logo with gradients...</p>
+              <h2 className="text-base font-semibold text-white mb-1">AI Image Creation Studio</h2>
+              <p className="text-xs text-gray-400 mb-4">
+                Wähle einen Modus oder gib unten einen Prompt ein, um beeindruckende Bilder zu generieren.
+              </p>
+              <div className="grid grid-cols-2 gap-2 text-left">
+                <div className="p-2.5 rounded-lg bg-ide-card border border-ide-border hover:border-purple-500 transition-colors cursor-pointer">
+                  <span className="text-[10px] text-purple-400 font-semibold block mb-0.5">CYBERPUNK</span>
+                  <p className="text-[11px] text-gray-300 line-clamp-2">Futuristic glowing neon holographic UI in dark lab...</p>
+                </div>
+                <div className="p-2.5 rounded-lg bg-ide-card border border-ide-border hover:border-purple-500 transition-colors cursor-pointer">
+                  <span className="text-[10px] text-pink-400 font-semibold block mb-0.5">3D RENDER</span>
+                  <p className="text-[11px] text-gray-300 line-clamp-2">Isometric potion bottle icon with smooth glassmorphism...</p>
+                </div>
+                <div className="p-2.5 rounded-lg bg-ide-card border border-ide-border hover:border-purple-500 transition-colors cursor-pointer">
+                  <span className="text-[10px] text-cyan-400 font-semibold block mb-0.5">PHOTOREAL</span>
+                  <p className="text-[11px] text-gray-300 line-clamp-2">Modern developer desk setup with curved ultra-wide monitor...</p>
+                </div>
+                <div className="p-2.5 rounded-lg bg-ide-card border border-ide-border hover:border-purple-500 transition-colors cursor-pointer">
+                  <span className="text-[10px] text-emerald-400 font-semibold block mb-0.5">VECTOR LOGO</span>
+                  <p className="text-[11px] text-gray-300 line-clamp-2">Minimalist geometric origami fox logo with gradients...</p>
+                </div>
               </div>
             </div>
-          </div>
+          )
         )}
 
         {/* Batch Grid View */}
@@ -550,14 +696,14 @@ export default function CanvasViewport() {
         )}
 
         {/* Single Image View with Inpaint Mask Canvas */}
-        {activeImageItem && !showBatch && (
+        {currentDisplayItem && !showBatch && (
           <div className={`relative inline-block rounded-xl overflow-hidden border border-ide-border group shadow-2xl ${
             isZoom100 ? 'max-w-none' : 'max-h-[75vh]'
           }`}>
             <img
               ref={imgRef}
-              src={activeImageItem.dataUrl}
-              alt="Generated Art"
+              src={currentDisplayItem.dataUrl}
+              alt="Studio Canvas"
               onLoad={syncCanvas}
               className={`block ${isZoom100 ? 'w-auto h-auto' : 'max-h-[75vh] w-auto object-contain'}`}
             />
@@ -574,9 +720,30 @@ export default function CanvasViewport() {
             <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1.5 z-20">
               <button
                 type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="px-2.5 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-purple-600 transition-colors shadow flex items-center gap-1"
+                title="Neues Bild hochladen / ersetzen"
+              >
+                <Upload className="w-3 h-3 text-purple-300" />
+                <span>Bild ersetzen</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setReferenceImage(null);
+                  setActiveImageItem(null);
+                  handleClearMask();
+                }}
+                className="p-1.5 rounded-md bg-black/80 backdrop-blur text-white text-xs hover:bg-red-600 transition-colors shadow"
+                title="Bild entfernen"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
                 onClick={handleUseActiveAsRef}
                 className="px-2 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-purple-600 transition-colors shadow flex items-center gap-1"
-                title="Use as reference for Image-to-Image"
+                title="Als Referenz für Img2Img verwenden"
               >
                 <Repeat className="w-3 h-3" />
                 <span>Remix</span>
@@ -585,7 +752,7 @@ export default function CanvasViewport() {
                 type="button"
                 onClick={() => setStudioMode('inpaint')}
                 className="px-2 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-pink-600 transition-colors shadow flex items-center gap-1"
-                title="Draw mask / Inpainting"
+                title="Maske zeichnen / Inpainting"
               >
                 <Paintbrush className="w-3 h-3" />
                 <span>Inpaint</span>
@@ -594,7 +761,7 @@ export default function CanvasViewport() {
                 type="button"
                 onClick={() => setStudioMode('clothes')}
                 className="px-2 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-indigo-600 transition-colors shadow flex items-center gap-1"
-                title="Swap clothes"
+                title="Kleidung wechseln"
               >
                 <Shirt className="w-3 h-3" />
                 <span>Clothes</span>
@@ -603,9 +770,9 @@ export default function CanvasViewport() {
 
             {/* Info badge */}
             <div className="absolute bottom-2 left-2 px-2 py-1 rounded-md bg-black/70 backdrop-blur text-[10px] font-mono text-gray-300 flex items-center gap-2 z-20">
-              <span>{activeImageItem.size || '1024×1024'}</span>
+              <span>{currentDisplayItem.size || '1024×1024'}</span>
               <span>•</span>
-              <span className="text-purple-300">{activeImageItem.model || 'DALL-E 3'}</span>
+              <span className="text-purple-300">{currentDisplayItem.model || 'Reference Image'}</span>
             </div>
           </div>
         )}

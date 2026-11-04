@@ -110,6 +110,11 @@ export default function PromptDock() {
       return;
     }
 
+    if (isImg2ImgMode && !referenceImage && !activeImageItem) {
+      alert('Bitte lade zuerst in der Mitte ein Ausgangsbild hoch.');
+      return;
+    }
+
     if (isImg2ImgMode && !img2imgCheck.supported) {
       alert(img2imgCheck.reason);
       setIsSettingsOpen(true);
@@ -148,6 +153,12 @@ export default function PromptDock() {
     const canvas = document.querySelector('canvas.cursor-crosshair');
     const isMasked = (studioMode === 'inpaint' || (studioMode === 'clothes' && hasDrawnMask)) && hasDrawnMask;
 
+    const activeRef = referenceImage || (isImg2ImgMode && activeImageItem ? {
+      dataUrl: activeImageItem.dataUrl,
+      blob: activeImageItem.blob || null,
+      name: activeImageItem.name || 'reference.png'
+    } : null);
+
     exportMasks(isMasked ? canvas : null, maskTarget, async (maskBlob, maskDataUrl) => {
       try {
         const promises = [];
@@ -160,8 +171,8 @@ export default function PromptDock() {
             negPrompt,
             seed: itemSeed,
             cfgScale,
-            referenceImageDataUrl: referenceImage?.dataUrl || null,
-            referenceImageBlob: referenceImage?.blob || null,
+            referenceImageDataUrl: activeRef?.dataUrl || null,
+            referenceImageBlob: activeRef?.blob || null,
             isMasked,
             maskBlob,
             maskDataUrl,
@@ -270,14 +281,17 @@ export default function PromptDock() {
       )}
 
       {/* Img2Img Reference Preview Card */}
-      {referenceImage && (
+      {(referenceImage || (isImg2ImgMode && activeImageItem)) && (
         <div className="flex items-center justify-between p-2 rounded-xl bg-ide-card border border-ide-border">
           <div className="flex items-center gap-2.5">
             <div className="relative w-11 h-11 rounded-lg overflow-hidden border border-ide-border flex-shrink-0">
-              <img src={referenceImage.dataUrl} alt="Ref" className="w-full h-full object-cover" />
+              <img src={referenceImage?.dataUrl || activeImageItem?.dataUrl} alt="Ref" className="w-full h-full object-cover" />
               <button
                 type="button"
-                onClick={() => setReferenceImage(null)}
+                onClick={() => {
+                  setReferenceImage(null);
+                  setActiveImageItem(null);
+                }}
                 className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-black/70 text-white hover:bg-red-600 transition-colors"
                 title="Remove Reference"
               >
@@ -290,7 +304,7 @@ export default function PromptDock() {
                 <span>Reference Active</span>
               </div>
               <p className="text-[10px] text-gray-400 truncate max-w-[180px] font-mono">
-                {referenceImage.name}
+                {referenceImage?.name || activeImageItem?.name || 'reference.png'}
               </p>
             </div>
           </div>
