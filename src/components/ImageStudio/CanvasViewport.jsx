@@ -56,6 +56,18 @@ export default function CanvasViewport() {
     imageHistory
   } = useApp();
 
+  const isImg2ImgMode = studioMode === 'img2img' || studioMode === 'inpaint' || studioMode === 'clothes';
+
+  const currentDisplayItem = activeImageItem || (referenceImage ? {
+    id: 'ref-display',
+    dataUrl: referenceImage.dataUrl,
+    blob: referenceImage.blob,
+    name: referenceImage.name,
+    model: 'Uploaded Reference',
+    size: '1024×1024',
+    prompt: referenceImage.name
+  } : null);
+
   const [isZoom100, setIsZoom100] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const [modelDragOver, setModelDragOver] = useState(false);
@@ -319,18 +331,6 @@ export default function CanvasViewport() {
       }
     }
   };
-
-  const isImg2ImgMode = studioMode === 'img2img' || studioMode === 'inpaint' || studioMode === 'clothes';
-
-  const currentDisplayItem = activeImageItem || (referenceImage ? {
-    id: 'ref-display',
-    dataUrl: referenceImage.dataUrl,
-    blob: referenceImage.blob,
-    name: referenceImage.name,
-    model: 'Uploaded Reference',
-    size: '1024×1024',
-    prompt: referenceImage.name
-  } : null);
 
   const showBatch = batchResults.length > 1;
 
