@@ -472,8 +472,8 @@ export function AppProvider({ children }) {
   // Switch App Mode Helper
   const switchAppMode = (mode) => {
     setAppMode(mode);
-    if (mode === 'images' && viewMode === 'chat') {
-      setViewMode('split');
+    if (mode === 'images') {
+      setViewMode('code'); // Switch into Full Stage mode
     }
   };
 

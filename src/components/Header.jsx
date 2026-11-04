@@ -55,13 +55,16 @@ export default function Header() {
           </button>
           <button
             type="button"
-            onClick={() => setAppMode('images')}
+            onClick={() => {
+              setAppMode('images');
+              setViewMode('code');
+            }}
             className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all ${
               appMode === 'images'
                 ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-sm'
                 : 'text-gray-400 hover:text-gray-200'
             }`}
-            title="Switch to Image Studio Workbench"
+            title="Switch to Image Studio Workbench (Full Stage)"
           >
             <Sparkles className="w-3.5 h-3.5 text-pink-300" />
             <span>Images</span>
