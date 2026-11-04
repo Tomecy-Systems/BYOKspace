@@ -52,7 +52,8 @@ export default function CanvasViewport() {
     availableImageModelsForCurrentMode,
     updateImageModel,
     clothesImage,
-    setClothesImage
+    setClothesImage,
+    imageHistory
   } = useApp();
 
   const [isZoom100, setIsZoom100] = useState(false);
