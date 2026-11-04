@@ -338,21 +338,22 @@ export function AppProvider({ children }) {
   // Image Studio State
   const [studioMode, setStudioMode] = useState('txt2img'); // 'txt2img' | 'img2img' | 'inpaint' | 'clothes'
   const [modeModelPrefs, setModeModelPrefs] = useState(() => {
+    const defaultPrefs = {
+      txt2img: 'dall-e-3',
+      img2img: 'dall-e-2',
+      inpaint: 'dall-e-2',
+      clothes: 'dall-e-2'
+    };
     try {
       const saved = localStorage.getItem('vibe_mode_model_prefs');
-      return saved ? JSON.parse(saved) : {
-        txt2img: 'dall-e-3',
-        img2img: 'dall-e-2',
-        inpaint: 'dall-e-2',
-        clothes: 'dall-e-2'
-      };
+      if (!saved) return defaultPrefs;
+      const parsed = JSON.parse(saved);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return { ...defaultPrefs, ...parsed };
+      }
+      return defaultPrefs;
     } catch {
-      return {
-        txt2img: 'dall-e-3',
-        img2img: 'dall-e-2',
-        inpaint: 'dall-e-2',
-        clothes: 'dall-e-2'
-      };
+      return defaultPrefs;
     }
   });
 
@@ -371,7 +372,7 @@ export function AppProvider({ children }) {
     setSettings(prev => ({ ...prev, defaultImgModel: newModelId }));
     try { localStorage.setItem('vibe_default_img_model', newModelId); } catch {}
     setModeModelPrefs(prev => {
-      const next = { ...prev, [studioMode]: newModelId };
+      const next = { ...(prev || {}), [studioMode]: newModelId };
       try { localStorage.setItem('vibe_mode_model_prefs', JSON.stringify(next)); } catch {}
       return next;
     });
@@ -387,14 +388,16 @@ export function AppProvider({ children }) {
     });
 
     if (availableForNewMode.length > 0) {
-      const preferred = modeModelPrefs[newMode];
+      const preferred = modeModelPrefs?.[newMode];
       if (preferred && availableForNewMode.some(m => m.id === preferred)) {
         setSettings(prev => ({ ...prev, defaultImgModel: preferred }));
         try { localStorage.setItem('vibe_default_img_model', preferred); } catch {}
       } else if (!availableForNewMode.some(m => m.id === settings.defaultImgModel)) {
-        const fallback = availableForNewMode[0].id;
-        setSettings(prev => ({ ...prev, defaultImgModel: fallback }));
-        try { localStorage.setItem('vibe_default_img_model', fallback); } catch {}
+        const fallback = availableForNewMode[0]?.id;
+        if (fallback) {
+          setSettings(prev => ({ ...prev, defaultImgModel: fallback }));
+          try { localStorage.setItem('vibe_default_img_model', fallback); } catch {}
+        }
       }
     }
   };
@@ -404,14 +407,16 @@ export function AppProvider({ children }) {
     if (availableImageModelsForCurrentMode.length > 0) {
       const isCurrentSupported = availableImageModelsForCurrentMode.some(m => m.id === settings.defaultImgModel);
       if (!isCurrentSupported) {
-        const preferred = modeModelPrefs[studioMode];
+        const preferred = modeModelPrefs?.[studioMode];
         if (preferred && availableImageModelsForCurrentMode.some(m => m.id === preferred)) {
           setSettings(prev => ({ ...prev, defaultImgModel: preferred }));
           try { localStorage.setItem('vibe_default_img_model', preferred); } catch {}
         } else {
-          const fallback = availableImageModelsForCurrentMode[0].id;
-          setSettings(prev => ({ ...prev, defaultImgModel: fallback }));
-          try { localStorage.setItem('vibe_default_img_model', fallback); } catch {}
+          const fallback = availableImageModelsForCurrentMode[0]?.id;
+          if (fallback) {
+            setSettings(prev => ({ ...prev, defaultImgModel: fallback }));
+            try { localStorage.setItem('vibe_default_img_model', fallback); } catch {}
+          }
         }
       }
     }

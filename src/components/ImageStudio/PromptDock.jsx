@@ -38,6 +38,7 @@ export default function PromptDock() {
     selectedOutfit,
     selectedOutfitColor,
     selectedOutfitFabric,
+    activeImageItem,
     setActiveImageItem,
     setBatchResults,
     setImageHistory,
