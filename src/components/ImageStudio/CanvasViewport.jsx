@@ -17,7 +17,8 @@ import {
   RotateCcw,
   Sparkles,
   Loader2,
-  Shirt
+  Shirt,
+  User
 } from 'lucide-react';
 
 export default function CanvasViewport() {
@@ -49,12 +50,19 @@ export default function CanvasViewport() {
     syncRequestyModels,
     activeImageProvider,
     availableImageModelsForCurrentMode,
-    updateImageModel
+    updateImageModel,
+    clothesImage,
+    setClothesImage
   } = useApp();
 
   const [isZoom100, setIsZoom100] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [modelDragOver, setModelDragOver] = useState(false);
+  const [clothesDragOver, setClothesDragOver] = useState(false);
+  const [showClothesSetup, setShowClothesSetup] = useState(false);
   const fileInputRef = useRef(null);
+  const modelFileInputRef = useRef(null);
+  const clothesFileInputRef = useRef(null);
   const canvasRef = useRef(null);
   const imgRef = useRef(null);
   const isDrawingRef = useRef(false);
@@ -198,8 +206,7 @@ export default function CanvasViewport() {
     setHasDrawnMask(true);
   };
 
-  const handleUploadRef = (e) => {
-    const file = e.target.files?.[0];
+  const processModelFile = (file) => {
     if (!file || !file.type.startsWith('image/')) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -214,8 +221,8 @@ export default function CanvasViewport() {
           id: Date.now(),
           dataUrl: optDataUrl,
           blob: optBlob,
-          name: file.name,
-          model: 'Uploaded Reference',
+          name: `Model: ${file.name}`,
+          model: 'Model Reference',
           size: '1024×1024',
           prompt: file.name
         });
@@ -223,7 +230,29 @@ export default function CanvasViewport() {
       });
     };
     reader.readAsDataURL(file);
-    if (e.target) e.target.value = '';
+  };
+
+  const processClothesFile = (file) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      optimizeImageForImg2Img(ev.target.result, (optDataUrl, optBlob) => {
+        setClothesImage({
+          dataUrl: optDataUrl,
+          blob: optBlob,
+          name: file.name
+        });
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleUploadRef = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      processModelFile(file);
+      if (e.target) e.target.value = '';
+    }
   };
 
   const handleUseActiveAsRef = () => {
@@ -278,28 +307,11 @@ export default function CanvasViewport() {
     setIsDragOver(false);
     const file = e.dataTransfer.files?.[0];
     if (file && file.type.startsWith('image/')) {
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        optimizeImageForImg2Img(ev.target.result, (optDataUrl, optBlob) => {
-          const refItem = {
-            dataUrl: optDataUrl,
-            blob: optBlob,
-            name: file.name
-          };
-          setReferenceImage(refItem);
-          setActiveImageItem({
-            id: Date.now(),
-            dataUrl: optDataUrl,
-            blob: optBlob,
-            name: file.name,
-            model: 'Uploaded Reference',
-            size: '1024×1024',
-            prompt: file.name
-          });
-          handleClearMask();
-        });
-      };
-      reader.readAsDataURL(file);
+      if (studioMode === 'clothes' && (referenceImage || activeImageItem) && !clothesImage) {
+        processClothesFile(file);
+      } else {
+        processModelFile(file);
+      }
     }
   };
 
@@ -532,111 +544,297 @@ export default function CanvasViewport() {
         )}
 
         {/* Empty State / Mode-specific Center View */}
-        {!currentDisplayItem && !showBatch && (
+        {(!currentDisplayItem || (studioMode === 'clothes' && showClothesSetup)) && !showBatch && (
           isImg2ImgMode ? (
-            /* Upload Field in the Center for img2img, inpaint, clothes swap */
-            <div
-              onClick={() => fileInputRef.current?.click()}
-              className={`w-full max-w-lg mx-auto p-8 rounded-2xl border-2 border-dashed transition-all cursor-pointer text-center relative group backdrop-blur-sm select-none ${
-                isDragOver
-                  ? 'border-purple-400 bg-purple-950/40 ring-4 ring-purple-500/20 scale-[1.02]'
-                  : 'border-ide-border hover:border-purple-500/80 bg-ide-panel/80 hover:bg-ide-panel/95 shadow-2xl'
-              }`}
-            >
-              {/* Mode-specific Badge */}
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium mb-4 bg-ide-card border border-ide-border text-gray-300">
-                {studioMode === 'clothes' ? (
-                  <>
-                    <Shirt className="w-3.5 h-3.5 text-pink-400" />
-                    <span>Clothes Swap Modus</span>
-                  </>
-                ) : studioMode === 'inpaint' ? (
-                  <>
-                    <Paintbrush className="w-3.5 h-3.5 text-pink-400" />
-                    <span>Inpaint & Mask Modus</span>
-                  </>
-                ) : (
-                  <>
-                    <Repeat className="w-3.5 h-3.5 text-purple-400" />
-                    <span>Image to Image Modus</span>
-                  </>
-                )}
-              </div>
+            studioMode === 'clothes' ? (
+              /* Clothes Swap: 2 Upload Fields ("Model" & "Clothes") */
+              <div className="w-full max-w-3xl mx-auto p-4 select-none">
+                <div className="text-center mb-6">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-pink-500/10 text-pink-300 border border-pink-500/20 mb-2">
+                    <Shirt className="w-4 h-4 text-pink-400" />
+                    <span>Clothes Swap Studio</span>
+                  </div>
+                  <h2 className="text-lg font-bold text-white mb-1">Model & Clothes Swap</h2>
+                  <p className="text-xs text-gray-400 max-w-md mx-auto">
+                    Füge hier jeweils ein Foto für <strong>Model</strong> und <strong>Clothes</strong> hinzu:
+                  </p>
+                </div>
 
-              {/* Glowing Upload Icon */}
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-purple-600/30 to-pink-600/30 border border-purple-500/30 flex items-center justify-center mx-auto mb-4 group-hover:scale-110 group-hover:from-purple-600/50 group-hover:to-pink-600/50 transition-all shadow-lg shadow-purple-950/50">
-                <Upload className="w-8 h-8 text-pink-300 group-hover:text-white transition-colors animate-pulse" />
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  {/* Field 1: Model */}
+                  <div
+                    onClick={() => modelFileInputRef.current?.click()}
+                    onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setModelDragOver(true); }}
+                    onDragLeave={() => setModelDragOver(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setModelDragOver(false);
+                      const f = e.dataTransfer.files?.[0];
+                      if (f) processModelFile(f);
+                    }}
+                    className={`relative p-5 rounded-2xl border-2 border-dashed transition-all cursor-pointer text-center flex flex-col items-center justify-between min-h-[280px] group backdrop-blur-sm ${
+                      modelDragOver
+                        ? 'border-purple-400 bg-purple-950/40 ring-4 ring-purple-500/20 scale-[1.02]'
+                        : referenceImage || activeImageItem
+                        ? 'border-purple-500/60 bg-ide-panel/90 shadow-xl'
+                        : 'border-ide-border hover:border-purple-500/70 bg-ide-panel/60 hover:bg-ide-panel/85 shadow-lg'
+                    }`}
+                  >
+                    <input
+                      type="file"
+                      ref={modelFileInputRef}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) processModelFile(f);
+                        if (e.target) e.target.value = '';
+                      }}
+                      accept="image/*"
+                      className="hidden"
+                    />
 
-              {/* Title */}
-              <h2 className="text-base font-semibold text-white mb-2">
-                {studioMode === 'clothes'
-                  ? 'Foto für Clothes Swap hochladen'
-                  : studioMode === 'inpaint'
-                  ? 'Bild für Inpainting & Maskieren hochladen'
-                  : 'Ausgangsbild für Image-to-Image hochladen'}
-              </h2>
+                    <div className="w-full">
+                      <div className="flex items-center justify-between w-full mb-3">
+                        <span className="text-xs font-bold uppercase tracking-wider text-purple-400 flex items-center gap-1.5 bg-purple-500/10 px-2.5 py-0.5 rounded-full border border-purple-500/20">
+                          <User className="w-3.5 h-3.5" />
+                          <span>Model</span>
+                        </span>
+                        <span className="text-[11px] text-gray-400">Person / Porträt</span>
+                      </div>
 
-              {/* Description */}
-              <p className="text-xs text-gray-400 max-w-md mx-auto mb-6 leading-relaxed">
-                {studioMode === 'clothes'
-                  ? 'Ziehe ein Porträt- oder Ganzkörperfoto hierher oder klicke zum Auswählen, um Kleidung und Outfits gezielt auszutauschen.'
-                  : studioMode === 'inpaint'
-                  ? 'Ziehe ein Bild hierher oder klicke zum Auswählen. Danach kannst du mit dem Pinsel gezielt Bildbereiche markieren, die neu generiert werden sollen.'
-                  : 'Ziehe ein Referenzbild hierher oder klicke zum Auswählen, um Stil, Farben oder Bildinhalte per Prompt zu transformieren.'}
-              </p>
+                      {referenceImage || activeImageItem ? (
+                        <div className="relative w-full h-36 rounded-xl overflow-hidden border border-ide-border group/thumb my-2">
+                          <img
+                            src={(referenceImage || activeImageItem).dataUrl}
+                            alt="Model"
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                            <span className="text-xs text-white font-medium bg-black/70 px-2.5 py-1 rounded">Model ersetzen</span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="my-5">
+                          <div className="w-14 h-14 rounded-2xl bg-purple-600/20 border border-purple-500/30 flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform shadow-md">
+                            <User className="w-7 h-7 text-purple-300" />
+                          </div>
+                          <h3 className="text-sm font-semibold text-white mb-1">Model</h3>
+                          <p className="text-xs text-gray-400 max-w-[200px] mx-auto">
+                            Foto der Person hierher ziehen oder auswählen
+                          </p>
+                        </div>
+                      )}
+                    </div>
 
-              {/* Primary Upload Button */}
-              <div className="flex items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    fileInputRef.current?.click();
-                  }}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-medium text-xs shadow-lg shadow-purple-900/40 flex items-center gap-2 transition-all transform group-hover:scale-105"
-                >
-                  <Upload className="w-4 h-4" />
-                  <span>Bild auswählen</span>
-                </button>
-              </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        modelFileInputRef.current?.click();
+                      }}
+                      className="w-full py-2 px-3 rounded-xl bg-purple-600/80 hover:bg-purple-600 text-white text-xs font-medium flex items-center justify-center gap-1.5 transition-colors mt-2"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{referenceImage || activeImageItem ? 'Model ersetzen' : 'Model hochladen'}</span>
+                    </button>
+                  </div>
 
-              {/* Hint */}
-              <div className="mt-5 pt-4 border-t border-ide-border/60 flex items-center justify-center gap-3 text-[11px] text-gray-500">
-                <span>PNG, JPG, WEBP</span>
-                <span>•</span>
-                <span>Drag & Drop aktiv</span>
-                <span>•</span>
-                <span>Automatisch optimiert</span>
-              </div>
+                  {/* Field 2: Clothes */}
+                  <div
+                    onClick={() => clothesFileInputRef.current?.click()}
+                    onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setClothesDragOver(true); }}
+                    onDragLeave={() => setClothesDragOver(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setClothesDragOver(false);
+                      const f = e.dataTransfer.files?.[0];
+                      if (f) processClothesFile(f);
+                    }}
+                    className={`relative p-5 rounded-2xl border-2 border-dashed transition-all cursor-pointer text-center flex flex-col items-center justify-between min-h-[280px] group backdrop-blur-sm ${
+                      clothesDragOver
+                        ? 'border-pink-400 bg-pink-950/40 ring-4 ring-pink-500/20 scale-[1.02]'
+                        : clothesImage
+                        ? 'border-pink-500/60 bg-ide-panel/90 shadow-xl'
+                        : 'border-ide-border hover:border-pink-500/70 bg-ide-panel/60 hover:bg-ide-panel/85 shadow-lg'
+                    }`}
+                  >
+                    <input
+                      type="file"
+                      ref={clothesFileInputRef}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) processClothesFile(f);
+                        if (e.target) e.target.value = '';
+                      }}
+                      accept="image/*"
+                      className="hidden"
+                    />
 
-              {/* Quick History Picker */}
-              {imageHistory && imageHistory.length > 0 && (
-                <div className="mt-4 pt-3 border-t border-ide-border/40" onClick={(e) => e.stopPropagation()}>
-                  <span className="text-[11px] text-gray-400 block mb-2 font-medium">Oder aus bisherigen Bildern wählen:</span>
-                  <div className="flex items-center justify-center gap-2 overflow-x-auto py-1">
-                    {imageHistory.slice(0, 5).map((histItem) => (
-                      <button
-                        key={histItem.id}
-                        type="button"
-                        onClick={() => {
-                          setReferenceImage({
-                            dataUrl: histItem.dataUrl,
-                            blob: histItem.blob || dataURLtoBlob(histItem.dataUrl),
-                            name: `history-${histItem.id}.png`
-                          });
-                          setActiveImageItem(histItem);
-                        }}
-                        className="w-10 h-10 rounded-lg overflow-hidden border border-ide-border hover:border-purple-500 hover:scale-110 transition-all opacity-70 hover:opacity-100 flex-shrink-0"
-                        title={histItem.prompt || 'Bild aus Historie verwenden'}
-                      >
-                        <img src={histItem.dataUrl} alt="History" className="w-full h-full object-cover" />
-                      </button>
-                    ))}
+                    <div className="w-full">
+                      <div className="flex items-center justify-between w-full mb-3">
+                        <span className="text-xs font-bold uppercase tracking-wider text-pink-400 flex items-center gap-1.5 bg-pink-500/10 px-2.5 py-0.5 rounded-full border border-pink-500/20">
+                          <Shirt className="w-3.5 h-3.5" />
+                          <span>Clothes</span>
+                        </span>
+                        <span className="text-[11px] text-gray-400">Outfit / Kleidungsstück</span>
+                      </div>
+
+                      {clothesImage ? (
+                        <div className="relative w-full h-36 rounded-xl overflow-hidden border border-ide-border group/thumb my-2">
+                          <img
+                            src={clothesImage.dataUrl}
+                            alt="Clothes"
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                            <span className="text-xs text-white font-medium bg-black/70 px-2.5 py-1 rounded">Clothes ersetzen</span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="my-5">
+                          <div className="w-14 h-14 rounded-2xl bg-pink-600/20 border border-pink-500/30 flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform shadow-md">
+                            <Shirt className="w-7 h-7 text-pink-300" />
+                          </div>
+                          <h3 className="text-sm font-semibold text-white mb-1">Clothes</h3>
+                          <p className="text-xs text-gray-400 max-w-[200px] mx-auto">
+                            Foto der Kleidung hierher ziehen oder auswählen
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        clothesFileInputRef.current?.click();
+                      }}
+                      className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white text-xs font-medium flex items-center justify-center gap-1.5 transition-all mt-2"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{clothesImage ? 'Clothes ersetzen' : 'Clothes hochladen'}</span>
+                    </button>
                   </div>
                 </div>
-              )}
-            </div>
+
+                {/* Status Bar & Action */}
+                {(referenceImage || activeImageItem) && (
+                  <div className="mt-5 p-3 rounded-xl bg-ide-panel border border-ide-border flex items-center justify-between">
+                    <span className="text-xs text-gray-300 flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-pink-400" />
+                      <span>
+                        {clothesImage
+                          ? 'Model & Clothes sind geladen! Klicke auf "Im Canvas öffnen", um Bereiche zu maskieren.'
+                          : 'Model ist geladen! Du kannst Clothes hinzufügen oder direkt im Canvas Outfits aus der Wardrobe wählen.'}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowClothesSetup(false)}
+                      className="px-4 py-1.5 rounded-lg bg-ide-accent hover:bg-ide-accentHover text-white text-xs font-semibold shadow-md flex items-center gap-1.5 shrink-0 ml-2"
+                    >
+                      <span>Im Canvas öffnen</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* Single Upload Field for img2img and inpaint */
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                className={`w-full max-w-lg mx-auto p-8 rounded-2xl border-2 border-dashed transition-all cursor-pointer text-center relative group backdrop-blur-sm select-none ${
+                  isDragOver
+                    ? 'border-purple-400 bg-purple-950/40 ring-4 ring-purple-500/20 scale-[1.02]'
+                    : 'border-ide-border hover:border-purple-500/80 bg-ide-panel/80 hover:bg-ide-panel/95 shadow-2xl'
+                }`}
+              >
+                {/* Mode-specific Badge */}
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium mb-4 bg-ide-card border border-ide-border text-gray-300">
+                  {studioMode === 'inpaint' ? (
+                    <>
+                      <Paintbrush className="w-3.5 h-3.5 text-pink-400" />
+                      <span>Inpaint & Mask Modus</span>
+                    </>
+                  ) : (
+                    <>
+                      <Repeat className="w-3.5 h-3.5 text-purple-400" />
+                      <span>Image to Image Modus</span>
+                    </>
+                  )}
+                </div>
+
+                {/* Glowing Upload Icon */}
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-purple-600/30 to-pink-600/30 border border-purple-500/30 flex items-center justify-center mx-auto mb-4 group-hover:scale-110 group-hover:from-purple-600/50 group-hover:to-pink-600/50 transition-all shadow-lg shadow-purple-950/50">
+                  <Upload className="w-8 h-8 text-pink-300 group-hover:text-white transition-colors animate-pulse" />
+                </div>
+
+                {/* Title */}
+                <h2 className="text-base font-semibold text-white mb-2">
+                  {studioMode === 'inpaint'
+                    ? 'Bild für Inpainting & Maskieren hochladen'
+                    : 'Ausgangsbild für Image-to-Image hochladen'}
+                </h2>
+
+                {/* Description */}
+                <p className="text-xs text-gray-400 max-w-md mx-auto mb-6 leading-relaxed">
+                  {studioMode === 'inpaint'
+                    ? 'Ziehe ein Bild hierher oder klicke zum Auswählen. Danach kannst du mit dem Pinsel gezielt Bildbereiche markieren, die neu generiert werden sollen.'
+                    : 'Ziehe ein Referenzbild hierher oder klicke zum Auswählen, um Stil, Farben oder Bildinhalte per Prompt zu transformieren.'}
+                </p>
+
+                {/* Primary Upload Button */}
+                <div className="flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      fileInputRef.current?.click();
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-medium text-xs shadow-lg shadow-purple-900/40 flex items-center gap-2 transition-all transform group-hover:scale-105"
+                  >
+                    <Upload className="w-4 h-4" />
+                    <span>Bild auswählen</span>
+                  </button>
+                </div>
+
+                {/* Hint */}
+                <div className="mt-5 pt-4 border-t border-ide-border/60 flex items-center justify-center gap-3 text-[11px] text-gray-500">
+                  <span>PNG, JPG, WEBP</span>
+                  <span>•</span>
+                  <span>Drag & Drop aktiv</span>
+                  <span>•</span>
+                  <span>Automatisch optimiert</span>
+                </div>
+
+                {/* Quick History Picker */}
+                {imageHistory && imageHistory.length > 0 && (
+                  <div className="mt-4 pt-3 border-t border-ide-border/40" onClick={(e) => e.stopPropagation()}>
+                    <span className="text-[11px] text-gray-400 block mb-2 font-medium">Oder aus bisherigen Bildern wählen:</span>
+                    <div className="flex items-center justify-center gap-2 overflow-x-auto py-1">
+                      {imageHistory.slice(0, 5).map((histItem) => (
+                        <button
+                          key={histItem.id}
+                          type="button"
+                          onClick={() => {
+                            setReferenceImage({
+                              dataUrl: histItem.dataUrl,
+                              blob: histItem.blob || dataURLtoBlob(histItem.dataUrl),
+                              name: `history-${histItem.id}.png`
+                            });
+                            setActiveImageItem(histItem);
+                          }}
+                          className="w-10 h-10 rounded-lg overflow-hidden border border-ide-border hover:border-purple-500 hover:scale-110 transition-all opacity-70 hover:opacity-100 flex-shrink-0"
+                          title={histItem.prompt || 'Bild aus Historie verwenden'}
+                        >
+                          <img src={histItem.dataUrl} alt="History" className="w-full h-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
           ) : (
             /* Text to Image Empty State */
             <div className="max-w-md text-center p-6 bg-ide-panel/60 border border-ide-border rounded-2xl shadow-xl">
@@ -696,7 +894,7 @@ export default function CanvasViewport() {
         )}
 
         {/* Single Image View with Inpaint Mask Canvas */}
-        {currentDisplayItem && !showBatch && (
+        {currentDisplayItem && !showBatch && !(studioMode === 'clothes' && showClothesSetup) && (
           <div className={`relative inline-block rounded-xl overflow-hidden border border-ide-border group shadow-2xl ${
             isZoom100 ? 'max-w-none' : 'max-h-[75vh]'
           }`}>
@@ -708,6 +906,38 @@ export default function CanvasViewport() {
               className={`block ${isZoom100 ? 'w-auto h-auto' : 'max-h-[75vh] w-auto object-contain'}`}
             />
 
+            {/* Floating Clothes Preview Card in Clothes Swap mode */}
+            {studioMode === 'clothes' && (
+              <div className="absolute top-2 left-2 z-20 flex items-center gap-2 p-1.5 pr-2.5 rounded-xl bg-black/80 backdrop-blur border border-pink-500/40 text-xs shadow-xl">
+                {clothesImage ? (
+                  <>
+                    <img src={clothesImage.dataUrl} alt="Clothes" className="w-8 h-8 rounded-lg object-cover border border-pink-500/50" />
+                    <div className="text-left">
+                      <span className="text-[10px] text-pink-400 font-bold block uppercase leading-tight">Clothes</span>
+                      <span className="text-[11px] text-gray-200 font-mono truncate max-w-[120px] block leading-tight">{clothesImage.name}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowClothesSetup(true)}
+                      className="ml-1 p-1 rounded hover:bg-white/10 text-gray-400 hover:text-white"
+                      title="Model & Clothes verwalten"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowClothesSetup(true)}
+                    className="flex items-center gap-1.5 text-pink-300 hover:text-white font-medium text-[11px] px-1"
+                  >
+                    <Shirt className="w-3.5 h-3.5 text-pink-400 animate-pulse" />
+                    <span>+ Clothes Foto hinzufügen</span>
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Inpainting Mask Canvas */}
             <canvas
               ref={canvasRef}
@@ -718,24 +948,38 @@ export default function CanvasViewport() {
 
             {/* Quick Actions Hover Overlay */}
             <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1.5 z-20">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="px-2.5 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-purple-600 transition-colors shadow flex items-center gap-1"
-                title="Neues Bild hochladen / ersetzen"
-              >
-                <Upload className="w-3 h-3 text-purple-300" />
-                <span>Bild ersetzen</span>
-              </button>
+              {studioMode === 'clothes' ? (
+                <button
+                  type="button"
+                  onClick={() => setShowClothesSetup(true)}
+                  className="px-2.5 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-pink-600 transition-colors shadow flex items-center gap-1"
+                  title="Model & Clothes 2-Felder-Ansicht"
+                >
+                  <Shirt className="w-3 h-3 text-pink-400" />
+                  <span>Model & Clothes</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-2.5 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-purple-600 transition-colors shadow flex items-center gap-1"
+                  title="Neues Bild hochladen / ersetzen"
+                >
+                  <Upload className="w-3 h-3 text-purple-300" />
+                  <span>Bild ersetzen</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
                   setReferenceImage(null);
                   setActiveImageItem(null);
+                  setClothesImage(null);
                   handleClearMask();
+                  setShowClothesSetup(true);
                 }}
                 className="p-1.5 rounded-md bg-black/80 backdrop-blur text-white text-xs hover:bg-red-600 transition-colors shadow"
-                title="Bild entfernen"
+                title="Bilder entfernen"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>

@@ -12,7 +12,8 @@ import {
   Loader2,
   Image as ImageIcon,
   AlertTriangle,
-  Settings
+  Settings,
+  Shirt
 } from 'lucide-react';
 
 export default function PromptDock() {
@@ -28,6 +29,8 @@ export default function PromptDock() {
     batchCount,
     referenceImage,
     setReferenceImage,
+    clothesImage,
+    setClothesImage,
     img2imgStrength,
     setImg2imgStrength,
     maskTarget,
@@ -72,9 +75,11 @@ export default function PromptDock() {
     if (studioMode === 'clothes') {
       const color = selectedOutfitColor ? `${selectedOutfitColor} ` : '';
       const fabric = selectedOutfitFabric ? `${selectedOutfitFabric} ` : '';
-      setPrompt(`Change clothing to: ${color}${fabric}${selectedOutfit}, photorealistic high fashion clothing, elegant tailoring, realistic fabric texture, natural fit on body`);
+      const outfitDesc = selectedOutfit || 'custom clothing';
+      const clothesRefNote = clothesImage?.name ? ` matching uploaded clothes reference (${clothesImage.name})` : '';
+      setPrompt(`Change clothing to: ${color}${fabric}${outfitDesc}${clothesRefNote}, photorealistic high fashion clothing, elegant tailoring, realistic fabric texture, natural fit on body`);
     }
-  }, [studioMode, selectedOutfit, selectedOutfitColor, selectedOutfitFabric]);
+  }, [studioMode, selectedOutfit, selectedOutfitColor, selectedOutfitFabric, clothesImage]);
 
   const handleEnhance = async () => {
     if (!prompt.trim() || isEnhancing) return;
@@ -111,7 +116,7 @@ export default function PromptDock() {
     }
 
     if (isImg2ImgMode && !referenceImage && !activeImageItem) {
-      alert('Bitte lade zuerst in der Mitte ein Ausgangsbild hoch.');
+      alert(studioMode === 'clothes' ? 'Bitte lade zuerst ein Model-Bild hoch.' : 'Bitte lade zuerst in der Mitte ein Ausgangsbild hoch.');
       return;
     }
 
@@ -280,37 +285,68 @@ export default function PromptDock() {
         </div>
       )}
 
-      {/* Img2Img Reference Preview Card */}
-      {(referenceImage || (isImg2ImgMode && activeImageItem)) && (
-        <div className="flex items-center justify-between p-2 rounded-xl bg-ide-card border border-ide-border">
-          <div className="flex items-center gap-2.5">
-            <div className="relative w-11 h-11 rounded-lg overflow-hidden border border-ide-border flex-shrink-0">
-              <img src={referenceImage?.dataUrl || activeImageItem?.dataUrl} alt="Ref" className="w-full h-full object-cover" />
-              <button
-                type="button"
-                onClick={() => {
-                  setReferenceImage(null);
-                  setActiveImageItem(null);
-                }}
-                className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-black/70 text-white hover:bg-red-600 transition-colors"
-                title="Remove Reference"
-              >
-                <X className="w-2.5 h-2.5" />
-              </button>
-            </div>
-            <div>
-              <div className="flex items-center gap-1 text-[11px] font-semibold text-purple-400">
-                <Repeat className="w-3 h-3" />
-                <span>Reference Active</span>
+      {/* Img2Img & Clothes Reference Preview Card */}
+      {(referenceImage || clothesImage || (isImg2ImgMode && activeImageItem)) && (
+        <div className="flex items-center justify-between p-2 rounded-xl bg-ide-card border border-ide-border flex-wrap gap-2">
+          <div className="flex items-center gap-3">
+            {/* Model / Reference Thumbnail */}
+            {(referenceImage || (isImg2ImgMode && activeImageItem)) && (
+              <div className="flex items-center gap-2">
+                <div className="relative w-11 h-11 rounded-lg overflow-hidden border border-ide-border flex-shrink-0">
+                  <img src={referenceImage?.dataUrl || activeImageItem?.dataUrl} alt="Ref" className="w-full h-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReferenceImage(null);
+                      setActiveImageItem(null);
+                    }}
+                    className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-black/70 text-white hover:bg-red-600 transition-colors"
+                    title="Remove Reference"
+                  >
+                    <X className="w-2.5 h-2.5" />
+                  </button>
+                </div>
+                <div>
+                  <div className="flex items-center gap-1 text-[11px] font-semibold text-purple-400">
+                    <Repeat className="w-3 h-3" />
+                    <span>{studioMode === 'clothes' ? 'Model Active' : 'Reference Active'}</span>
+                  </div>
+                  <p className="text-[10px] text-gray-400 truncate max-w-[130px] font-mono">
+                    {referenceImage?.name || activeImageItem?.name || 'reference.png'}
+                  </p>
+                </div>
               </div>
-              <p className="text-[10px] text-gray-400 truncate max-w-[180px] font-mono">
-                {referenceImage?.name || activeImageItem?.name || 'reference.png'}
-              </p>
-            </div>
+            )}
+
+            {/* Clothes Thumbnail if in Clothes Swap Mode */}
+            {studioMode === 'clothes' && clothesImage && (
+              <div className="flex items-center gap-2 border-l border-ide-border/60 pl-3">
+                <div className="relative w-11 h-11 rounded-lg overflow-hidden border border-ide-border flex-shrink-0">
+                  <img src={clothesImage.dataUrl} alt="Clothes Ref" className="w-full h-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => setClothesImage(null)}
+                    className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-black/70 text-white hover:bg-red-600 transition-colors"
+                    title="Remove Clothes"
+                  >
+                    <X className="w-2.5 h-2.5" />
+                  </button>
+                </div>
+                <div>
+                  <div className="flex items-center gap-1 text-[11px] font-semibold text-pink-400">
+                    <Shirt className="w-3 h-3" />
+                    <span>Clothes Active</span>
+                  </div>
+                  <p className="text-[10px] text-gray-400 truncate max-w-[130px] font-mono">
+                    {clothesImage.name || 'clothes.png'}
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Denoising Strength Slider */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 ml-auto">
             <span className="text-[11px] text-gray-400 flex items-center gap-1">
               <Sliders className="w-3 h-3 text-pink-400" />
               <span className="hidden sm:inline">Strength:</span>

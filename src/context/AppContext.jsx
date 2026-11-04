@@ -437,6 +437,7 @@ export function AppProvider({ children }) {
   const [batchResults, setBatchResults] = useState([]);
   const [imageHistory, setImageHistory] = useState([]);
   const [referenceImage, setReferenceImage] = useState(null); // { dataUrl, blob, name }
+  const [clothesImage, setClothesImage] = useState(null); // { dataUrl, blob, name } for Clothes Swap
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
   const [imageLoadingMsg, setImageLoadingMsg] = useState('Synthesizing image with AI...');
 
@@ -599,6 +600,7 @@ export function AppProvider({ children }) {
       batchResults, setBatchResults,
       imageHistory, setImageHistory,
       referenceImage, setReferenceImage,
+      clothesImage, setClothesImage,
       isGeneratingImage, setIsGeneratingImage,
       imageLoadingMsg, setImageLoadingMsg,
       isSettingsOpen, setIsSettingsOpen,
