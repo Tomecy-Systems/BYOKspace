@@ -2,7 +2,7 @@
  * API Client for Chat Completions and Image Generation
  */
 
-import { dataURLtoBlob, createImg2ImgDitherMask } from './maskUtils';
+import { dataURLtoBlob, createImg2ImgDitherMask, toByteArray } from './maskUtils';
 
 /**
  * Detects the active image provider from endpoint and/or model ID
@@ -29,6 +29,9 @@ export function getImageProviderFromEndpoint(endpoint = '', defaultImgModel = ''
 /**
  * Checks whether a specific model supports a given Studio mode:
  * 'txt2img' | 'img2img' | 'inpaint' | 'clothes'
+ * 
+ * Strict and accurate: Only returns true if the model can ACTUALLY
+ * perform the given function on the provider's API.
  */
 export function checkModelSupportsMode(modelId = '', mode = 'txt2img', endpoint = '') {
   const m = (modelId || '').toLowerCase().trim();
@@ -37,37 +40,61 @@ export function checkModelSupportsMode(modelId = '', mode = 'txt2img', endpoint 
 
   if (!m) return false;
 
-  // 1. Text to Image (txt2img): Supported by all image generation models
+  const isInpaintModel = m.includes('inpaint') || m.includes('fill') || m.includes('edit-image');
+  const isLightning = m.includes('lightning');
+  const isFluxSchnell = m.includes('flux') && (m.includes('schnell') || provider === 'cloudflare');
+  const isDallE3 = m.includes('dall-e-3') || m.includes('gpt-image');
+
+  // 1. Text to Image (txt2img)
   if (mode === 'txt2img') {
+    // Pure inpainting-only models require an input image + mask; exclude from text-to-image
+    if (isInpaintModel) return false;
     return true;
   }
 
-  // DALL-E 3 cannot do img2img, inpaint, or clothes swap (OpenAI API restriction)
-  if (m === 'dall-e-3' || m.includes('dall-e-3') || m.includes('gpt-image')) {
-    return false;
-  }
-
-  // Cloudflare Workers AI Flux 1 Schnell is prompt-only (no init_image / mask support)
-  if (provider === 'cloudflare' && m.includes('flux')) {
-    return false;
-  }
-
-  // 2. Inpaint & Clothes Swap: Requires mask / inpainting capabilities
-  if (mode === 'inpaint' || mode === 'clothes') {
-    if (m === 'dall-e-2' || m.includes('dall-e-2')) return true;
-    if (m.includes('sdxl') || m.includes('stable-diffusion') || m.includes('civitai')) return true;
-    if (m.includes('inpaint') || m.includes('edit')) return true;
-    if (provider === 'stability' || provider === 'civitai') return true;
-    if (m.includes('flux')) return m.includes('fill') || m.includes('inpaint');
-    return false;
-  }
-
-  // 3. Image to Image (img2img): Requires reference image / init_image support
+  // 2. Image to Image (img2img - unmasked reference image transformation)
   if (mode === 'img2img') {
-    if (m === 'dall-e-2' || m.includes('dall-e-2')) return true;
-    if (m.includes('sdxl') || m.includes('stable-diffusion') || m.includes('civitai')) return true;
-    if (provider === 'stability' || provider === 'civitai') return true;
-    if (m.includes('flux') && provider !== 'cloudflare') return true;
+    // Pure inpainting-only models require a mask and shouldn't be used for pure img2img
+    if (isInpaintModel) return false;
+    // DALL-E 3, SDXL Lightning, and CF Flux Schnell do NOT support img2img via API
+    if (isDallE3 || isLightning || isFluxSchnell) return false;
+
+    if (provider === 'cloudflare') {
+      // On Cloudflare Workers AI, only base SDXL 1.0 supports image input for img2img
+      return m.includes('stable-diffusion-xl-base') || m.includes('sdxl-base') || m.includes('img2img');
+    }
+
+    if (provider === 'openai') {
+      return m.includes('dall-e-2');
+    }
+
+    if (m.includes('dall-e-2')) return true;
+    if (m.includes('sdxl') || m.includes('stable-diffusion') || provider === 'stability' || provider === 'civitai') {
+      return true;
+    }
+    return false;
+  }
+
+  // 3. Inpaint & Clothes Swap (mask-based regeneration)
+  if (mode === 'inpaint' || mode === 'clothes') {
+    // Specifically named inpainting/fill models ALWAYS support inpaint
+    if (isInpaintModel) return true;
+
+    // DALL-E 2 natively supports inpainting via /images/edits
+    if (m.includes('dall-e-2')) return true;
+
+    // Explicitly reject models known to NOT support inpainting
+    if (isDallE3 || isLightning || isFluxSchnell) return false;
+
+    if (provider === 'cloudflare') {
+      // On Cloudflare Workers AI, only dedicated inpainting models support mask input
+      return isInpaintModel;
+    }
+
+    if (provider === 'stability' || provider === 'civitai') {
+      return isInpaintModel;
+    }
+
     return false;
   }
 
@@ -81,28 +108,43 @@ export function checkImageModelSupport(model, endpoint, mode = 'txt2img') {
   const m = (model || '').toLowerCase().trim();
   const ep = (endpoint || '').toLowerCase().trim();
 
+  const modeLabel = mode === 'inpaint' ? 'Inpainting' : mode === 'clothes' ? 'Clothes Swap' : mode === 'img2img' ? 'Image-to-Image' : 'Text-to-Image';
+
   if (!m) {
     return {
       supported: false,
-      reason: 'Kein Bild-Modell ausgewählt. Bitte wähle in der API-Konfiguration ein Modell aus.'
+      reason: `Kein Modell ausgewählt oder in der aktuellen API kein Modell für ${modeLabel} vorhanden.`
     };
   }
 
   if (mode === 'txt2img') {
+    if (m.includes('inpaint')) {
+      return {
+        supported: false,
+        reason: `${model} ist ein reines Inpainting-Modell und benötigt eine Maske. Bitte wechsle zu einem Text-zu-Bild-Modell.`
+      };
+    }
     return { supported: true, reason: '' };
   }
 
   if (m === 'dall-e-3' || m.includes('dall-e-3') || m.includes('gpt-image')) {
     return {
       supported: false,
-      reason: `${model} unterstützt über die API kein ${mode === 'inpaint' ? 'Inpainting' : mode === 'clothes' ? 'Clothes Swap' : 'Image-to-Image'}. Bitte wechsle zu einem kompatiblen Modell (z. B. DALL-E 2 oder SDXL).`
+      reason: `${model} unterstützt über die API kein ${modeLabel}. Bitte wechsle zu einem kompatiblen Modell (z. B. DALL-E 2 oder SD 1.5 Inpainting).`
+    };
+  }
+
+  if (m.includes('lightning')) {
+    return {
+      supported: false,
+      reason: `${model} ist ein reines Text-zu-Bild-Modell und unterstützt kein ${modeLabel}.`
     };
   }
 
   if (ep.includes('cloudflare.com') && m.includes('flux')) {
     return {
       supported: false,
-      reason: 'Cloudflare Flux 1 Schnell unterstützt nur Text-zu-Bild. Bitte wechsle zu Cloudflare SDXL.'
+      reason: 'Cloudflare Flux 1 Schnell unterstützt nur Text-zu-Bild.'
     };
   }
 
@@ -116,7 +158,7 @@ export function checkImageModelSupport(model, endpoint, mode = 'txt2img') {
   const supported = checkModelSupportsMode(model, mode, endpoint);
   return {
     supported,
-    reason: supported ? '' : `${model} unterstützt den Modus "${mode}" nicht.`
+    reason: supported ? '' : `${model} unterstützt den Modus "${modeLabel}" über diese API nicht.`
   };
 }
 

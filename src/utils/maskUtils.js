@@ -19,6 +19,35 @@ export function dataURLtoBlob(dataUrl) {
   }
 }
 
+/**
+ * Converts a Blob or base64 DataURL into a plain byte array (Array of integers 0-255).
+ * Required by Cloudflare Workers AI and raw binary JSON endpoints.
+ */
+export async function toByteArray(dataOrBlob) {
+  if (!dataOrBlob) return null;
+  if (dataOrBlob instanceof Blob) {
+    const ab = await dataOrBlob.arrayBuffer();
+    return Array.from(new Uint8Array(ab));
+  }
+  if (typeof dataOrBlob === 'string') {
+    if (dataOrBlob.startsWith('data:')) {
+      const arr = dataOrBlob.split(',');
+      const bstr = atob(arr[1]);
+      let n = bstr.length;
+      const u8arr = new Uint8Array(n);
+      while (n--) {
+        u8arr[n] = bstr.charCodeAt(n);
+      }
+      return Array.from(u8arr);
+    }
+    const res = await fetch(dataOrBlob);
+    const blob = await res.blob();
+    const ab = await blob.arrayBuffer();
+    return Array.from(new Uint8Array(ab));
+  }
+  return null;
+}
+
 export function optimizeImageForImg2Img(dataUrl, callback) {
   const img = new Image();
   img.onload = () => {

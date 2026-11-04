@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { generateImageRequest, enhancePromptWithAI, checkImageModelImg2ImgSupport, checkImageModelSupport } from '../../utils/api';
 import { exportMasks, createClothesSwapAutoMask } from '../../utils/maskUtils';
-import SafetensorPanel from './SafetensorPanel';
 import {
   Wand2,
   Sparkles,
@@ -52,6 +51,8 @@ export default function PromptDock() {
     getEffectiveImageEndpoint,
     customSafetensors
   } = useApp();
+
+  const activeLoras = (customSafetensors || []).filter(s => s.enabled && s.type === 'LORA');
 
   const [prompt, setPrompt] = useState('');
   const [negPrompt, setNegPrompt] = useState('');
@@ -158,7 +159,6 @@ export default function PromptDock() {
     let fullPrompt = prompt.trim();
 
     // Incorporate active LoRAs from custom Safetensors
-    const activeLoras = (customSafetensors || []).filter(s => s.enabled && s.type === 'LORA');
     if (activeLoras.length > 0) {
       const loraTags = activeLoras.map(l => {
         const cleanName = (l.name || 'lora').replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -415,12 +415,20 @@ export default function PromptDock() {
         </div>
       )}
 
-      {/* Custom Safetensors & LoRAs Panel from Disk */}
-      <SafetensorPanel onInsertTriggers={handleInsertTriggers} />
-
       {/* Style Chips */}
       <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 text-xs">
         <span className="text-gray-400 font-medium text-[11px] flex-shrink-0">Style:</span>
+        {activeLoras.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setIsSettingsOpen(true)}
+            className="px-2 py-0.5 rounded-md text-[11px] bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/25 flex items-center gap-1 transition-colors flex-shrink-0"
+            title="In API Config verwalten"
+          >
+            <span>💾</span>
+            <span>{activeLoras.length} {activeLoras.length === 1 ? 'LoRA' : 'LoRAs'} aktiv</span>
+          </button>
+        )}
         <div className="flex items-center gap-1 overflow-x-auto">
           {styleChips.map(chip => {
             const isActive = currentStyle === chip.style;

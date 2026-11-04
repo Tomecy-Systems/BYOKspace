@@ -16,7 +16,7 @@ import {
   Info
 } from 'lucide-react';
 
-export default function SafetensorPanel({ onInsertTriggers }) {
+export default function SafetensorPanel({ onInsertTriggers, className = '' }) {
   const {
     customSafetensors,
     addCustomSafetensor,
@@ -80,7 +80,7 @@ export default function SafetensorPanel({ onInsertTriggers }) {
   const activeCount = (customSafetensors || []).filter(s => s.enabled).length;
 
   return (
-    <div className="bg-ide-subpanel/80 border-b border-ide-border text-xs select-none transition-all">
+    <div className={`bg-ide-subpanel/80 rounded-xl border border-ide-border text-xs select-none transition-all ${className}`}>
       {/* Hidden File Input */}
       <input
         ref={fileInputRef}

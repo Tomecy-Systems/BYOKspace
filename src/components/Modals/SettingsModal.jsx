@@ -30,8 +30,10 @@ import {
   Trash2,
   Info,
   ShieldCheck,
-  FileText
+  FileText,
+  HardDrive
 } from 'lucide-react';
+import SafetensorPanel from '../ImageStudio/SafetensorPanel';
 
 const WIZARD_PROVIDERS = [
   {
@@ -101,15 +103,15 @@ const WIZARD_PROVIDERS = [
     keyHint: 'Beginnt mit "sk-...".'
   },
   {
-    id: 'civitai',
-    name: 'Civitai Images & Safetensors',
-    tag: 'Eigene Safetensors & LoRAs',
-    color: 'from-indigo-500/20 to-blue-500/10 border-indigo-500/40 text-indigo-400',
+    id: 'safetensors',
+    name: 'Eigene Safetensors',
+    tag: 'Vom lokalen Laufwerk',
+    color: 'from-indigo-500/20 to-purple-500/10 border-indigo-500/40 text-indigo-400',
     badgeColor: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
-    icon: '🔮',
-    description: 'Cloud-Inference mit Civitai Checkpoints, LoRAs und deinen eigenen Safetensors via Hash-Erkennung.',
+    icon: '💾',
+    description: 'Eigene .safetensors Checkpoints und LoRAs von der Festplatte hinzufügen & verwalten (inkl. Civitai Cloud-Inference).',
     docsUrl: 'https://civitai.com/user/account',
-    keyHint: 'API-Key findest du unter civitai.com -> Account Settings -> API Keys.'
+    keyHint: 'Civitai API-Key für Cloud-Berechnung (oder leer lassen bei reiner Prompt-Nutzung).'
   },
   {
     id: 'custom',
@@ -336,8 +338,8 @@ export default function SettingsModal() {
       key = stabilityKey.trim();
       chatModel = formData.model; // preserve chat
       imgModel = stabilityImgModel;
-    } else if (selectedWizardId === 'civitai') {
-      name = 'Civitai Images & Safetensors';
+    } else if (selectedWizardId === 'safetensors' || selectedWizardId === 'civitai') {
+      name = 'Eigene Safetensors';
       ep = formData.endpoint;
       imgEp = 'https://civitai.com/api/v1/run';
       key = civitaiKey.trim();
@@ -1130,29 +1132,56 @@ export default function SettingsModal() {
                         </div>
                       )}
 
-                      {/* Civitai Step 2 */}
-                      {selectedWizardId === 'civitai' && (
-                        <div className="space-y-2">
-                          <label className="text-xs font-medium text-gray-300">Civitai API Key:</label>
-                          <div className="relative">
-                            <input
-                              type={showKey ? 'text' : 'password'}
-                              value={civitaiKey}
-                              onChange={(e) => setCivitaiKey(e.target.value.trim())}
-                              placeholder="Civitai API Key aus den Account-Einstellungen..."
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 font-mono text-xs pr-10"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowKey(!showKey)}
-                              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
-                            >
-                              {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                            </button>
+                      {/* Eigene Safetensors Step 2 */}
+                      {(selectedWizardId === 'safetensors' || selectedWizardId === 'civitai') && (
+                        <div className="space-y-4">
+                          <div>
+                            <label className="text-xs font-semibold text-white flex items-center gap-1.5 mb-1">
+                              <HardDrive className="w-4 h-4 text-indigo-400" />
+                              <span>Safetensors von deinem Laufwerk (Checkpoints & LoRAs)</span>
+                            </label>
+                            <p className="text-[11px] text-gray-400 mb-3">
+                              Wähle hier deine .safetensors-Dateien von der Festplatte aus. Mosaicoder erkennt Modelle & LoRAs automatisch per Datei-Header und Hash.
+                            </p>
+                            {/* Embedded Safetensor Manager */}
+                            <SafetensorPanel />
                           </div>
-                          <p className="text-[11px] text-gray-400">
-                            Wird für die Cloud-Generierung von Bildern mit Civitai-Checkpoints und deinen Safetensors/LoRAs genutzt.
-                          </p>
+
+                          <div className="pt-3 border-t border-ide-border/60 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-medium text-gray-300">
+                                Civitai API Key (für Cloud-Generierung):
+                              </label>
+                              <a
+                                href="https://civitai.com/user/account"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[11px] text-indigo-400 hover:underline flex items-center gap-1"
+                              >
+                                <span>API-Key erstellen</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            </div>
+                            <div className="relative">
+                              <input
+                                type={showKey ? 'text' : 'password'}
+                                value={civitaiKey}
+                                onChange={(e) => setCivitaiKey(e.target.value.trim())}
+                                placeholder="Civitai API Key (z. B. für Cloud-Inference)..."
+                                className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 font-mono text-xs pr-10"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowKey(!showKey)}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
+                              >
+                                {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                              </button>
+                            </div>
+                            <p className="text-[11px] text-gray-400 leading-relaxed">
+                              Optional für die Generierung über Civitai Cloud. Wenn du ein lokales SD WebUI / Forge nutzt, kannst du den Key leer lassen.
+                            </p>
+                          </div>
                         </div>
                       )}
 
@@ -1446,6 +1475,31 @@ export default function SettingsModal() {
                           >
                             <option value="sdxl-1.0">Stable Diffusion XL 1.0 (Standard)</option>
                           </select>
+                        </div>
+                      )}
+
+                      {/* Eigene Safetensors Step 3 */}
+                      {(selectedWizardId === 'safetensors' || selectedWizardId === 'civitai') && (
+                        <div className="space-y-3">
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-gray-300">Aktives Standard-Checkpoint-Modell:</label>
+                            <select
+                              value={formData.defaultImgModel}
+                              onChange={(e) => setFormData(prev => ({ ...prev, defaultImgModel: e.target.value }))}
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-indigo-500"
+                            >
+                              {(customSafetensors || []).filter(s => s.type === 'Checkpoint').map(c => (
+                                <option key={c.id} value={c.air || c.name}>
+                                  {c.name} ({c.baseModel}) [Vom Laufwerk]
+                                </option>
+                              ))}
+                              <option value="urn:air:sdxl:checkpoint:civitai:101055@128078">Civitai SDXL Base Checkpoint (Standard)</option>
+                              <option value="urn:air:sdxl:checkpoint:civitai:257749@298112">Pony Diffusion V6 XL</option>
+                            </select>
+                          </div>
+                          <p className="text-[11px] text-gray-400">
+                            Checkpoints aus deinen hinzugefügten Safetensors erscheinen hier automatisch zur Auswahl.
+                          </p>
                         </div>
                       )}
 
