@@ -424,7 +424,7 @@ export default function SettingsModal() {
     }
 
     saveProfilesToStorage(updatedProfiles);
-    setWizardStep(5);
+    setWizardStep(4);
   };
 
   // Activate a saved card
@@ -707,7 +707,7 @@ export default function SettingsModal() {
             {/* TAB 1: MULTI-STEP WIZARD */}
             {activeTab === 'wizard' && (
               <div className="space-y-6 max-w-3xl mx-auto">
-                {/* Wizard Stepper Progress Bar */}
+                {/* Wizard Stepper Progress Bar (3 Steps: Provider, API-Key, Test & Save) */}
                 <div className="bg-ide-panel/70 border border-ide-border/80 rounded-xl p-3 sm:p-4">
                   <div className="flex items-center justify-between text-xs font-medium">
                     <div className="flex items-center gap-2">
@@ -725,7 +725,7 @@ export default function SettingsModal() {
                       </span>
                     </div>
 
-                    <div className="h-0.5 flex-1 mx-2 sm:mx-3 bg-ide-border relative">
+                    <div className="h-0.5 flex-1 mx-3 bg-ide-border relative">
                       <div className={`h-full bg-purple-500 transition-all duration-300 ${
                         wizardStep >= 2 ? 'w-full' : 'w-0'
                       }`} />
@@ -742,11 +742,11 @@ export default function SettingsModal() {
                         {wizardStep > 2 ? '✓' : '2'}
                       </span>
                       <span className={wizardStep === 2 ? 'text-white font-semibold' : 'text-gray-400'}>
-                        API-Key
+                        Kie.ai API-Key
                       </span>
                     </div>
 
-                    <div className="h-0.5 flex-1 mx-2 sm:mx-3 bg-ide-border relative">
+                    <div className="h-0.5 flex-1 mx-3 bg-ide-border relative">
                       <div className={`h-full bg-purple-500 transition-all duration-300 ${
                         wizardStep >= 3 ? 'w-full' : 'w-0'
                       }`} />
@@ -756,34 +756,11 @@ export default function SettingsModal() {
                       <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
                         wizardStep === 3
                           ? 'bg-purple-600 text-white ring-2 ring-purple-400/30'
-                          : wizardStep > 3
-                          ? 'bg-emerald-600 text-white'
                           : 'bg-ide-card text-gray-400'
                       }`}>
-                        {wizardStep > 3 ? '✓' : '3'}
+                        3
                       </span>
                       <span className={wizardStep === 3 ? 'text-white font-semibold' : 'text-gray-400'}>
-                        Modelle
-                      </span>
-                    </div>
-
-                    <div className="h-0.5 flex-1 mx-2 sm:mx-3 bg-ide-border relative">
-                      <div className={`h-full bg-purple-500 transition-all duration-300 ${
-                        wizardStep >= 4 ? 'w-full' : 'w-0'
-                      }`} />
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                        wizardStep === 4
-                          ? 'bg-purple-600 text-white ring-2 ring-purple-400/30'
-                          : wizardStep > 4
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-ide-card text-gray-400'
-                      }`}>
-                        {wizardStep > 4 ? '✓' : '4'}
-                      </span>
-                      <span className={wizardStep === 4 ? 'text-white font-semibold' : 'text-gray-400'}>
                         Test & Speichern
                       </span>
                     </div>
@@ -1239,371 +1216,6 @@ export default function SettingsModal() {
                         onClick={() => setWizardStep(3)}
                         className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-md transition-colors flex items-center gap-2"
                       >
-                        <span>Weiter: Modellwahl</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* STEP 3: MODEL SELECTION */}
-                {wizardStep === 3 && (
-                  <div className="space-y-4 animate-fade-in">
-                    <div>
-                      <h3 className="text-base font-semibold text-white flex items-center gap-2">
-                        <span>Schritt 3: Modelle konfigurieren ({selectedProvObj.name})</span>
-                      </h3>
-                      <p className="text-xs text-gray-400 mt-1">
-                        Wähle das Standard-Modell für Programmier-Assistent und Bildgenerierung. Du kannst auch den Sync-Button nutzen, um deine freigeschalteten Modelle live abzufragen.
-                      </p>
-                    </div>
-
-                    <div className="p-4 rounded-xl border border-ide-border bg-ide-panel/90 space-y-4">
-                      {/* Kie.ai Step 3 */}
-                      {selectedWizardId === 'kie' && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between">
-                              <label className="text-xs font-medium text-gray-300">Kie.ai Chat-Modell:</label>
-                              <button
-                                type="button"
-                                disabled={!kieKey || isLoadingModels}
-                                onClick={async () => {
-                                  const res = await syncProviderModels('kie', { apiKey: kieKey });
-                                  if (res.chatModels?.length > 0) setKieChatModel(res.chatModels[0].id);
-                                }}
-                                className="text-[10px] text-blue-400 hover:text-blue-300 flex items-center gap-1 disabled:opacity-40"
-                              >
-                                <RefreshCw className={`w-3 h-3 ${isLoadingModels ? 'animate-spin' : ''}`} />
-                                <span>Sync</span>
-                              </button>
-                            </div>
-                            <select
-                              value={kieChatModel}
-                              onChange={(e) => setKieChatModel(e.target.value)}
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
-                            >
-                              {kieChatList.map((m) => (
-                                <option key={m.id} value={m.id}>{m.label || m.id}</option>
-                              ))}
-                            </select>
-                            <p className="text-[10px] text-gray-500">Universal-Modell für Code & Chat.</p>
-                          </div>
-
-                          <div className="space-y-1">
-                            <label className="text-xs font-medium text-gray-300">Kie.ai Bild-Modell:</label>
-                            <select
-                              value={kieImgModel}
-                              onChange={(e) => setKieImgModel(e.target.value)}
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
-                            >
-                              {kieImgList.map((m) => (
-                                <option key={m.id} value={m.id}>{m.label || m.id}</option>
-                              ))}
-                            </select>
-                            <p className="text-[10px] text-gray-500">Für Text2Img, Img2Img & Inpainting.</p>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Cloudflare Step 3 */}
-                      {selectedWizardId === 'cloudflare' && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between">
-                              <label className="text-xs font-medium text-gray-300">Chat / LLM Modell:</label>
-                              <button
-                                type="button"
-                                disabled={!cfAccountId || !cfToken || isLoadingModels}
-                                onClick={async () => {
-                                  const res = await syncProviderModels('cloudflare', { apiKey: cfToken, accountId: cfAccountId });
-                                  if (res.chatModels?.length > 0) setCfChatModel(res.chatModels[0].id);
-                                }}
-                                className="text-[10px] text-orange-400 hover:text-orange-300 flex items-center gap-1 disabled:opacity-40"
-                              >
-                                <RefreshCw className={`w-3 h-3 ${isLoadingModels ? 'animate-spin' : ''}`} />
-                                <span>Sync</span>
-                              </button>
-                            </div>
-                            <select
-                              value={cfChatModel}
-                              onChange={(e) => setCfChatModel(e.target.value)}
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-orange-500"
-                            >
-                              {cfChatList.length > 0 ? (
-                                cfChatList.map((m) => (
-                                  <option key={m.id} value={m.id}>{m.label || m.id}</option>
-                                ))
-                              ) : (
-                                <>
-                                  <option value="@cf/meta/llama-3.3-70b-instruct">@cf/meta/llama-3.3-70b-instruct (Empfohlen)</option>
-                                  <option value="@cf/meta/llama-3.1-8b-instruct">@cf/meta/llama-3.1-8b-instruct (Ultra Fast)</option>
-                                  <option value="@cf/qwen/qwen2.5-coder-32b-instruct">@cf/qwen/qwen2.5-coder-32b-instruct (Best for Code)</option>
-                                  <option value="@cf/deepseek-ai/deepseek-r1-distill-qwen-32b">@cf/deepseek-ai/deepseek-r1-distill-qwen-32b</option>
-                                </>
-                              )}
-                            </select>
-                          </div>
-
-                          <div className="space-y-1">
-                            <label className="text-xs font-medium text-gray-300">Bilderstellung Modell:</label>
-                            <select
-                              value={cfImgModel}
-                              onChange={(e) => setCfImgModel(e.target.value)}
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-orange-500"
-                            >
-                              {cfImgList.length > 0 ? (
-                                cfImgList.map((m) => (
-                                  <option key={m.id} value={m.id}>{m.label || m.id}</option>
-                                ))
-                              ) : (
-                                <>
-                                  <option value="@cf/black-forest-labs/flux-1-schnell">@cf/black-forest-labs/flux-1-schnell (Empfohlen)</option>
-                                  <option value="@cf/bytedance/stable-diffusion-xl-lightning">@cf/bytedance/stable-diffusion-xl-lightning</option>
-                                  <option value="@cf/stabilityai/stable-diffusion-xl-base-1.0">@cf/stabilityai/stable-diffusion-xl-base-1.0</option>
-                                </>
-                              )}
-                            </select>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* OpenAI Step 3 */}
-                      {selectedWizardId === 'openai' && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between">
-                              <label className="text-xs font-medium text-gray-300">Chat Modell:</label>
-                              <button
-                                type="button"
-                                disabled={!openAiKey || isLoadingModels}
-                                onClick={async () => {
-                                  const res = await syncProviderModels('openai', { apiKey: openAiKey });
-                                  if (res.chatModels?.length > 0) setOpenAiChatModel(res.chatModels[0].id);
-                                }}
-                                className="text-[10px] text-emerald-400 hover:text-emerald-300 flex items-center gap-1 disabled:opacity-40"
-                              >
-                                <RefreshCw className={`w-3 h-3 ${isLoadingModels ? 'animate-spin' : ''}`} />
-                                <span>Sync</span>
-                              </button>
-                            </div>
-                            <select
-                              value={openAiChatModel}
-                              onChange={(e) => setOpenAiChatModel(e.target.value)}
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-emerald-500"
-                            >
-                              {openAiChatList.length > 0 ? (
-                                openAiChatList.map((m) => (
-                                  <option key={m.id} value={m.id}>{m.label || m.id}</option>
-                                ))
-                              ) : (
-                                <>
-                                  <option value="gpt-4o-mini">gpt-4o-mini (Schnell & Günstig)</option>
-                                  <option value="gpt-4o">gpt-4o (Volle Leistung)</option>
-                                  <option value="o3-mini">o3-mini (Reasoning & Code)</option>
-                                </>
-                              )}
-                            </select>
-                          </div>
-
-                          <div className="space-y-1">
-                            <label className="text-xs font-medium text-gray-300">Bild Modell:</label>
-                            <select
-                              value={openAiImgModel}
-                              onChange={(e) => setOpenAiImgModel(e.target.value)}
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-emerald-500"
-                            >
-                              <option value="dall-e-3">dall-e-3 (1024x1024 High Quality)</option>
-                              <option value="dall-e-2">dall-e-2 (512x512 / Inpainting)</option>
-                            </select>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Requesty Step 3 */}
-                      {selectedWizardId === 'requesty' && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between">
-                              <label className="text-xs font-medium text-gray-300">Freigeschaltete Chat-Modelle:</label>
-                              <button
-                                type="button"
-                                disabled={!requestyKey || isLoadingRequestyModels}
-                                onClick={async () => {
-                                  const res = await syncRequestyModels(requestyKey);
-                                  if (res.chatModels?.length > 0) setRequestyChatModel(res.chatModels[0].id);
-                                }}
-                                className="text-[10px] text-purple-400 hover:text-purple-300 flex items-center gap-1 disabled:opacity-40"
-                              >
-                                <RefreshCw className={`w-3 h-3 ${isLoadingRequestyModels ? 'animate-spin' : ''}`} />
-                                <span>Sync</span>
-                              </button>
-                            </div>
-                            {requestyApprovedModels.length > 0 ? (
-                              <select
-                                value={requestyChatModel}
-                                onChange={(e) => setRequestyChatModel(e.target.value)}
-                                className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
-                              >
-                                {requestyApprovedModels.map((m) => (
-                                  <option key={m.id} value={m.id}>{m.label || m.id}</option>
-                                ))}
-                              </select>
-                            ) : (
-                              <input
-                                type="text"
-                                value={requestyChatModel}
-                                onChange={(e) => setRequestyChatModel(e.target.value)}
-                                placeholder="openai/gpt-4o-mini"
-                                className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
-                              />
-                            )}
-                          </div>
-
-                          <div className="space-y-1">
-                            <label className="text-xs font-medium text-gray-300">Bild-Modell:</label>
-                            <select
-                              value={requestyImgModel}
-                              onChange={(e) => setRequestyImgModel(e.target.value)}
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
-                            >
-                              <option value="azure/openai/gpt-image-1">azure/openai/gpt-image-1 (DALL-E 3 Proxy)</option>
-                              <option value="openai/dall-e-3">openai/dall-e-3</option>
-                              <option value="stability/sdxl">stability/sdxl</option>
-                            </select>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Anthropic Step 3 */}
-                      {selectedWizardId === 'anthropic' && (
-                        <div className="space-y-1">
-                          <div className="flex items-center justify-between">
-                            <label className="text-xs font-medium text-gray-300">Claude Modell:</label>
-                            <button
-                              type="button"
-                              disabled={!anthropicKey || isLoadingModels}
-                              onClick={async () => {
-                                const res = await syncProviderModels('anthropic', { apiKey: anthropicKey });
-                                if (res.chatModels?.length > 0) setAnthropicChatModel(res.chatModels[0].id);
-                              }}
-                              className="text-[10px] text-amber-400 hover:text-amber-300 flex items-center gap-1 disabled:opacity-40"
-                            >
-                              <RefreshCw className={`w-3 h-3 ${isLoadingModels ? 'animate-spin' : ''}`} />
-                              <span>Sync</span>
-                            </button>
-                          </div>
-                          <select
-                            value={anthropicChatModel}
-                            onChange={(e) => setAnthropicChatModel(e.target.value)}
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-amber-500"
-                          >
-                            <option value="claude-3-7-sonnet-20250219">claude-3-7-sonnet-20250219 (Latest)</option>
-                            <option value="claude-3-5-sonnet-20241022">claude-3-5-sonnet-20241022 (Empfohlen)</option>
-                            <option value="claude-3-5-haiku-20241022">claude-3-5-haiku-20241022 (Fast)</option>
-                            <option value="claude-3-opus-20240229">claude-3-opus-20240229</option>
-                          </select>
-                        </div>
-                      )}
-
-                      {/* DeepSeek Step 3 */}
-                      {selectedWizardId === 'deepseek' && (
-                        <div className="space-y-1">
-                          <label className="text-xs font-medium text-gray-300">DeepSeek Modell:</label>
-                          <select
-                            value={deepseekChatModel}
-                            onChange={(e) => setDeepseekChatModel(e.target.value)}
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-cyan-500"
-                          >
-                            <option value="deepseek-chat">deepseek-chat (DeepSeek-V3)</option>
-                            <option value="deepseek-reasoner">deepseek-reasoner (DeepSeek-R1)</option>
-                          </select>
-                        </div>
-                      )}
-
-                      {/* Stability Step 3 */}
-                      {selectedWizardId === 'stability' && (
-                        <div className="space-y-1">
-                          <label className="text-xs font-medium text-gray-300">Stability AI Modell:</label>
-                          <select
-                            value={stabilityImgModel}
-                            onChange={(e) => setStabilityImgModel(e.target.value)}
-                            className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-pink-500"
-                          >
-                            <option value="sdxl-1.0">Stable Diffusion XL 1.0 (Standard)</option>
-                          </select>
-                        </div>
-                      )}
-
-                      {/* Eigene Safetensors Step 3 */}
-                      {(selectedWizardId === 'safetensors' || selectedWizardId === 'civitai') && (
-                        <div className="space-y-3">
-                          <div className="space-y-1">
-                            <label className="text-xs font-medium text-gray-300">Aktives Standard-Checkpoint-Modell:</label>
-                            <select
-                              value={formData.defaultImgModel}
-                              onChange={(e) => setFormData(prev => ({ ...prev, defaultImgModel: e.target.value }))}
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-indigo-500"
-                            >
-                              {(customSafetensors || []).filter(s => s.type === 'Checkpoint').map(c => (
-                                <option key={c.id} value={c.air || c.name}>
-                                  {c.name} ({c.baseModel}) [Vom Laufwerk]
-                                </option>
-                              ))}
-                              <option value="urn:air:sdxl:checkpoint:civitai:101055@128078">Civitai SDXL Base Checkpoint (Standard)</option>
-                              <option value="urn:air:sdxl:checkpoint:civitai:257749@298112">Pony Diffusion V6 XL</option>
-                            </select>
-                          </div>
-                          <p className="text-[11px] text-gray-400">
-                            Checkpoints aus deinen hinzugefügten Safetensors erscheinen hier automatisch zur Auswahl.
-                          </p>
-                        </div>
-                      )}
-
-                      {/* Custom Step 3 */}
-                      {selectedWizardId === 'custom' && (
-                        <div className="space-y-3">
-                          <div className="space-y-1">
-                            <label className="text-xs font-medium text-gray-300">Modell-Name:</label>
-                            <input
-                              type="text"
-                              value={customChatModel}
-                              onChange={(e) => setCustomChatModel(e.target.value)}
-                              placeholder="z. B. qwen2.5-coder:7b oder llama3.2"
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
-                            />
-                          </div>
-
-                          <div className="space-y-1">
-                            <label className="text-xs font-medium text-gray-300">Optionales Bild-Endpoint URL:</label>
-                            <input
-                              type="text"
-                              value={customImgEndpoint}
-                              onChange={(e) => setCustomImgEndpoint(e.target.value)}
-                              placeholder="http://localhost:11434/v1/images/generations"
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Step Navigation Bar */}
-                    <div className="pt-4 flex items-center justify-between">
-                      <button
-                        type="button"
-                        onClick={() => setWizardStep(2)}
-                        className="px-4 py-2 rounded-xl border border-ide-border bg-ide-card hover:bg-ide-subpanel text-gray-300 text-xs font-medium transition-colors flex items-center gap-1.5"
-                      >
-                        <ArrowLeft className="w-4 h-4" />
-                        <span>Zurück</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setWizardStep(4)}
-                        className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-md transition-colors flex items-center gap-2"
-                      >
                         <span>Weiter: Verbindungstest</span>
                         <ArrowRight className="w-4 h-4" />
                       </button>
@@ -1611,12 +1223,12 @@ export default function SettingsModal() {
                   </div>
                 )}
 
-                {/* STEP 4: VERIFICATION & TEST PING */}
-                {wizardStep === 4 && (
+                {/* STEP 3: VERIFICATION & TEST PING */}
+                {wizardStep === 3 && (
                   <div className="space-y-4 animate-fade-in">
                     <div>
                       <h3 className="text-base font-semibold text-white flex items-center gap-2">
-                        <span>Schritt 4: Verbindungstest & Speichern</span>
+                        <span>Schritt 3: Verbindungstest & Speichern</span>
                       </h3>
                       <p className="text-xs text-gray-400 mt-1">
                         Wir testen nun, ob deine Zugangsdaten und Endpoints erreichbar sind. Nach erfolgreichem Test wird dieser Provider sofort als aktiver Provider und Karteikarte hinterlegt.
@@ -1640,27 +1252,16 @@ export default function SettingsModal() {
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                         <div className="bg-ide-card p-2.5 rounded-lg border border-ide-border/40">
-                          <span className="text-gray-400 block text-[10px]">Chat Modell</span>
-                          <span className="text-white font-mono text-[11px]">
-                            {selectedWizardId === 'kie' ? kieChatModel :
-                             selectedWizardId === 'cloudflare' ? cfChatModel :
-                             selectedWizardId === 'openai' ? openAiChatModel :
-                             selectedWizardId === 'requesty' ? requestyChatModel :
-                             selectedWizardId === 'anthropic' ? anthropicChatModel :
-                             selectedWizardId === 'deepseek' ? deepseekChatModel :
-                             customChatModel || 'Standard'}
+                          <span className="text-gray-400 block text-[10px]">API Key Status</span>
+                          <span className="text-emerald-400 font-mono text-[11px]">
+                            {kieKey ? `${kieKey.substring(0, 6)}••••••••` : (formData.apiKey ? 'Hinterlegt' : 'Nicht hinterlegt')}
                           </span>
                         </div>
 
                         <div className="bg-ide-card p-2.5 rounded-lg border border-ide-border/40">
-                          <span className="text-gray-400 block text-[10px]">Bild Modell</span>
-                          <span className="text-white font-mono text-[11px]">
-                            {selectedWizardId === 'kie' ? kieImgModel :
-                             selectedWizardId === 'cloudflare' ? cfImgModel :
-                             selectedWizardId === 'openai' ? openAiImgModel :
-                             selectedWizardId === 'requesty' ? requestyImgModel :
-                             selectedWizardId === 'stability' ? stabilityImgModel :
-                             customImgModel || formData.defaultImgModel || 'Standard'}
+                          <span className="text-gray-400 block text-[10px]">Modellauswahl</span>
+                          <span className="text-purple-300 font-medium text-[11px]">
+                            Per Dropdown in Chat & Image Studio
                           </span>
                         </div>
                       </div>
@@ -1728,7 +1329,7 @@ export default function SettingsModal() {
                     <div className="pt-4 flex items-center justify-between">
                       <button
                         type="button"
-                        onClick={() => setWizardStep(3)}
+                        onClick={() => setWizardStep(2)}
                         className="px-4 py-2 rounded-xl border border-ide-border bg-ide-card hover:bg-ide-subpanel text-gray-300 text-xs font-medium transition-colors flex items-center gap-1.5"
                       >
                         <ArrowLeft className="w-4 h-4" />
@@ -1747,8 +1348,8 @@ export default function SettingsModal() {
                   </div>
                 )}
 
-                {/* STEP 5: SUCCESS / FINISHED */}
-                {wizardStep === 5 && (
+                {/* STEP 4: SUCCESS / FINISHED */}
+                {wizardStep === 4 && (
                   <div className="p-6 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 text-center space-y-4 animate-fade-in">
                     <div className="w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto">
                       <Check className="w-6 h-6" />
@@ -1935,10 +1536,10 @@ export default function SettingsModal() {
                 <div>
                   <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
                     <Key className="w-4 h-4 text-blue-400" />
-                    API-Keys & Modell-Konfiguration
+                    API-Key Konfiguration
                   </h3>
                   <p className="text-xs text-gray-400">
-                    Verwalte deinen primären Kie.ai API-Key und die zugeordneten Modelle für Chat und Bildgenerierung.
+                    Verwalte deinen zentralen Kie.ai API-Key. Die Modellauswahl erfolgt direkt in den Dropdowns beim Coden und Image-Erstellen.
                   </p>
                 </div>
 
@@ -2014,40 +1615,34 @@ export default function SettingsModal() {
                   </div>
                 </div>
 
-                {/* Active Model Pickers */}
-                <div className="border border-ide-border/70 bg-ide-panel/70 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <Bot className="w-3.5 h-3.5 text-blue-400" />
-                      <span>Aktives Kie.ai Chat-Modell:</span>
-                    </label>
-                    <select
-                      value={formData.model}
-                      onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-                      className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
-                    >
-                      {kieChatList.map((m) => (
-                        <option key={m.id} value={m.id}>{m.label || m.id}</option>
-                      ))}
-                    </select>
-                    <p className="text-[10px] text-gray-500">z. B. gpt-5.2, claude-3-7-sonnet, gemini-3.1-pro</p>
+                {/* Direct Model Selection Notice */}
+                <div className="border border-ide-border/70 bg-ide-panel/70 rounded-xl p-4 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                    <Sparkles className="w-4 h-4 text-purple-400" />
+                    <span>Direkte Modellauswahl im Workspace</span>
                   </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
-                      <span>Aktives Kie.ai Bild-Modell:</span>
-                    </label>
-                    <select
-                      value={formData.defaultImgModel}
-                      onChange={(e) => setFormData({ ...formData, defaultImgModel: e.target.value })}
-                      className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
-                    >
-                      {kieImgList.map((m) => (
-                        <option key={m.id} value={m.id}>{m.label || m.id}</option>
-                      ))}
-                    </select>
-                    <p className="text-[10px] text-gray-500">z. B. 4o-image-api, flux-kontext, gpt-image</p>
+                  <p className="text-xs text-gray-300 leading-relaxed">
+                    Die KI-Modelle werden nicht hier in den globalen Einstellungen festgelegt, sondern stehen dir als Dropdown-Menüs direkt bei der Arbeit zur Verfügung:
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs">
+                    <div className="bg-ide-card/80 border border-ide-border/60 rounded-xl p-3">
+                      <div className="font-semibold text-blue-300 flex items-center gap-1.5 mb-1.5">
+                        <Bot className="w-4 h-4" />
+                        <span>Code & Chat (Duo-Modus)</span>
+                      </div>
+                      <div className="text-[11px] text-gray-400 leading-relaxed">
+                        Wähle dein Modell oder aktiviere den <strong>2-Modelle-Modus (Duo)</strong> mit konfigurierbaren Rollen (z. B. Architekt + Lead Developer) direkt oben in der Chat-Leiste.
+                      </div>
+                    </div>
+                    <div className="bg-ide-card/80 border border-ide-border/60 rounded-xl p-3">
+                      <div className="font-semibold text-pink-300 flex items-center gap-1.5 mb-1.5">
+                        <ImageIcon className="w-4 h-4" />
+                        <span>Image Studio</span>
+                      </div>
+                      <div className="text-[11px] text-gray-400 leading-relaxed">
+                        Wähle das Bildmodell (z. B. 4o-image-api, Flux Kontext, GPT Image) direkt im Prompt-Dock über den Style-Chips aus.
+                      </div>
+                    </div>
                   </div>
                 </div>
 

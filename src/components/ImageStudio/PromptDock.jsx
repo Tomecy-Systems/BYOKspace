@@ -49,7 +49,10 @@ export default function PromptDock() {
     setIsSettingsOpen,
     getEffectiveApiKey,
     getEffectiveImageEndpoint,
-    customSafetensors
+    customSafetensors,
+    availableImageModelsForCurrentMode,
+    activeImageProvider,
+    updateImageModel
   } = useApp();
 
   const activeLoras = (customSafetensors || []).filter(s => s.enabled && s.type === 'LORA');
@@ -125,7 +128,8 @@ export default function PromptDock() {
   };
 
   const isImg2ImgMode = studioMode === 'img2img' || studioMode === 'inpaint' || studioMode === 'clothes';
-  const hasCompatibleModel = availableImageModelsForCurrentMode.length > 0;
+  const modelsList = availableImageModelsForCurrentMode || [];
+  const hasCompatibleModel = modelsList.length > 0;
   const img2imgCheck = checkImageModelSupport(settings.defaultImgModel, settings.imgEndpoint, studioMode);
   const showImg2ImgWarning = isImg2ImgMode && (!hasCompatibleModel || !img2imgCheck.supported);
 
@@ -433,8 +437,32 @@ export default function PromptDock() {
         </div>
       )}
 
-      {/* Style Chips */}
-      <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 text-xs">
+      {/* Model & Style Bar */}
+      <div className="flex items-center gap-2 overflow-x-auto py-0.5 text-xs">
+        {/* Model Selector Dropdown */}
+        <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-pink-500/10 border border-pink-500/30 text-xs flex-shrink-0">
+          <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
+          <span className="text-pink-300 font-semibold text-[11px]">Modell:</span>
+          {modelsList.length > 0 ? (
+            <select
+              value={settings.defaultImgModel}
+              onChange={(e) => updateImageModel(e.target.value)}
+              className="bg-ide-panel text-white font-mono text-[11px] rounded px-2 py-0.5 border border-pink-500/30 focus:outline-none cursor-pointer max-w-[210px] truncate"
+              title={`Bildmodell auswählen (${studioMode}): ${settings.defaultImgModel}`}
+            >
+              {modelsList.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label || m.id}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="text-amber-400 text-[11px] font-mono">Kein Modell</span>
+          )}
+        </div>
+
+        <div className="h-4 w-px bg-ide-border/60 flex-shrink-0" />
+
         <span className="text-gray-400 font-medium text-[11px] flex-shrink-0">Style:</span>
         {activeLoras.length > 0 && (
           <button

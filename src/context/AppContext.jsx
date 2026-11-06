@@ -18,6 +18,49 @@ import { pluginBus } from '../plugins/pluginBus';
 
 const AppContext = createContext(null);
 
+export const CODING_ROLES = [
+  {
+    id: 'planner',
+    name: 'Architekt & Planer',
+    badge: 'Architekt',
+    color: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
+    description: 'Analysiert das Problem, entwirft Software-Architektur und einen detaillierten Plan.',
+    promptPrefix: 'Du agierst als leitender Software-Architekt und System-Planer. Analysiere das Problem gründlich, entwerfe eine saubere, modulare Architektur und erstelle einen strukturierten Umsetzungsplan.'
+  },
+  {
+    id: 'coder',
+    name: 'Lead Developer / Coder',
+    badge: 'Entwickler',
+    color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
+    description: 'Schreibt vollständigen, sauberen, modularen und produktionsreifen Code.',
+    promptPrefix: 'Du agierst als leitender Fullstack-Entwickler. Schreibe sauberen, vollständigen, modularen und lauffähigen Code nach modernen Best Practices und mit exzellenter Fehlerbehandlung.'
+  },
+  {
+    id: 'reviewer',
+    name: 'Code Reviewer & Quality',
+    badge: 'Reviewer',
+    color: 'text-amber-400 bg-amber-500/10 border-amber-500/30',
+    description: 'Prüft Code kritisch auf Fehler, Grenzfälle, Anti-Patterns und Performance.',
+    promptPrefix: 'Du agierst als erfahrener Senior Code-Reviewer und QA-Experte. Untersuche den Entwurf/Code kritisch auf Bugs, Logikfehler, Edge Cases, Performance und Lesbarkeit. Schlage konkrete Verbesserungen und Code-Optimierungen vor.'
+  },
+  {
+    id: 'security',
+    name: 'Security & Auditor',
+    badge: 'Security',
+    color: 'text-rose-400 bg-rose-500/10 border-rose-500/30',
+    description: 'Auditiert Code auf Sicherheitslücken, XSS, Injection und Datenlecks.',
+    promptPrefix: 'Du agierst als IT-Sicherheits-Auditor. Prüfe den Code rigoros auf Sicherheitslücken, Angriffsvektoren, unsichere Abhängigkeiten und schlage gehärtete Sicherheits-Patches vor.'
+  },
+  {
+    id: 'tester',
+    name: 'QA & Test Engineer',
+    badge: 'Tester',
+    color: 'text-purple-400 bg-purple-500/10 border-purple-500/30',
+    description: 'Erstellt Unit-Tests, Integrationstests und Mocks für maximale Stabilität.',
+    promptPrefix: 'Du agierst als Lead QA & Test Automation Engineer. Erstelle präzise Unit-Tests, Integrationstests und Mock-Szenarien, um die Implementierung lückenlos abzusichern.'
+  }
+];
+
 const DEFAULT_PROVIDERS = [
   {
     id: 'kie_default',
@@ -66,6 +109,54 @@ export function AppProvider({ children }) {
     if (saved && (saved.includes('kie') || saved === 'kie_default')) return saved;
     return 'kie_default';
   });
+
+  // Dual-Model Coding & Roles State
+  const [codingMode, setCodingMode] = useState(() => {
+    return localStorage.getItem('vibe_coding_mode') || 'dual'; // 'single' | 'dual'
+  });
+
+  const [primaryModel, setPrimaryModel] = useState(() => {
+    return localStorage.getItem('vibe_primary_model') || localStorage.getItem('vibe_model') || 'gpt-5.2';
+  });
+  const [primaryRole, setPrimaryRole] = useState(() => {
+    return localStorage.getItem('vibe_primary_role') || 'planner';
+  });
+
+  const [secondaryModel, setSecondaryModel] = useState(() => {
+    return localStorage.getItem('vibe_secondary_model') || 'deepseek-r1';
+  });
+  const [secondaryRole, setSecondaryRole] = useState(() => {
+    return localStorage.getItem('vibe_secondary_role') || 'coder';
+  });
+
+  const updatePrimaryModel = (m) => {
+    setPrimaryModel(m);
+    setSettings(prev => ({ ...prev, model: m }));
+    try {
+      localStorage.setItem('vibe_primary_model', m);
+      localStorage.setItem('vibe_model', m);
+    } catch {}
+  };
+
+  const updatePrimaryRole = (r) => {
+    setPrimaryRole(r);
+    try { localStorage.setItem('vibe_primary_role', r); } catch {}
+  };
+
+  const updateSecondaryModel = (m) => {
+    setSecondaryModel(m);
+    try { localStorage.setItem('vibe_secondary_model', m); } catch {}
+  };
+
+  const updateSecondaryRole = (r) => {
+    setSecondaryRole(r);
+    try { localStorage.setItem('vibe_secondary_role', r); } catch {}
+  };
+
+  const updateCodingMode = (mode) => {
+    setCodingMode(mode);
+    try { localStorage.setItem('vibe_coding_mode', mode); } catch {}
+  };
 
   const [settings, setSettings] = useState(() => {
     const rawEndpoint = localStorage.getItem('vibe_endpoint');
@@ -624,6 +715,12 @@ export function AppProvider({ children }) {
       activeProviderId, setActiveProviderId,
       settings, updateSettings,
       activeProvider, activeChatModels, activeImageModels,
+      codingMode, updateCodingMode,
+      primaryModel, updatePrimaryModel,
+      primaryRole, updatePrimaryRole,
+      secondaryModel, updateSecondaryModel,
+      secondaryRole, updateSecondaryRole,
+      CODING_ROLES,
       providerModelsCache, isLoadingModels, syncProviderModels,
       requestyApprovedModels, requestyApprovedImageModels,
       isLoadingRequestyModels, syncRequestyModels,

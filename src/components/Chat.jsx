@@ -103,7 +103,18 @@ export default function Chat() {
     activeChatModels,
     isLoadingModels,
     syncProviderModels,
-    clearChatMessages
+    clearChatMessages,
+    codingMode,
+    updateCodingMode,
+    primaryModel,
+    updatePrimaryModel,
+    primaryRole,
+    updatePrimaryRole,
+    secondaryModel,
+    updateSecondaryModel,
+    secondaryRole,
+    updateSecondaryRole,
+    CODING_ROLES
   } = useApp();
 
   const {
@@ -184,11 +195,38 @@ export default function Chat() {
     setIsGeneratingChat(true);
     abortControllerRef.current = new AbortController();
 
-    // Placeholder assistant message
-    const assistantIndex = newMessages.length;
+    const role1 = CODING_ROLES?.find(r => r.id === primaryRole) || {
+      id: 'planner',
+      name: 'Architekt & Planer',
+      badge: 'Architekt',
+      color: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
+      promptPrefix: 'Du bist der Software-Architekt und Planer.'
+    };
+
+    const role2 = CODING_ROLES?.find(r => r.id === secondaryRole) || {
+      id: 'coder',
+      name: 'Lead Developer / Coder',
+      badge: 'Entwickler',
+      color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
+      promptPrefix: 'Du bist der Lead Developer.'
+    };
+
+    const m1 = primaryModel || settings.model || 'gpt-5.2';
+    const m2 = secondaryModel || 'deepseek-r1';
+
+    // Placeholder message for Model 1
+    const assistantIndex1 = newMessages.length;
     setMessages(prev => [
       ...prev,
-      { role: 'assistant', content: '', timestamp: new Date().toLocaleTimeString() }
+      {
+        role: 'assistant',
+        model: m1,
+        roleTitle: role1.name,
+        roleBadge: role1.badge,
+        roleColor: role1.color,
+        content: '',
+        timestamp: new Date().toLocaleTimeString()
+      }
     ]);
 
     try {
@@ -198,20 +236,24 @@ export default function Chat() {
         ? `${settings.sysPrompt}\n\n[Erweiterter Plugin-Kontext]:\n${injectedContext}`
         : settings.sysPrompt;
 
+      let model1Output = '';
+
+      // Phase 1: Run Model 1
       await streamChatCompletion({
         messages: newMessages.map(m => ({ role: m.role, content: m.content })),
         endpoint: settings.endpoint,
         apiKey,
-        model: settings.model,
-        sysPrompt: effectiveSysPrompt,
+        model: m1,
+        sysPrompt: `${role1.promptPrefix}\n\n${effectiveSysPrompt}`,
         corsMode: settings.corsMode,
         signal: abortControllerRef.current.signal,
         onDelta: (accumulated) => {
+          model1Output = accumulated;
           setMessages(prev => {
             const next = [...prev];
-            if (next[assistantIndex]) {
-              next[assistantIndex] = {
-                ...next[assistantIndex],
+            if (next[assistantIndex1]) {
+              next[assistantIndex1] = {
+                ...next[assistantIndex1],
                 content: accumulated
               };
             }
@@ -219,14 +261,65 @@ export default function Chat() {
           });
         }
       });
+
+      // Phase 2: If Dual-Model mode is active, run Model 2 (Partner)
+      if (codingMode === 'dual' && !abortControllerRef.current.signal.aborted && model1Output.trim()) {
+        const assistantIndex2 = assistantIndex1 + 1;
+        setMessages(prev => [
+          ...prev,
+          {
+            role: 'assistant',
+            model: m2,
+            roleTitle: role2.name,
+            roleBadge: role2.badge,
+            roleColor: role2.color,
+            content: '',
+            timestamp: new Date().toLocaleTimeString()
+          }
+        ]);
+
+        const partnerPromptMessages = [
+          ...newMessages.map(m => ({ role: m.role, content: m.content })),
+          { role: 'assistant', content: model1Output },
+          {
+            role: 'user',
+            content: `[Anweisung an Partner-Modell (${m2} - ${role2.name})]: Analysiere, überprüfe oder setze die Ausarbeitung von Modell 1 (${m1} - ${role1.name}) gemäß deiner Rolle (${role2.name}) fort.`
+          }
+        ];
+
+        await streamChatCompletion({
+          messages: partnerPromptMessages,
+          endpoint: settings.endpoint,
+          apiKey,
+          model: m2,
+          sysPrompt: `${role2.promptPrefix}\n\n${effectiveSysPrompt}`,
+          corsMode: settings.corsMode,
+          signal: abortControllerRef.current.signal,
+          onDelta: (accumulated) => {
+            setMessages(prev => {
+              const next = [...prev];
+              if (next[assistantIndex2]) {
+                next[assistantIndex2] = {
+                  ...next[assistantIndex2],
+                  content: accumulated
+                };
+              }
+              return next;
+            });
+          }
+        });
+      }
     } catch (err) {
       if (err.name !== 'AbortError') {
         setMessages(prev => {
           const next = [...prev];
-          if (next[assistantIndex]) {
-            next[assistantIndex] = {
-              ...next[assistantIndex],
-              content: `Error: ${err.message}`
+          const lastIdx = next.length - 1;
+          if (next[lastIdx] && next[lastIdx].role === 'assistant') {
+            next[lastIdx] = {
+              ...next[lastIdx],
+              content: next[lastIdx].content
+                ? `${next[lastIdx].content}\n\n[Fehler: ${err.message}]`
+                : `Error: ${err.message}`
             };
           }
           return next;
@@ -274,59 +367,118 @@ export default function Chat() {
 
   return (
     <div className="flex-1 flex flex-col h-full bg-ide-panel border-l border-ide-border overflow-hidden select-none">
-      {/* Top Bar: Model Selector & Actions */}
-      <div className="h-9 bg-ide-panel border-b border-ide-border px-3 flex items-center justify-between flex-shrink-0">
-        <div className="flex items-center gap-2">
-          <Bot className="w-3.5 h-3.5 text-purple-400" />
-          <span className="text-xs font-medium text-gray-300">AI Pair Programmer</span>
-        </div>
+      {/* Top Bar: Model Selector, Duo Pair & Actions */}
+      <div className="h-auto min-h-[38px] bg-ide-panel border-b border-ide-border px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-200">
+            <Bot className="w-3.5 h-3.5 text-purple-400" />
+            <span className="hidden sm:inline">AI Coder:</span>
+          </div>
 
-        <div className="flex items-center gap-2">
-          {/* Universal Model Picker: Shows strictly available/approved models for active provider */}
-          {isLoadingModels && activeChatModels.length === 0 ? (
-            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/20 text-[11px] font-mono">
-              <Loader2 className="w-3 h-3 animate-spin text-purple-400" />
-              <span>Modelle laden...</span>
-            </div>
-          ) : activeChatModels.length > 0 ? (
-            <div className="flex items-center gap-1">
+          {/* Mode Selector: Single vs Duo Pair */}
+          <div className="flex items-center bg-ide-card/90 rounded-lg p-0.5 border border-ide-border text-[11px]">
+            <button
+              type="button"
+              onClick={() => updateCodingMode('single')}
+              className={`px-2 py-0.5 rounded font-medium transition-colors ${
+                codingMode === 'single'
+                  ? 'bg-purple-600 text-white shadow-sm'
+                  : 'text-gray-400 hover:text-white'
+              }`}
+              title="Einzelnes KI-Modell"
+            >
+              1 Modell
+            </button>
+            <button
+              type="button"
+              onClick={() => updateCodingMode('dual')}
+              className={`px-2 py-0.5 rounded font-medium transition-colors flex items-center gap-1 ${
+                codingMode === 'dual'
+                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
+                  : 'text-gray-400 hover:text-white'
+              }`}
+              title="Pair Programming: 2 Modelle mit Rollen arbeiten zusammen"
+            >
+              <span>👥 2 Modelle (Duo)</span>
+            </button>
+          </div>
+
+          {/* Model 1 & Role 1 */}
+          <div className="flex items-center gap-1 bg-ide-card/80 border border-blue-500/30 rounded-lg px-1.5 py-0.5 text-[11px]">
+            <span className="text-blue-400 font-bold text-[10px]">M1:</span>
+            <select
+              value={primaryModel}
+              onChange={(e) => updatePrimaryModel(e.target.value)}
+              className="bg-transparent text-white font-mono text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate"
+              title={`Modell 1 (${activeProvider}): ${primaryModel}`}
+            >
+              {activeChatModels.map((m) => (
+                <option key={m.id} value={m.id} className="bg-ide-panel text-white">
+                  {m.label || m.id}
+                </option>
+              ))}
+            </select>
+            <span className="text-gray-500">|</span>
+            <select
+              value={primaryRole}
+              onChange={(e) => updatePrimaryRole(e.target.value)}
+              className="bg-transparent text-blue-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate"
+              title="Rolle für Modell 1"
+            >
+              {CODING_ROLES.map((r) => (
+                <option key={r.id} value={r.id} className="bg-ide-panel text-white">
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Model 2 & Role 2 (if Dual-Model mode active) */}
+          {codingMode === 'dual' && (
+            <div className="flex items-center gap-1 bg-ide-card/80 border border-emerald-500/30 rounded-lg px-1.5 py-0.5 text-[11px] animate-fade-in">
+              <span className="text-emerald-400 font-bold text-[10px]">M2:</span>
               <select
-                value={settings.model}
-                onChange={(e) => updateSettings({ ...settings, model: e.target.value })}
-                className="bg-ide-subpanel border border-ide-border text-gray-200 text-xs rounded px-2 py-0.5 focus:outline-none focus:border-ide-accent font-mono max-w-[210px] truncate"
-                title={`Aktives Modell (${activeProvider}): ${settings.model}`}
+                value={secondaryModel}
+                onChange={(e) => updateSecondaryModel(e.target.value)}
+                className="bg-transparent text-white font-mono text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate"
+                title={`Modell 2 (${activeProvider}): ${secondaryModel}`}
               >
                 {activeChatModels.map((m) => (
-                  <option key={m.id} value={m.id}>
+                  <option key={m.id} value={m.id} className="bg-ide-panel text-white">
                     {m.label || m.id}
                   </option>
                 ))}
               </select>
-              <button
-                type="button"
-                onClick={() => syncProviderModels(activeProvider)}
-                className="p-1 rounded text-gray-400 hover:text-purple-300 hover:bg-ide-card transition-colors"
-                title={`Freigeschaltete ${activeProvider.toUpperCase()}-Modelle neu synchronisieren`}
+              <span className="text-gray-500">|</span>
+              <select
+                value={secondaryRole}
+                onChange={(e) => updateSecondaryRole(e.target.value)}
+                className="bg-transparent text-emerald-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate"
+                title="Rolle für Modell 2"
               >
-                <RefreshCw className={`w-3 h-3 ${isLoadingModels ? 'animate-spin text-purple-400' : ''}`} />
-              </button>
+                {CODING_ROLES.map((r) => (
+                  <option key={r.id} value={r.id} className="bg-ide-panel text-white">
+                    {r.name}
+                  </option>
+                ))}
+              </select>
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => syncProviderModels(activeProvider)}
-              className="px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[11px] hover:bg-purple-500/25 flex items-center gap-1 transition-colors"
-              title={`Click to fetch approved models for ${activeProvider.toUpperCase()}`}
-            >
-              <RefreshCw className="w-2.5 h-2.5 text-purple-400" />
-              <span>Load approved models</span>
-            </button>
           )}
+        </div>
 
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => syncProviderModels(activeProvider)}
+            className="p-1 rounded text-gray-400 hover:text-purple-300 hover:bg-ide-card transition-colors"
+            title={`Freigeschaltete ${activeProvider.toUpperCase()}-Modelle neu synchronisieren`}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoadingModels ? 'animate-spin text-purple-400' : ''}`} />
+          </button>
           <button
             type="button"
             onClick={handleExportChat}
-            className="p-1 rounded text-gray-500 hover:text-purple-300 hover:bg-ide-card transition-colors"
+            className="p-1 rounded text-gray-400 hover:text-purple-300 hover:bg-ide-card transition-colors"
             title="Chatverlauf als Markdown (.md) herunterladen"
           >
             <Download className="w-3.5 h-3.5" />
@@ -334,7 +486,7 @@ export default function Chat() {
           <button
             type="button"
             onClick={handleClear}
-            className="p-1 rounded text-gray-500 hover:text-red-400 hover:bg-ide-card transition-colors"
+            className="p-1 rounded text-gray-400 hover:text-red-400 hover:bg-ide-card transition-colors"
             title="Chatverlauf leeren"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -368,6 +520,16 @@ export default function Chat() {
                     : 'bg-ide-subpanel border border-ide-border text-gray-200'
                 }`}
               >
+                {!isUser && msg.roleTitle && (
+                  <div className="flex items-center gap-1.5 mb-1.5 select-none border-b border-ide-border/50 pb-1">
+                    <span className={`text-[10px] font-semibold px-1.5 py-0.2 rounded border ${msg.roleColor || 'text-purple-300 border-purple-500/30 bg-purple-500/10'}`}>
+                      {msg.roleBadge || msg.roleTitle}
+                    </span>
+                    <span className="text-[10px] font-mono text-gray-400">
+                      {msg.model}
+                    </span>
+                  </div>
+                )}
                 <FormattedContent text={msg.content} />
               </div>
             </div>
