@@ -13,7 +13,8 @@ import {
   Image as ImageIcon,
   AlertTriangle,
   Settings,
-  Shirt
+  Shirt,
+  RefreshCw
 } from 'lucide-react';
 
 export default function PromptDock() {
@@ -52,7 +53,9 @@ export default function PromptDock() {
     customSafetensors,
     availableImageModelsForCurrentMode,
     activeImageProvider,
-    updateImageModel
+    updateImageModel,
+    syncProviderModels,
+    isLoadingModels
   } = useApp();
 
   const activeLoras = (customSafetensors || []).filter(s => s.enabled && s.type === 'LORA');
@@ -448,7 +451,7 @@ export default function PromptDock() {
               value={settings.defaultImgModel}
               onChange={(e) => updateImageModel(e.target.value)}
               className="bg-ide-panel text-white font-mono text-[11px] rounded px-2 py-0.5 border border-pink-500/30 focus:outline-none cursor-pointer max-w-[210px] truncate"
-              title={`Bildmodell auswählen (${studioMode}): ${settings.defaultImgModel}`}
+              title={`${modelsList.length} Modelle verfügbar für Modus "${studioMode}": ${settings.defaultImgModel}`}
             >
               {modelsList.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -457,8 +460,16 @@ export default function PromptDock() {
               ))}
             </select>
           ) : (
-            <span className="text-amber-400 text-[11px] font-mono">Kein Modell</span>
+            <span className="text-amber-400 text-[11px] font-mono">Kein passendes Modell</span>
           )}
+          <button
+            type="button"
+            onClick={() => syncProviderModels('kie')}
+            className="p-1 rounded text-pink-400 hover:text-pink-200 hover:bg-pink-500/20 transition-colors"
+            title="Kie.ai Modelle neu abrufen"
+          >
+            <RefreshCw className={`w-3 h-3 ${isLoadingModels ? 'animate-spin text-pink-300' : ''}`} />
+          </button>
         </div>
 
         <div className="h-4 w-px bg-ide-border/60 flex-shrink-0" />

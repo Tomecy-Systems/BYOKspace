@@ -342,13 +342,13 @@ export function AppProvider({ children }) {
     }
   };
 
-  // Sync on startup or when active endpoint changes
+  // Sync on startup or when active endpoint / key changes
   useEffect(() => {
     const key = getEffectiveApiKey('chat');
     if (key && activeProvider) {
       syncProviderModels(activeProvider);
     }
-  }, [settings.endpoint]);
+  }, [settings.endpoint, settings.apiKey, settings.keys?.kie]);
 
   // Backward-compatible aliases
   const requestyApprovedModels = providerModelsCache['requesty']?.chatModels || [];

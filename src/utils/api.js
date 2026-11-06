@@ -2,7 +2,7 @@
  * API Client for Chat Completions and Image Generation
  */
 
-import { dataURLtoBlob, createImg2ImgDitherMask, toByteArray } from './maskUtils';
+import { dataURLtoBlob, createImg2ImgDitherMask, toByteArray } from './maskUtils.js';
 
 /**
  * Detects the active image provider from endpoint and/or model ID
@@ -30,6 +30,93 @@ export function getImageProviderFromEndpoint(endpoint = '', defaultImgModel = ''
 }
 
 /**
+ * Mode-specific compatibility check for Kie.ai image models
+ */
+export function checkKieImageModelSupportsMode(modelId = '', mode = 'txt2img', modelMeta = null) {
+  const m = (modelId || '').toLowerCase().trim();
+  if (!m) return false;
+
+  // Check explicit capabilities if metadata is provided
+  if (modelMeta && typeof modelMeta === 'object') {
+    const caps = [
+      ...(Array.isArray(modelMeta.capabilities) ? modelMeta.capabilities : []),
+      ...(Array.isArray(modelMeta.tasks) ? modelMeta.tasks : []),
+      ...(Array.isArray(modelMeta.modes) ? modelMeta.modes : []),
+      ...(Array.isArray(modelMeta.task_types) ? modelMeta.task_types : [])
+    ].map(c => String(c).toLowerCase());
+
+    if (caps.length > 0) {
+      if (mode === 'txt2img') {
+        const canTxt = caps.some(c => c.includes('text') || c.includes('txt') || c.includes('generate') || c.includes('t2i'));
+        if (canTxt) return true;
+      }
+      if (mode === 'img2img') {
+        const canImg = caps.some(c => c.includes('image-to-image') || c.includes('img2img') || c.includes('i2i') || c.includes('variation') || c.includes('edit') || c.includes('transform'));
+        if (canImg) return true;
+      }
+      if (mode === 'inpaint' || mode === 'clothes') {
+        const canInp = caps.some(c => c.includes('inpaint') || c.includes('fill') || c.includes('mask') || c.includes('tryon') || c.includes('clothes'));
+        if (canInp) return true;
+      }
+    }
+  }
+
+  const isInpaint = m.includes('inpaint') || m.includes('fill') || m.includes('mask') || m.includes('tryon') || m.includes('clothes') || m.includes('outfit') || m.includes('replace') || m.includes('erase') || m.includes('edit-image') || m.includes('kontext') || m.includes('4o-image');
+  
+  const isPureTextOnly = m.includes('text-to-image') || m.includes('txt2img') || m.includes('t2i') || m.includes('schnell') || m.includes('dall-e-3');
+
+  // Mode 1: txt2img (Text to Image)
+  if (mode === 'txt2img') {
+    // Pure inpainting/fill models require an image + mask input and cannot generate from text alone
+    const isPureInpaintOnly = (m.includes('inpaint') || m.includes('fill')) && !m.includes('kontext') && !m.includes('4o-image') && !m.includes('sdxl') && !m.includes('flux-dev');
+    if (isPureInpaintOnly) return false;
+    return true;
+  }
+
+  // Mode 2: img2img (Image to Image reference / transformation)
+  if (mode === 'img2img') {
+    // Pure text-only models cannot accept reference images
+    if (isPureTextOnly) return false;
+    
+    // Explicit img2img or models with image-conditioning capability
+    const isImg2ImgCapable = 
+      m.includes('img2img') ||
+      m.includes('image-to-image') ||
+      m.includes('i2i') ||
+      m.includes('variation') ||
+      m.includes('transform') ||
+      m.includes('edit') ||
+      m.includes('kontext') ||
+      m.includes('4o-image') ||
+      m.includes('seedream') ||
+      m.includes('banana') ||
+      m.includes('recraft') ||
+      m.includes('topaz') ||
+      m.includes('upscale') ||
+      m.includes('redux') ||
+      m.includes('depth') ||
+      m.includes('canny') ||
+      m.includes('control') ||
+      m.includes('sdxl') ||
+      m.includes('stable-diffusion') ||
+      m.includes('sd-1.5') ||
+      m.includes('sd-2.1') ||
+      m.includes('sd3') ||
+      m.includes('qwen-image') ||
+      m.includes('qwen-vl');
+
+    return isImg2ImgCapable;
+  }
+
+  // Mode 3: inpaint & clothes (Masked inpainting and virtual try-on)
+  if (mode === 'inpaint' || mode === 'clothes') {
+    return isInpaint;
+  }
+
+  return true;
+}
+
+/**
  * Checks whether a specific model supports a given Studio mode:
  * 'txt2img' | 'img2img' | 'inpaint' | 'clothes'
  * 
@@ -43,10 +130,9 @@ export function checkModelSupportsMode(modelId = '', mode = 'txt2img', endpoint 
 
   if (!m) return false;
 
-  // Kie.ai supports generative image creation across all studio modes
+  // Kie.ai mode-specific compatibility check
   if (provider === 'kie' || ep.includes('kie.ai')) {
-    if (mode === 'txt2img') return true;
-    if (mode === 'img2img' || mode === 'inpaint' || mode === 'clothes') return true;
+    return checkKieImageModelSupportsMode(m, mode);
   }
 
   const isInpaintModel = m.includes('inpaint') || m.includes('fill') || m.includes('edit-image');
@@ -126,8 +212,15 @@ export function checkImageModelSupport(model, endpoint, mode = 'txt2img') {
     };
   }
 
-  // Kie.ai models support all modes
-  if (ep.includes('kie.ai') || m.includes('kie') || m.includes('4o-image') || m.includes('flux-kontext') || m.includes('nano-banana') || m.includes('seedream')) {
+  // Kie.ai check
+  if (ep.includes('kie.ai') || m.includes('kie') || getImageProviderFromEndpoint(ep, m) === 'kie') {
+    const isSupported = checkKieImageModelSupportsMode(m, mode);
+    if (!isSupported) {
+      return {
+        supported: false,
+        reason: `${model} unterstützt ${modeLabel} nicht. Bitte wähle ein dafür geeignetes Modell (z. B. ${mode === 'img2img' ? '4o Image API, Flux Kontext, Nano Banana Pro oder Seedream' : 'Flux Kontext oder 4o Image API'}).`
+      };
+    }
     return { supported: true, reason: '' };
   }
 
@@ -196,7 +289,10 @@ export function getAvailableImageModelsForMode({
     if (Array.isArray(dynamicModels) && dynamicModels.length > 0) {
       candidates = dynamicModels.map(m => ({
         id: typeof m === 'string' ? m : (m?.id || m?.name || ''),
-        label: typeof m === 'string' ? m : (m?.label || m?.name || m?.id || '')
+        label: typeof m === 'string' ? m : (m?.label || m?.name || m?.id || ''),
+        category: m?.category,
+        capabilities: m?.capabilities,
+        description: m?.description
       })).filter(m => !!m.id);
     } else {
       candidates = [
@@ -208,10 +304,7 @@ export function getAvailableImageModelsForMode({
         { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)' }
       ];
     }
-    return candidates;
-  }
-
-  if (provider === 'openai') {
+  } else if (provider === 'openai') {
     candidates = [
       { id: 'dall-e-3', label: 'DALL-E 3 (OpenAI)' },
       { id: 'dall-e-2', label: 'DALL-E 2 (OpenAI)' }
@@ -1240,15 +1333,88 @@ export async function fetchProviderModels({
     ];
 
     try {
-      const json = await getProxyFetch('https://api.kie.ai/openai/v1/models');
-      const list = Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
-      if (list.length > 0) {
-        const chatModels = list
-          .filter(m => !m.id?.toLowerCase().includes('image') && !m.id?.toLowerCase().includes('flux') && !m.id?.toLowerCase().includes('video'))
-          .map(m => ({ id: m.id, label: m.name || m.id, lab: 'kie' }));
-        const imageModels = list
-          .filter(m => m.id?.toLowerCase().includes('image') || m.id?.toLowerCase().includes('flux') || m.id?.toLowerCase().includes('diffusion'))
-          .map(m => ({ id: m.id, label: m.name || m.id, lab: 'kie' }));
+      const results = await Promise.allSettled([
+        getProxyFetch('https://api.kie.ai/api/v1/models'),
+        getProxyFetch('https://api.kie.ai/openai/v1/models')
+      ]);
+
+      const allRaw = [];
+
+      for (const res of results) {
+        if (res.status === 'fulfilled' && res.value) {
+          const json = res.value;
+          const data = json.data || json.result || json;
+
+          // Grouped by category { chat: [...], image: [...], video: [...] }
+          if (data && typeof data === 'object' && !Array.isArray(data)) {
+            if (Array.isArray(data.chat) || Array.isArray(data.image) || Array.isArray(data.llm) || Array.isArray(data.text)) {
+              if (Array.isArray(data.chat)) allRaw.push(...data.chat.map(m => ({ ...m, category: 'chat' })));
+              if (Array.isArray(data.llm)) allRaw.push(...data.llm.map(m => ({ ...m, category: 'chat' })));
+              if (Array.isArray(data.text)) allRaw.push(...data.text.map(m => ({ ...m, category: 'chat' })));
+              if (Array.isArray(data.image)) allRaw.push(...data.image.map(m => ({ ...m, category: 'image' })));
+              if (Array.isArray(data.images)) allRaw.push(...data.images.map(m => ({ ...m, category: 'image' })));
+              if (Array.isArray(data.img)) allRaw.push(...data.img.map(m => ({ ...m, category: 'image' })));
+              Object.keys(data).forEach(k => {
+                if (!['chat', 'llm', 'text', 'image', 'images', 'img'].includes(k) && Array.isArray(data[k])) {
+                  allRaw.push(...data[k].map(m => ({ ...m, category: k })));
+                }
+              });
+            } else if (Array.isArray(data.models)) {
+              allRaw.push(...data.models);
+            } else if (Array.isArray(data.items)) {
+              allRaw.push(...data.items);
+            } else if (Array.isArray(data.list)) {
+              allRaw.push(...data.list);
+            } else {
+              Object.values(data).forEach(v => {
+                if (v && typeof v === 'object' && (v.id || v.name || v.model)) {
+                  allRaw.push(v);
+                }
+              });
+            }
+          } else if (Array.isArray(data)) {
+            allRaw.push(...data);
+          }
+        }
+      }
+
+      if (allRaw.length > 0) {
+        const seenIds = new Set();
+        const chatModels = [];
+        const imageModels = [];
+
+        for (const m of allRaw) {
+          const rawId = (typeof m === 'string' ? m : (m.id || m.model || m.model_id || m.name || m.slug || '')).trim();
+          if (!rawId || seenIds.has(rawId.toLowerCase())) continue;
+          seenIds.add(rawId.toLowerCase());
+
+          const idLower = rawId.toLowerCase();
+          const label = typeof m === 'object' ? (m.name || m.label || m.title || rawId) : rawId;
+          const cat = typeof m === 'object' ? (m.category || m.type || m.kind || m.group || m.modality || '').toLowerCase() : '';
+
+          const isExplicitChat = cat.includes('chat') || cat.includes('llm') || cat.includes('text') || cat.includes('language') || cat.includes('code');
+          const isExplicitImage = cat.includes('image') || cat.includes('img') || cat.includes('photo') || cat.includes('picture') || cat.includes('diffusion');
+          const isVideoOrAudio = cat.includes('video') || cat.includes('audio') || cat.includes('music') || cat.includes('voice') || cat.includes('speech') || cat.includes('tts');
+
+          // Keywords
+          const isImgKeyword = idLower.includes('image') || idLower.includes('flux') || idLower.includes('diffusion') || idLower.includes('dall-e') || idLower.includes('banana') || idLower.includes('seedream') || idLower.includes('recraft') || idLower.includes('ideogram') || idLower.includes('imagen') || idLower.includes('midjourney') || idLower.includes('photoreal') || idLower.includes('inpaint') || idLower.includes('aurora');
+          const isVidAudKeyword = idLower.includes('video') || idLower.includes('kling') || idLower.includes('veo') || idLower.includes('hailuo') || idLower.includes('wan') || idLower.includes('suno') || idLower.includes('eleven') || idLower.includes('voice') || idLower.includes('speech') || idLower.includes('tts') || idLower.includes('audio') || idLower.includes('music');
+
+          const modelEntry = {
+            id: rawId,
+            label: label !== rawId ? `${label} (${rawId})` : label,
+            lab: 'kie',
+            category: cat || (isExplicitImage || isImgKeyword ? 'image' : 'chat'),
+            capabilities: typeof m === 'object' ? (m.capabilities || m.tasks || m.modes || m.task_types) : null,
+            description: typeof m === 'object' ? m.description : null
+          };
+
+          if (isExplicitImage || (isImgKeyword && !isVidAudKeyword)) {
+            imageModels.push(modelEntry);
+          } else if (isExplicitChat || (!isVideoOrAudio && !isVidAudKeyword)) {
+            chatModels.push(modelEntry);
+          }
+        }
 
         return {
           chatModels: chatModels.length > 0 ? chatModels : defaultKieChat,
