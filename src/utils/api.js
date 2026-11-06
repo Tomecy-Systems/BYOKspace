@@ -386,22 +386,31 @@ export async function streamChatCompletion({
   onDelta,
   signal
 }) {
-  let requestUrl = endpoint || 'https://router.requesty.ai/v1/chat/completions';
+  let requestUrl = endpoint || 'https://api.kie.ai/openai/v1/chat/completions';
+  const cleanKey = (apiKey || '').trim();
+  const isKie = requestUrl.includes('kie.ai');
+
   const headers = {
     'Content-Type': 'application/json',
-    'Authorization': `Bearer ${apiKey}`
+    'Authorization': `Bearer ${cleanKey}`
   };
 
-  if (corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+  // Kie.ai natively supports browser CORS (Access-Control-Allow-Origin: *).
+  // Only route via /api/chat proxy if explicitly set to proxy or non-Kie endpoint.
+  if (!isKie && (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')))) {
     requestUrl = '/api/chat';
     headers['x-api-endpoint'] = endpoint;
   }
 
+  const cleanMessages = (messages || [])
+    .filter(m => m && m.content && String(m.content).trim())
+    .map(m => ({ role: m.role || 'user', content: String(m.content) }));
+
   const payload = {
-    model: model || 'openai/gpt-4o-mini',
+    model: model || 'gpt-5.2',
     messages: [
       ...(sysPrompt ? [{ role: 'system', content: sysPrompt }] : []),
-      ...messages
+      ...cleanMessages
     ],
     stream: true
   };
@@ -418,7 +427,7 @@ export async function streamChatCompletion({
     let errMsg = `HTTP ${response.status}: ${response.statusText}`;
     try {
       const errJson = JSON.parse(errText);
-      errMsg = errJson.error?.message || errJson.error || errMsg;
+      errMsg = errJson.msg || errJson.error?.message || errJson.error || errJson.message || errMsg;
     } catch {
       if (errText) errMsg = errText;
     }
@@ -435,6 +444,22 @@ export async function streamChatCompletion({
     if (done) break;
 
     buffer += decoder.decode(value, { stream: true });
+
+    // Check if the upstream returned an error JSON payload with HTTP 200 (e.g. Kie.ai code 401/429)
+    if (buffer.trim().startsWith('{') && !buffer.includes('data:')) {
+      try {
+        const errJson = JSON.parse(buffer.trim());
+        if (errJson.code && errJson.code !== 200 && errJson.code !== '200') {
+          throw new Error(errJson.msg || errJson.message || `Kie.ai Fehler (Code ${errJson.code})`);
+        }
+        if (errJson.error) {
+          throw new Error(errJson.error?.message || errJson.error);
+        }
+      } catch (e) {
+        if (e.message.includes('Kie.ai') || e.message.includes('Fehler')) throw e;
+      }
+    }
+
     const lines = buffer.split('\n');
     buffer = lines.pop() || '';
 
@@ -444,7 +469,7 @@ export async function streamChatCompletion({
       if (trimmed.startsWith('data: ')) {
         try {
           const json = JSON.parse(trimmed.slice(6));
-          const delta = json.choices?.[0]?.delta?.content || '';
+          const delta = json.choices?.[0]?.delta?.content || json.choices?.[0]?.delta?.reasoning_content || json.choices?.[0]?.text || '';
           if (delta) {
             accumulated += delta;
             onDelta(accumulated, delta);
@@ -454,6 +479,18 @@ export async function streamChatCompletion({
         }
       }
     }
+  }
+
+  // Fallback: If buffer had a non-streaming JSON response
+  if (!accumulated && buffer.trim()) {
+    try {
+      const fullJson = JSON.parse(buffer.trim());
+      const reply = fullJson.choices?.[0]?.message?.content || fullJson.choices?.[0]?.text || fullJson.response || '';
+      if (reply) {
+        accumulated = reply;
+        onDelta(accumulated, reply);
+      }
+    } catch {}
   }
 
   return accumulated;
@@ -534,7 +571,7 @@ export async function generateImageRequest({
     };
 
     let proxyUrl = taskUrl;
-    if (corsMode === 'auto' || (typeof window !== 'undefined' && window.location.protocol.startsWith('http'))) {
+    if (!taskUrl.includes('kie.ai') && (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')))) {
       proxyUrl = '/api/chat';
       headers['x-api-endpoint'] = taskUrl;
     }
@@ -578,7 +615,7 @@ export async function generateImageRequest({
     };
 
     let pollProxyUrl = recordInfoUrl;
-    if (corsMode === 'auto' || (typeof window !== 'undefined' && window.location.protocol.startsWith('http'))) {
+    if (!recordInfoUrl.includes('kie.ai') && (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')))) {
       pollProxyUrl = '/api/chat';
       pollHeaders['x-api-endpoint'] = recordInfoUrl;
     }
@@ -1005,13 +1042,13 @@ export async function enhancePromptWithAI({ prompt, endpoint, apiKey, model, cor
     }
   ];
 
-  let requestUrl = endpoint || 'https://router.requesty.ai/v1/chat/completions';
+  let requestUrl = endpoint || 'https://api.kie.ai/openai/v1/chat/completions';
   const headers = {
     'Content-Type': 'application/json',
-    'Authorization': `Bearer ${apiKey}`
+    'Authorization': `Bearer ${apiKey.trim()}`
   };
 
-  if (corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+  if (!requestUrl.includes('kie.ai') && (corsMode === 'proxy' || (corsMode === 'auto' && window.location.protocol.startsWith('http')))) {
     requestUrl = '/api/chat';
     headers['x-api-endpoint'] = endpoint;
   }
@@ -1055,7 +1092,7 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
     'Authorization': `Bearer ${apiKey.trim()}`
   };
 
-  if (corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+  if (!endpoint.includes('kie.ai') && (corsMode === 'proxy' || (corsMode === 'auto' && window.location.protocol.startsWith('http')))) {
     requestUrl = '/api/chat';
     headers['x-api-endpoint'] = endpoint.trim();
   }
@@ -1067,7 +1104,7 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
       // Test Kie.ai via credits check without consuming tokens
       const creditEp = 'https://api.kie.ai/api/v1/chat/credit';
       let testReqUrl = creditEp;
-      if (corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+      if (corsMode === 'proxy') {
         testReqUrl = '/api/chat';
         headers['x-api-endpoint'] = creditEp;
       }
@@ -1234,7 +1271,7 @@ export async function fetchRequestyApprovedModels({ apiKey, corsMode = 'auto' })
   const fetchEndpoint = async (url) => {
     let reqUrl = url;
     const reqHeaders = { ...headers };
-    if (corsMode === 'auto' || (typeof window !== 'undefined' && window.location.protocol.startsWith('http'))) {
+    if (!url.includes('kie.ai') && (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')))) {
       reqUrl = '/api/chat';
       reqHeaders['x-api-endpoint'] = url;
     }
@@ -1298,7 +1335,7 @@ export async function fetchProviderModels({
       'Authorization': `Bearer ${cleanKey}`,
       ...customHeaders
     };
-    if (corsMode === 'auto' || (typeof window !== 'undefined' && window.location.protocol.startsWith('http'))) {
+    if (!url.includes('kie.ai') && (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')))) {
       reqUrl = '/api/chat';
       reqHeaders['x-api-endpoint'] = url;
     }

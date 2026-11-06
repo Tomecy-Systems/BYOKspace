@@ -239,8 +239,12 @@ export default function Chat() {
       let model1Output = '';
 
       // Phase 1: Run Model 1
+      const chatHistory1 = newMessages
+        .filter(m => m && m.content && typeof m.content === 'string' && m.content.trim())
+        .map(m => ({ role: m.role, content: m.content }));
+
       await streamChatCompletion({
-        messages: newMessages.map(m => ({ role: m.role, content: m.content })),
+        messages: chatHistory1,
         endpoint: settings.endpoint,
         apiKey,
         model: m1,
@@ -279,7 +283,7 @@ export default function Chat() {
         ]);
 
         const partnerPromptMessages = [
-          ...newMessages.map(m => ({ role: m.role, content: m.content })),
+          ...chatHistory1,
           { role: 'assistant', content: model1Output },
           {
             role: 'user',

@@ -210,7 +210,8 @@ export function AppProvider({ children }) {
     if (type === 'image' && settings.keys?.image && settings.keys.image.trim()) {
       return settings.keys.image.trim();
     }
-    return settings.keys?.kie || settings.apiKey || '';
+    const rawKey = settings.keys?.kie || settings.apiKey || '';
+    return typeof rawKey === 'string' ? rawKey.trim() : '';
   };
 
   const getEffectiveImageEndpoint = () => {
