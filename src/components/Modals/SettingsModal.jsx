@@ -37,92 +37,15 @@ import SafetensorPanel from '../ImageStudio/SafetensorPanel';
 
 const WIZARD_PROVIDERS = [
   {
-    id: 'cloudflare',
-    name: 'Cloudflare Workers AI',
-    tag: 'Empfohlen & Günstig',
-    color: 'from-orange-500/20 to-amber-500/10 border-orange-500/40 text-orange-400',
-    badgeColor: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
-    icon: '⚡',
-    description: 'Flux Schnell & Llama 3.3 direkt über Workers AI oder AI Gateway betreiben.',
-    docsUrl: 'https://dash.cloudflare.com/',
-    keyHint: 'API Token mit der Berechtigung "Workers AI: Read". Account ID findest du im Dashboard.'
-  },
-  {
-    id: 'openai',
-    name: 'OpenAI Direct',
-    tag: 'Standard',
-    color: 'from-emerald-500/20 to-teal-500/10 border-emerald-500/40 text-emerald-400',
-    badgeColor: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-    icon: '🤖',
-    description: 'DALL-E 3 & GPT-4o direkt mit deinem offiziellen OpenAI API-Key nutzen.',
-    docsUrl: 'https://platform.openai.com/api-keys',
-    keyHint: 'Beginnt mit "sk-proj-..." oder "sk-...".'
-  },
-  {
-    id: 'requesty',
-    name: 'Requesty Router',
-    tag: 'All-in-One Multi-Model',
-    color: 'from-purple-500/20 to-indigo-500/10 border-purple-500/40 text-purple-400',
-    badgeColor: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
-    icon: '🔀',
-    description: 'Ein einziger API-Key für Claude 3.5, GPT-4o, DeepSeek und DALL-E/Flux.',
-    docsUrl: 'https://requesty.ai',
-    keyHint: 'Beginnt typischerweise mit "req_...".'
-  },
-  {
-    id: 'anthropic',
-    name: 'Anthropic Claude',
-    tag: 'Code & Reasoning',
-    color: 'from-amber-500/20 to-orange-500/10 border-amber-500/40 text-amber-400',
-    badgeColor: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-    icon: '🧠',
-    description: 'Claude 3.5 Sonnet / 3.7 Sonnet für Spitzenklasse beim Programmieren.',
-    docsUrl: 'https://console.anthropic.com/settings/keys',
-    keyHint: 'Beginnt typischerweise mit "sk-ant-...".'
-  },
-  {
-    id: 'deepseek',
-    name: 'DeepSeek Direct',
-    tag: 'Coder & Reasoner',
-    color: 'from-cyan-500/20 to-blue-500/10 border-cyan-500/40 text-cyan-400',
-    badgeColor: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-    icon: '🐋',
-    description: 'DeepSeek-V3 & DeepSeek-R1 direkt per DeepSeek API – extrem kostengünstig.',
-    docsUrl: 'https://platform.deepseek.com/api_keys',
-    keyHint: 'Beginnt mit "sk-...".'
-  },
-  {
-    id: 'stability',
-    name: 'Stability AI',
-    tag: 'SDXL High-Res',
-    color: 'from-pink-500/20 to-rose-500/10 border-pink-500/40 text-pink-400',
-    badgeColor: 'bg-pink-500/15 text-pink-300 border-pink-500/30',
-    icon: '🎨',
-    description: 'Stable Diffusion XL 1.0 mit ultra-schnellem Inpainting & Generierung.',
-    docsUrl: 'https://platform.stability.ai/account/keys',
-    keyHint: 'Beginnt mit "sk-...".'
-  },
-  {
-    id: 'safetensors',
-    name: 'Eigene Safetensors',
-    tag: 'Vom lokalen Laufwerk',
-    color: 'from-indigo-500/20 to-purple-500/10 border-indigo-500/40 text-indigo-400',
-    badgeColor: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
-    icon: '💾',
-    description: 'Eigene .safetensors Checkpoints und LoRAs von der Festplatte hinzufügen & verwalten (inkl. Civitai Cloud-Inference).',
-    docsUrl: 'https://civitai.com/user/account',
-    keyHint: 'Civitai API-Key für Cloud-Berechnung (oder leer lassen bei reiner Prompt-Nutzung).'
-  },
-  {
-    id: 'custom',
-    name: 'Custom / Lokales Endpoint',
-    tag: 'Ollama, LM Studio & Proxies',
-    color: 'from-blue-500/20 to-cyan-500/10 border-blue-500/40 text-blue-400',
+    id: 'kie',
+    name: 'Kie.ai Universal AI',
+    tag: 'Aktiv / Exklusiv',
+    color: 'from-blue-500/20 to-indigo-500/10 border-blue-500/40 text-blue-400',
     badgeColor: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
-    icon: '🌐',
-    description: 'Beliebige OpenAI-kompatible Server wie Ollama, LM Studio, vLLM oder eigene Proxies.',
-    docsUrl: 'https://ollama.com/',
-    keyHint: 'Bei lokalen Modellen (z. B. Ollama) kann der Key leer gelassen werden.'
+    icon: '✨',
+    description: 'Alle modernen KI-Modelle (GPT-5.2, Claude 3.7, Gemini 3.1 Pro, DeepSeek R1 & modernste Bildgenerierung) über einen einzigen Kie.ai API-Key.',
+    docsUrl: 'https://kie.ai/api-key',
+    keyHint: 'Deinen persönlichen Kie.ai API-Key findest du auf kie.ai/api-key.'
   }
 ];
 
@@ -138,7 +61,8 @@ export default function SettingsModal() {
     requestyApprovedModels,
     requestyApprovedImageModels,
     isLoadingRequestyModels,
-    syncRequestyModels
+    syncRequestyModels,
+    customSafetensors
   } = useApp();
 
   const [formData, setFormData] = useState(settings);
@@ -151,7 +75,12 @@ export default function SettingsModal() {
   // Step 4: Verification & Test Ping
   // Step 5: Finished & Add as Card
   const [wizardStep, setWizardStep] = useState(1);
-  const [selectedWizardId, setSelectedWizardId] = useState('cloudflare');
+  const [selectedWizardId, setSelectedWizardId] = useState('kie');
+
+  // Kie.ai wizard sub-state (Primary & Exclusive)
+  const [kieKey, setKieKey] = useState(settings.keys?.kie || settings.apiKey || '');
+  const [kieChatModel, setKieChatModel] = useState(settings.model || 'gpt-5.2');
+  const [kieImgModel, setKieImgModel] = useState(settings.defaultImgModel || '4o-image-api');
 
   // Cloudflare wizard sub-state
   const [cfMode, setCfMode] = useState('direct'); // 'direct' | 'gateway'
@@ -212,6 +141,24 @@ export default function SettingsModal() {
   const [importNotice, setImportNotice] = useState(null);
 
   // Cached Provider Models helpers
+  const kieChatList = providerModelsCache?.kie?.chatModels || [
+    { id: 'gpt-5.2', label: 'GPT-5.2 (Kie.ai Universal)' },
+    { id: 'gpt-4o', label: 'GPT-4o (Kie.ai Direct)' },
+    { id: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Kie.ai)' },
+    { id: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Kie.ai)' },
+    { id: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro (Kie.ai)' },
+    { id: 'deepseek-r1', label: 'DeepSeek R1 (Kie.ai Reasoner)' },
+    { id: 'deepseek-v3', label: 'DeepSeek V3 (Kie.ai Chat)' },
+    { id: 'grok-3', label: 'Grok 3 (Kie.ai xAI)' }
+  ];
+  const kieImgList = providerModelsCache?.kie?.imageModels || [
+    { id: '4o-image-api', label: '4o Image API (Kie.ai)' },
+    { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)' },
+    { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)' },
+    { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)' },
+    { id: 'seedream', label: 'Seedream (Kie.ai)' },
+    { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)' }
+  ];
   const cfChatList = providerModelsCache?.cloudflare?.chatModels || [];
   const cfImgList = providerModelsCache?.cloudflare?.imageModels || [];
   const openAiChatList = providerModelsCache?.openai?.chatModels || [];
@@ -224,6 +171,10 @@ export default function SettingsModal() {
   useEffect(() => {
     if (isSettingsOpen) {
       setFormData(settings);
+      setKieKey(settings.keys?.kie || settings.apiKey || '');
+      setKieChatModel(settings.model || 'gpt-5.2');
+      setKieImgModel(settings.defaultImgModel || '4o-image-api');
+      setSelectedWizardId('kie');
       setCfAccountId(settings.keys?.cloudflareAccount || '');
       setCfToken(settings.keys?.cloudflareToken || '');
       setCfGatewayName(settings.keys?.cloudflareGateway || 'my-gateway');
@@ -304,7 +255,14 @@ export default function SettingsModal() {
     let imgModel = '';
     let name = '';
 
-    if (selectedWizardId === 'cloudflare') {
+    if (selectedWizardId === 'kie') {
+      name = 'Kie.ai Universal AI';
+      ep = 'https://api.kie.ai/openai/v1/chat/completions';
+      imgEp = 'https://api.kie.ai/api/v1/jobs/createTask';
+      key = kieKey.trim();
+      chatModel = kieChatModel || 'gpt-5.2';
+      imgModel = kieImgModel || '4o-image-api';
+    } else if (selectedWizardId === 'cloudflare') {
       name = `Cloudflare (${cfMode === 'direct' ? 'Direct' : 'Gateway'})`;
       const acc = cfAccountId.trim();
       key = cfToken.trim();
@@ -408,7 +366,9 @@ export default function SettingsModal() {
     const payload = getWizardPayload();
     const updatedKeys = { ...formData.keys };
 
-    if (payload.providerId === 'cloudflare') {
+    if (payload.providerId === 'kie') {
+      updatedKeys.kie = kieKey.trim();
+    } else if (payload.providerId === 'cloudflare') {
       updatedKeys.cloudflareToken = cfToken.trim();
       updatedKeys.cloudflareAccount = cfAccountId.trim();
       updatedKeys.cloudflareGateway = cfGatewayName.trim();
@@ -927,6 +887,56 @@ export default function SettingsModal() {
 
                     {/* Provider-Specific Inputs */}
                     <div className="p-4 rounded-xl border border-ide-border bg-ide-panel/90 space-y-4">
+                      {/* Kie.ai Step 2 (Exclusive Provider) */}
+                      {selectedWizardId === 'kie' && (
+                        <div className="space-y-4">
+                          <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/20 text-xs text-blue-300 flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <Sparkles className="w-4 h-4 text-blue-400 shrink-0" />
+                              <span>Vorerst ist ausschließlich die API von <strong>Kie.ai</strong> aktiviert. Alle Anfragen laufen über Kie.ai.</span>
+                            </div>
+                            <span className="text-[10px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-200 border border-blue-500/30 font-medium">Exklusiv</span>
+                          </div>
+
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-gray-300 flex items-center gap-1">
+                              <span>Kie.ai API-Key:</span>
+                              <span className="text-red-400">*</span>
+                            </label>
+                            <div className="relative">
+                              <input
+                                type={showKey ? 'text' : 'password'}
+                                value={kieKey}
+                                onChange={(e) => setKieKey(e.target.value.trim())}
+                                placeholder="Dein Kie.ai API-Key..."
+                                className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 font-mono text-xs pr-10"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowKey(!showKey)}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
+                              >
+                                {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                              </button>
+                            </div>
+                            <div className="flex items-center justify-between pt-1">
+                              <p className="text-[10px] text-gray-400">
+                                Ermöglicht Zugriff auf alle Modelle (GPT, Claude, Gemini, DeepSeek, Flux, 4o-Image).
+                              </p>
+                              <a
+                                href="https://kie.ai/api-key"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[10px] text-blue-400 hover:underline flex items-center gap-1"
+                              >
+                                <span>Key im Dashboard erstellen</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
                       {/* Cloudflare Step 2 */}
                       {selectedWizardId === 'cloudflare' && (
                         <div className="space-y-4">
@@ -1249,6 +1259,53 @@ export default function SettingsModal() {
                     </div>
 
                     <div className="p-4 rounded-xl border border-ide-border bg-ide-panel/90 space-y-4">
+                      {/* Kie.ai Step 3 */}
+                      {selectedWizardId === 'kie' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-medium text-gray-300">Kie.ai Chat-Modell:</label>
+                              <button
+                                type="button"
+                                disabled={!kieKey || isLoadingModels}
+                                onClick={async () => {
+                                  const res = await syncProviderModels('kie', { apiKey: kieKey });
+                                  if (res.chatModels?.length > 0) setKieChatModel(res.chatModels[0].id);
+                                }}
+                                className="text-[10px] text-blue-400 hover:text-blue-300 flex items-center gap-1 disabled:opacity-40"
+                              >
+                                <RefreshCw className={`w-3 h-3 ${isLoadingModels ? 'animate-spin' : ''}`} />
+                                <span>Sync</span>
+                              </button>
+                            </div>
+                            <select
+                              value={kieChatModel}
+                              onChange={(e) => setKieChatModel(e.target.value)}
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                            >
+                              {kieChatList.map((m) => (
+                                <option key={m.id} value={m.id}>{m.label || m.id}</option>
+                              ))}
+                            </select>
+                            <p className="text-[10px] text-gray-500">Universal-Modell für Code & Chat.</p>
+                          </div>
+
+                          <div className="space-y-1">
+                            <label className="text-xs font-medium text-gray-300">Kie.ai Bild-Modell:</label>
+                            <select
+                              value={kieImgModel}
+                              onChange={(e) => setKieImgModel(e.target.value)}
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                            >
+                              {kieImgList.map((m) => (
+                                <option key={m.id} value={m.id}>{m.label || m.id}</option>
+                              ))}
+                            </select>
+                            <p className="text-[10px] text-gray-500">Für Text2Img, Img2Img & Inpainting.</p>
+                          </div>
+                        </div>
+                      )}
+
                       {/* Cloudflare Step 3 */}
                       {selectedWizardId === 'cloudflare' && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1585,7 +1642,8 @@ export default function SettingsModal() {
                         <div className="bg-ide-card p-2.5 rounded-lg border border-ide-border/40">
                           <span className="text-gray-400 block text-[10px]">Chat Modell</span>
                           <span className="text-white font-mono text-[11px]">
-                            {selectedWizardId === 'cloudflare' ? cfChatModel :
+                            {selectedWizardId === 'kie' ? kieChatModel :
+                             selectedWizardId === 'cloudflare' ? cfChatModel :
                              selectedWizardId === 'openai' ? openAiChatModel :
                              selectedWizardId === 'requesty' ? requestyChatModel :
                              selectedWizardId === 'anthropic' ? anthropicChatModel :
@@ -1597,7 +1655,8 @@ export default function SettingsModal() {
                         <div className="bg-ide-card p-2.5 rounded-lg border border-ide-border/40">
                           <span className="text-gray-400 block text-[10px]">Bild Modell</span>
                           <span className="text-white font-mono text-[11px]">
-                            {selectedWizardId === 'cloudflare' ? cfImgModel :
+                            {selectedWizardId === 'kie' ? kieImgModel :
+                             selectedWizardId === 'cloudflare' ? cfImgModel :
                              selectedWizardId === 'openai' ? openAiImgModel :
                              selectedWizardId === 'requesty' ? requestyImgModel :
                              selectedWizardId === 'stability' ? stabilityImgModel :
@@ -1872,198 +1931,132 @@ export default function SettingsModal() {
 
             {/* TAB 3: API KEYS & MODELS */}
             {activeTab === 'keys' && (
-              <div className="space-y-4">
+              <div className="space-y-5">
                 <div>
                   <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
-                    <Key className="w-4 h-4 text-emerald-400" />
-                    API-Keys & Modell-Zuordnungen
+                    <Key className="w-4 h-4 text-blue-400" />
+                    API-Keys & Modell-Konfiguration
                   </h3>
                   <p className="text-xs text-gray-400">
-                    Alle gespeicherten Tokens und Modelle im Schnellzugriff ansehen und anpassen.
+                    Verwalte deinen primären Kie.ai API-Key und die zugeordneten Modelle für Chat und Bildgenerierung.
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Requesty Key */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Requesty Router API Key:</span>
-                    </label>
-                    <input
-                      type="password"
-                      value={formData.keys?.requesty || ''}
-                      onChange={(e) => setFormData({
-                        ...formData,
-                        keys: { ...formData.keys, requesty: e.target.value }
-                      })}
-                      placeholder="req_..."
-                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                    />
-                    <p className="text-[10px] text-gray-500">Router für Claude, GPT, DeepSeek, DALL-E</p>
+                {/* Primary: Kie.ai Dedicated Card */}
+                <div className="p-4 rounded-xl border border-blue-500/40 bg-gradient-to-br from-blue-900/20 to-indigo-900/10 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xl">✨</span>
+                      <div>
+                        <div className="text-xs font-semibold text-white flex items-center gap-2">
+                          <span>Kie.ai Universal API Key</span>
+                          <span className="text-[10px] px-2 py-0.2 rounded-full bg-blue-500/20 text-blue-300 font-medium border border-blue-500/30">
+                            Aktiv / Exklusiv
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-gray-400">Zentraler Key für Chat, Code & Bildgenerierung</div>
+                      </div>
+                    </div>
+                    <a
+                      href="https://kie.ai/api-key"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-blue-400 hover:underline flex items-center gap-1"
+                    >
+                      <span>Key abrufen</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
                   </div>
 
-                  {/* OpenAI Key */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <Key className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>OpenAI API Key:</span>
-                    </label>
+                  <div className="relative">
                     <input
-                      type="password"
-                      value={formData.keys?.openai || ''}
-                      onChange={(e) => setFormData({
-                        ...formData,
-                        keys: { ...formData.keys, openai: e.target.value }
-                      })}
-                      placeholder="sk-..."
-                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                      type={showKey ? 'text' : 'password'}
+                      value={formData.keys?.kie || formData.apiKey || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFormData({
+                          ...formData,
+                          apiKey: val,
+                          keys: { ...formData.keys, kie: val }
+                        });
+                        setKieKey(val);
+                      }}
+                      placeholder="Dein Kie.ai API-Key..."
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500 pr-10"
                     />
-                    <p className="text-[10px] text-gray-500">Direkter Key für OpenAI / DALL-E</p>
+                    <button
+                      type="button"
+                      onClick={() => setShowKey(!showKey)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
+                    >
+                      {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
                   </div>
 
-                  {/* Cloudflare Token */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <Zap className="w-3.5 h-3.5 text-orange-400" />
-                      <span>Cloudflare Workers AI Token:</span>
-                    </label>
-                    <input
-                      type="password"
-                      value={formData.keys?.cloudflareToken || ''}
-                      onChange={(e) => setFormData({
-                        ...formData,
-                        keys: { ...formData.keys, cloudflareToken: e.target.value }
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-[10px] text-gray-400">
+                      Gültig für GPT-5.2, GPT-4o, Claude 3.7, Gemini 3.1 Pro, DeepSeek R1 & 4o Image.
+                    </span>
+                    <button
+                      type="button"
+                      disabled={testStatus?.loading}
+                      onClick={() => runTest({
+                        endpoint: 'https://api.kie.ai/openai/v1/chat/completions',
+                        apiKey: formData.keys?.kie || formData.apiKey || kieKey,
+                        model: formData.model || 'gpt-5.2',
+                        type: 'chat'
                       })}
-                      placeholder="Cloudflare API Token..."
-                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                    />
-                    <p className="text-[10px] text-gray-500">Token für Workers AI oder AI Gateway</p>
-                  </div>
-
-                  {/* Cloudflare Account ID */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <Cpu className="w-3.5 h-3.5 text-orange-400" />
-                      <span>Cloudflare Account ID:</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.keys?.cloudflareAccount || ''}
-                      onChange={(e) => setFormData({
-                        ...formData,
-                        keys: { ...formData.keys, cloudflareAccount: e.target.value.trim() }
-                      })}
-                      placeholder="32-Zeichen Account ID..."
-                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                    />
-                    <p className="text-[10px] text-gray-500">Cloudflare Dashboard Account ID</p>
-                  </div>
-
-                  {/* Anthropic Key */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <Bot className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Anthropic Claude API Key:</span>
-                    </label>
-                    <input
-                      type="password"
-                      value={formData.keys?.anthropic || ''}
-                      onChange={(e) => setFormData({
-                        ...formData,
-                        keys: { ...formData.keys, anthropic: e.target.value }
-                      })}
-                      placeholder="sk-ant-..."
-                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                    />
-                    <p className="text-[10px] text-gray-500">Claude 3.5 Sonnet / Haiku direct</p>
-                  </div>
-
-                  {/* Stability AI Key */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
-                      <span>Stability AI Key:</span>
-                    </label>
-                    <input
-                      type="password"
-                      value={formData.keys?.stability || ''}
-                      onChange={(e) => setFormData({
-                        ...formData,
-                        keys: { ...formData.keys, stability: e.target.value }
-                      })}
-                      placeholder="sk-..."
-                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                    />
-                    <p className="text-[10px] text-gray-500">SDXL & Inpainting API</p>
-                  </div>
-
-                  {/* DeepSeek Key */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <Key className="w-3.5 h-3.5 text-cyan-400" />
-                      <span>DeepSeek API Key:</span>
-                    </label>
-                    <input
-                      type="password"
-                      value={formData.keys?.deepseek || ''}
-                      onChange={(e) => setFormData({
-                        ...formData,
-                        keys: { ...formData.keys, deepseek: e.target.value }
-                      })}
-                      placeholder="sk-..."
-                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                    />
-                    <p className="text-[10px] text-gray-500">DeepSeek Direct API</p>
-                  </div>
-
-                  {/* Custom Key */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <Server className="w-3.5 h-3.5 text-blue-400" />
-                      <span>Custom Endpoint Key:</span>
-                    </label>
-                    <input
-                      type="password"
-                      value={formData.keys?.custom || ''}
-                      onChange={(e) => setFormData({
-                        ...formData,
-                        keys: { ...formData.keys, custom: e.target.value }
-                      })}
-                      placeholder="API-Key für benutzerdefinierten Server..."
-                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                    />
-                    <p className="text-[10px] text-gray-500">Für Ollama, LM Studio oder eigene Proxies</p>
+                      className="text-[11px] px-2.5 py-1 rounded-md bg-blue-600/30 hover:bg-blue-600/50 text-blue-200 border border-blue-500/40 flex items-center gap-1 transition-colors"
+                    >
+                      {testStatus?.loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                      <span>Key testen</span>
+                    </button>
                   </div>
                 </div>
 
                 {/* Active Model Pickers */}
-                <div className="border-t border-ide-border pt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="border border-ide-border/70 bg-ide-panel/70 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
-                      <Bot className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Aktives Chat-Modell:</span>
+                      <Bot className="w-3.5 h-3.5 text-blue-400" />
+                      <span>Aktives Kie.ai Chat-Modell:</span>
                     </label>
-                    <input
-                      type="text"
+                    <select
                       value={formData.model}
                       onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                    />
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                    >
+                      {kieChatList.map((m) => (
+                        <option key={m.id} value={m.id}>{m.label || m.id}</option>
+                      ))}
+                    </select>
+                    <p className="text-[10px] text-gray-500">z. B. gpt-5.2, claude-3-7-sonnet, gemini-3.1-pro</p>
                   </div>
 
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
                       <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
-                      <span>Aktives Bild-Modell:</span>
+                      <span>Aktives Kie.ai Bild-Modell:</span>
                     </label>
-                    <input
-                      type="text"
+                    <select
                       value={formData.defaultImgModel}
                       onChange={(e) => setFormData({ ...formData, defaultImgModel: e.target.value })}
-                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
-                    />
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-2.5 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                    >
+                      {kieImgList.map((m) => (
+                        <option key={m.id} value={m.id}>{m.label || m.id}</option>
+                      ))}
+                    </select>
+                    <p className="text-[10px] text-gray-500">z. B. 4o-image-api, flux-kontext, gpt-image</p>
                   </div>
+                </div>
+
+                {/* Notice for other providers */}
+                <div className="p-3 rounded-lg border border-ide-border/50 bg-ide-card/30 text-gray-400 text-xs flex items-center gap-2">
+                  <Info className="w-4 h-4 text-gray-500 shrink-0" />
+                  <span>
+                    Vorerst ist das System so konfiguriert, dass ausschließlich die API von <strong>Kie.ai</strong> verwendet werden kann. Andere Provider sind temporär deaktiviert.
+                  </span>
                 </div>
               </div>
             )}
@@ -2160,9 +2153,10 @@ export default function SettingsModal() {
                       type="button"
                       disabled={testStatus?.loading}
                       onClick={() => {
-                        let activeKey = formData.apiKey;
+                        let activeKey = formData.keys?.kie || formData.apiKey;
                         const ep = (formData.endpoint || '').toLowerCase();
-                        if (ep.includes('requesty.ai')) activeKey = formData.keys?.requesty || formData.apiKey;
+                        if (ep.includes('kie.ai')) activeKey = formData.keys?.kie || formData.apiKey;
+                        else if (ep.includes('requesty.ai')) activeKey = formData.keys?.requesty || formData.apiKey;
                         else if (ep.includes('api.openai.com')) activeKey = formData.keys?.openai || formData.apiKey;
                         else if (ep.includes('cloudflare.com')) activeKey = formData.keys?.cloudflareToken || formData.apiKey;
                         else if (ep.includes('anthropic.com')) activeKey = formData.keys?.anthropic || formData.apiKey;
@@ -2206,9 +2200,10 @@ export default function SettingsModal() {
                       type="button"
                       disabled={testStatus?.loading}
                       onClick={() => {
-                        let activeKey = formData.apiKey;
+                        let activeKey = formData.keys?.kie || formData.apiKey;
                         const ep = (formData.imgEndpoint || '').toLowerCase();
-                        if (ep.includes('requesty.ai')) activeKey = formData.keys?.requesty || formData.apiKey;
+                        if (ep.includes('kie.ai')) activeKey = formData.keys?.kie || formData.apiKey;
+                        else if (ep.includes('requesty.ai')) activeKey = formData.keys?.requesty || formData.apiKey;
                         else if (ep.includes('api.openai.com')) activeKey = formData.keys?.openai || formData.apiKey;
                         else if (ep.includes('cloudflare.com')) activeKey = formData.keys?.cloudflareToken || formData.apiKey;
                         else if (ep.includes('stability.ai')) activeKey = formData.keys?.stability || formData.apiKey;

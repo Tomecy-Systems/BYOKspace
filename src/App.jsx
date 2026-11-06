@@ -9,6 +9,7 @@ import ImageStudio from './components/ImageStudio/ImageStudio';
 import SettingsModal from './components/Modals/SettingsModal';
 import PermissionModal from './components/Modals/PermissionModal';
 import PluginsModal from './components/Modals/PluginsModal';
+import ImageModal from './components/Modals/ImageModal';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 
 class ErrorBoundary extends Component {
@@ -102,6 +103,7 @@ function AppContent() {
       <SettingsModal />
       <PermissionModal />
       <PluginsModal />
+      <ImageModal />
     </div>
   );
 }

@@ -13,7 +13,8 @@ import {
   User,
   Sparkles,
   RefreshCw,
-  Loader2
+  Loader2,
+  Download
 } from 'lucide-react';
 
 function CodeBlock({ code, language }) {
@@ -101,7 +102,8 @@ export default function Chat() {
     activeProvider,
     activeChatModels,
     isLoadingModels,
-    syncProviderModels
+    syncProviderModels,
+    clearChatMessages
   } = useApp();
 
   const {
@@ -243,9 +245,31 @@ export default function Chat() {
   };
 
   const handleClear = () => {
-    if (confirm('Clear chat history?')) {
-      setMessages([]);
+    if (confirm('Chatverlauf wirklich löschen?')) {
+      const initial = [
+        {
+          role: 'assistant',
+          content: 'Chatverlauf wurde geleert. Wie kann ich dir helfen?',
+          timestamp: new Date().toLocaleTimeString()
+        }
+      ];
+      setMessages(initial);
+      clearChatMessages();
     }
+  };
+
+  const handleExportChat = () => {
+    if (!messages || messages.length === 0) return;
+    const content = messages
+      .map(m => `### ${m.role === 'user' ? '👤 Benutzer' : '🤖 Assistant'} (${m.timestamp || ''})\n\n${m.content}\n`)
+      .join('\n---\n\n');
+    const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `vibe-chat-${Date.now()}.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
   };
 
   return (
@@ -301,9 +325,17 @@ export default function Chat() {
 
           <button
             type="button"
+            onClick={handleExportChat}
+            className="p-1 rounded text-gray-500 hover:text-purple-300 hover:bg-ide-card transition-colors"
+            title="Chatverlauf als Markdown (.md) herunterladen"
+          >
+            <Download className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
             onClick={handleClear}
-            className="p-1 rounded text-gray-500 hover:text-gray-300 hover:bg-ide-card transition-colors"
-            title="Clear Chat"
+            className="p-1 rounded text-gray-500 hover:text-red-400 hover:bg-ide-card transition-colors"
+            title="Chatverlauf leeren"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>

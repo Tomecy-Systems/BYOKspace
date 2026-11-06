@@ -80,7 +80,7 @@ export default async function handler(req) {
     const rawEndpoint = req.headers.get('x-api-endpoint');
     const customEndpoint = (rawEndpoint && rawEndpoint.trim() && rawEndpoint !== 'undefined' && rawEndpoint !== 'null')
       ? rawEndpoint.trim()
-      : 'https://router.requesty.ai/v1/chat/completions';
+      : 'https://api.kie.ai/openai/v1/chat/completions';
 
     // SSRF Validation
     if (!isAllowedUrl(customEndpoint)) {

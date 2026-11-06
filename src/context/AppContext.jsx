@@ -6,90 +6,28 @@ import {
   getImageProviderFromEndpoint,
   getAvailableImageModelsForMode
 } from '../utils/api';
+import {
+  saveChatMessages,
+  loadChatMessages,
+  clearChatMessages,
+  saveGeneratedImages,
+  loadGeneratedImages,
+  clearAllGeneratedImages
+} from '../utils/localDB';
 import { pluginBus } from '../plugins/pluginBus';
 
 const AppContext = createContext(null);
 
 const DEFAULT_PROVIDERS = [
   {
-    id: 'req_default',
-    name: 'Requesty AI (All-in-One)',
-    endpoint: 'https://router.requesty.ai/v1/chat/completions',
-    imgEndpoint: 'https://router.requesty.ai/v1/images/generations',
+    id: 'kie_default',
+    name: 'Kie.ai Universal AI',
+    endpoint: 'https://api.kie.ai/openai/v1/chat/completions',
+    imgEndpoint: 'https://api.kie.ai/api/v1/jobs/createTask',
     apiKey: '',
-    defaultModel: 'openai/gpt-4o-mini',
-    defaultImgModel: 'azure/openai/gpt-image-1',
-    type: 'requesty'
-  },
-  {
-    id: 'openai_direct',
-    name: 'OpenAI Direct',
-    endpoint: 'https://api.openai.com/v1/chat/completions',
-    imgEndpoint: 'https://api.openai.com/v1/images/generations',
-    apiKey: '',
-    defaultModel: 'gpt-4o-mini',
-    defaultImgModel: 'dall-e-3',
-    type: 'openai'
-  },
-  {
-    id: 'anthropic_direct',
-    name: 'Anthropic Claude',
-    endpoint: 'https://api.anthropic.com/v1/messages',
-    imgEndpoint: '',
-    apiKey: '',
-    defaultModel: 'claude-3-5-sonnet-20241022',
-    defaultImgModel: '',
-    type: 'anthropic'
-  },
-  {
-    id: 'deepseek_direct',
-    name: 'DeepSeek',
-    endpoint: 'https://api.deepseek.com/chat/completions',
-    imgEndpoint: '',
-    apiKey: '',
-    defaultModel: 'deepseek-chat',
-    defaultImgModel: '',
-    type: 'deepseek'
-  },
-  {
-    id: 'civitai_img',
-    name: 'Civitai Images (SD / Flux)',
-    endpoint: '',
-    imgEndpoint: 'https://civitai.com/api/v1/run',
-    apiKey: '',
-    defaultModel: '',
-    defaultImgModel: 'urn:air:sdxl:checkpoint:civitai:101055@128078',
-    type: 'civitai'
-  },
-  {
-    id: 'stability_img',
-    name: 'Stability AI',
-    endpoint: '',
-    imgEndpoint: 'https://api.stability.ai/v1/generation/stable-diffusion-xl-1024-v1-0/text-to-image',
-    apiKey: '',
-    defaultModel: '',
-    defaultImgModel: 'sdxl-1.0',
-    type: 'stability'
-  },
-  {
-    id: 'cloudflare_gateway',
-    name: 'Cloudflare AI Gateway (Universal Compat)',
-    endpoint: 'https://gateway.ai.cloudflare.com/v1/{ACCOUNT_ID}/{GATEWAY_NAME}/compat/chat/completions',
-    imgEndpoint: 'https://gateway.ai.cloudflare.com/v1/{ACCOUNT_ID}/{GATEWAY_NAME}/openai/images/generations',
-    apiKey: '',
-    defaultModel: 'workers-ai/@cf/meta/llama-3.3-70b-instruct',
-    defaultImgModel: '@cf/black-forest-labs/flux-1-schnell',
-    type: 'cloudflare'
-  },
-  {
-    id: 'cloudflare_workers_ai',
-    name: 'Cloudflare Workers AI (Direct OpenAI-v1)',
-    endpoint: 'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1/chat/completions',
-    imgEndpoint: 'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell',
-    apiKey: '',
-    defaultModel: '@cf/meta/llama-3.3-70b-instruct',
-    defaultImgModel: '@cf/black-forest-labs/flux-1-schnell',
-    type: 'cloudflare'
+    defaultModel: 'gpt-5.2',
+    defaultImgModel: '4o-image-api',
+    type: 'kie'
   }
 ];
 
@@ -107,32 +45,57 @@ export function AppProvider({ children }) {
   const [activeFilePath, setActiveFilePath] = useState(null);
   const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 });
 
-  // Settings & Providers
+  // Settings & Providers (Exclusively Kie.ai)
   const [providers, setProviders] = useState(() => {
     try {
       const saved = localStorage.getItem('vibe_providers_v2');
-      return saved ? JSON.parse(saved) : DEFAULT_PROVIDERS;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.some(p => p.id === 'kie_default' || p.type === 'kie')) {
+          return parsed.filter(p => p.id === 'kie_default' || p.type === 'kie');
+        }
+      }
+      return DEFAULT_PROVIDERS;
     } catch {
       return DEFAULT_PROVIDERS;
     }
   });
 
   const [activeProviderId, setActiveProviderId] = useState(() => {
-    return localStorage.getItem('vibe_active_provider_id') || 'req_default';
+    const saved = localStorage.getItem('vibe_active_provider_id');
+    if (saved && (saved.includes('kie') || saved === 'kie_default')) return saved;
+    return 'kie_default';
   });
 
   const [settings, setSettings] = useState(() => {
-    const savedEndpoint = localStorage.getItem('vibe_endpoint') || 'https://router.requesty.ai/v1/chat/completions';
-    const legacyApiKey = localStorage.getItem('vibe_apikey') || '';
-    // Migration: If requesty key not yet saved separately but endpoint was requesty, use legacyApiKey
-    const initialRequestyKey = localStorage.getItem('vibe_key_requesty') || (savedEndpoint.includes('requesty.ai') ? legacyApiKey : '');
+    const rawEndpoint = localStorage.getItem('vibe_endpoint');
+    const savedEndpoint = (rawEndpoint && rawEndpoint.includes('kie.ai'))
+      ? rawEndpoint
+      : 'https://api.kie.ai/openai/v1/chat/completions';
+
+    const rawImgEndpoint = localStorage.getItem('vibe_img_endpoint');
+    const savedImgEndpoint = (rawImgEndpoint && rawImgEndpoint.includes('kie.ai'))
+      ? rawImgEndpoint
+      : 'https://api.kie.ai/api/v1/jobs/createTask';
+
+    const kieKey = localStorage.getItem('vibe_key_kie') || localStorage.getItem('vibe_apikey') || '';
+    const rawModel = localStorage.getItem('vibe_model');
+    const savedModel = (rawModel && !rawModel.includes('openai/') && !rawModel.includes('azure/'))
+      ? rawModel
+      : 'gpt-5.2';
+
+    const rawImgModel = localStorage.getItem('vibe_default_img_model');
+    const savedImgModel = (rawImgModel && !rawImgModel.includes('dall-e') && !rawImgModel.includes('azure/'))
+      ? rawImgModel
+      : '4o-image-api';
 
     return {
       endpoint: savedEndpoint,
-      imgEndpoint: localStorage.getItem('vibe_img_endpoint') || 'https://router.requesty.ai/v1/images/generations',
-      apiKey: legacyApiKey,
+      imgEndpoint: savedImgEndpoint,
+      apiKey: kieKey,
       keys: {
-        requesty: initialRequestyKey,
+        kie: kieKey,
+        requesty: localStorage.getItem('vibe_key_requesty') || '',
         openai: localStorage.getItem('vibe_key_openai') || '',
         anthropic: localStorage.getItem('vibe_key_anthropic') || '',
         deepseek: localStorage.getItem('vibe_key_deepseek') || '',
@@ -144,15 +107,8 @@ export function AppProvider({ children }) {
         civitai: localStorage.getItem('vibe_key_civitai') || '',
         custom: localStorage.getItem('vibe_key_custom') || ''
       },
-      model: localStorage.getItem('vibe_model') || 'openai/gpt-4o-mini',
-      defaultImgModel: (() => {
-        const saved = localStorage.getItem('vibe_default_img_model');
-        const imgEp = localStorage.getItem('vibe_img_endpoint') || 'https://router.requesty.ai/v1/images/generations';
-        if ((!saved || saved === 'dall-e-3') && imgEp.includes('requesty.ai')) {
-          return 'azure/openai/gpt-image-1';
-        }
-        return saved || 'azure/openai/gpt-image-1';
-      })(),
+      model: savedModel,
+      defaultImgModel: savedImgModel,
       corsMode: 'auto',
       sysPrompt: localStorage.getItem('vibe_sysprompt') || 'You are an expert pair-programmer. Provide clean, secure, and production-ready code with concise explanations.'
     };
@@ -163,62 +119,42 @@ export function AppProvider({ children }) {
     if (type === 'image' && settings.keys?.image && settings.keys.image.trim()) {
       return settings.keys.image.trim();
     }
-
-    const ep = (type === 'image' ? (settings.imgEndpoint || '') : (settings.endpoint || '')).toLowerCase();
-
-    if (ep.includes('requesty.ai')) {
-      return settings.keys?.requesty || settings.apiKey || '';
-    }
-    if (ep.includes('api.openai.com')) {
-      return settings.keys?.openai || settings.apiKey || '';
-    }
-    if (ep.includes('cloudflare.com')) {
-      return settings.keys?.cloudflareToken || settings.apiKey || '';
-    }
-    if (ep.includes('stability.ai')) {
-      return settings.keys?.stability || settings.apiKey || '';
-    }
-    if (ep.includes('anthropic.com')) {
-      return settings.keys?.anthropic || settings.apiKey || '';
-    }
-    if (ep.includes('deepseek.com')) {
-      return settings.keys?.deepseek || settings.apiKey || '';
-    }
-    if (ep.includes('civitai.com')) {
-      return settings.keys?.civitai || settings.apiKey || '';
-    }
-
-    return settings.keys?.custom || settings.apiKey || '';
+    return settings.keys?.kie || settings.apiKey || '';
   };
 
   const getEffectiveImageEndpoint = () => {
     if (settings.imgEndpoint && settings.imgEndpoint.trim()) {
       return settings.imgEndpoint.trim();
     }
-    if (settings.defaultImgModel?.includes('dall-e') || settings.keys.openai) {
-      return 'https://api.openai.com/v1/images/generations';
-    }
-    return 'https://router.requesty.ai/v1/images/generations';
+    return 'https://api.kie.ai/api/v1/jobs/createTask';
   };
 
-  // Universal Provider Models Cache (Cloudflare, OpenAI, Requesty, Anthropic, DeepSeek, Custom)
+  // Universal Provider Models Cache
   const [providerModelsCache, setProviderModelsCache] = useState(() => {
     try {
       const saved = localStorage.getItem('vibe_provider_models_cache');
       if (saved) return JSON.parse(saved);
     } catch {}
     return {
-      requesty: {
-        chatModels: (() => {
-          try {
-            return JSON.parse(localStorage.getItem('vibe_req_approved_chat') || '[]');
-          } catch { return []; }
-        })(),
-        imageModels: (() => {
-          try {
-            return JSON.parse(localStorage.getItem('vibe_req_approved_image') || '[]');
-          } catch { return []; }
-        })()
+      kie: {
+        chatModels: [
+          { id: 'gpt-5.2', label: 'GPT-5.2 (Kie.ai Universal)', lab: 'openai' },
+          { id: 'gpt-4o', label: 'GPT-4o (Kie.ai Direct)', lab: 'openai' },
+          { id: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Kie.ai)', lab: 'anthropic' },
+          { id: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Kie.ai)', lab: 'anthropic' },
+          { id: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro (Kie.ai)', lab: 'google' },
+          { id: 'deepseek-r1', label: 'DeepSeek R1 (Kie.ai Reasoner)', lab: 'deepseek' },
+          { id: 'deepseek-v3', label: 'DeepSeek V3 (Kie.ai Chat)', lab: 'deepseek' },
+          { id: 'grok-3', label: 'Grok 3 (Kie.ai xAI)', lab: 'xai' }
+        ],
+        imageModels: [
+          { id: '4o-image-api', label: '4o Image API (Kie.ai)', lab: 'kie' },
+          { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)', lab: 'kie' },
+          { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)', lab: 'kie' },
+          { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)', lab: 'kie' },
+          { id: 'seedream', label: 'Seedream (Kie.ai)', lab: 'kie' },
+          { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', lab: 'kie' }
+        ]
       }
     };
   });
@@ -227,32 +163,36 @@ export function AppProvider({ children }) {
   const [modelsSyncError, setModelsSyncError] = useState(null);
 
   const getProviderName = (endpoint = '') => {
-    const ep = (endpoint || '').toLowerCase();
-    if (ep.includes('cloudflare.com')) return 'cloudflare';
-    if (ep.includes('api.openai.com')) return 'openai';
-    if (ep.includes('anthropic.com')) return 'anthropic';
-    if (ep.includes('deepseek.com')) return 'deepseek';
-    if (ep.includes('stability.ai')) return 'stability';
-    if (ep.includes('requesty.ai')) return 'requesty';
-    return 'custom';
+    return 'kie';
   };
 
-  const activeProvider = getProviderName(settings.endpoint);
-  const activeChatModels = providerModelsCache[activeProvider]?.chatModels || [];
-  const activeImageModels = providerModelsCache[activeProvider]?.imageModels || [];
+  const activeProvider = 'kie';
+  const activeChatModels = providerModelsCache['kie']?.chatModels || [
+    { id: 'gpt-5.2', label: 'GPT-5.2 (Kie.ai Universal)' },
+    { id: 'gpt-4o', label: 'GPT-4o (Kie.ai Direct)' },
+    { id: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Kie.ai)' },
+    { id: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro (Kie.ai)' },
+    { id: 'deepseek-r1', label: 'DeepSeek R1 (Kie.ai Reasoner)' }
+  ];
+  const activeImageModels = providerModelsCache['kie']?.imageModels || [
+    { id: '4o-image-api', label: '4o Image API (Kie.ai)' },
+    { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)' },
+    { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)' }
+  ];
 
   const syncProviderModels = async (targetProvider = null, overrides = {}) => {
     const pId = (targetProvider || activeProvider).toLowerCase();
     const ep = overrides.endpoint || settings.endpoint;
     let key = overrides.apiKey;
     if (!key) {
-      if (pId === 'requesty') key = settings.keys.requesty || settings.apiKey;
-      else if (pId === 'openai') key = settings.keys.openai || settings.apiKey;
-      else if (pId === 'cloudflare') key = settings.keys.cloudflareToken || settings.apiKey;
-      else if (pId === 'anthropic') key = settings.keys.anthropic || settings.apiKey;
-      else if (pId === 'deepseek') key = settings.keys.deepseek || settings.apiKey;
-      else if (pId === 'custom') key = settings.keys.custom || settings.apiKey;
-      else key = settings.apiKey;
+      if (pId === 'kie') key = settings.keys?.kie || settings.apiKey;
+      else if (pId === 'requesty') key = settings.keys?.requesty || settings.apiKey;
+      else if (pId === 'openai') key = settings.keys?.openai || settings.apiKey;
+      else if (pId === 'cloudflare') key = settings.keys?.cloudflareToken || settings.apiKey;
+      else if (pId === 'anthropic') key = settings.keys?.anthropic || settings.apiKey;
+      else if (pId === 'deepseek') key = settings.keys?.deepseek || settings.apiKey;
+      else if (pId === 'custom') key = settings.keys?.custom || settings.apiKey;
+      else key = settings.keys?.kie || settings.apiKey;
     }
 
     if (!key || !key.trim()) return { chatModels: [], imageModels: [] };
@@ -325,14 +265,26 @@ export function AppProvider({ children }) {
   const isLoadingRequestyModels = isLoadingModels;
   const syncRequestyModels = (keyOverride) => syncProviderModels('requesty', { apiKey: keyOverride });
 
+  // Chat & Image Persistence Flags
+  const [isLocalDataLoaded, setIsLocalDataLoaded] = useState(false);
+
   // Chat
-  const [messages, setMessages] = useState([
-    {
-      role: 'assistant',
-      content: 'Hallo! Ich bin dein AI Pair Programmer und Creative Assistant. Du kannst Code schreiben, nachfragen oder oben auf **Images** umschalten, um Bilder mit Text2Img, Img2Img, Mask Inpainting oder Clothes Swap zu erstellen.',
-      timestamp: new Date().toLocaleTimeString()
-    }
-  ]);
+  const [messages, setMessages] = useState(() => {
+    try {
+      const cached = localStorage.getItem('vibe_chat_cache');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return [
+      {
+        role: 'assistant',
+        content: 'Hallo! Ich bin dein AI Pair Programmer und Creative Assistant. Du kannst Code schreiben, nachfragen oder oben auf **Images** umschalten, um Bilder mit Text2Img, Img2Img, Mask Inpainting oder Clothes Swap zu erstellen.',
+        timestamp: new Date().toLocaleTimeString()
+      }
+    ];
+  });
   const [isGeneratingChat, setIsGeneratingChat] = useState(false);
 
   // Image Studio State
@@ -399,6 +351,9 @@ export function AppProvider({ children }) {
           try { localStorage.setItem('vibe_default_img_model', fallback); } catch {}
         }
       }
+    } else {
+      setSettings(prev => ({ ...prev, defaultImgModel: '' }));
+      try { localStorage.setItem('vibe_default_img_model', ''); } catch {}
     }
   };
 
@@ -419,6 +374,9 @@ export function AppProvider({ children }) {
           }
         }
       }
+    } else if (settings.defaultImgModel !== '') {
+      setSettings(prev => ({ ...prev, defaultImgModel: '' }));
+      try { localStorage.setItem('vibe_default_img_model', ''); } catch {}
     }
   }, [studioMode, activeImageProvider, availableImageModelsForCurrentMode.length]);
 
@@ -487,9 +445,56 @@ export function AppProvider({ children }) {
     saveCustomSafetensors(prev => (prev || []).map(p => p.id === id ? { ...p, strength } : p));
   };
 
+  // ----------------------------------------------------
+  // Lokale Persistenz: Laden & Speichern (IndexedDB & Cache)
+  // ----------------------------------------------------
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([
+      loadChatMessages(),
+      loadGeneratedImages()
+    ]).then(([savedChat, savedImages]) => {
+      if (!mounted) return;
+      if (Array.isArray(savedChat) && savedChat.length > 0) {
+        setMessages(savedChat);
+      }
+      if (Array.isArray(savedImages) && savedImages.length > 0) {
+        setImageHistory(savedImages);
+        setActiveImageItem(prev => prev || savedImages[0]);
+      }
+      setIsLocalDataLoaded(true);
+    }).catch(err => {
+      console.warn('[AppContext] Lokale Daten konnten nicht geladen werden:', err);
+      if (mounted) setIsLocalDataLoaded(true);
+    });
+
+    return () => { mounted = false; };
+  }, []);
+
+  // Automatisches persistentes Speichern der Chats
+  useEffect(() => {
+    if (!isLocalDataLoaded) return;
+    saveChatMessages(messages);
+  }, [messages, isLocalDataLoaded]);
+
+  // Automatisches persistentes Speichern der generierten Bilder
+  useEffect(() => {
+    if (!isLocalDataLoaded) return;
+    saveGeneratedImages(imageHistory);
+  }, [imageHistory, isLocalDataLoaded]);
+
   // Modals
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isPermissionsOpen, setIsPermissionsOpen] = useState(false);
+  const [previewImageModal, setPreviewImageModal] = useState(null); // Selected image item to display in modal
+
+  const openImageModal = (item) => {
+    if (item) setPreviewImageModal(item);
+  };
+
+  const closeImageModal = () => {
+    setPreviewImageModal(null);
+  };
 
   // Active File Helper
   const activeFile = openFiles.find(f => f.path === activeFilePath) || null;
@@ -500,6 +505,7 @@ export function AppProvider({ children }) {
     localStorage.setItem('vibe_endpoint', newSettings.endpoint);
     localStorage.setItem('vibe_img_endpoint', newSettings.imgEndpoint);
     localStorage.setItem('vibe_apikey', newSettings.apiKey || '');
+    localStorage.setItem('vibe_key_kie', newSettings.keys?.kie || newSettings.apiKey || '');
     localStorage.setItem('vibe_key_requesty', newSettings.keys?.requesty || '');
     localStorage.setItem('vibe_key_openai', newSettings.keys?.openai || '');
     localStorage.setItem('vibe_key_anthropic', newSettings.keys?.anthropic || '');
@@ -652,7 +658,10 @@ export function AppProvider({ children }) {
       customSafetensors, addCustomSafetensor, removeCustomSafetensor,
       toggleCustomSafetensor, updateCustomSafetensorStrength,
       isSettingsOpen, setIsSettingsOpen,
-      isPermissionsOpen, setIsPermissionsOpen
+      isPermissionsOpen, setIsPermissionsOpen,
+      previewImageModal, setPreviewImageModal,
+      openImageModal, closeImageModal,
+      clearChatMessages, clearAllGeneratedImages
     }}>
       {children}
     </AppContext.Provider>

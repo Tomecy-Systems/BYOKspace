@@ -11,6 +11,9 @@ export function getImageProviderFromEndpoint(endpoint = '', defaultImgModel = ''
   const ep = (endpoint || '').toLowerCase().trim();
   const m = (defaultImgModel || '').toLowerCase().trim();
 
+  if (ep.includes('kie.ai') || m.includes('kie') || m.includes('4o-image') || m.includes('flux-kontext') || m.includes('nano-banana') || m.includes('seedream')) {
+    return 'kie';
+  }
   if (ep.includes('api.openai.com')) return 'openai';
   if (ep.includes('requesty.ai')) return 'requesty';
   if (ep.includes('cloudflare.com')) return 'cloudflare';
@@ -23,7 +26,7 @@ export function getImageProviderFromEndpoint(endpoint = '', defaultImgModel = ''
   if (m.includes('flux') || m.includes('@cf/')) return 'cloudflare';
   if (m.includes('sdxl') || m.includes('civitai')) return 'civitai';
 
-  return 'custom';
+  return 'kie';
 }
 
 /**
@@ -39,6 +42,12 @@ export function checkModelSupportsMode(modelId = '', mode = 'txt2img', endpoint 
   const provider = getImageProviderFromEndpoint(ep, m);
 
   if (!m) return false;
+
+  // Kie.ai supports generative image creation across all studio modes
+  if (provider === 'kie' || ep.includes('kie.ai')) {
+    if (mode === 'txt2img') return true;
+    if (mode === 'img2img' || mode === 'inpaint' || mode === 'clothes') return true;
+  }
 
   const isInpaintModel = m.includes('inpaint') || m.includes('fill') || m.includes('edit-image');
   const isLightning = m.includes('lightning');
@@ -117,6 +126,11 @@ export function checkImageModelSupport(model, endpoint, mode = 'txt2img') {
     };
   }
 
+  // Kie.ai models support all modes
+  if (ep.includes('kie.ai') || m.includes('kie') || m.includes('4o-image') || m.includes('flux-kontext') || m.includes('nano-banana') || m.includes('seedream')) {
+    return { supported: true, reason: '' };
+  }
+
   if (mode === 'txt2img') {
     if (m.includes('inpaint')) {
       return {
@@ -178,6 +192,25 @@ export function getAvailableImageModelsForMode({
   const provider = providerId || getImageProviderFromEndpoint(endpoint);
   let candidates = [];
 
+  if (provider === 'kie' || endpoint.includes('kie.ai')) {
+    if (Array.isArray(dynamicModels) && dynamicModels.length > 0) {
+      candidates = dynamicModels.map(m => ({
+        id: typeof m === 'string' ? m : (m?.id || m?.name || ''),
+        label: typeof m === 'string' ? m : (m?.label || m?.name || m?.id || '')
+      })).filter(m => !!m.id);
+    } else {
+      candidates = [
+        { id: '4o-image-api', label: '4o Image API (Kie.ai)' },
+        { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)' },
+        { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)' },
+        { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)' },
+        { id: 'seedream', label: 'Seedream (Kie.ai)' },
+        { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)' }
+      ];
+    }
+    return candidates;
+  }
+
   if (provider === 'openai') {
     candidates = [
       { id: 'dall-e-3', label: 'DALL-E 3 (OpenAI)' },
@@ -218,8 +251,9 @@ export function getAvailableImageModelsForMode({
       }));
     } else {
       candidates = [
-        { id: '@cf/black-forest-labs/flux-1-schnell', label: 'Cloudflare Flux 1 Schnell' },
+        { id: '@cf/runwayml/stable-diffusion-v1-5-inpainting', label: 'Cloudflare SD 1.5 Inpainting' },
         { id: '@cf/stabilityai/stable-diffusion-xl-base-1.0', label: 'Cloudflare SDXL 1.0' },
+        { id: '@cf/black-forest-labs/flux-1-schnell', label: 'Cloudflare Flux 1 Schnell' },
         { id: '@cf/bytedance/stable-diffusion-xl-lightning', label: 'Cloudflare SDXL Lightning' }
       ];
     }
@@ -361,11 +395,146 @@ export async function generateImageRequest({
   }
 
   const isImg2Img = !!referenceImageDataUrl;
+  const isMaskedMode = isMasked && (!!maskBlob || !!maskDataUrl);
+  const isKie = targetEndpoint.includes('kie.ai') || (model && (model.includes('4o-image') || model.includes('flux-kontext')));
   const isOpenAI = targetEndpoint.includes('api.openai.com');
   const isRequesty = targetEndpoint.includes('requesty.ai');
-  const isCloudflareDirect = targetEndpoint.includes('api.cloudflare.com');
+  const isCloudflare = targetEndpoint.includes('cloudflare.com') || (model && model.startsWith('@cf/'));
 
-  let targetModel = model || (isOpenAI ? 'dall-e-3' : 'azure/openai/gpt-image-1');
+  let targetModel = model || (isKie ? '4o-image-api' : (isOpenAI ? 'dall-e-3' : 'azure/openai/gpt-image-1'));
+
+  // 0. Kie.ai Task-based Generation & Inpainting
+  if (isKie) {
+    let taskUrl = targetEndpoint.includes('/jobs/createTask')
+      ? targetEndpoint
+      : 'https://api.kie.ai/api/v1/jobs/createTask';
+
+    const inputPayload = {
+      prompt: prompt,
+      size: size || '1024x1024'
+    };
+
+    if (negPrompt) {
+      inputPayload.negative_prompt = negPrompt;
+    }
+
+    if (referenceImageDataUrl) {
+      inputPayload.image = referenceImageDataUrl;
+      inputPayload.image_urls = [referenceImageDataUrl];
+      inputPayload.init_image = referenceImageDataUrl;
+      inputPayload.strength = strength;
+    }
+
+    if (isMaskedMode && (maskDataUrl || maskBlob)) {
+      inputPayload.mask = maskDataUrl;
+      inputPayload.mask_image = maskDataUrl;
+    }
+
+    const taskPayload = {
+      model: targetModel,
+      input: inputPayload
+    };
+
+    const headers = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiKey}`
+    };
+
+    let proxyUrl = taskUrl;
+    if (corsMode === 'auto' || (typeof window !== 'undefined' && window.location.protocol.startsWith('http'))) {
+      proxyUrl = '/api/chat';
+      headers['x-api-endpoint'] = taskUrl;
+    }
+
+    const res = await fetch(proxyUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(taskPayload)
+    });
+
+    if (!res.ok) {
+      let errMsg = `Kie.ai HTTP ${res.status}: ${res.statusText}`;
+      try {
+        const err = await res.json();
+        errMsg = err.msg || err.error?.message || err.message || errMsg;
+      } catch {
+        const text = await res.text().catch(() => '');
+        if (text) errMsg = text;
+      }
+      throw new Error(errMsg);
+    }
+
+    const json = await res.json();
+    if (json.code && json.code !== 200 && json.code !== '200') {
+      throw new Error(json.msg || `Kie.ai Fehler (Code ${json.code})`);
+    }
+
+    const taskId = json.data?.taskId || json.taskId || json.id;
+    if (!taskId) {
+      if (json.data?.url || json.url) {
+        return { data: [{ url: json.data?.url || json.url }] };
+      }
+      throw new Error('Keine Task-ID von Kie.ai erhalten.');
+    }
+
+    // Polling recordInfo
+    const recordInfoUrl = `https://api.kie.ai/api/v1/jobs/recordInfo?taskId=${encodeURIComponent(taskId)}`;
+    const pollHeaders = {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json'
+    };
+
+    let pollProxyUrl = recordInfoUrl;
+    if (corsMode === 'auto' || (typeof window !== 'undefined' && window.location.protocol.startsWith('http'))) {
+      pollProxyUrl = '/api/chat';
+      pollHeaders['x-api-endpoint'] = recordInfoUrl;
+    }
+
+    // Poll up to 45 times (~65-80 seconds)
+    for (let i = 0; i < 45; i++) {
+      await new Promise(r => setTimeout(r, 1500));
+      const pollRes = await fetch(pollProxyUrl, {
+        method: 'GET',
+        headers: pollHeaders
+      });
+
+      if (!pollRes.ok) continue;
+      const pollJson = await pollRes.json().catch(() => null);
+      if (!pollJson) continue;
+
+      const taskData = pollJson.data || pollJson;
+      const successFlag = taskData.successFlag;
+      const state = (taskData.state || taskData.status || '').toLowerCase();
+
+      if (successFlag === -1 || state === 'fail' || state === 'failed') {
+        throw new Error(taskData.errorMessage || taskData.errorCode || 'Kie.ai Bildgenerierung fehlgeschlagen.');
+      }
+
+      if (successFlag === 1 || state === 'success' || state === 'completed') {
+        let resultUrl = '';
+        const resp = taskData.response;
+        if (typeof resp === 'string') {
+          try {
+            const parsed = JSON.parse(resp);
+            resultUrl = parsed.url || parsed.image || (Array.isArray(parsed.images) ? parsed.images[0] : resp);
+          } catch {
+            resultUrl = resp;
+          }
+        } else if (resp && typeof resp === 'object') {
+          resultUrl = resp.url || resp.image || resp.image_url || (Array.isArray(resp.images) ? resp.images[0] : '');
+          if (!resultUrl && Array.isArray(resp.data) && resp.data[0]?.url) {
+            resultUrl = resp.data[0].url;
+          }
+        }
+
+        if (resultUrl) {
+          return { data: [{ url: resultUrl }] };
+        }
+      }
+    }
+
+    throw new Error('Kie.ai Bildgenerierung Timeout: Die Aufgabe hat zu lange gedauert.');
+  }
 
   // Align DALL-E model IDs on Requesty router
   if (isRequesty) {
@@ -376,8 +545,114 @@ export async function generateImageRequest({
     }
   }
 
-  const isDallE2 = (targetModel === 'dall-e-2' || targetModel === 'openai/dall-e-2' || targetModel.includes('dall-e-2'));
-  const useEditsEndpoint = (isImg2Img || isMasked) && (isOpenAI || (isRequesty && isDallE2));
+  // 1. Cloudflare Workers AI execution (handles text, img2img, and inpainting with byte arrays)
+  if (isCloudflare) {
+    let requestUrl = targetEndpoint;
+    let cfAccount = '';
+    const accMatch = targetEndpoint.match(/accounts\/([a-f0-9]{32})/i) || targetEndpoint.match(/v1\/([a-f0-9]{32})/i);
+    if (accMatch) cfAccount = accMatch[1];
+
+    if (requestUrl.includes('/ai/run/')) {
+      requestUrl = requestUrl.replace(/\/ai\/run\/[^\/\?]+$/, `/ai/run/${targetModel}`);
+    } else if (cfAccount && targetModel.startsWith('@cf/')) {
+      requestUrl = `https://api.cloudflare.com/client/v4/accounts/${cfAccount}/ai/run/${targetModel}`;
+    }
+
+    const payload = {
+      prompt
+    };
+
+    if (seed !== -1 && seed !== undefined) {
+      payload.seed = seed;
+    }
+    if (negPrompt) {
+      payload.negative_prompt = negPrompt;
+    }
+    if (cfgScale) {
+      payload.guidance = cfgScale;
+    }
+
+    const refSource = referenceImageBlob || referenceImageDataUrl;
+
+    if (isMaskedMode) {
+      // Cloudflare inpainting (e.g., @cf/runwayml/stable-diffusion-v1-5-inpainting)
+      // Cloudflare requires raw byte arrays (integer array 0-255) for image & mask
+      payload.image = await toByteArray(refSource);
+      payload.mask = await toByteArray(maskDataUrl || maskBlob);
+      payload.strength = strength || 0.8;
+      payload.num_steps = 20;
+    } else if (isImg2Img) {
+      // Cloudflare img2img (e.g., @cf/stabilityai/stable-diffusion-xl-base-1.0)
+      payload.image = await toByteArray(refSource);
+      payload.strength = strength || 0.75;
+      payload.num_steps = 20;
+    } else {
+      if (targetModel.includes('flux')) {
+        payload.steps = 4;
+      }
+    }
+
+    const headers = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiKey}`
+    };
+
+    let proxyUrl = requestUrl;
+    if (corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+      proxyUrl = '/api/chat';
+      headers['x-api-endpoint'] = requestUrl;
+    }
+
+    const res = await fetch(proxyUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      let errMsg = `Cloudflare HTTP ${res.status}: ${res.statusText}`;
+      try {
+        const err = await res.json();
+        if (err.error?.message) errMsg = err.error.message;
+        else if (typeof err.error === 'string') errMsg = err.error;
+        else if (Array.isArray(err.errors) && err.errors.length > 0) errMsg = err.errors.map(e => e.message || e.code).join(' | ');
+        else if (err.message) errMsg = err.message;
+      } catch {
+        const text = await res.text().catch(() => '');
+        if (text) errMsg = text;
+      }
+      throw new Error(errMsg);
+    }
+
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.startsWith('image/') || contentType.includes('octet-stream')) {
+      const blob = await res.blob();
+      const b64Data = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result);
+        reader.readAsDataURL(blob);
+      });
+      return {
+        data: [{ url: b64Data }]
+      };
+    }
+
+    const json = await res.json();
+    if (json.result && json.result.image) {
+      return {
+        data: [{ b64_json: json.result.image }]
+      };
+    }
+    if (Array.isArray(json.images)) {
+      return {
+        data: json.images.map(img => ({ b64_json: img }))
+      };
+    }
+    return json;
+  }
+
+  // 2. OpenAI & OpenAI-compatible Gateways: Universal /images/edits endpoint for inpaint & img2img
+  const useEditsEndpoint = (isImg2Img || isMaskedMode) && (isOpenAI || isRequesty || targetEndpoint.includes('/images/generations'));
 
   if (useEditsEndpoint) {
     const editsEndpoint = targetEndpoint.replace('/images/generations', '/images/edits');
@@ -386,10 +661,6 @@ export async function generateImageRequest({
     const refBlob = referenceImageBlob || dataURLtoBlob(referenceImageDataUrl);
     formData.append('image', refBlob, 'reference.png');
 
-    // In DALL-E 2 edits:
-    // When masked (inpaint/clothes): user-drawn mask determines edit area (alpha 0 = edit, alpha 255 = keep)
-    // When unmasked (pure img2img): use a Bayer dither anchor mask so reference image pixels are anchored
-    // according to (1 - strength) and DALL-E 2 transforms the reference image rather than ignoring it!
     let finalMask = (isMasked && maskBlob) ? maskBlob : null;
     if (!finalMask && typeof document !== 'undefined') {
       try {
@@ -403,7 +674,7 @@ export async function generateImageRequest({
       formData.append('mask', finalMask, 'mask.png');
     }
 
-    formData.append('model', isRequesty ? 'openai/dall-e-2' : 'dall-e-2');
+    formData.append('model', targetModel);
     formData.append('prompt', prompt);
     formData.append('n', '1');
     formData.append('size', '1024x1024');
@@ -482,57 +753,30 @@ export async function generateImageRequest({
     let requestUrl = targetEndpoint;
     let payload;
 
-    if (isCloudflareDirect) {
-      // Cloudflare Workers AI direct schema
-      const isFlux = targetEndpoint.includes('flux') || (model && model.includes('flux'));
-      payload = {
-        prompt
-      };
-      if (seed !== -1 && seed !== undefined) {
-        payload.seed = seed;
-      }
-      if (!isFlux) {
-        if (negPrompt) {
-          payload.negative_prompt = negPrompt;
-        }
-        if (cfgScale) {
-          payload.guidance = cfgScale;
-        }
-        if (isImg2Img) {
-          payload.image = referenceImageDataUrl;
-          payload.strength = strength;
-        }
-        if (isMasked && maskDataUrl) {
-          payload.mask = maskDataUrl;
-        }
-      } else {
-        payload.steps = 4;
-      }
-    } else {
-      // Standard OpenAI / Gateway schema (Requesty, SDXL, Stability, Civitai, Custom)
-      const isDallE3Strict = targetModel.includes('dall-e-3') || targetModel.includes('gpt-image-1');
+    // Standard OpenAI / Gateway schema (Requesty, SDXL, Stability, Civitai, Custom)
+    const isDallE3Strict = targetModel.includes('dall-e-3') || targetModel.includes('gpt-image-1');
 
-      let validSize = size || '1024x1024';
-      if (isDallE3Strict) {
-        if (validSize !== '1024x1024' && validSize !== '1792x1024' && validSize !== '1024x1792') {
-          const [w, h] = String(validSize).split('x').map(Number);
-          if (w && h) {
-            if (w > h) validSize = '1792x1024';
-            else if (h > w) validSize = '1024x1792';
-            else validSize = '1024x1024';
-          } else {
-            validSize = '1024x1024';
-          }
+    let validSize = size || '1024x1024';
+    if (isDallE3Strict) {
+      if (validSize !== '1024x1024' && validSize !== '1792x1024' && validSize !== '1024x1792') {
+        const [w, h] = String(validSize).split('x').map(Number);
+        if (w && h) {
+          if (w > h) validSize = '1792x1024';
+          else if (h > w) validSize = '1024x1792';
+          else validSize = '1024x1024';
+        } else {
+          validSize = '1024x1024';
         }
       }
+    }
 
-      payload = {
-        model: targetModel,
-        prompt,
-        n: 1,
-        size: validSize,
-        response_format: 'b64_json'
-      };
+    payload = {
+      model: targetModel,
+      prompt,
+      n: 1,
+      size: validSize,
+      response_format: 'b64_json'
+    };
 
       // Extended parameters (guidance/seed/negPrompt/image/strength) for all models that support them
       if (!isDallE3Strict) {
@@ -578,7 +822,6 @@ export async function generateImageRequest({
           }));
         }
       }
-    }
 
     const headers = {
       'Content-Type': 'application/json',
@@ -726,6 +969,41 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
 
   try {
     let payload;
+
+    if (endpoint.includes('kie.ai')) {
+      // Test Kie.ai via credits check without consuming tokens
+      const creditEp = 'https://api.kie.ai/api/v1/chat/credit';
+      let testReqUrl = creditEp;
+      if (corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+        testReqUrl = '/api/chat';
+        headers['x-api-endpoint'] = creditEp;
+      }
+      try {
+        const res = await fetch(testReqUrl, { method: 'GET', headers });
+        const latencyMs = Date.now() - startTime;
+        if (res.ok) {
+          const json = await res.json().catch(() => ({}));
+          const creditVal = json.data?.credit ?? json.credit;
+          const creditMsg = creditVal !== undefined ? ` (Guthaben: ${creditVal})` : '';
+          return {
+            success: true,
+            status: 200,
+            latencyMs,
+            message: `Erfolgreich mit Kie.ai verbunden${creditMsg} (${latencyMs}ms)`
+          };
+        } else if (res.status === 401 || res.status === 403) {
+          return {
+            success: false,
+            status: res.status,
+            latencyMs,
+            message: 'Kie.ai API-Key ist ungültig oder abgelaufen.'
+          };
+        }
+      } catch (e) {
+        // Fallback to chat ping below
+      }
+    }
+
     const isCloudflareDirect = endpoint.includes('api.cloudflare.com');
     const isCloudflareV1 = endpoint.includes('/ai/v1');
 
@@ -939,6 +1217,54 @@ export async function fetchProviderModels({
     return res.json();
   };
 
+  // 0. Kie.ai Universal Platform
+  if (id === 'kie' || ep.includes('kie.ai')) {
+    const defaultKieChat = [
+      { id: 'gpt-5.2', label: 'GPT-5.2 (Kie.ai Universal)', lab: 'openai' },
+      { id: 'gpt-4o', label: 'GPT-4o (Kie.ai Direct)', lab: 'openai' },
+      { id: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Kie.ai)', lab: 'anthropic' },
+      { id: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Kie.ai)', lab: 'anthropic' },
+      { id: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro (Kie.ai)', lab: 'google' },
+      { id: 'deepseek-r1', label: 'DeepSeek R1 (Kie.ai Reasoner)', lab: 'deepseek' },
+      { id: 'deepseek-v3', label: 'DeepSeek V3 (Kie.ai Chat)', lab: 'deepseek' },
+      { id: 'grok-3', label: 'Grok 3 (Kie.ai xAI)', lab: 'xai' }
+    ];
+
+    const defaultKieImage = [
+      { id: '4o-image-api', label: '4o Image API (Kie.ai)', lab: 'kie' },
+      { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)', lab: 'kie' },
+      { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)', lab: 'kie' },
+      { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)', lab: 'kie' },
+      { id: 'seedream', label: 'Seedream (Kie.ai)', lab: 'kie' },
+      { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', lab: 'kie' }
+    ];
+
+    try {
+      const json = await getProxyFetch('https://api.kie.ai/openai/v1/models');
+      const list = Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
+      if (list.length > 0) {
+        const chatModels = list
+          .filter(m => !m.id?.toLowerCase().includes('image') && !m.id?.toLowerCase().includes('flux') && !m.id?.toLowerCase().includes('video'))
+          .map(m => ({ id: m.id, label: m.name || m.id, lab: 'kie' }));
+        const imageModels = list
+          .filter(m => m.id?.toLowerCase().includes('image') || m.id?.toLowerCase().includes('flux') || m.id?.toLowerCase().includes('diffusion'))
+          .map(m => ({ id: m.id, label: m.name || m.id, lab: 'kie' }));
+
+        return {
+          chatModels: chatModels.length > 0 ? chatModels : defaultKieChat,
+          imageModels: imageModels.length > 0 ? imageModels : defaultKieImage
+        };
+      }
+    } catch (err) {
+      console.warn('Kie.ai dynamic models fetch warning:', err);
+    }
+
+    return {
+      chatModels: defaultKieChat,
+      imageModels: defaultKieImage
+    };
+  }
+
   // 1. Requesty Router
   if (id === 'requesty' || ep.includes('requesty.ai')) {
     return fetchRequestyApprovedModels({ apiKey: cleanKey, corsMode });
@@ -1010,6 +1336,7 @@ export async function fetchProviderModels({
           { id: '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b', label: '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b' }
         ],
         imageModels: [
+          { id: '@cf/runwayml/stable-diffusion-v1-5-inpainting', label: '@cf/runwayml/stable-diffusion-v1-5-inpainting' },
           { id: '@cf/black-forest-labs/flux-1-schnell', label: '@cf/black-forest-labs/flux-1-schnell' },
           { id: '@cf/bytedance/stable-diffusion-xl-lightning', label: '@cf/bytedance/stable-diffusion-xl-lightning' },
           { id: '@cf/stabilityai/stable-diffusion-xl-base-1.0', label: '@cf/stabilityai/stable-diffusion-xl-base-1.0' }
@@ -1018,9 +1345,10 @@ export async function fetchProviderModels({
     }
 
     try {
-      const [chatRes, imgRes] = await Promise.allSettled([
+      const [chatRes, imgRes, inpaintRes] = await Promise.allSettled([
         getProxyFetch(`https://api.cloudflare.com/client/v4/accounts/${acc}/ai/models/search?task=Text%20Generation`),
-        getProxyFetch(`https://api.cloudflare.com/client/v4/accounts/${acc}/ai/models/search?task=Text-to-Image`)
+        getProxyFetch(`https://api.cloudflare.com/client/v4/accounts/${acc}/ai/models/search?task=Text-to-Image`),
+        getProxyFetch(`https://api.cloudflare.com/client/v4/accounts/${acc}/ai/models/search?task=Inpainting`)
       ]);
 
       const chatList = chatRes.status === 'fulfilled' && Array.isArray(chatRes.value.result)
@@ -1030,12 +1358,29 @@ export async function fetchProviderModels({
           })
         : [];
 
-      const imgList = imgRes.status === 'fulfilled' && Array.isArray(imgRes.value.result)
-        ? imgRes.value.result.map(m => {
-            const modelName = m.name || m.id;
-            return { id: modelName, label: modelName, description: m.description || '' };
-          })
-        : [];
+      const rawImgList = [
+        ...(imgRes.status === 'fulfilled' && Array.isArray(imgRes.value.result) ? imgRes.value.result : []),
+        ...(inpaintRes.status === 'fulfilled' && Array.isArray(inpaintRes.value.result) ? inpaintRes.value.result : [])
+      ];
+
+      const seenImg = new Set();
+      const imgList = [];
+      for (const m of rawImgList) {
+        const modelName = m.name || m.id;
+        if (!seenImg.has(modelName)) {
+          seenImg.add(modelName);
+          imgList.push({ id: modelName, label: modelName, description: m.description || '' });
+        }
+      }
+
+      // Ensure stable-diffusion-v1-5-inpainting is available
+      if (!seenImg.has('@cf/runwayml/stable-diffusion-v1-5-inpainting')) {
+        imgList.push({
+          id: '@cf/runwayml/stable-diffusion-v1-5-inpainting',
+          label: '@cf/runwayml/stable-diffusion-v1-5-inpainting',
+          description: 'Stable Diffusion 1.5 Inpainting'
+        });
+      }
 
       return {
         chatModels: chatList.length > 0 ? chatList : [
@@ -1044,8 +1389,10 @@ export async function fetchProviderModels({
           { id: '@cf/qwen/qwen2.5-coder-32b-instruct', label: '@cf/qwen/qwen2.5-coder-32b-instruct' }
         ],
         imageModels: imgList.length > 0 ? imgList : [
+          { id: '@cf/runwayml/stable-diffusion-v1-5-inpainting', label: '@cf/runwayml/stable-diffusion-v1-5-inpainting' },
           { id: '@cf/black-forest-labs/flux-1-schnell', label: '@cf/black-forest-labs/flux-1-schnell' },
-          { id: '@cf/bytedance/stable-diffusion-xl-lightning', label: '@cf/bytedance/stable-diffusion-xl-lightning' }
+          { id: '@cf/bytedance/stable-diffusion-xl-lightning', label: '@cf/bytedance/stable-diffusion-xl-lightning' },
+          { id: '@cf/stabilityai/stable-diffusion-xl-base-1.0', label: '@cf/stabilityai/stable-diffusion-xl-base-1.0' }
         ]
       };
     } catch (err) {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { dataURLtoBlob } from '../../utils/maskUtils';
-import { History, Repeat } from 'lucide-react';
+import { History, Maximize2, Repeat } from 'lucide-react';
 
 export default function Filmstrip() {
   const {
@@ -9,7 +9,8 @@ export default function Filmstrip() {
     activeImageItem,
     setActiveImageItem,
     setReferenceImage,
-    setBatchResults
+    setBatchResults,
+    openImageModal
   } = useApp();
 
   if (imageHistory.length === 0) return null;
@@ -30,15 +31,23 @@ export default function Filmstrip() {
               onClick={() => {
                 setBatchResults([]);
                 setActiveImageItem(item);
+                openImageModal(item);
               }}
               className={`relative group w-12 h-12 rounded-lg overflow-hidden border cursor-pointer flex-shrink-0 transition-all ${
                 isActive
                   ? 'border-purple-500 ring-2 ring-purple-500/50 scale-105'
-                  : 'border-ide-border hover:border-gray-400 opacity-80 hover:opacity-100'
+                  : 'border-ide-border hover:border-purple-400 opacity-80 hover:opacity-100'
               }`}
-              title={`${item.prompt} (${item.model || ''})`}
+              title={`${item.prompt || 'Bild'} (${item.model || ''}) - Klicken zum Vergrößern & Herunterladen`}
             >
               <img src={item.dataUrl} alt="history thumb" className="w-full h-full object-cover" />
+
+              {/* Hover overlay indicating click to open modal */}
+              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white pointer-events-none">
+                <Maximize2 className="w-4 h-4 text-white drop-shadow" />
+              </div>
+
+              {/* Optional tiny top-right quick-remix icon if user intentionally wants to set as reference */}
               <button
                 type="button"
                 onClick={(e) => {
@@ -49,10 +58,10 @@ export default function Filmstrip() {
                     name: `history-${item.id}.png`
                   });
                 }}
-                className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white"
-                title="Use as Img2Img Reference Image"
+                className="absolute top-0 right-0 w-4 h-4 bg-black/80 hover:bg-pink-600 text-gray-300 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center rounded-bl z-10"
+                title="Als Img2Img-Referenz verwenden"
               >
-                <Repeat className="w-3.5 h-3.5" />
+                <Repeat className="w-2.5 h-2.5" />
               </button>
             </div>
           );

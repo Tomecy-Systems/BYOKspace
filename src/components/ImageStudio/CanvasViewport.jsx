@@ -19,7 +19,8 @@ import {
   Loader2,
   Shirt,
   User,
-  X
+  X,
+  Maximize2
 } from 'lucide-react';
 
 export default function CanvasViewport() {
@@ -54,7 +55,8 @@ export default function CanvasViewport() {
     updateImageModel,
     clothesImage,
     setClothesImage,
-    imageHistory
+    imageHistory,
+    openImageModal
   } = useApp();
 
   const isImg2ImgMode = studioMode === 'img2img' || studioMode === 'inpaint' || studioMode === 'clothes';
@@ -347,6 +349,15 @@ export default function CanvasViewport() {
 
   const showBatch = batchResults.length > 1;
 
+  const getModeLabel = (mode) => {
+    switch (mode) {
+      case 'inpaint': return 'Inpainting';
+      case 'clothes': return 'Clothes Swap';
+      case 'img2img': return 'Image-to-Image';
+      default: return 'Text-zu-Bild';
+    }
+  };
+
   return (
     <div className="flex-1 flex flex-col h-full bg-[#14151d] overflow-hidden relative">
       {/* Top Canvas Action Bar */}
@@ -362,8 +373,8 @@ export default function CanvasViewport() {
             <select
               value={settings.defaultImgModel}
               onChange={(e) => updateImageModel(e.target.value)}
-              className="bg-ide-subpanel border border-ide-border text-gray-200 text-xs rounded px-2 py-0.5 focus:outline-none focus:border-ide-accent font-mono max-w-[280px] truncate"
-              title={`Aktives Modell (${studioMode}): ${settings.defaultImgModel}`}
+              className="bg-ide-subpanel border border-ide-border text-gray-200 text-xs rounded px-2 py-0.5 focus:outline-none focus:border-ide-accent font-mono max-w-[320px] truncate"
+              title={`Aktives Modell (${getModeLabel(studioMode)}): ${settings.defaultImgModel}`}
             >
               {availableImageModelsForCurrentMode.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -372,9 +383,15 @@ export default function CanvasViewport() {
               ))}
             </select>
           ) : (
-            <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[11px]">
-              <span>Kein {studioMode}-Modell verfügbar</span>
-            </div>
+            <select
+              disabled
+              className="bg-amber-950/20 border border-amber-500/40 text-amber-300 text-xs rounded px-2 py-0.5 font-sans cursor-not-allowed max-w-[320px] truncate"
+              title={`In der aktuellen API (${activeImageProvider}) ist kein Modell für ${getModeLabel(studioMode)} vorhanden.`}
+            >
+              <option value="" disabled selected>
+                ⚠️ Kein {getModeLabel(studioMode)}-Modell in API
+              </option>
+            </select>
           )}
         </div>
 
@@ -428,6 +445,15 @@ export default function CanvasViewport() {
             title="Actual Size (100%)"
           >
             <ZoomIn className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => currentDisplayItem && openImageModal(currentDisplayItem)}
+            disabled={!currentDisplayItem}
+            className="p-1 rounded text-gray-400 hover:text-white hover:bg-ide-card transition-colors disabled:opacity-40"
+            title="Im Modal vergrößern & Herunterladen"
+          >
+            <Maximize2 className="w-3.5 h-3.5 text-purple-400" />
           </button>
 
           <button
@@ -860,15 +886,10 @@ export default function CanvasViewport() {
                           key={histItem.id}
                           type="button"
                           onClick={() => {
-                            setReferenceImage({
-                              dataUrl: histItem.dataUrl,
-                              blob: histItem.blob || dataURLtoBlob(histItem.dataUrl),
-                              name: `history-${histItem.id}.png`
-                            });
-                            setActiveImageItem(histItem);
+                            openImageModal(histItem);
                           }}
                           className="w-10 h-10 rounded-lg overflow-hidden border border-ide-border hover:border-purple-500 hover:scale-110 transition-all opacity-70 hover:opacity-100 flex-shrink-0"
-                          title={histItem.prompt || 'Bild aus Historie verwenden'}
+                          title={histItem.prompt ? `${histItem.prompt} - Klicken zum Öffnen & Herunterladen` : 'Im Modal öffnen & Herunterladen'}
                         >
                           <img src={histItem.dataUrl} alt="History" className="w-full h-full object-cover" />
                         </button>
@@ -917,8 +938,8 @@ export default function CanvasViewport() {
               <div
                 key={item.id}
                 onClick={() => {
-                  setBatchResults([]);
                   setActiveImageItem(item);
+                  openImageModal(item);
                 }}
                 className="group relative rounded-xl overflow-hidden border border-ide-border hover:border-purple-500 cursor-pointer shadow-lg transition-all"
               >
@@ -926,9 +947,10 @@ export default function CanvasViewport() {
                 <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/70 backdrop-blur text-[10px] font-mono text-white font-semibold">
                   #{idx + 1}
                 </span>
-                <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                  <span className="px-3 py-1.5 rounded-lg bg-purple-600 text-white text-xs font-medium shadow-md">
-                    Open in Full Size
+                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  <span className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 text-white text-xs font-medium shadow-md flex items-center gap-1.5">
+                    <Maximize2 className="w-3.5 h-3.5" />
+                    <span>Im Modal öffnen & Download</span>
                   </span>
                 </div>
               </div>
@@ -991,6 +1013,15 @@ export default function CanvasViewport() {
 
             {/* Quick Actions Hover Overlay */}
             <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1.5 z-20">
+              <button
+                type="button"
+                onClick={() => currentDisplayItem && openImageModal(currentDisplayItem)}
+                className="px-2.5 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-gradient-to-r hover:from-purple-600 hover:to-pink-600 transition-all shadow flex items-center gap-1"
+                title="Im Modal öffnen & Herunterladen"
+              >
+                <Maximize2 className="w-3 h-3 text-pink-400" />
+                <span>Vorschau & Download</span>
+              </button>
               {studioMode === 'clothes' ? (
                 <button
                   type="button"

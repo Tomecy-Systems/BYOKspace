@@ -92,10 +92,10 @@ export default function PromptDock() {
       const fabric = selectedOutfitFabric ? `${selectedOutfitFabric} ` : '';
       if (clothesImage) {
         const cleanName = (clothesImage.name || 'reference clothes').replace(/\.[^/.]+$/, '');
-        setPrompt(`High-fashion outfit swap: replace the clothing on the model with ${color}${fabric}${cleanName}, elegant tailoring, realistic fabric folds, photorealistic texture, maintaining original face, hair, and pose`);
+        setPrompt(`wearing ${color}${fabric}${cleanName}, highly detailed texture, realistic lighting, sharp focus`);
       } else {
         const outfitDesc = selectedOutfit || 'custom clothing';
-        setPrompt(`High-fashion outfit swap: change the clothing on the model to: ${color}${fabric}${outfitDesc}, elegant tailoring, realistic fabric folds, photorealistic texture, maintaining original face, hair, and pose`);
+        setPrompt(`wearing ${color}${fabric}${outfitDesc}, highly detailed texture, realistic lighting, sharp focus`);
       }
     }
   }, [studioMode, selectedOutfit, selectedOutfitColor, selectedOutfitFabric, clothesImage]);
@@ -125,8 +125,9 @@ export default function PromptDock() {
   };
 
   const isImg2ImgMode = studioMode === 'img2img' || studioMode === 'inpaint' || studioMode === 'clothes';
+  const hasCompatibleModel = availableImageModelsForCurrentMode.length > 0;
   const img2imgCheck = checkImageModelSupport(settings.defaultImgModel, settings.imgEndpoint, studioMode);
-  const showImg2ImgWarning = isImg2ImgMode && !img2imgCheck.supported;
+  const showImg2ImgWarning = isImg2ImgMode && (!hasCompatibleModel || !img2imgCheck.supported);
 
   const handleGenerate = async () => {
     if (!prompt.trim() && studioMode !== 'clothes') {
@@ -141,6 +142,12 @@ export default function PromptDock() {
 
     if (studioMode === 'inpaint' && !hasDrawnMask) {
       alert('Bitte markiere zuerst mit dem Pinsel auf dem Bild den Bereich, der neu generiert werden soll (Inpaint-Maske).');
+      return;
+    }
+
+    if (isImg2ImgMode && !hasCompatibleModel) {
+      alert(`In der aktuellen API (${activeImageProvider}) ist kein Modell für ${studioMode === 'inpaint' ? 'Inpainting' : studioMode === 'clothes' ? 'Clothes Swap' : 'Image-to-Image'} vorhanden. Bitte wechsle in den Einstellungen die API.`);
+      setIsSettingsOpen(true);
       return;
     }
 
@@ -304,6 +311,9 @@ export default function PromptDock() {
 
   const getButtonLabel = () => {
     if (isGeneratingImage) return 'Generating images...';
+    if (isImg2ImgMode && !hasCompatibleModel) {
+      return `Kein ${studioMode === 'inpaint' ? 'Inpainting' : studioMode === 'clothes' ? 'Clothes Swap' : 'Img2Img'}-Modell`;
+    }
     if (studioMode === 'inpaint') return 'Inpaint Mask (Regenerate area)';
     if (studioMode === 'clothes') return 'Swap Outfit';
     if (referenceImage) return 'Transform Image (Img2Img)';
@@ -318,8 +328,16 @@ export default function PromptDock() {
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
             <div>
-              <span className="font-semibold">Modell nicht kompatibel für Image-to-Image:</span>{' '}
-              <span className="text-gray-300">{img2imgCheck.reason}</span>
+              <span className="font-semibold">
+                {!hasCompatibleModel
+                  ? `Kein Modell für ${studioMode === 'inpaint' ? 'Inpainting' : studioMode === 'clothes' ? 'Clothes Swap' : 'Image-to-Image'} in API:`
+                  : 'Modell nicht kompatibel:'}
+              </span>{' '}
+              <span className="text-gray-300">
+                {!hasCompatibleModel
+                  ? `Die aktuelle API (${activeImageProvider}) bietet kein Modell für ${studioMode === 'inpaint' ? 'Inpainting' : studioMode === 'clothes' ? 'Clothes Swap' : 'Image-to-Image'}. Bitte wechsle die API (z. B. zu Cloudflare mit SD 1.5 Inpainting oder OpenAI mit DALL-E 2).`
+                  : img2imgCheck.reason}
+              </span>
             </div>
           </div>
           <button
@@ -533,8 +551,12 @@ export default function PromptDock() {
         <button
           type="button"
           onClick={handleGenerate}
-          disabled={isGeneratingImage}
-          className="px-5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-semibold text-xs shadow-lg shadow-purple-900/40 flex flex-col items-center justify-center gap-1 min-w-[130px] transition-all disabled:opacity-50"
+          disabled={isGeneratingImage || (isImg2ImgMode && !hasCompatibleModel)}
+          className={`px-5 rounded-xl font-semibold text-xs shadow-lg flex flex-col items-center justify-center gap-1 min-w-[130px] transition-all ${
+            isGeneratingImage || (isImg2ImgMode && !hasCompatibleModel)
+              ? 'opacity-50 cursor-not-allowed bg-ide-panel text-gray-500 border border-ide-border'
+              : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-purple-900/40'
+          }`}
         >
           {isGeneratingImage ? (
             <Loader2 className="w-5 h-5 animate-spin" />
