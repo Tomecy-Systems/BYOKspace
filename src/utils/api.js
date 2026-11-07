@@ -460,14 +460,17 @@ export async function streamChatCompletion({
   const decoder = new TextDecoder();
   let accumulated = '';
   let buffer = '';
+  let rawBodyText = '';
 
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
 
-    buffer += decoder.decode(value, { stream: true });
+    const chunk = decoder.decode(value, { stream: true });
+    buffer += chunk;
+    rawBodyText += chunk;
 
-    // Check if the upstream returned an error JSON payload with HTTP 200 (e.g. Kie.ai code 401/429)
+    // Check if the upstream returned an error JSON payload with HTTP 200 (e.g. Kie.ai code 401/429/empty)
     if (buffer.trim().startsWith('{') && !buffer.includes('data:')) {
       try {
         const errJson = JSON.parse(buffer.trim());
@@ -503,28 +506,36 @@ export async function streamChatCompletion({
     }
   }
 
-  // Fallback: If buffer had a non-streaming JSON response
-  if (!accumulated && buffer.trim()) {
-    try {
-      const fullJson = JSON.parse(buffer.trim());
-      if (fullJson.code && fullJson.code !== 200 && fullJson.code !== '200') {
-        throw new Error(fullJson.msg || fullJson.message || `Kie.ai Fehler (Code ${fullJson.code})`);
+  // Fallback: If buffer or rawBodyText had a non-streaming JSON response or non-SSE text
+  if (!accumulated) {
+    const candidateText = (buffer.trim() || rawBodyText.trim());
+    if (candidateText) {
+      try {
+        const fullJson = JSON.parse(candidateText);
+        if (fullJson.code && fullJson.code !== 200 && fullJson.code !== '200') {
+          throw new Error(fullJson.msg || fullJson.message || `Kie.ai Fehler (Code ${fullJson.code})`);
+        }
+        if (fullJson.error) {
+          throw new Error(fullJson.error?.message || fullJson.error);
+        }
+        const reply = fullJson.choices?.[0]?.message?.content || fullJson.choices?.[0]?.text || fullJson.response || fullJson.data?.content || '';
+        if (reply) {
+          accumulated = reply;
+          onDelta(accumulated, reply);
+        } else {
+          console.warn('[streamChatCompletion] Received JSON without standard text choices:', fullJson);
+          throw new Error(`Kie.ai meldete: ${JSON.stringify(fullJson)}`);
+        }
+      } catch (e) {
+        if (e.message.includes('Kie.ai') || e.message.includes('Fehler') || e.message.includes('meldete')) throw e;
+        console.warn('[streamChatCompletion] Raw non-JSON response received:', candidateText);
+        throw new Error(`Unerwartete Antwort von Kie.ai: ${candidateText.slice(0, 150)}`);
       }
-      if (fullJson.error) {
-        throw new Error(fullJson.error?.message || fullJson.error);
-      }
-      const reply = fullJson.choices?.[0]?.message?.content || fullJson.choices?.[0]?.text || fullJson.response || '';
-      if (reply) {
-        accumulated = reply;
-        onDelta(accumulated, reply);
-      }
-    } catch (e) {
-      if (e.message.includes('Kie.ai') || e.message.includes('Fehler')) throw e;
     }
   }
 
   if (!accumulated || !accumulated.trim()) {
-    throw new Error('Keine Antwort von Kie.ai erhalten. Bitte prüfe API-Key, Modell und Guthaben im Kie.ai Dashboard.');
+    throw new Error('Keine Textantwort von Kie.ai für dieses Modell erhalten. Eventuell unterstützt dieses Modell kein Chat-Streaming oder der API-Endpunkt erfordert ein anderes Modell.');
   }
 
   return accumulated;

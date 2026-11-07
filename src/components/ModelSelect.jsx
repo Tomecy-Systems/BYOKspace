@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, ChevronDown, Check, X, Sparkles } from 'lucide-react';
+import { Search, ChevronDown, Check, X, Sparkles, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 
 /**
  * ModelSelect:
- * - Alphabetically sorted models
+ * - Alphabetically sorted models OR sorted by Input Price ($)
  * - Integrated live search filter
  * - Optional price display column (Input / Output / Credits)
  * - Top 3 recommended models section if recommendations are provided
@@ -27,6 +27,8 @@ export default function ModelSelect({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [sortBy, setSortBy] = useState('model'); // 'model' | 'price'
+  const [sortOrder, setSortOrder] = useState('asc'); // 'asc' | 'desc'
   const containerRef = useRef(null);
   const searchInputRef = useRef(null);
 
@@ -60,14 +62,41 @@ export default function ModelSelect({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen]);
 
-  // 1. Sort models alphabetically by name/label/id
+  // Helper: Extract numeric input price for sorting
+  const getNumericInputPrice = (m) => {
+    const raw = m.pricing?.input || (m.price?.includes('In:') ? m.price.split('|')[0] : m.price) || '';
+    const match = String(raw).match(/[\d.]+/);
+    return match ? parseFloat(match[0]) : 999999;
+  };
+
+  // Toggle sort handler
+  const handleToggleSort = (column) => {
+    if (sortBy === column) {
+      setSortOrder(prev => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(column);
+      setSortOrder('asc');
+    }
+  };
+
+  // 1. Sort models by Name or by Input Price
   const sortedModels = useMemo(() => {
     return [...models].sort((a, b) => {
+      if (sortBy === 'price') {
+        const priceA = getNumericInputPrice(a);
+        const priceB = getNumericInputPrice(b);
+        if (priceA !== priceB) {
+          return sortOrder === 'asc' ? priceA - priceB : priceB - priceA;
+        }
+      }
+      
+      // Default / secondary sort: alphabetical
       const nameA = (a.label || a.name || a.id || '').toLowerCase();
       const nameB = (b.label || b.name || b.id || '').toLowerCase();
-      return nameA.localeCompare(nameB, 'de', { numeric: true });
+      const comp = nameA.localeCompare(nameB, 'de', { numeric: true });
+      return sortOrder === 'asc' ? comp : -comp;
     });
-  }, [models]);
+  }, [models, sortBy, sortOrder]);
 
   // 2. Identify top 3 recommended models based on recommendedModelIds / keywords
   const topRecommendations = useMemo(() => {
@@ -167,7 +196,7 @@ export default function ModelSelect({
             <span className="w-14 text-right text-emerald-300 font-semibold truncate" title="Output-Preis pro 1M Tokens">
               {outputPrice}
             </span>
-            <span className="w-12 text-right px-1.5 py-0.5 rounded bg-purple-500/10 border border-purple-500/20 text-purple-300 whitespace-nowrap font-semibold" title="Credits">
+            <span className="w-12 text-right text-purple-300 whitespace-nowrap font-medium" title="Credits">
               {creditsVal}
             </span>
           </div>
@@ -233,14 +262,36 @@ export default function ModelSelect({
               )}
             </div>
 
-            {/* Table Header: Model / Input / Output / Credits */}
+            {/* Table Header: Clickable Sort by Model or Input Price */}
             <div className="flex items-center justify-between mt-2 px-3 py-1 bg-ide-card/50 rounded-lg text-[10px] text-gray-400 font-mono border border-ide-border/30">
-              <span className="flex-1 text-left">
-                Modell ({filteredModels.length}/{models.length})
-              </span>
+              <button
+                type="button"
+                onClick={() => handleToggleSort('model')}
+                className="flex-1 text-left flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
+                title="Nach Modell-Name sortieren (A-Z / Z-A)"
+              >
+                <span>Modell ({filteredModels.length}/{models.length})</span>
+                {sortBy === 'model' ? (
+                  sortOrder === 'asc' ? <ArrowUp className="w-2.5 h-2.5 text-purple-400" /> : <ArrowDown className="w-2.5 h-2.5 text-purple-400" />
+                ) : (
+                  <ArrowUpDown className="w-2.5 h-2.5 text-gray-500 opacity-60" />
+                )}
+              </button>
               {showPrice && (
                 <div className="flex items-center gap-3 shrink-0 text-right">
-                  <span className="w-14 text-right text-blue-300">Input / 1M</span>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleSort('price')}
+                    className="w-14 text-right flex items-center justify-end gap-0.5 hover:text-blue-200 transition-colors cursor-pointer"
+                    title="Nach Input-Preis sortieren (Günstig -> Teuer / Teuer -> Günstig)"
+                  >
+                    <span className={sortBy === 'price' ? 'text-blue-300 font-bold' : 'text-blue-300/80'}>Input / 1M</span>
+                    {sortBy === 'price' ? (
+                      sortOrder === 'asc' ? <ArrowUp className="w-2.5 h-2.5 text-blue-400" /> : <ArrowDown className="w-2.5 h-2.5 text-blue-400" />
+                    ) : (
+                      <ArrowUpDown className="w-2.5 h-2.5 text-gray-500 opacity-60" />
+                    )}
+                  </button>
                   <span className="w-14 text-right text-emerald-300">Output / 1M</span>
                   <span className="w-12 text-right text-purple-300">Credits</span>
                 </div>
