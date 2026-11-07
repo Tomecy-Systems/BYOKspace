@@ -61,6 +61,74 @@ export async function createNewFileInDirectory(dirHandle, filename) {
   return fileHandle;
 }
 
+/**
+ * Saves a file to any relative path within rootHandle, creating missing subdirectories automatically.
+ */
+export async function saveFileToPath(rootHandle, relativePath, content) {
+  if (!rootHandle) {
+    throw new Error('Kein lokaler Projektordner geöffnet.');
+  }
+  const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '').trim();
+  if (!normalized) {
+    throw new Error('Ungültiger Dateipfad.');
+  }
+  const segments = normalized.split('/').filter(Boolean);
+  const filename = segments.pop();
+  if (!filename) {
+    throw new Error('Ungültiger Dateiname.');
+  }
+
+  let currentDir = rootHandle;
+  for (const seg of segments) {
+    currentDir = await currentDir.getDirectoryHandle(seg, { create: true });
+  }
+
+  const fileHandle = await currentDir.getFileHandle(filename, { create: true });
+  const writable = await fileHandle.createWritable();
+  await writable.write(content);
+  await writable.close();
+
+  return { fileHandle, filename, path: normalized };
+}
+
+/**
+ * Reads file text from a relative path within rootHandle.
+ */
+export async function readFileFromPath(rootHandle, relativePath) {
+  if (!rootHandle) return null;
+  const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '').trim();
+  const segments = normalized.split('/').filter(Boolean);
+  const filename = segments.pop();
+
+  let currentDir = rootHandle;
+  for (const seg of segments) {
+    currentDir = await currentDir.getDirectoryHandle(seg, { create: false });
+  }
+
+  const fileHandle = await currentDir.getFileHandle(filename, { create: false });
+  const file = await fileHandle.getFile();
+  return await file.text();
+}
+
+/**
+ * Flattens recursive directory entries into a compact list of relative file paths.
+ */
+export function flattenFileTree(entries = [], maxEntries = 60) {
+  const result = [];
+  function recurse(nodes) {
+    for (const node of nodes) {
+      if (result.length >= maxEntries) return;
+      if (node.kind === 'file') {
+        result.push(node.path);
+      } else if (node.children) {
+        recurse(node.children);
+      }
+    }
+  }
+  recurse(entries);
+  return result;
+}
+
 export function getFileLanguage(filename = '') {
   const ext = filename.split('.').pop().toLowerCase();
   switch (ext) {

@@ -357,13 +357,70 @@ export function getDetailedPricing(mObj, rawId, cat = 'chat') {
 }
 
 /**
+ * Checks if a model supports LoRA adapters and matches the required LoRA baseModel architecture.
+ */
+export function isModelLoraCompatible(modelId = '', baseModel = '') {
+  const m = (modelId || '').toLowerCase().trim();
+  const base = (baseModel || '').toLowerCase().trim();
+
+  // If no baseModel constraint is specified, check general open-weights / LoRA-capable architectures
+  const isGeneralLoraArchitecture =
+    m.includes('flux') ||
+    m.includes('sdxl') ||
+    m.includes('stable-diffusion') ||
+    m.includes('sd-1.5') ||
+    m.includes('sd-2') ||
+    m.includes('sd3') ||
+    m.includes('wan') ||
+    m.includes('animatediff') ||
+    m.includes('civitai');
+
+  // Closed models known NOT to support LoRA weights
+  if (
+    m.includes('dall-e') ||
+    m.includes('gpt-image') ||
+    m.includes('4o-image') ||
+    m.includes('midjourney') ||
+    m.includes('imagen') ||
+    m.includes('recraft') ||
+    m.includes('kling')
+  ) {
+    return false;
+  }
+
+  if (!base) {
+    return isGeneralLoraArchitecture;
+  }
+
+  // Check specific baseModel matching
+  if (base.includes('flux')) {
+    return m.includes('flux');
+  }
+  if (base.includes('sdxl') || base.includes('xl')) {
+    return m.includes('sdxl') || m.includes('stable-diffusion-xl') || m.includes('sd-xl');
+  }
+  if (base.includes('1.5') || base.includes('sd 1.5') || base.includes('v1-5')) {
+    return m.includes('1-5') || m.includes('1.5') || (m.includes('stable-diffusion') && !m.includes('xl') && !m.includes('sd3'));
+  }
+  if (base.includes('sd3') || base.includes('3.5')) {
+    return m.includes('sd3') || m.includes('3.5');
+  }
+  if (base.includes('wan')) {
+    return m.includes('wan');
+  }
+
+  return isGeneralLoraArchitecture;
+}
+
+/**
  * Returns ONLY the models available for the active API endpoint and the given Studio mode
  */
 export function getAvailableImageModelsForMode({
   providerId = '',
   endpoint = '',
   dynamicModels = [],
-  mode = 'txt2img'
+  mode = 'txt2img',
+  activeLoras = []
 }) {
   const provider = providerId || getImageProviderFromEndpoint(endpoint);
   let candidates = [];
@@ -462,7 +519,19 @@ export function getAvailableImageModelsForMode({
   }
 
   // Filter candidates by capability for current mode
-  return candidates.filter(m => checkModelSupportsMode(m.id, mode, endpoint));
+  let filtered = candidates.filter(m => checkModelSupportsMode(m.id, mode, endpoint));
+
+  // If active LoRAs are provided, filter models to only those compatible with LoRA baseModel
+  if (Array.isArray(activeLoras) && activeLoras.length > 0) {
+    const primaryBaseModel = activeLoras[0]?.baseModel || '';
+    const loraCompatible = filtered.filter(m => isModelLoraCompatible(m.id, primaryBaseModel));
+    // If compatible models are found, return only those; otherwise keep general filtered to avoid empty drop
+    if (loraCompatible.length > 0) {
+      return loraCompatible;
+    }
+  }
+
+  return filtered;
 }
 
 /**

@@ -1,5 +1,12 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { scanDirectoryTree, readFileContent, writeFileContent, createNewFileInDirectory } from '../utils/fileSystem';
+import {
+  scanDirectoryTree,
+  readFileContent,
+  writeFileContent,
+  createNewFileInDirectory,
+  saveFileToPath,
+  openDirectoryPicker
+} from '../utils/fileSystem';
 import {
   fetchProviderModels,
   fetchRequestyApprovedModels,
@@ -534,16 +541,64 @@ export function AppProvider({ children }) {
     }
   });
 
+  // Custom Safetensors from Local Drive (Solution B)
+  const [customSafetensors, setCustomSafetensors] = useState(() => {
+    try {
+      const saved = localStorage.getItem('vibe_custom_safetensors');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const saveCustomSafetensors = (itemsOrFn) => {
+    setCustomSafetensors(prev => {
+      const next = typeof itemsOrFn === 'function' ? itemsOrFn(prev) : itemsOrFn;
+      try {
+        localStorage.setItem('vibe_custom_safetensors', JSON.stringify(next));
+      } catch (e) {
+        console.warn('Could not persist custom safetensors:', e);
+      }
+      return next;
+    });
+  };
+
+  const addCustomSafetensor = (item) => {
+    saveCustomSafetensors(prev => {
+      const filtered = (prev || []).filter(p => (item.hash ? p.hash !== item.hash : p.fileName !== item.fileName));
+      return [item, ...filtered];
+    });
+  };
+
+  const removeCustomSafetensor = (id) => {
+    saveCustomSafetensors(prev => (prev || []).filter(p => p.id !== id));
+  };
+
+  const toggleCustomSafetensor = (id) => {
+    saveCustomSafetensors(prev => (prev || []).map(p => p.id === id ? { ...p, enabled: !p.enabled } : p));
+  };
+
+  const updateCustomSafetensorStrength = (id, strength) => {
+    saveCustomSafetensors(prev => (prev || []).map(p => p.id === id ? { ...p, strength } : p));
+  };
+
   const activeImageProvider = getImageProviderFromEndpoint(getEffectiveImageEndpoint(), settings.defaultImgModel);
   const currentImageModels = providerModelsCache[activeImageProvider]?.imageModels || activeImageModels;
 
-  // Compute available models for the current studio mode and active API provider
-  const availableImageModelsForCurrentMode = getAvailableImageModelsForMode({
-    providerId: activeImageProvider,
-    endpoint: getEffectiveImageEndpoint(),
-    dynamicModels: activeImageProvider === 'requesty' ? requestyApprovedImageModels : currentImageModels,
-    mode: studioMode
-  });
+  const activeLoras = useMemo(() => {
+    return (customSafetensors || []).filter(s => s.enabled && s.type === 'LORA');
+  }, [customSafetensors]);
+
+  // Compute available models for the current studio mode, active API provider, and active LoRAs
+  const availableImageModelsForCurrentMode = useMemo(() => {
+    return getAvailableImageModelsForMode({
+      providerId: activeImageProvider,
+      endpoint: getEffectiveImageEndpoint(),
+      dynamicModels: activeImageProvider === 'requesty' ? requestyApprovedImageModels : currentImageModels,
+      mode: studioMode,
+      activeLoras
+    });
+  }, [activeImageProvider, settings.imgEndpoint, settings.endpoint, currentImageModels, requestyApprovedImageModels, studioMode, activeLoras]);
 
   const updateImageModel = (newModelId) => {
     setSettings(prev => ({ ...prev, defaultImgModel: newModelId }));
@@ -626,48 +681,6 @@ export function AppProvider({ children }) {
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
   const [imageLoadingMsg, setImageLoadingMsg] = useState('Synthesizing image with AI...');
 
-  // Custom Safetensors from Local Drive (Solution B)
-  const [customSafetensors, setCustomSafetensors] = useState(() => {
-    try {
-      const saved = localStorage.getItem('vibe_custom_safetensors');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const saveCustomSafetensors = (itemsOrFn) => {
-    setCustomSafetensors(prev => {
-      const next = typeof itemsOrFn === 'function' ? itemsOrFn(prev) : itemsOrFn;
-      try {
-        localStorage.setItem('vibe_custom_safetensors', JSON.stringify(next));
-      } catch (e) {
-        console.warn('Could not persist custom safetensors:', e);
-      }
-      return next;
-    });
-  };
-
-  const addCustomSafetensor = (item) => {
-    saveCustomSafetensors(prev => {
-      const filtered = (prev || []).filter(p => (item.hash ? p.hash !== item.hash : p.fileName !== item.fileName));
-      return [item, ...filtered];
-    });
-  };
-
-  const removeCustomSafetensor = (id) => {
-    saveCustomSafetensors(prev => (prev || []).filter(p => p.id !== id));
-  };
-
-  const toggleCustomSafetensor = (id) => {
-    saveCustomSafetensors(prev => (prev || []).map(p => p.id === id ? { ...p, enabled: !p.enabled } : p));
-  };
-
-  const updateCustomSafetensorStrength = (id, strength) => {
-    saveCustomSafetensors(prev => (prev || []).map(p => p.id === id ? { ...p, strength } : p));
-  };
-
-  // ----------------------------------------------------
   // Lokale Persistenz: Laden & Speichern (IndexedDB & Cache)
   // ----------------------------------------------------
   useEffect(() => {
@@ -846,6 +859,133 @@ export function AppProvider({ children }) {
     }
   };
 
+  const handleOpenFolder = async () => {
+    try {
+      const handle = await openDirectoryPicker();
+      setRootHandle(handle);
+      setProjectName(handle.name);
+      const tree = await scanDirectoryTree(handle);
+      setFileTree(tree);
+      return handle;
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        alert(`Error opening folder: ${err.message}`);
+      }
+      return null;
+    }
+  };
+
+  const saveFileToProject = async (relativePath, content, shouldOpen = false) => {
+    if (!rootHandle) {
+      throw new Error('Kein Projektordner geöffnet. Bitte wähle zuerst einen Ordner im Explorer aus.');
+    }
+    if (permissions === 'ro') {
+      throw new Error('Dateisystem ist schreibgeschützt (Read-Only). Bitte oben auf Read/Write umschalten.');
+    }
+    const result = await saveFileToPath(rootHandle, relativePath, content);
+    await refreshFileTree();
+
+    setOpenFiles(prev => {
+      const idx = prev.findIndex(f => f.path === result.path);
+      const updated = {
+        name: result.filename,
+        path: result.path,
+        content,
+        savedContent: content,
+        handle: result.fileHandle,
+        dirty: false
+      };
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = updated;
+        return copy;
+      }
+      return shouldOpen ? [...prev, updated] : prev;
+    });
+
+    if (shouldOpen) {
+      setActiveFilePath(result.path);
+    }
+
+    pluginBus.emit('file:save', { path: result.path, content });
+    return result;
+  };
+
+  const saveMultipleFilesToProject = async (filesList) => {
+    if (!rootHandle) {
+      throw new Error('Kein Projektordner geöffnet.');
+    }
+    if (permissions === 'ro') {
+      throw new Error('Dateisystem ist schreibgeschützt.');
+    }
+    const results = [];
+    for (const f of filesList) {
+      const res = await saveFileToPath(rootHandle, f.path, f.content);
+      results.push(res);
+    }
+    await refreshFileTree();
+
+    setOpenFiles(prev => {
+      let next = [...prev];
+      for (const res of results) {
+        const matchingFile = filesList.find(f => f.path.replace(/\\/g, '/').replace(/^\/+/, '') === res.path);
+        const fileContent = matchingFile ? matchingFile.content : '';
+        const idx = next.findIndex(f => f.path === res.path);
+        const updated = {
+          name: res.filename,
+          path: res.path,
+          content: fileContent,
+          savedContent: fileContent,
+          handle: res.fileHandle,
+          dirty: false
+        };
+        if (idx >= 0) {
+          next[idx] = updated;
+        }
+      }
+      return next;
+    });
+
+    for (const res of results) {
+      const matchingFile = filesList.find(f => f.path.replace(/\\/g, '/').replace(/^\/+/, '') === res.path);
+      pluginBus.emit('file:save', { path: res.path, content: matchingFile?.content || '' });
+    }
+
+    return results;
+  };
+
+  const openFileByPath = async (relativePath) => {
+    if (!rootHandle) return;
+    const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '').trim();
+    const existing = openFiles.find(f => f.path === normalized);
+    if (existing) {
+      setActiveFilePath(normalized);
+      return;
+    }
+    try {
+      const segments = normalized.split('/').filter(Boolean);
+      const filename = segments.pop();
+      let currentDir = rootHandle;
+      for (const seg of segments) {
+        currentDir = await currentDir.getDirectoryHandle(seg, { create: false });
+      }
+      const fileHandle = await currentDir.getFileHandle(filename, { create: false });
+      const content = await readFileContent(fileHandle);
+      const newFile = {
+        name: filename,
+        path: normalized,
+        content,
+        savedContent: content,
+        handle: fileHandle,
+        dirty: false
+      };
+      setOpenFiles(prev => [...prev, newFile]);
+      setActiveFilePath(normalized);
+    } catch (err) {
+      console.warn('Could not open file by path:', err);
+    }
+  };
+
   return (
     <AppContext.Provider value={{
       appMode, setAppMode: switchAppMode,
@@ -859,6 +999,7 @@ export function AppProvider({ children }) {
       activeFile,
       cursorPos, setCursorPos,
       openFile, closeFile, updateFileContent, saveActiveFile, refreshFileTree,
+      handleOpenFolder, saveFileToProject, saveMultipleFilesToProject, openFileByPath,
       providers, setProviders,
       activeProviderId, setActiveProviderId,
       settings, updateSettings,

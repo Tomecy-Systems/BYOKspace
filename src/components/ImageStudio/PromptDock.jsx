@@ -463,16 +463,20 @@ export default function PromptDock() {
               onChange={updateImageModel}
               models={modelsList}
               recommendedModelIds={['4o-image-api', 'flux-kontext', 'gpt-image/1.5-text-to-image', 'flux-1-schnell']}
-              badge="Modell:"
-              badgeColor="text-purple-400"
-              title={`${modelsList.length} Modelle verfügbar für Modus "${studioMode}": ${settings.defaultImgModel}`}
+              badge={activeLoras.length > 0 ? `LoRA (${activeLoras[0]?.baseModel || 'Kompatibel'}):` : 'Modell:'}
+              badgeColor={activeLoras.length > 0 ? 'text-indigo-400 font-semibold' : 'text-purple-400'}
+              title={activeLoras.length > 0
+                ? `Gefiltert nach aktivem LoRA (${activeLoras[0]?.baseModel || 'Basis'}): Nur kompatible Modelle werden angezeigt (${modelsList.length})`
+                : `${modelsList.length} Modelle verfügbar für Modus "${studioMode}": ${settings.defaultImgModel}`}
               buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[200px]"
               showPrice={true}
               align="left"
               direction="up"
             />
           ) : (
-            <span className="text-amber-400 text-[11px] font-mono px-1">Kein Modell</span>
+            <span className="text-amber-400 text-[11px] font-mono px-1">
+              {activeLoras.length > 0 ? 'Kein passendes LoRA-Modell' : 'Kein Modell'}
+            </span>
           )}
           <button
             type="button"

@@ -149,7 +149,8 @@ export default function Sidebar() {
     setFileTree,
     refreshFileTree,
     saveActiveFile,
-    activeFile
+    activeFile,
+    handleOpenFolder
   } = useApp();
 
   const {
@@ -159,20 +160,6 @@ export default function Sidebar() {
   } = usePlugins();
 
   const activePluginTab = sidebarTabs.find(t => t.id === activeSidebarTab);
-
-  const handleOpenFolder = async () => {
-    try {
-      const handle = await openDirectoryPicker();
-      setRootHandle(handle);
-      setProjectName(handle.name);
-      const tree = await scanDirectoryTree(handle);
-      setFileTree(tree);
-    } catch (err) {
-      if (err.name !== 'AbortError') {
-        alert(`Error opening folder: ${err.message}`);
-      }
-    }
-  };
 
   const handleNewFile = async () => {
     if (!rootHandle) {
