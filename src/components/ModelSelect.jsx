@@ -112,10 +112,10 @@ export default function ModelSelect({
       {/* Dropdown Menu Modal */}
       {isOpen && (
         <div
-          className={`absolute z-50 mt-1 w-80 sm:w-96 rounded-xl bg-ide-panel/95 backdrop-blur-md border border-ide-border shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 ${
+          className={`absolute z-50 mt-1 w-[460px] max-w-[92vw] rounded-xl bg-ide-panel/95 backdrop-blur-md border border-ide-border shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
-          style={{ maxHeight: '420px' }}
+          style={{ maxHeight: '440px' }}
         >
           {/* Header & Search Bar */}
           <div className="p-2 border-b border-ide-border/60 bg-ide-subpanel/80">
@@ -141,9 +141,18 @@ export default function ModelSelect({
               )}
             </div>
 
-            <div className="flex items-center justify-between mt-1.5 px-1 text-[10px] text-gray-400">
-              <span>{filteredModels.length} von {models.length} Modellen</span>
-              {showPrice && <span className="font-mono text-purple-300">Outputpreis / Credits</span>}
+            {/* Table Header: Model / Input / Output / Credits */}
+            <div className="flex items-center justify-between mt-2 px-3 py-1 bg-ide-card/50 rounded-lg text-[10px] text-gray-400 font-mono border border-ide-border/30">
+              <span className="flex-1 text-left">
+                Modell ({filteredModels.length}/{models.length})
+              </span>
+              {showPrice && (
+                <div className="flex items-center gap-3 shrink-0 text-right">
+                  <span className="w-14 text-right text-blue-300">Input / 1M</span>
+                  <span className="w-14 text-right text-emerald-300">Output / 1M</span>
+                  <span className="w-12 text-right text-purple-300">Credits</span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -156,6 +165,11 @@ export default function ModelSelect({
             ) : (
               filteredModels.map((m) => {
                 const isSelected = m.id === value;
+                const p = m.pricing || {};
+                const inputPrice = p.input || (m.price?.includes('In:') ? m.price.split('|')[0] : '-');
+                const outputPrice = p.output || m.price || '-';
+                const creditsVal = p.credits || (m.price?.includes('Cr') ? m.price : '-');
+
                 return (
                   <button
                     key={m.id}
@@ -171,7 +185,7 @@ export default function ModelSelect({
                         : 'text-gray-300 hover:bg-ide-card/80 hover:text-white'
                     }`}
                   >
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 pr-2">
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono text-[11px] truncate text-white">
                           {m.label || m.id}
@@ -187,18 +201,18 @@ export default function ModelSelect({
                       )}
                     </div>
 
-                    {/* Price Column */}
+                    {/* Multi-column Pricing: Input | Output | Credits */}
                     {showPrice && (
-                      <div className="shrink-0 text-right pl-2">
-                        {m.price ? (
-                          <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono bg-purple-500/10 border border-purple-500/20 text-purple-300 whitespace-nowrap">
-                            {m.price}
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-mono text-gray-500">
-                            -
-                          </span>
-                        )}
+                      <div className="flex items-center gap-3 shrink-0 text-[10px] font-mono">
+                        <span className="w-14 text-right text-blue-300/90 truncate" title="Input-Preis pro 1M Tokens">
+                          {inputPrice}
+                        </span>
+                        <span className="w-14 text-right text-emerald-300 font-semibold truncate" title="Output-Preis pro 1M Tokens">
+                          {outputPrice}
+                        </span>
+                        <span className="w-12 text-right px-1.5 py-0.5 rounded bg-purple-500/10 border border-purple-500/20 text-purple-300 whitespace-nowrap font-semibold" title="Credits">
+                          {creditsVal}
+                        </span>
                       </div>
                     )}
                   </button>
