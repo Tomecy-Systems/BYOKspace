@@ -508,6 +508,8 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
   let payload = {
     model: targetModel,
     stream: true,
+    temperature: 0.7,
+    max_tokens: 4096,
     messages: messageList
   };
 
@@ -524,6 +526,8 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
     payload = {
       model: targetModel,
       stream: true,
+      temperature: 0.7,
+      max_tokens: 4096,
       input: messageList,
       messages: messageList
     };
@@ -537,6 +541,7 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
     payload = {
       model: targetModel,
       stream: true,
+      temperature: 0.7,
       max_tokens: 4096,
       messages: cleanMessages.map(m => ({
         role: m.role === 'assistant' ? 'assistant' : 'user',
@@ -563,6 +568,8 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
     payload = {
       model: targetModel,
       stream: true,
+      temperature: 0.7,
+      max_tokens: 4096,
       input: messageList,
       messages: messageList
     };
@@ -647,8 +654,25 @@ async function executeStreamFetch({
   let accumulated = '';
   let buffer = '';
   let rawBodyText = '';
+  let loopTerminated = false;
 
-  while (true) {
+  // Repetition Loop Protection helper:
+  // Detects if the model gets stuck in a runaway repetition loop (generating identical blocks)
+  const checkForRepetitionLoop = (text) => {
+    if (!text || text.length < 120) return 0;
+    // Check for identical repeated blocks of length 40 to 600 characters
+    const maxLen = Math.min(600, Math.floor(text.length / 2));
+    for (let len = 40; len <= maxLen; len++) {
+      const tail = text.slice(-len);
+      const prev = text.slice(-2 * len, -len);
+      if (tail === prev) {
+        return len;
+      }
+    }
+    return 0;
+  };
+
+  while (!loopTerminated) {
     const { done, value } = await reader.read();
     if (done) break;
 
@@ -699,6 +723,18 @@ async function executeStreamFetch({
             || '';
           if (delta) {
             accumulated += delta;
+
+            // Repetition Loop Protection: intercept runaway token degeneration
+            const loopLen = checkForRepetitionLoop(accumulated);
+            if (loopLen > 0) {
+              console.warn(`[executeStreamFetch] Repetition loop detected (${loopLen} chars). Truncating duplicate and stopping stream.`);
+              accumulated = accumulated.slice(0, -loopLen).trim();
+              onDelta(accumulated, '');
+              loopTerminated = true;
+              try { reader.cancel(); } catch {}
+              break;
+            }
+
             onDelta(accumulated, delta);
           }
         } catch {
@@ -881,6 +917,8 @@ export async function streamChatCompletion({
   const payload = {
     model: model || 'gpt-4o',
     stream: true,
+    temperature: 0.7,
+    max_tokens: 4096,
     messages: messageList
   };
 
