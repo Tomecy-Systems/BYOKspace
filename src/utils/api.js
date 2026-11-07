@@ -1440,24 +1440,69 @@ export async function fetchProviderModels({
 
   // 0. Kie.ai Universal Platform
   if (id === 'kie' || ep.includes('kie.ai')) {
+    // Fallback price estimator based on Kie.ai pricing documentation
+    const getEstimatedPrice = (mObj, rawId, cat) => {
+      // 1. Direct API pricing if returned by Kie.ai
+      if (typeof mObj === 'object' && mObj) {
+        if (mObj.price !== undefined && mObj.price !== null) return String(mObj.price);
+        if (mObj.pricing?.prompt || mObj.pricing?.completion) {
+          return `$${mObj.pricing.prompt || 0}/1M`;
+        }
+        if (mObj.cost !== undefined) return typeof mObj.cost === 'number' ? `$${mObj.cost}` : String(mObj.cost);
+        if (mObj.credit !== undefined) return `${mObj.credit} Cr`;
+        if (mObj.credits !== undefined) return `${mObj.credits} Cr`;
+      }
+
+      const idLow = rawId.toLowerCase();
+
+      // Image models (per generation)
+      if (cat === 'image' || idLow.includes('image') || idLow.includes('flux') || idLow.includes('dall-e') || idLow.includes('seedream') || idLow.includes('banana')) {
+        if (idLow.includes('flux-2') || idLow.includes('flux-kontext-pro')) return '~5 Cr ($0.025)';
+        if (idLow.includes('schnell') || idLow.includes('lightning') || idLow.includes('fast')) return '~1 Cr ($0.005)';
+        if (idLow.includes('dall-e-3') || idLow.includes('gpt-image-1.5')) return '~6 Cr ($0.030)';
+        if (idLow.includes('dall-e-2')) return '~4 Cr ($0.020)';
+        if (idLow.includes('recraft') || idLow.includes('ideogram')) return '~5 Cr ($0.025)';
+        return '~4 Cr ($0.020)';
+      }
+
+      // LLM / Chat models (per 1M tokens)
+      if (idLow.includes('haiku') || idLow.includes('mini') || idLow.includes('flash') || idLow.includes('8b')) {
+        return '$0.15 / 1M';
+      }
+      if (idLow.includes('opus')) {
+        return '$1.60 / 1M';
+      }
+      if (idLow.includes('sonnet') || idLow.includes('gpt-4o') || idLow.includes('pro')) {
+        return '$0.80 / 1M';
+      }
+      if (idLow.includes('deepseek-r1') || idLow.includes('reasoner')) {
+        return '$0.55 / 1M';
+      }
+      if (idLow.includes('deepseek') || idLow.includes('grok')) {
+        return '$0.25 / 1M';
+      }
+
+      return '$0.40 / 1M';
+    };
+
     const defaultKieChat = [
-      { id: 'gpt-5.2', label: 'GPT-5.2 (Kie.ai Universal)', lab: 'openai' },
-      { id: 'gpt-4o', label: 'GPT-4o (Kie.ai Direct)', lab: 'openai' },
-      { id: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Kie.ai)', lab: 'anthropic' },
-      { id: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Kie.ai)', lab: 'anthropic' },
-      { id: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro (Kie.ai)', lab: 'google' },
-      { id: 'deepseek-r1', label: 'DeepSeek R1 (Kie.ai Reasoner)', lab: 'deepseek' },
-      { id: 'deepseek-v3', label: 'DeepSeek V3 (Kie.ai Chat)', lab: 'deepseek' },
-      { id: 'grok-3', label: 'Grok 3 (Kie.ai xAI)', lab: 'xai' }
+      { id: 'gpt-5.2', label: 'GPT-5.2 (Kie.ai Universal)', lab: 'openai', price: '$0.80 / 1M' },
+      { id: 'gpt-4o', label: 'GPT-4o (Kie.ai Direct)', lab: 'openai', price: '$0.80 / 1M' },
+      { id: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Kie.ai)', lab: 'anthropic', price: '$0.90 / 1M' },
+      { id: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Kie.ai)', lab: 'anthropic', price: '$0.80 / 1M' },
+      { id: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro (Kie.ai)', lab: 'google', price: '$0.75 / 1M' },
+      { id: 'deepseek-r1', label: 'DeepSeek R1 (Kie.ai Reasoner)', lab: 'deepseek', price: '$0.55 / 1M' },
+      { id: 'deepseek-v3', label: 'DeepSeek V3 (Kie.ai Chat)', lab: 'deepseek', price: '$0.25 / 1M' },
+      { id: 'grok-3', label: 'Grok 3 (Kie.ai xAI)', lab: 'xai', price: '$0.50 / 1M' }
     ];
 
     const defaultKieImage = [
-      { id: '4o-image-api', label: '4o Image API (Kie.ai)', lab: 'kie' },
-      { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)', lab: 'kie' },
-      { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)', lab: 'kie' },
-      { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)', lab: 'kie' },
-      { id: 'seedream', label: 'Seedream (Kie.ai)', lab: 'kie' },
-      { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', lab: 'kie' }
+      { id: '4o-image-api', label: '4o Image API (Kie.ai)', lab: 'kie', price: '~5 Cr ($0.025)' },
+      { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)', lab: 'kie', price: '~5 Cr ($0.025)' },
+      { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)', lab: 'kie', price: '~6 Cr ($0.030)' },
+      { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)', lab: 'kie', price: '~4 Cr ($0.020)' },
+      { id: 'seedream', label: 'Seedream (Kie.ai)', lab: 'kie', price: '~4 Cr ($0.020)' },
+      { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', lab: 'kie', price: '~1 Cr ($0.005)' }
     ];
 
     try {
@@ -1534,7 +1579,8 @@ export async function fetchProviderModels({
             lab: 'kie',
             category: cat || (isExplicitImage || isImgKeyword ? 'image' : 'chat'),
             capabilities: typeof m === 'object' ? (m.capabilities || m.tasks || m.modes || m.task_types) : null,
-            description: typeof m === 'object' ? m.description : null
+            description: typeof m === 'object' ? m.description : null,
+            price: getEstimatedPrice(m, rawId, cat)
           };
 
           if (isExplicitImage || (isImgKeyword && !isVidAudKeyword)) {

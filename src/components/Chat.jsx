@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { usePlugins } from '../context/PluginContext';
 import { streamChatCompletion } from '../utils/api';
+import ModelSelect from './ModelSelect';
 import {
   Send,
   Square,
@@ -395,19 +396,17 @@ export default function Chat() {
 
           {/* Model 1 & Role 1 */}
           <div className="flex items-center gap-1 bg-ide-card/80 border border-blue-500/30 rounded-lg px-1.5 py-0.5 text-[11px]">
-            <span className="text-blue-400 font-bold text-[10px]">M1:</span>
-            <select
+            <ModelSelect
               value={primaryModel}
-              onChange={(e) => updatePrimaryModel(e.target.value)}
-              className="bg-transparent text-white font-mono text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate"
+              onChange={updatePrimaryModel}
+              models={activeChatModels}
+              badge="M1:"
+              badgeColor="text-blue-400"
               title={`Modell 1 (${activeProvider}): ${primaryModel}`}
-            >
-              {activeChatModels.map((m) => (
-                <option key={m.id} value={m.id} className="bg-ide-panel text-white">
-                  {m.label || m.id}
-                </option>
-              ))}
-            </select>
+              buttonClassName="bg-transparent hover:bg-blue-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[145px]"
+              showPrice={true}
+              align="left"
+            />
             <span className="text-gray-500">|</span>
             <select
               value={primaryRole}
@@ -426,19 +425,17 @@ export default function Chat() {
           {/* Model 2 & Role 2 (if Dual-Model mode active) */}
           {codingMode === 'dual' && (
             <div className="flex items-center gap-1 bg-ide-card/80 border border-emerald-500/30 rounded-lg px-1.5 py-0.5 text-[11px] animate-fade-in">
-              <span className="text-emerald-400 font-bold text-[10px]">M2:</span>
-              <select
+              <ModelSelect
                 value={secondaryModel}
-                onChange={(e) => updateSecondaryModel(e.target.value)}
-                className="bg-transparent text-white font-mono text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate"
+                onChange={updateSecondaryModel}
+                models={activeChatModels}
+                badge="M2:"
+                badgeColor="text-emerald-400"
                 title={`Modell 2 (${activeProvider}): ${secondaryModel}`}
-              >
-                {activeChatModels.map((m) => (
-                  <option key={m.id} value={m.id} className="bg-ide-panel text-white">
-                    {m.label || m.id}
-                  </option>
-                ))}
-              </select>
+                buttonClassName="bg-transparent hover:bg-emerald-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[145px]"
+                showPrice={true}
+                align="left"
+              />
               <span className="text-gray-500">|</span>
               <select
                 value={secondaryRole}

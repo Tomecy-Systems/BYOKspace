@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { generateImageRequest, enhancePromptWithAI, checkImageModelImg2ImgSupport, checkImageModelSupport } from '../../utils/api';
 import { exportMasks, createClothesSwapAutoMask } from '../../utils/maskUtils';
+import ModelSelect from '../ModelSelect';
 import {
   Wand2,
   Sparkles,
@@ -447,18 +448,15 @@ export default function PromptDock() {
           <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
           <span className="text-pink-300 font-semibold text-[11px]">Modell:</span>
           {modelsList.length > 0 ? (
-            <select
+            <ModelSelect
               value={settings.defaultImgModel}
-              onChange={(e) => updateImageModel(e.target.value)}
-              className="bg-ide-panel text-white font-mono text-[11px] rounded px-2 py-0.5 border border-pink-500/30 focus:outline-none cursor-pointer max-w-[210px] truncate"
+              onChange={updateImageModel}
+              models={modelsList}
               title={`${modelsList.length} Modelle verfügbar für Modus "${studioMode}": ${settings.defaultImgModel}`}
-            >
-              {modelsList.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label || m.id}
-                </option>
-              ))}
-            </select>
+              buttonClassName="bg-ide-panel hover:bg-pink-500/15 text-white font-mono text-[11px] rounded px-2 py-0.5 border border-pink-500/30 max-w-[220px]"
+              showPrice={true}
+              align="left"
+            />
           ) : (
             <span className="text-amber-400 text-[11px] font-mono">Kein passendes Modell</span>
           )}

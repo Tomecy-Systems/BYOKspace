@@ -1,0 +1,213 @@
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { Search, ChevronDown, Check, X } from 'lucide-react';
+
+/**
+ * ModelSelect:
+ * - Alphabetically sorted models
+ * - Integrated live search filter
+ * - Optional price display column
+ * - Keyboard navigation (Escape to close)
+ * - Click outside detection
+ */
+export default function ModelSelect({
+  value,
+  onChange,
+  models = [],
+  placeholder = 'Modell wählen...',
+  title = '',
+  badge = '',
+  badgeColor = 'text-blue-400',
+  className = '',
+  buttonClassName = '',
+  align = 'left', // 'left' | 'right'
+  showPrice = true,
+  disabled = false
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const containerRef = useRef(null);
+  const searchInputRef = useRef(null);
+
+  // Close on click outside
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (containerRef.current && !containerRef.current.contains(event.target)) {
+        setIsOpen(false);
+      }
+    }
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      // Focus search input on open
+      setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 50);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isOpen]);
+
+  // Close on Escape key
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if (e.key === 'Escape' && isOpen) {
+        setIsOpen(false);
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen]);
+
+  // 1. Sort models alphabetically by name/label/id
+  const sortedModels = useMemo(() => {
+    return [...models].sort((a, b) => {
+      const nameA = (a.label || a.name || a.id || '').toLowerCase();
+      const nameB = (b.label || b.name || b.id || '').toLowerCase();
+      return nameA.localeCompare(nameB, 'de', { numeric: true });
+    });
+  }, [models]);
+
+  // 2. Filter by search query
+  const filteredModels = useMemo(() => {
+    if (!search.trim()) return sortedModels;
+    const query = search.trim().toLowerCase();
+    return sortedModels.filter(m => {
+      const id = (m.id || '').toLowerCase();
+      const label = (m.label || m.name || '').toLowerCase();
+      const desc = (m.description || '').toLowerCase();
+      const price = (m.price || '').toLowerCase();
+      return id.includes(query) || label.includes(query) || desc.includes(query) || price.includes(query);
+    });
+  }, [sortedModels, search]);
+
+  const selectedModel = useMemo(() => {
+    return models.find(m => m.id === value) || { id: value, label: value };
+  }, [models, value]);
+
+  return (
+    <div ref={containerRef} className={`relative inline-block text-left ${className}`}>
+      {/* Trigger Button */}
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setIsOpen(prev => !prev)}
+        className={`flex items-center justify-between gap-1.5 focus:outline-none transition-all select-none ${
+          buttonClassName || 'bg-ide-panel hover:bg-ide-card text-white text-xs px-2.5 py-1 rounded-lg border border-ide-border'
+        } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+        title={title || selectedModel.label || selectedModel.id}
+      >
+        <div className="flex items-center gap-1.5 min-w-0 truncate">
+          {badge && (
+            <span className={`text-[10px] font-bold ${badgeColor} shrink-0`}>
+              {badge}
+            </span>
+          )}
+          <span className="truncate font-mono text-[11px] text-gray-100">
+            {selectedModel.label || selectedModel.id || placeholder}
+          </span>
+        </div>
+        <ChevronDown className={`w-3 h-3 text-gray-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+      </button>
+
+      {/* Dropdown Menu Modal */}
+      {isOpen && (
+        <div
+          className={`absolute z-50 mt-1 w-80 sm:w-96 rounded-xl bg-ide-panel/95 backdrop-blur-md border border-ide-border shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 ${
+            align === 'right' ? 'right-0' : 'left-0'
+          }`}
+          style={{ maxHeight: '420px' }}
+        >
+          {/* Header & Search Bar */}
+          <div className="p-2 border-b border-ide-border/60 bg-ide-subpanel/80">
+            <div className="relative flex items-center">
+              <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 pointer-events-none" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Modell suchen (z. B. gpt-4o, claude, flux)..."
+                className="w-full bg-ide-card border border-ide-border/80 rounded-lg pl-8 pr-7 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 font-mono transition-colors"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="absolute right-2 text-gray-400 hover:text-white p-0.5"
+                  title="Suche leeren"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between mt-1.5 px-1 text-[10px] text-gray-400">
+              <span>{filteredModels.length} von {models.length} Modellen</span>
+              {showPrice && <span className="font-mono text-purple-300">Preis / Credits</span>}
+            </div>
+          </div>
+
+          {/* Model Options List */}
+          <div className="overflow-y-auto max-h-[300px] divide-y divide-ide-border/20 py-1">
+            {filteredModels.length === 0 ? (
+              <div className="py-6 text-center text-xs text-gray-500">
+                Kein Modell gefunden für "{search}"
+              </div>
+            ) : (
+              filteredModels.map((m) => {
+                const isSelected = m.id === value;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      onChange(m.id);
+                      setIsOpen(false);
+                      setSearch('');
+                    }}
+                    className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 text-xs transition-colors group ${
+                      isSelected
+                        ? 'bg-purple-600/20 text-white font-medium border-l-2 border-purple-500'
+                        : 'text-gray-300 hover:bg-ide-card/80 hover:text-white'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-[11px] truncate text-white">
+                          {m.label || m.id}
+                        </span>
+                        {isSelected && (
+                          <Check className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                        )}
+                      </div>
+                      {m.description && (
+                        <p className="text-[10px] text-gray-400 truncate mt-0.5">
+                          {m.description}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Price Column */}
+                    {showPrice && (
+                      <div className="shrink-0 text-right pl-2">
+                        {m.price ? (
+                          <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-mono bg-purple-500/10 border border-purple-500/20 text-purple-300 whitespace-nowrap">
+                            {m.price}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-mono text-gray-500">
+                            -
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
