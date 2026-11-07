@@ -281,8 +281,8 @@ export default function PromptDock() {
                 prompt,
                 fullPrompt,
                 model: settings.defaultImgModel + modeLabel,
-                ratio: currentRatio,
-                size: reqSize,
+                ratio: currentRatio || '1:1',
+                size: currentRatio || '1:1',
                 timestamp: new Date().toLocaleTimeString()
               };
               generatedItems.push(newItem);

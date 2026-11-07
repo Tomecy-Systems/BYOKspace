@@ -382,15 +382,10 @@ export default function ImageModal() {
                 <span>{previewImageModal.model}</span>
               </span>
             )}
-            {previewImageModal.size && (
+            {(previewImageModal.ratio || previewImageModal.size) && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-ide-card border border-ide-border font-mono text-pink-300">
                 <Crop className="w-3 h-3 text-pink-400" />
-                <span>{previewImageModal.size}</span>
-              </span>
-            )}
-            {previewImageModal.ratio && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-ide-card border border-ide-border font-mono text-gray-300">
-                <span>Format: {previewImageModal.ratio}</span>
+                <span>Format: {previewImageModal.ratio || previewImageModal.size}</span>
               </span>
             )}
             {previewImageModal.timestamp && (

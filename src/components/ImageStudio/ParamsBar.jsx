@@ -1,15 +1,12 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
-import { Square, Ruler, Hash, Dices, Images } from 'lucide-react';
+import { Square, Hash, Dices, Images } from 'lucide-react';
 
 export default function ParamsBar() {
   const {
     currentRatio,
     setCurrentRatio,
-    currentSize,
     setCurrentSize,
-    customDims,
-    setCustomDims,
     seed,
     setSeed,
     batchCount,
@@ -17,47 +14,20 @@ export default function ParamsBar() {
   } = useApp();
 
   const ratios = [
-    { ratio: '1:1', size: '1024x1024', label: '1:1' },
-    { ratio: '16:9', size: '1344x768', label: '16:9' },
-    { ratio: '9:16', size: '768x1344', label: '9:16' },
-    { ratio: '4:3', size: '1152x864', label: '4:3' },
-    { ratio: '3:2', size: '1200x800', label: '3:2' },
-    { ratio: '21:9', size: '1536x656', label: '21:9' },
-  ];
-
-  const [isCustomMode, setIsCustomMode] = React.useState(false);
-
-  const standardSizes = [
-    '1024x1024',
-    '1344x768',
-    '768x1344',
-    '1152x864',
-    '1200x800',
-    '1536x656',
-    '512x512',
-    '768x768',
+    { ratio: '1:1', size: '1024x1024', label: '1:1', desc: 'Quadrat' },
+    { ratio: '16:9', size: '1344x768', label: '16:9', desc: 'Querformat' },
+    { ratio: '9:16', size: '768x1344', label: '9:16', desc: 'Hochformat / Story' },
+    { ratio: '4:3', size: '1152x864', label: '4:3', desc: 'Klassisch' },
+    { ratio: '3:4', size: '864x1152', label: '3:4', desc: 'Porträt' },
+    { ratio: '3:2', size: '1200x800', label: '3:2', desc: 'Foto Querformat' },
+    { ratio: '2:3', size: '800x1200', label: '2:3', desc: 'Foto Hochformat' },
+    { ratio: '21:9', size: '1536x656', label: '21:9', desc: 'Cinematic Ultrawide' },
   ];
 
   const handleRatioClick = (r) => {
-    setIsCustomMode(false);
     setCurrentRatio(r.ratio);
-    setCurrentSize(r.size);
-  };
-
-  const handleDimChange = (e) => {
-    const val = e.target.value;
-    if (val === 'custom') {
-      setIsCustomMode(true);
-      setCurrentSize(`${customDims.w}x${customDims.h}`);
-    } else {
-      setIsCustomMode(false);
-      setCurrentSize(val);
-      const match = ratios.find(r => r.size === val);
-      if (match) {
-        setCurrentRatio(match.ratio);
-      } else if (val === '512x512' || val === '768x768') {
-        setCurrentRatio('1:1');
-      }
+    if (setCurrentSize) {
+      setCurrentSize(r.size);
     }
   };
 
@@ -65,8 +35,6 @@ export default function ParamsBar() {
     const rand = Math.floor(Math.random() * 2147483647);
     setSeed(rand);
   };
-
-  const isCustomDim = isCustomMode || !standardSizes.includes(currentSize);
 
   return (
     <div className="bg-ide-subpanel border-b border-ide-border px-3 py-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs select-none">
@@ -83,11 +51,11 @@ export default function ParamsBar() {
               type="button"
               onClick={() => handleRatioClick(r)}
               className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors ${
-                currentRatio === r.ratio && !isCustomDim
+                currentRatio === r.ratio
                   ? 'bg-ide-accent text-white font-semibold'
                   : 'text-gray-400 hover:text-white'
               }`}
-              title={`${r.ratio} (${r.size})`}
+              title={`${r.label} (${r.desc})`}
             >
               {r.label}
             </button>
@@ -95,64 +63,7 @@ export default function ParamsBar() {
         </div>
       </div>
 
-      {/* 2. Dimensions */}
-      <div className="flex items-center gap-1.5">
-        <span className="text-gray-400 font-medium flex items-center gap-1">
-          <Ruler className="w-3.5 h-3.5 text-pink-400" />
-          <span>Dimensionen:</span>
-        </span>
-        <select
-          value={isCustomDim ? 'custom' : currentSize}
-          onChange={handleDimChange}
-          className="bg-ide-card border border-ide-border text-gray-200 text-xs rounded px-2 py-1 focus:outline-none focus:border-ide-accent"
-        >
-          <option value="1024x1024">1024 × 1024 (HD)</option>
-          <option value="1344x768">1344 × 768 (16:9)</option>
-          <option value="768x1344">768 × 1344 (9:16)</option>
-          <option value="1152x864">1152 × 864 (4:3)</option>
-          <option value="1200x800">1200 × 800 (3:2)</option>
-          <option value="1536x656">1536 × 656 (21:9)</option>
-          <option value="512x512">512 × 512 (SD)</option>
-          <option value="768x768">768 × 768 (Mid)</option>
-          <option value="custom">Benutzerdefiniert...</option>
-        </select>
-
-        {isCustomDim && (
-          <div className="flex items-center gap-1">
-            <input
-              type="number"
-              value={customDims.w}
-              onChange={(e) => {
-                const w = parseInt(e.target.value, 10) || 1024;
-                setCustomDims(prev => ({ ...prev, w }));
-                setCurrentSize(`${w}x${customDims.h}`);
-              }}
-              min="256"
-              max="2048"
-              step="64"
-              className="w-14 bg-ide-card border border-ide-border text-xs rounded px-1 py-0.5 text-center text-white"
-              title="Width"
-            />
-            <span className="text-gray-500">×</span>
-            <input
-              type="number"
-              value={customDims.h}
-              onChange={(e) => {
-                const h = parseInt(e.target.value, 10) || 1024;
-                setCustomDims(prev => ({ ...prev, h }));
-                setCurrentSize(`${customDims.w}x${h}`);
-              }}
-              min="256"
-              max="2048"
-              step="64"
-              className="w-14 bg-ide-card border border-ide-border text-xs rounded px-1 py-0.5 text-center text-white"
-              title="Height"
-            />
-          </div>
-        )}
-      </div>
-
-      {/* 3. Seed Number */}
+      {/* 2. Seed Number */}
       <div className="flex items-center gap-1.5">
         <span className="text-gray-400 font-medium flex items-center gap-1">
           <Hash className="w-3.5 h-3.5 text-indigo-400" />
@@ -180,6 +91,8 @@ export default function ParamsBar() {
           </button>
         </div>
       </div>
+
+      {/* 3. Batch Count */}
       <div className="flex items-center gap-1.5">
         <span className="text-gray-400 font-medium flex items-center gap-1">
           <Images className="w-3.5 h-3.5 text-emerald-400" />

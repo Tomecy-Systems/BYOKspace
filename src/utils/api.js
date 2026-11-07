@@ -962,10 +962,59 @@ export async function generateImageRequest({
       ? targetEndpoint
       : 'https://api.kie.ai/api/v1/jobs/createTask';
 
+    // Format sizing parameters according to model expectations
+    // - 4o-image-api / gpt-image models on Kie expect aspect ratio ("1:1", "3:2", "2:3") in input.size or input.aspect_ratio
+    // - Flux / Nano / Seedream on Kie expect aspect_ratio ("1:1", "16:9", "9:16", "4:3", "3:2", "21:9")
+    // - Some expect size ("1K", "2K") or dimension string
+    const ratioStr = (() => {
+      const s = String(size || '').trim();
+      if (s === '1:1' || s === '16:9' || s === '9:16' || s === '4:3' || s === '3:4' || s === '3:2' || s === '2:3' || s === '21:9') {
+        return s;
+      }
+      const [w, h] = s.split('x').map(Number);
+      if (w && h) {
+        const r = w / h;
+        if (Math.abs(r - 1.0) < 0.1) return '1:1';
+        if (Math.abs(r - (16 / 9)) < 0.1) return '16:9';
+        if (Math.abs(r - (9 / 16)) < 0.1) return '9:16';
+        if (Math.abs(r - (4 / 3)) < 0.1) return '4:3';
+        if (Math.abs(r - (3 / 4)) < 0.1) return '3:4';
+        if (Math.abs(r - (3 / 2)) < 0.1) return '3:2';
+        if (Math.abs(r - (2 / 3)) < 0.1) return '2:3';
+        if (Math.abs(r - (21 / 9)) < 0.15) return '21:9';
+        return w > h ? '16:9' : (h > w ? '9:16' : '1:1');
+      }
+      return '1:1';
+    })();
+
     const inputPayload = {
-      prompt: prompt,
-      size: size || '1024x1024'
+      prompt: prompt
     };
+
+    // Kie 4o-image-api strictly requires `size` to be an allowed aspect ratio: '1:1', '3:2', or '2:3'
+    if (targetModel.includes('4o-image')) {
+      const allowed4o = ['1:1', '3:2', '2:3'];
+      let chosen4oSize = '1:1';
+      if (allowed4o.includes(ratioStr)) {
+        chosen4oSize = ratioStr;
+      } else if (ratioStr === '16:9' || ratioStr === '4:3' || ratioStr === '21:9') {
+        chosen4oSize = '3:2';
+      } else if (ratioStr === '9:16' || ratioStr === '3:4') {
+        chosen4oSize = '2:3';
+      }
+      inputPayload.size = chosen4oSize;
+      inputPayload.aspect_ratio = chosen4oSize;
+    } else {
+      // General Kie models (Flux Kontext, Seedream, Nano Banana, GPT Image 1.5, etc.)
+      inputPayload.aspect_ratio = ratioStr;
+      // Some models also accept or expect size/resolution
+      if (targetModel.includes('seedream') || targetModel.includes('nano-banana')) {
+        inputPayload.size = '1K';
+        inputPayload.resolution = '1K';
+      } else {
+        inputPayload.size = ratioStr;
+      }
+    }
 
     if (negPrompt) {
       inputPayload.negative_prompt = negPrompt;

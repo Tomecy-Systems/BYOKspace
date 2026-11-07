@@ -64,7 +64,8 @@ export default function CanvasViewport() {
     blob: referenceImage.blob,
     name: referenceImage.name,
     model: 'Uploaded Reference',
-    size: '1024×1024',
+    size: '1:1',
+    ratio: '1:1',
     prompt: referenceImage.name
   } : null);
 
@@ -250,7 +251,8 @@ export default function CanvasViewport() {
           blob: optBlob,
           name: `Model: ${file.name}`,
           model: 'Model Reference',
-          size: '1024×1024',
+          size: '1:1',
+          ratio: '1:1',
           prompt: file.name
         });
         handleClearMask();
@@ -1045,7 +1047,7 @@ export default function CanvasViewport() {
 
             {/* Info badge */}
             <div className="absolute bottom-2 left-2 px-2 py-1 rounded-md bg-black/70 backdrop-blur text-[10px] font-mono text-gray-300 flex items-center gap-2 z-20">
-              <span>{currentDisplayItem.size || '1024×1024'}</span>
+              <span>{currentDisplayItem.ratio || currentDisplayItem.size || '1:1'}</span>
               <span>•</span>
               <span className="text-purple-300">{currentDisplayItem.model || 'Reference Image'}</span>
             </div>
