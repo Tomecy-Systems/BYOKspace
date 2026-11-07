@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { usePlugins } from '../context/PluginContext';
 import { DynamicIcon } from './Modals/PluginsModal';
+import ChatListTab from './ChatListTab';
 import { openDirectoryPicker, scanDirectoryTree, createNewFileInDirectory } from '../utils/fileSystem';
 import {
   FolderOpen,
@@ -16,7 +17,8 @@ import {
   Image as ImageIcon,
   ChevronRight,
   ChevronDown,
-  Files
+  Files,
+  MessageSquare
 } from 'lucide-react';
 
 function PluginTabContainer({ tab }) {
@@ -189,44 +191,58 @@ export default function Sidebar() {
 
   return (
     <aside className="w-60 bg-ide-panel border-r border-ide-border flex flex-col flex-shrink-0 select-none overflow-hidden">
-      {/* Dynamic Tab Switcher (Files vs Plugins) */}
-      {sidebarTabs.length > 0 && (
-        <div className="flex items-center bg-ide-subpanel border-b border-ide-border px-1 py-1 gap-1 overflow-x-auto flex-shrink-0">
+      {/* Dynamic Tab Switcher (Files, Chats vs Plugins) */}
+      <div className="flex items-center bg-ide-subpanel border-b border-ide-border px-1 py-1 gap-1 overflow-x-auto flex-shrink-0">
+        <button
+          type="button"
+          onClick={() => setActiveSidebarTab('files')}
+          className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors flex-shrink-0 ${
+            activeSidebarTab === 'files'
+              ? 'bg-ide-card text-white font-medium shadow-sm'
+              : 'text-gray-400 hover:text-gray-200 hover:bg-ide-card/50'
+          }`}
+          title="Dateien Explorer"
+        >
+          <Files className="w-3.5 h-3.5 text-purple-400" />
+          <span>Dateien</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSidebarTab('chats')}
+          className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors flex-shrink-0 ${
+            activeSidebarTab === 'chats'
+              ? 'bg-ide-card text-white font-medium shadow-sm'
+              : 'text-gray-400 hover:text-gray-200 hover:bg-ide-card/50'
+          }`}
+          title="Chat-Verläufe"
+        >
+          <MessageSquare className="w-3.5 h-3.5 text-blue-400" />
+          <span>Chats</span>
+        </button>
+
+        {sidebarTabs.map(tab => (
           <button
+            key={tab.id}
             type="button"
-            onClick={() => setActiveSidebarTab('files')}
+            onClick={() => setActiveSidebarTab(tab.id)}
             className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors flex-shrink-0 ${
-              activeSidebarTab === 'files'
+              activeSidebarTab === tab.id
                 ? 'bg-ide-card text-white font-medium shadow-sm'
                 : 'text-gray-400 hover:text-gray-200 hover:bg-ide-card/50'
             }`}
-            title="Dateien Explorer"
+            title={tab.title}
           >
-            <Files className="w-3.5 h-3.5 text-purple-400" />
-            <span>Dateien</span>
+            <DynamicIcon name={tab.icon} className="w-3.5 h-3.5 text-purple-400" />
+            <span className="truncate max-w-[80px]">{tab.title}</span>
           </button>
+        ))}
+      </div>
 
-          {sidebarTabs.map(tab => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveSidebarTab(tab.id)}
-              className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors flex-shrink-0 ${
-                activeSidebarTab === tab.id
-                  ? 'bg-ide-card text-white font-medium shadow-sm'
-                  : 'text-gray-400 hover:text-gray-200 hover:bg-ide-card/50'
-              }`}
-              title={tab.title}
-            >
-              <DynamicIcon name={tab.icon} className="w-3.5 h-3.5 text-purple-400" />
-              <span className="truncate max-w-[80px]">{tab.title}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* When in Files view: File toolbar & tree */}
-      {activeSidebarTab === 'files' ? (
+      {/* When in Chats view: Chat history list */}
+      {activeSidebarTab === 'chats' ? (
+        <ChatListTab />
+      ) : activeSidebarTab === 'files' ? (
         <>
           {/* Top action toolbar */}
           <div className="p-2 border-b border-ide-border flex items-center justify-between">

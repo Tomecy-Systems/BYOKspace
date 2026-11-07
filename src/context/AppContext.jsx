@@ -10,6 +10,10 @@ import {
   saveChatMessages,
   loadChatMessages,
   clearChatMessages,
+  loadAllChatSessions,
+  saveChatSession,
+  syncChatSessionsCache,
+  deleteChatSessionFromDB,
   saveGeneratedImages,
   loadGeneratedImages,
   clearAllGeneratedImages
@@ -376,23 +380,136 @@ export function AppProvider({ children }) {
   // Chat & Image Persistence Flags
   const [isLocalDataLoaded, setIsLocalDataLoaded] = useState(false);
 
-  // Chat
-  const [messages, setMessages] = useState(() => {
-    try {
-      const cached = localStorage.getItem('vibe_chat_cache');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+  // Chat Sessions & Messages
+  const [chatSessions, setChatSessions] = useState([
+    {
+      id: 'chat_default',
+      title: 'Neuer Chat',
+      messages: [
+        {
+          role: 'assistant',
+          content: 'Hallo! Ich bin dein AI Pair Programmer und Creative Assistant. Du kannst Code schreiben, nachfragen oder oben auf **Images** umschalten, um Bilder mit Text2Img, Img2Img, Mask Inpainting oder Clothes Swap zu erstellen.',
+          timestamp: new Date().toLocaleTimeString()
+        }
+      ],
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    }
+  ]);
+  const [activeChatId, setActiveChatId] = useState('chat_default');
+
+  const activeChat = chatSessions.find(s => s.id === activeChatId) || chatSessions[0] || null;
+  const messages = activeChat?.messages || [];
+
+  const setMessages = (messagesOrUpdater) => {
+    setChatSessions(prev => {
+      return prev.map(s => {
+        if (s.id === (activeChatId || s.id)) {
+          const newMessages = typeof messagesOrUpdater === 'function' ? messagesOrUpdater(s.messages || []) : messagesOrUpdater;
+          // Auto-generate title if still default and user sends first prompt
+          let newTitle = s.title;
+          if ((!newTitle || newTitle === 'Neuer Chat' || newTitle === 'VibeCoding Chat') && Array.isArray(newMessages)) {
+            const firstUser = newMessages.find(m => m.role === 'user');
+            if (firstUser && firstUser.content) {
+              const cleaned = firstUser.content.replace(/\n+/g, ' ').trim();
+              newTitle = cleaned.slice(0, 36) + (cleaned.length > 36 ? '...' : '');
+            }
+          }
+          const updated = {
+            ...s,
+            title: newTitle || 'Neuer Chat',
+            messages: newMessages,
+            updatedAt: Date.now()
+          };
+          saveChatSession(updated);
+          return updated;
+        }
+        return s;
+      });
+    });
+  };
+
+  const createNewChat = (customTitle) => {
+    const newSession = {
+      id: 'chat_' + Date.now(),
+      title: customTitle || 'Neuer Chat',
+      messages: [
+        {
+          role: 'assistant',
+          content: 'Hallo! Wie kann ich dir heute beim Coden oder Generieren helfen?',
+          timestamp: new Date().toLocaleTimeString()
+        }
+      ],
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    setChatSessions(prev => [newSession, ...prev]);
+    setActiveChatId(newSession.id);
+    try { localStorage.setItem('vibe_active_chat_id', newSession.id); } catch {}
+    saveChatSession(newSession);
+    return newSession.id;
+  };
+
+  const switchChat = (id) => {
+    if (chatSessions.some(s => s.id === id)) {
+      setActiveChatId(id);
+      try { localStorage.setItem('vibe_active_chat_id', id); } catch {}
+    }
+  };
+
+  const renameChat = (id, newTitle) => {
+    if (!newTitle || !newTitle.trim()) return;
+    setChatSessions(prev => prev.map(s => {
+      if (s.id === id) {
+        const updated = { ...s, title: newTitle.trim(), updatedAt: Date.now() };
+        saveChatSession(updated);
+        return updated;
       }
-    } catch {}
-    return [
+      return s;
+    }));
+  };
+
+  const deleteChat = (id) => {
+    setChatSessions(prev => {
+      const remaining = prev.filter(s => s.id !== id);
+      deleteChatSessionFromDB(id);
+      if (remaining.length === 0) {
+        const fresh = {
+          id: 'chat_' + Date.now(),
+          title: 'Neuer Chat',
+          messages: [
+            {
+              role: 'assistant',
+              content: 'Hallo! Wie kann ich dir heute helfen?',
+              timestamp: new Date().toLocaleTimeString()
+            }
+          ],
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        };
+        setActiveChatId(fresh.id);
+        try { localStorage.setItem('vibe_active_chat_id', fresh.id); } catch {}
+        saveChatSession(fresh);
+        return [fresh];
+      }
+      if (activeChatId === id) {
+        const nextActive = remaining[0].id;
+        setActiveChatId(nextActive);
+        try { localStorage.setItem('vibe_active_chat_id', nextActive); } catch {}
+      }
+      return remaining;
+    });
+  };
+
+  const clearCurrentChat = () => {
+    setMessages([
       {
         role: 'assistant',
-        content: 'Hallo! Ich bin dein AI Pair Programmer und Creative Assistant. Du kannst Code schreiben, nachfragen oder oben auf **Images** umschalten, um Bilder mit Text2Img, Img2Img, Mask Inpainting oder Clothes Swap zu erstellen.',
+        content: 'Chatverlauf geleert. Wie kann ich dir weiterhelfen?',
         timestamp: new Date().toLocaleTimeString()
       }
-    ];
-  });
+    ]);
+  };
   const [isGeneratingChat, setIsGeneratingChat] = useState(false);
 
   // Image Studio State
@@ -559,12 +676,15 @@ export function AppProvider({ children }) {
   useEffect(() => {
     let mounted = true;
     Promise.all([
-      loadChatMessages(),
+      loadAllChatSessions(),
       loadGeneratedImages()
-    ]).then(([savedChat, savedImages]) => {
+    ]).then(([chatData, savedImages]) => {
       if (!mounted) return;
-      if (Array.isArray(savedChat) && savedChat.length > 0) {
-        setMessages(savedChat);
+      if (chatData && Array.isArray(chatData.sessions) && chatData.sessions.length > 0) {
+        setChatSessions(chatData.sessions);
+        if (chatData.activeChatId) {
+          setActiveChatId(chatData.activeChatId);
+        }
       }
       if (Array.isArray(savedImages) && savedImages.length > 0) {
         setImageHistory(savedImages);
@@ -579,11 +699,11 @@ export function AppProvider({ children }) {
     return () => { mounted = false; };
   }, []);
 
-  // Automatisches persistentes Speichern der Chats
+  // Automatisches persistentes Speichern der Chat-Sessions Übersicht
   useEffect(() => {
     if (!isLocalDataLoaded) return;
-    saveChatMessages(messages);
-  }, [messages, isLocalDataLoaded]);
+    syncChatSessionsCache(chatSessions);
+  }, [chatSessions, isLocalDataLoaded]);
 
   // Automatisches persistentes Speichern der generierten Bilder
   useEffect(() => {
@@ -594,7 +714,21 @@ export function AppProvider({ children }) {
   // Modals
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isPermissionsOpen, setIsPermissionsOpen] = useState(false);
+  const [isLoraModalOpen, setIsLoraModalOpen] = useState(false);
   const [previewImageModal, setPreviewImageModal] = useState(null); // Selected image item to display in modal
+  const [imagePrompt, setImagePrompt] = useState('');
+
+  const insertTriggerWords = (words) => {
+    if (!words || words.length === 0) return;
+    const wordList = Array.isArray(words) ? words : [words];
+    const addition = wordList.join(', ');
+    setImagePrompt(prev => {
+      const trimmed = (prev || '').trim();
+      if (!trimmed) return addition;
+      if (wordList.some(w => trimmed.toLowerCase().includes(w.toLowerCase()))) return prev;
+      return `${trimmed}, ${addition}`;
+    });
+  };
 
   const openImageModal = (item) => {
     if (item) setPreviewImageModal(item);
@@ -742,6 +876,8 @@ export function AppProvider({ children }) {
       requestyApprovedModels, requestyApprovedImageModels,
       isLoadingRequestyModels, syncRequestyModels,
       getEffectiveApiKey, getEffectiveImageEndpoint,
+      chatSessions, activeChatId, activeChat,
+      createNewChat, switchChat, renameChat, deleteChat, clearCurrentChat,
       messages, setMessages,
       isGeneratingChat, setIsGeneratingChat,
       studioMode, setStudioMode: switchStudioMode,
@@ -773,6 +909,8 @@ export function AppProvider({ children }) {
       toggleCustomSafetensor, updateCustomSafetensorStrength,
       isSettingsOpen, setIsSettingsOpen,
       isPermissionsOpen, setIsPermissionsOpen,
+      isLoraModalOpen, setIsLoraModalOpen,
+      imagePrompt, setImagePrompt, insertTriggerWords,
       previewImageModal, setPreviewImageModal,
       openImageModal, closeImageModal,
       clearChatMessages, clearAllGeneratedImages

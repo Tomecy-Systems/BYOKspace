@@ -15,7 +15,9 @@ import {
   Sparkles,
   RefreshCw,
   Loader2,
-  Download
+  Download,
+  Plus,
+  MessageSquare
 } from 'lucide-react';
 
 function CodeBlock({ code, language }) {
@@ -97,6 +99,13 @@ export default function Chat() {
     setMessages,
     isGeneratingChat,
     setIsGeneratingChat,
+    chatSessions,
+    activeChatId,
+    activeChat,
+    createNewChat,
+    switchChat,
+    deleteChat,
+    clearCurrentChat,
     settings,
     updateSettings,
     getEffectiveApiKey,
@@ -493,6 +502,15 @@ export default function Chat() {
         </div>
 
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => createNewChat()}
+            className="flex items-center gap-1 px-2 py-1 rounded bg-purple-600/80 hover:bg-purple-600 text-white text-[11px] font-medium transition-colors shadow-sm"
+            title="Neuen Chat beginnen"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Neuer Chat</span>
+          </button>
           <button
             type="button"
             onClick={() => syncProviderModels(activeProvider)}

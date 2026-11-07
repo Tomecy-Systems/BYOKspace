@@ -56,12 +56,16 @@ export default function PromptDock() {
     activeImageProvider,
     updateImageModel,
     syncProviderModels,
-    isLoadingModels
+    isLoadingModels,
+    imagePrompt,
+    setImagePrompt,
+    setIsLoraModalOpen
   } = useApp();
 
   const activeLoras = (customSafetensors || []).filter(s => s.enabled && s.type === 'LORA');
 
-  const [prompt, setPrompt] = useState('');
+  const prompt = imagePrompt;
+  const setPrompt = setImagePrompt;
   const [negPrompt, setNegPrompt] = useState('');
   const [showNegPrompt, setShowNegPrompt] = useState(false);
   const [isEnhancing, setIsEnhancing] = useState(false);
@@ -476,17 +480,24 @@ export default function PromptDock() {
 
         <div className="flex items-center gap-2 overflow-x-auto py-0.5 flex-1 min-w-0">
           <span className="text-gray-400 font-medium text-[11px] flex-shrink-0">Style:</span>
-          {activeLoras.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setIsSettingsOpen(true)}
-              className="px-2 py-0.5 rounded-md text-[11px] bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/25 flex items-center gap-1 transition-colors flex-shrink-0"
-              title="In API Config verwalten"
-            >
-              <span>💾</span>
-              <span>{activeLoras.length} {activeLoras.length === 1 ? 'LoRA' : 'LoRAs'} aktiv</span>
-            </button>
-          )}
+          {/* LoRA Manager Trigger Button */}
+          <button
+            type="button"
+            onClick={() => setIsLoraModalOpen(true)}
+            className={`px-2 py-0.5 rounded-md text-[11px] flex items-center gap-1 transition-colors flex-shrink-0 font-medium ${
+              activeLoras.length > 0
+                ? 'bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/30'
+                : 'bg-ide-card border border-ide-border text-gray-400 hover:text-white hover:bg-ide-subpanel'
+            }`}
+            title="LoRAs verwalten, einbinden oder entfernen"
+          >
+            <span>💾</span>
+            <span>
+              {activeLoras.length > 0
+                ? `${activeLoras.length} ${activeLoras.length === 1 ? 'LoRA' : 'LoRAs'} aktiv`
+                : 'LoRA einbinden'}
+            </span>
+          </button>
           <div className="flex items-center gap-1">
             {styleChips.map(chip => {
               const isActive = currentStyle === chip.style;

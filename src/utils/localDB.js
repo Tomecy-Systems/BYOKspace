@@ -49,7 +49,163 @@ function getDB() {
 }
 
 // ----------------------------------------------------
-// CHAT SPEICHERUNG
+// MULTI-CHAT SPEICHERUNG (IndexedDB + LocalStorage)
+// ----------------------------------------------------
+
+const CHATS_STORE_KEY = 'vibe_chat_sessions_v1';
+const ACTIVE_CHAT_KEY = 'vibe_active_chat_id';
+
+/**
+ * Lädt alle Chat-Sessions aus IndexedDB (oder Fallback auf LocalStorage / Migration).
+ * @returns {Promise<{ sessions: Array, activeChatId: string }>}
+ */
+export async function loadAllChatSessions() {
+  let sessions = null;
+
+  // 1. Aus IndexedDB abrufen
+  try {
+    const db = await getDB();
+    sessions = await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_CHATS, 'readonly');
+      const store = tx.objectStore(STORE_CHATS);
+      const req = store.getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    console.warn('[localDB] Fehler beim Laden aller Chats aus IndexedDB:', err);
+  }
+
+  // 2. Fallback auf LocalStorage
+  if (!Array.isArray(sessions) || sessions.length === 0) {
+    try {
+      const cached = localStorage.getItem(CHATS_STORE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          sessions = parsed;
+        }
+      }
+    } catch (e) {}
+  }
+
+  // 3. Migration alter Single-Chat Daten falls vorhanden
+  if (!sessions || sessions.length === 0) {
+    try {
+      const oldSingle = await loadChatMessages();
+      if (Array.isArray(oldSingle) && oldSingle.length > 0) {
+        const firstUserMsg = oldSingle.find(m => m.role === 'user');
+        const title = firstUserMsg ? (firstUserMsg.content.slice(0, 36) + (firstUserMsg.content.length > 36 ? '...' : '')) : 'Neuer Chat';
+        const migratedSession = {
+          id: 'chat_migrated_default',
+          title: title.trim() || 'VibeCoding Chat',
+          messages: oldSingle,
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        };
+        sessions = [migratedSession];
+        await saveChatSession(migratedSession);
+      }
+    } catch (e) {}
+  }
+
+  // 4. Default Session wenn noch gar keine existiert
+  if (!sessions || sessions.length === 0) {
+    const initialSession = {
+      id: 'chat_' + Date.now(),
+      title: 'Neuer Chat',
+      messages: [
+        {
+          role: 'assistant',
+          content: 'Hallo! Ich bin dein AI Pair Programmer und Creative Assistant. Du kannst Code schreiben, nachfragen oder oben auf **Images** umschalten, um Bilder mit Text2Img, Img2Img, Mask Inpainting oder Clothes Swap zu erstellen.',
+          timestamp: new Date().toLocaleTimeString()
+        }
+      ],
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    sessions = [initialSession];
+    await saveChatSession(initialSession);
+  }
+
+  // Sortiere nach Aktualisierungszeitpunkt (neueste zuerst)
+  sessions.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+  let activeId = localStorage.getItem(ACTIVE_CHAT_KEY);
+  if (!activeId || !sessions.some(s => s.id === activeId)) {
+    activeId = sessions[0].id;
+    try { localStorage.setItem(ACTIVE_CHAT_KEY, activeId); } catch {}
+  }
+
+  return { sessions, activeChatId: activeId };
+}
+
+/**
+ * Speichert eine einzelne Chat-Session in IndexedDB und synchronisiert den LocalStorage Cache.
+ * @param {Object} session 
+ */
+export async function saveChatSession(session) {
+  if (!session || !session.id) return;
+
+  try {
+    const db = await getDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_CHATS, 'readwrite');
+      const store = tx.objectStore(STORE_CHATS);
+      const req = store.put({
+        id: session.id,
+        title: session.title || 'Neuer Chat',
+        messages: session.messages || [],
+        createdAt: session.createdAt || Date.now(),
+        updatedAt: session.updatedAt || Date.now()
+      });
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    console.warn('[localDB] Konnte Chat-Session nicht in IndexedDB speichern:', err);
+  }
+}
+
+/**
+ * Speichert alle Chat-Sessions als Liste (für schnellen Cache & Synchronisation).
+ */
+export async function syncChatSessionsCache(sessions) {
+  if (!Array.isArray(sessions)) return;
+  try {
+    // Schneller Cache im localStorage (Metadaten oder kompakte Repräsentation)
+    const compact = sessions.map(s => ({
+      id: s.id,
+      title: s.title,
+      createdAt: s.createdAt,
+      updatedAt: s.updatedAt,
+      messageCount: s.messages?.length || 0
+    }));
+    localStorage.setItem(CHATS_STORE_KEY, JSON.stringify(compact));
+  } catch {}
+}
+
+/**
+ * Löscht eine bestimmte Chat-Session.
+ * @param {string} sessionId 
+ */
+export async function deleteChatSessionFromDB(sessionId) {
+  try {
+    const db = await getDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_CHATS, 'readwrite');
+      const store = tx.objectStore(STORE_CHATS);
+      const req = store.delete(sessionId);
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    console.warn('[localDB] Konnte Session nicht löschen:', err);
+  }
+}
+
+// ----------------------------------------------------
+// BACKWARD-COMPATIBLE CHAT SPEICHERUNG
 // ----------------------------------------------------
 
 const CHAT_STORAGE_KEY = 'vibe_chat_cache';

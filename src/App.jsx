@@ -10,6 +10,7 @@ import SettingsModal from './components/Modals/SettingsModal';
 import PermissionModal from './components/Modals/PermissionModal';
 import PluginsModal from './components/Modals/PluginsModal';
 import ImageModal from './components/Modals/ImageModal';
+import LoraModal from './components/Modals/LoraModal';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 
 class ErrorBoundary extends Component {
@@ -104,6 +105,7 @@ function AppContent() {
       <PermissionModal />
       <PluginsModal />
       <ImageModal />
+      <LoraModal />
     </div>
   );
 }
