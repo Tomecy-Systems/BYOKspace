@@ -390,6 +390,22 @@ export async function streamChatCompletion({
   const cleanKey = (apiKey || '').trim();
   const isKie = requestUrl.includes('kie.ai');
 
+  // Intelligent URL mapping for Kie.ai:
+  // Many models on Kie.ai use model-specific endpoints (e.g. /gpt-5-2/v1/chat/completions, /openai/v1/responses)
+  // or require exact routing.
+  if (isKie && model) {
+    const mLower = model.toLowerCase();
+    if (mLower.includes('deepseek')) {
+      // DeepSeek models on Kie.ai use /openai/v1/responses
+      requestUrl = 'https://api.kie.ai/openai/v1/responses';
+    } else if (mLower === 'gpt-5.2' || mLower === 'gpt-5-2') {
+      requestUrl = 'https://api.kie.ai/gpt-5-2/v1/chat/completions';
+    } else if (mLower.startsWith('gemini-') && !mLower.includes('openai')) {
+      // Gemini on Kie.ai OpenAI route typically uses -openai suffix or dedicated route
+      requestUrl = 'https://api.kie.ai/openai/v1/chat/completions';
+    }
+  }
+
   const headers = {
     'Content-Type': 'application/json',
     'Authorization': `Bearer ${cleanKey}`
@@ -406,14 +422,24 @@ export async function streamChatCompletion({
     .filter(m => m && m.content && String(m.content).trim())
     .map(m => ({ role: m.role || 'user', content: String(m.content) }));
 
+  // Responses API on Kie.ai (/openai/v1/responses) accepts "input", while chat completions accepts "messages"
+  const isResponsesApi = requestUrl.includes('/responses');
   const payload = {
     model: model || 'gpt-5.2',
-    messages: [
-      ...(sysPrompt ? [{ role: 'system', content: sysPrompt }] : []),
-      ...cleanMessages
-    ],
     stream: true
   };
+
+  const messageList = [
+    ...(sysPrompt ? [{ role: 'system', content: sysPrompt }] : []),
+    ...cleanMessages
+  ];
+
+  if (isResponsesApi) {
+    payload.input = messageList;
+    payload.messages = messageList; // support both
+  } else {
+    payload.messages = messageList;
+  }
 
   let response;
   try {
