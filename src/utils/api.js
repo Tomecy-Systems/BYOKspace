@@ -1440,15 +1440,15 @@ export async function fetchProviderModels({
 
   // 0. Kie.ai Universal Platform
   if (id === 'kie' || ep.includes('kie.ai')) {
-    // Fallback price estimator based on Kie.ai pricing documentation
+    // Fallback price estimator based on Kie.ai pricing documentation (focusing on Output Price)
     const getEstimatedPrice = (mObj, rawId, cat) => {
       // 1. Direct API pricing if returned by Kie.ai
       if (typeof mObj === 'object' && mObj) {
-        if (mObj.price !== undefined && mObj.price !== null) return String(mObj.price);
-        if (mObj.pricing?.prompt || mObj.pricing?.completion) {
-          return `$${mObj.pricing.prompt || 0}/1M`;
-        }
+        if (mObj.output_price !== undefined && mObj.output_price !== null) return `$${mObj.output_price} / 1M Out`;
+        if (mObj.pricing?.completion !== undefined) return `$${mObj.pricing.completion} / 1M Out`;
+        if (mObj.pricing?.output !== undefined) return `$${mObj.pricing.output} / 1M Out`;
         if (mObj.cost !== undefined) return typeof mObj.cost === 'number' ? `$${mObj.cost}` : String(mObj.cost);
+        if (mObj.price !== undefined && mObj.price !== null) return String(mObj.price);
         if (mObj.credit !== undefined) return `${mObj.credit} Cr`;
         if (mObj.credits !== undefined) return `${mObj.credits} Cr`;
       }
@@ -1465,35 +1465,38 @@ export async function fetchProviderModels({
         return '~4 Cr ($0.020)';
       }
 
-      // LLM / Chat models (per 1M tokens)
+      // LLM / Chat models: Output price per 1M output tokens (Kie.ai discount rates)
       if (idLow.includes('haiku') || idLow.includes('mini') || idLow.includes('flash') || idLow.includes('8b')) {
-        return '$0.15 / 1M';
+        return '$0.60 / 1M Out';
       }
       if (idLow.includes('opus')) {
-        return '$1.60 / 1M';
+        return '$8.00 / 1M Out';
       }
-      if (idLow.includes('sonnet') || idLow.includes('gpt-4o') || idLow.includes('pro')) {
-        return '$0.80 / 1M';
+      if (idLow.includes('sonnet')) {
+        return '$4.00 / 1M Out';
+      }
+      if (idLow.includes('gpt-4o') || idLow.includes('gpt-5')) {
+        return '$2.50 / 1M Out';
       }
       if (idLow.includes('deepseek-r1') || idLow.includes('reasoner')) {
-        return '$0.55 / 1M';
+        return '$2.19 / 1M Out';
       }
       if (idLow.includes('deepseek') || idLow.includes('grok')) {
-        return '$0.25 / 1M';
+        return '$1.00 / 1M Out';
       }
 
-      return '$0.40 / 1M';
+      return '$1.50 / 1M Out';
     };
 
     const defaultKieChat = [
-      { id: 'gpt-5.2', label: 'GPT-5.2 (Kie.ai Universal)', lab: 'openai', price: '$0.80 / 1M' },
-      { id: 'gpt-4o', label: 'GPT-4o (Kie.ai Direct)', lab: 'openai', price: '$0.80 / 1M' },
-      { id: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Kie.ai)', lab: 'anthropic', price: '$0.90 / 1M' },
-      { id: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Kie.ai)', lab: 'anthropic', price: '$0.80 / 1M' },
-      { id: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro (Kie.ai)', lab: 'google', price: '$0.75 / 1M' },
-      { id: 'deepseek-r1', label: 'DeepSeek R1 (Kie.ai Reasoner)', lab: 'deepseek', price: '$0.55 / 1M' },
-      { id: 'deepseek-v3', label: 'DeepSeek V3 (Kie.ai Chat)', lab: 'deepseek', price: '$0.25 / 1M' },
-      { id: 'grok-3', label: 'Grok 3 (Kie.ai xAI)', lab: 'xai', price: '$0.50 / 1M' }
+      { id: 'gpt-5.2', label: 'GPT-5.2 (Kie.ai Universal)', lab: 'openai', price: '$2.50 / 1M Out' },
+      { id: 'gpt-4o', label: 'GPT-4o (Kie.ai Direct)', lab: 'openai', price: '$2.50 / 1M Out' },
+      { id: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Kie.ai)', lab: 'anthropic', price: '$4.00 / 1M Out' },
+      { id: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Kie.ai)', lab: 'anthropic', price: '$4.00 / 1M Out' },
+      { id: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro (Kie.ai)', lab: 'google', price: '$2.00 / 1M Out' },
+      { id: 'deepseek-r1', label: 'DeepSeek R1 (Kie.ai Reasoner)', lab: 'deepseek', price: '$2.19 / 1M Out' },
+      { id: 'deepseek-v3', label: 'DeepSeek V3 (Kie.ai Chat)', lab: 'deepseek', price: '$1.00 / 1M Out' },
+      { id: 'grok-3', label: 'Grok 3 (Kie.ai xAI)', lab: 'xai', price: '$1.50 / 1M Out' }
     ];
 
     const defaultKieImage = [

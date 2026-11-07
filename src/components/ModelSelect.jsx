@@ -143,7 +143,7 @@ export default function ModelSelect({
 
             <div className="flex items-center justify-between mt-1.5 px-1 text-[10px] text-gray-400">
               <span>{filteredModels.length} von {models.length} Modellen</span>
-              {showPrice && <span className="font-mono text-purple-300">Preis / Credits</span>}
+              {showPrice && <span className="font-mono text-purple-300">Outputpreis / Credits</span>}
             </div>
           </div>
 
