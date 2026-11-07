@@ -162,6 +162,8 @@ export function buildAgenticSystemPrompt({
   permissions = 'rw',
   fileTree = [],
   activeFilePath = null,
+  activeFile = null,
+  openFiles = [],
   injectedContext = ''
 }) {
   const existingFiles = flattenFileTree(fileTree, 50);
@@ -173,11 +175,34 @@ export function buildAgenticSystemPrompt({
     ? `Geöffnet (${projectName}), Berechtigung: ${permissions === 'rw' ? 'Lesen & Schreiben (Vollzugriff)' : 'Schreibgeschützt (Read-Only)'}`
     : 'Kein lokaler Ordner verbunden';
 
+  // Inject active open file contents so the AI has direct read access to current code!
+  let openFilesContextStr = '';
+  const filesToInclude = [];
+  if (activeFile && activeFile.path) {
+    filesToInclude.push(activeFile);
+  }
+  if (Array.isArray(openFiles)) {
+    for (const f of openFiles) {
+      if (f && f.path && !filesToInclude.some(x => x.path === f.path)) {
+        filesToInclude.push(f);
+      }
+    }
+  }
+
+  if (filesToInclude.length > 0) {
+    const formattedBlocks = filesToInclude.map(f => {
+      const contentSnippet = typeof f.content === 'string' ? f.content : '';
+      return `--- DATEI: ${f.path} ---\n${contentSnippet}\n--- ENDE DATEI: ${f.path} ---`;
+    });
+    openFilesContextStr = `\n[INHALT DER AKTUELLEN PROJEKTDATEIEN (DIREKTER LESEZUGRIFF)]:\n${formattedBlocks.join('\n\n')}\n`;
+  }
+
   const agenticInstructions = `
 [WORKSPACE & DATEISYSTEM-INTEGRATION]:
 Du bist als autonomer KI-Entwicklungsagent direkt in die Mosaicoder IDE integriert.
-Du HAST direkten Zugriff auf das lokale Dateisystem des Nutzers über die Chromium File System Access API!
-WICHTIG: Behaupte NIEMALS, dass du keinen Dateisystemzugriff hast oder keine Dateien anlegen kannst!
+Du HAST direkten LESE- und SCHREIB-Zugriff auf das lokale Dateisystem des Nutzers über die Chromium File System Access API!
+WICHTIG: Behaupte NIEMALS, dass du keinen Dateisystemzugriff hast oder keine Dateien anlegen oder lesen kannst!
+Die Inhalte der geöffneten Projektdateien sind dir oben direkt übergeben.
 
 Aktueller Workspace-Status:
 - Projekt: ${projectName || 'Unbenannt'}
@@ -185,7 +210,7 @@ Aktueller Workspace-Status:
 - Aktuell im Editor geöffnet: ${activeFilePath || 'Keine Datei geöffnet'}
 - Vorhandene Projektdateien:
 ${filesListStr}
-
+${openFilesContextStr}
 [PROTOKOLL ZUR DIREKTEN DATEIERSTELLUNG & DATEIBEARBEITUNG]:
 Wenn der Nutzer dich bittet, eine App zu programmieren, neue Features zu implementieren, Dateien zu erstellen oder existierende Dateien zu bearbeiten:
 1. Erstelle oder bearbeite jede Datei IMMER in einem separaten Block im exakten folgenden Format:

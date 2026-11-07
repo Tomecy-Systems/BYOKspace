@@ -383,6 +383,8 @@ export default function Chat() {
     permissions,
     fileTree,
     activeFilePath,
+    activeFile,
+    openFiles,
     handleOpenFolder,
     saveFileToProject,
     saveMultipleFilesToProject,
@@ -598,6 +600,8 @@ export default function Chat() {
         permissions,
         fileTree,
         activeFilePath,
+        activeFile,
+        openFiles,
         injectedContext
       });
 
@@ -679,6 +683,8 @@ export default function Chat() {
           permissions,
           fileTree,
           activeFilePath,
+          activeFile,
+          openFiles,
           injectedContext
         });
 
