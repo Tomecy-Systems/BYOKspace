@@ -930,17 +930,13 @@ export async function uploadKieBase64Image(dataUrlOrUrl, apiKey, corsMode = 'aut
     return trimmed;
   }
 
-  const uploadEndpoint = 'https://api.kie.ai/api/file-base64-upload';
-  const headers = {
-    'Content-Type': 'application/json',
-    'Authorization': `Bearer ${apiKey}`
-  };
-
-  let proxyUrl = uploadEndpoint;
-  if (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http'))) {
-    proxyUrl = '/api/chat';
-    headers['x-api-endpoint'] = uploadEndpoint;
-  }
+  // Kie.ai file upload endpoints:
+  // Note: The upload service is hosted at https://kieai.redpandaai.co/api/file-base64-upload
+  // (https://api.kie.ai/api/file-base64-upload returns 404 on some regions)
+  const candidateEndpoints = [
+    'https://kieai.redpandaai.co/api/file-base64-upload',
+    'https://api.kie.ai/api/file-base64-upload'
+  ];
 
   const extMatch = trimmed.match(/^data:image\/([a-zA-Z0-9]+);base64,/);
   const ext = extMatch ? extMatch[1].replace('jpeg', 'jpg') : 'png';
@@ -952,32 +948,51 @@ export async function uploadKieBase64Image(dataUrlOrUrl, apiKey, corsMode = 'aut
     fileName
   };
 
-  let res;
-  try {
-    res = await fetch(proxyUrl, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(bodyPayload)
-    });
-  } catch (err) {
-    if (proxyUrl !== '/api/chat' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
-      res = await fetch('/api/chat', {
+  const isBrowser = typeof window !== 'undefined' && window.location.protocol.startsWith('http');
+
+  for (const endpoint of candidateEndpoints) {
+    const headers = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${apiKey}`
+    };
+
+    let proxyUrl = endpoint;
+    if (corsMode === 'proxy' || (corsMode === 'auto' && isBrowser)) {
+      proxyUrl = '/api/chat';
+      headers['x-api-endpoint'] = endpoint;
+    }
+
+    try {
+      let res = await fetch(proxyUrl, {
         method: 'POST',
-        headers: { ...headers, 'x-api-endpoint': uploadEndpoint },
+        headers,
         body: JSON.stringify(bodyPayload)
-      }).catch(() => null);
+      });
+
+      if (!res.ok && proxyUrl !== '/api/chat' && isBrowser) {
+        res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { ...headers, 'x-api-endpoint': endpoint },
+          body: JSON.stringify(bodyPayload)
+        }).catch(() => null);
+      }
+
+      if (res && res.ok) {
+        const json = await res.json().catch(() => null);
+        const uploadedUrl = json?.data?.downloadUrl || json?.downloadUrl || json?.url || json?.data?.url;
+        if (uploadedUrl) {
+          return uploadedUrl;
+        }
+      } else if (res) {
+        const errText = await res.text().catch(() => '');
+        console.warn(`[uploadKieBase64Image] ${endpoint} returned HTTP ${res.status}:`, errText);
+      }
+    } catch (err) {
+      console.warn(`[uploadKieBase64Image] Error hitting ${endpoint}:`, err);
     }
   }
 
-  if (res && res.ok) {
-    const json = await res.json().catch(() => null);
-    const uploadedUrl = json?.data?.downloadUrl || json?.downloadUrl || json?.url || json?.data?.url;
-    if (uploadedUrl) {
-      return uploadedUrl;
-    }
-  }
-
-  console.warn('[uploadKieBase64Image] Upload failed or returned no downloadUrl, falling back to original data URI');
+  console.warn('[uploadKieBase64Image] All upload endpoints failed, falling back to original data URI');
   return trimmed;
 }
 
