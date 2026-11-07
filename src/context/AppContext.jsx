@@ -210,7 +210,7 @@ export function AppProvider({ children }) {
     if (type === 'image' && settings.keys?.image && settings.keys.image.trim()) {
       return settings.keys.image.trim();
     }
-    const rawKey = settings.keys?.kie || settings.apiKey || '';
+    const rawKey = settings.keys?.kie || settings.apiKey || (typeof window !== 'undefined' ? (localStorage.getItem('vibe_key_kie') || localStorage.getItem('vibe_apikey')) : '') || '';
     return typeof rawKey === 'string' ? rawKey.trim() : '';
   };
 

@@ -214,11 +214,12 @@ export default function Chat() {
     const m1 = primaryModel || settings.model || 'gpt-5.2';
     const m2 = secondaryModel || 'deepseek-r1';
 
-    // Placeholder message for Model 1
-    const assistantIndex1 = newMessages.length;
+    // Unique ID for Model 1 assistant placeholder
+    const msgId1 = `ast_${Date.now()}_1`;
     setMessages(prev => [
       ...prev,
       {
+        id: msgId1,
         role: 'assistant',
         model: m1,
         roleTitle: role1.name,
@@ -253,25 +254,19 @@ export default function Chat() {
         signal: abortControllerRef.current.signal,
         onDelta: (accumulated) => {
           model1Output = accumulated;
-          setMessages(prev => {
-            const next = [...prev];
-            if (next[assistantIndex1]) {
-              next[assistantIndex1] = {
-                ...next[assistantIndex1],
-                content: accumulated
-              };
-            }
-            return next;
-          });
+          setMessages(prev =>
+            prev.map(m => (m.id === msgId1 ? { ...m, content: accumulated } : m))
+          );
         }
       });
 
       // Phase 2: If Dual-Model mode is active, run Model 2 (Partner)
       if (codingMode === 'dual' && !abortControllerRef.current.signal.aborted && model1Output.trim()) {
-        const assistantIndex2 = assistantIndex1 + 1;
+        const msgId2 = `ast_${Date.now()}_2`;
         setMessages(prev => [
           ...prev,
           {
+            id: msgId2,
             role: 'assistant',
             model: m2,
             roleTitle: role2.name,
@@ -300,31 +295,22 @@ export default function Chat() {
           corsMode: settings.corsMode,
           signal: abortControllerRef.current.signal,
           onDelta: (accumulated) => {
-            setMessages(prev => {
-              const next = [...prev];
-              if (next[assistantIndex2]) {
-                next[assistantIndex2] = {
-                  ...next[assistantIndex2],
-                  content: accumulated
-                };
-              }
-              return next;
-            });
+            setMessages(prev =>
+              prev.map(m => (m.id === msgId2 ? { ...m, content: accumulated } : m))
+            );
           }
         });
       }
     } catch (err) {
       if (err.name !== 'AbortError') {
+        const errText = err.message || 'Verbindung zu Kie.ai fehlgeschlagen';
         setMessages(prev => {
           const next = [...prev];
-          const lastIdx = next.length - 1;
-          if (next[lastIdx] && next[lastIdx].role === 'assistant') {
-            next[lastIdx] = {
-              ...next[lastIdx],
-              content: next[lastIdx].content
-                ? `${next[lastIdx].content}\n\n[Fehler: ${err.message}]`
-                : `Error: ${err.message}`
-            };
+          const target = next.find(m => m.id === msgId1) || next[next.length - 1];
+          if (target && target.role === 'assistant') {
+            target.content = target.content
+              ? `${target.content}\n\n[Fehler: ${errText}]`
+              : `[Fehler: ${errText}]`;
           }
           return next;
         });
@@ -524,16 +510,36 @@ export default function Chat() {
                     : 'bg-ide-subpanel border border-ide-border text-gray-200'
                 }`}
               >
-                {!isUser && msg.roleTitle && (
+                {!isUser && (
                   <div className="flex items-center gap-1.5 mb-1.5 select-none border-b border-ide-border/50 pb-1">
                     <span className={`text-[10px] font-semibold px-1.5 py-0.2 rounded border ${msg.roleColor || 'text-purple-300 border-purple-500/30 bg-purple-500/10'}`}>
-                      {msg.roleBadge || msg.roleTitle}
+                      {msg.roleBadge || msg.roleTitle || 'AI Assistant'}
                     </span>
-                    <span className="text-[10px] font-mono text-gray-400">
-                      {msg.model}
+                    {msg.model && (
+                      <span className="text-[10px] font-mono text-gray-400">
+                        {msg.model}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Loading state indicator when generating and empty */}
+                {!isUser && !msg.content && isGeneratingChat && (
+                  <div className="flex items-center gap-2 py-1 text-purple-300">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-400" />
+                    <span className="text-[11px] font-mono animate-pulse">
+                      {msg.model ? `${msg.model} antwortet...` : 'Antwort wird generiert...'}
                     </span>
                   </div>
                 )}
+
+                {/* Fallback if finished without text */}
+                {!isUser && !msg.content && !isGeneratingChat && (
+                  <span className="text-gray-400 italic text-[11px]">
+                    [Keine Antwort von Kie.ai empfangen]
+                  </span>
+                )}
+
                 <FormattedContent text={msg.content} />
               </div>
             </div>

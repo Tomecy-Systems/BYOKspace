@@ -150,14 +150,21 @@ export default async function handler(req) {
       body: upstreamBody,
     });
 
-    const responseData = await upstreamResponse.text();
+    const contentType = upstreamResponse.headers.get('content-type') || 'application/json';
+    const responseHeaders = {
+      ...corsHeaders,
+      'Content-Type': contentType,
+    };
 
-    return new Response(responseData, {
+    if (contentType.includes('text/event-stream')) {
+      responseHeaders['Cache-Control'] = 'no-cache, no-transform';
+      responseHeaders['Connection'] = 'keep-alive';
+      responseHeaders['X-Accel-Buffering'] = 'no';
+    }
+
+    return new Response(upstreamResponse.body, {
       status: upstreamResponse.status,
-      headers: {
-        'Content-Type': upstreamResponse.headers.get('content-type') || 'application/json',
-        ...corsHeaders,
-      },
+      headers: responseHeaders,
     });
   } catch (error) {
     return new Response(JSON.stringify({ error: 'Internal gateway error: ' + error.message }), {

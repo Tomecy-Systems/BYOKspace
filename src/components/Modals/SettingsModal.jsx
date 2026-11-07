@@ -202,7 +202,16 @@ export default function SettingsModal() {
   if (!isSettingsOpen) return null;
 
   const handleSave = () => {
-    updateSettings(formData);
+    const effectiveKie = (kieKey || formData.keys?.kie || formData.apiKey || '').trim();
+    const updated = {
+      ...formData,
+      apiKey: effectiveKie,
+      keys: {
+        ...formData.keys,
+        kie: effectiveKie
+      }
+    };
+    updateSettings(updated);
     setIsSettingsOpen(false);
   };
 
@@ -884,7 +893,15 @@ export default function SettingsModal() {
                               <input
                                 type={showKey ? 'text' : 'password'}
                                 value={kieKey}
-                                onChange={(e) => setKieKey(e.target.value.trim())}
+                                onChange={(e) => {
+                                  const val = e.target.value.trim();
+                                  setKieKey(val);
+                                  setFormData(prev => ({
+                                    ...prev,
+                                    apiKey: val,
+                                    keys: { ...prev.keys, kie: val }
+                                  }));
+                                }}
                                 placeholder="Dein Kie.ai API-Key..."
                                 className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white placeholder-gray-600 focus:outline-none focus:border-blue-500 font-mono text-xs pr-10"
                               />

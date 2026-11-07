@@ -415,12 +415,34 @@ export async function streamChatCompletion({
     stream: true
   };
 
-  const response = await fetch(requestUrl, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(payload),
-    signal
-  });
+  let response;
+  try {
+    response = await fetch(requestUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      signal
+    });
+  } catch (netErr) {
+    if (signal?.aborted) throw netErr;
+    // Fallback to /api/chat proxy if direct fetch fails (e.g. browser CORS restrictions or extensions)
+    if (requestUrl !== '/api/chat' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+      console.warn('Direct fetch to Kie.ai failed, falling back to /api/chat proxy:', netErr.message);
+      const proxyHeaders = {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${cleanKey}`,
+        'x-api-endpoint': requestUrl
+      };
+      response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: proxyHeaders,
+        body: JSON.stringify(payload),
+        signal
+      });
+    } else {
+      throw netErr;
+    }
+  }
 
   if (!response.ok) {
     const errText = await response.text().catch(() => '');
@@ -485,12 +507,24 @@ export async function streamChatCompletion({
   if (!accumulated && buffer.trim()) {
     try {
       const fullJson = JSON.parse(buffer.trim());
+      if (fullJson.code && fullJson.code !== 200 && fullJson.code !== '200') {
+        throw new Error(fullJson.msg || fullJson.message || `Kie.ai Fehler (Code ${fullJson.code})`);
+      }
+      if (fullJson.error) {
+        throw new Error(fullJson.error?.message || fullJson.error);
+      }
       const reply = fullJson.choices?.[0]?.message?.content || fullJson.choices?.[0]?.text || fullJson.response || '';
       if (reply) {
         accumulated = reply;
         onDelta(accumulated, reply);
       }
-    } catch {}
+    } catch (e) {
+      if (e.message.includes('Kie.ai') || e.message.includes('Fehler')) throw e;
+    }
+  }
+
+  if (!accumulated || !accumulated.trim()) {
+    throw new Error('Keine Antwort von Kie.ai erhalten. Bitte prüfe API-Key, Modell und Guthaben im Kie.ai Dashboard.');
   }
 
   return accumulated;
@@ -576,11 +610,24 @@ export async function generateImageRequest({
       headers['x-api-endpoint'] = taskUrl;
     }
 
-    const res = await fetch(proxyUrl, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(taskPayload)
-    });
+    let res;
+    try {
+      res = await fetch(proxyUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(taskPayload)
+      });
+    } catch (netErr) {
+      if (proxyUrl !== '/api/chat' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+        res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { ...headers, 'x-api-endpoint': taskUrl },
+          body: JSON.stringify(taskPayload)
+        });
+      } else {
+        throw netErr;
+      }
+    }
 
     if (!res.ok) {
       let errMsg = `Kie.ai HTTP ${res.status}: ${res.statusText}`;
@@ -620,15 +667,25 @@ export async function generateImageRequest({
       pollHeaders['x-api-endpoint'] = recordInfoUrl;
     }
 
-    // Poll up to 45 times (~65-80 seconds)
-    for (let i = 0; i < 45; i++) {
+    // Poll up to 60 times (~90-120 seconds)
+    for (let i = 0; i < 60; i++) {
       await new Promise(r => setTimeout(r, 1500));
-      const pollRes = await fetch(pollProxyUrl, {
-        method: 'GET',
-        headers: pollHeaders
-      });
+      let pollRes;
+      try {
+        pollRes = await fetch(pollProxyUrl, {
+          method: 'GET',
+          headers: pollHeaders
+        });
+      } catch {
+        if (pollProxyUrl !== '/api/chat' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+          pollRes = await fetch('/api/chat', {
+            method: 'GET',
+            headers: { ...pollHeaders, 'x-api-endpoint': recordInfoUrl }
+          }).catch(() => null);
+        }
+      }
 
-      if (!pollRes.ok) continue;
+      if (!pollRes || !pollRes.ok) continue;
       const pollJson = await pollRes.json().catch(() => null);
       if (!pollJson) continue;
 
@@ -637,23 +694,57 @@ export async function generateImageRequest({
       const state = (taskData.state || taskData.status || '').toLowerCase();
 
       if (successFlag === -1 || state === 'fail' || state === 'failed') {
-        throw new Error(taskData.errorMessage || taskData.errorCode || 'Kie.ai Bildgenerierung fehlgeschlagen.');
+        throw new Error(taskData.errorMessage || taskData.failReason || taskData.errorCode || 'Kie.ai Bildgenerierung fehlgeschlagen.');
       }
 
       if (successFlag === 1 || state === 'success' || state === 'completed') {
         let resultUrl = '';
-        const resp = taskData.response;
-        if (typeof resp === 'string') {
+
+        // 1. Check resultJson (Standard format returned by Kie.ai /jobs/recordInfo)
+        if (taskData.resultJson) {
           try {
-            const parsed = JSON.parse(resp);
-            resultUrl = parsed.url || parsed.image || (Array.isArray(parsed.images) ? parsed.images[0] : resp);
+            const parsed = typeof taskData.resultJson === 'string'
+              ? JSON.parse(taskData.resultJson)
+              : taskData.resultJson;
+            resultUrl = parsed.resultUrls?.[0] || parsed.url || parsed.image || (Array.isArray(parsed.images) ? parsed.images[0] : '') || '';
           } catch {
-            resultUrl = resp;
+            if (typeof taskData.resultJson === 'string' && taskData.resultJson.startsWith('http')) {
+              resultUrl = taskData.resultJson;
+            }
           }
-        } else if (resp && typeof resp === 'object') {
-          resultUrl = resp.url || resp.image || resp.image_url || (Array.isArray(resp.images) ? resp.images[0] : '');
-          if (!resultUrl && Array.isArray(resp.data) && resp.data[0]?.url) {
-            resultUrl = resp.data[0].url;
+        }
+
+        // 2. Direct array resultUrls
+        if (!resultUrl && Array.isArray(taskData.resultUrls) && taskData.resultUrls[0]) {
+          resultUrl = taskData.resultUrls[0];
+        }
+
+        // 3. Direct images array or image/url field
+        if (!resultUrl && Array.isArray(taskData.images) && taskData.images[0]) {
+          resultUrl = taskData.images[0];
+        }
+        if (!resultUrl && typeof taskData.image === 'string' && taskData.image) {
+          resultUrl = taskData.image;
+        }
+        if (!resultUrl && typeof taskData.url === 'string' && taskData.url) {
+          resultUrl = taskData.url;
+        }
+
+        // 4. Fallback: taskData.response
+        if (!resultUrl && taskData.response) {
+          const resp = taskData.response;
+          if (typeof resp === 'string') {
+            try {
+              const parsed = JSON.parse(resp);
+              resultUrl = parsed.resultUrls?.[0] || parsed.url || parsed.image || (Array.isArray(parsed.images) ? parsed.images[0] : resp);
+            } catch {
+              if (resp.startsWith('http')) resultUrl = resp;
+            }
+          } else if (resp && typeof resp === 'object') {
+            resultUrl = resp.resultUrls?.[0] || resp.url || resp.image || resp.image_url || (Array.isArray(resp.images) ? resp.images[0] : '');
+            if (!resultUrl && Array.isArray(resp.data) && resp.data[0]?.url) {
+              resultUrl = resp.data[0].url;
+            }
           }
         }
 
