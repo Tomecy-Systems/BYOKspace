@@ -512,11 +512,11 @@ export default function Chat() {
       }
     }
 
-    let currentRoot = rootHandle;
-    if (!currentRoot && autoWrite) {
+    let effectiveHandle = rootHandle;
+    if (!effectiveHandle && autoWrite) {
       // Prompt user to pick their workspace folder once so the AI can write directly
       try {
-        currentRoot = await handleOpenFolder();
+        effectiveHandle = await handleOpenFolder();
       } catch (fErr) {
         console.debug('Folder selection skipped:', fErr);
       }
