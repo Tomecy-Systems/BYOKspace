@@ -232,7 +232,7 @@ export default function Chat() {
       promptPrefix: 'Du bist der Lead Developer.'
     };
 
-    const m1 = primaryModel || settings.model || 'gpt-5.2';
+    const m1 = primaryModel || settings.model || 'gpt-5-2';
     const m2 = secondaryModel || 'deepseek-r1';
 
     // Unique ID for Model 1 assistant placeholder

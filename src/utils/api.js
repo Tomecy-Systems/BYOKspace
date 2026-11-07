@@ -480,50 +480,24 @@ export function getAvailableImageModelsForMode({
   return candidates.filter(m => checkModelSupportsMode(m.id, mode, endpoint));
 }
 
-export async function streamChatCompletion({
-  messages,
-  endpoint,
-  apiKey,
-  model,
-  sysPrompt,
-  corsMode = 'auto',
-  onDelta,
-  signal
-}) {
-  let requestUrl = endpoint || 'https://api.kie.ai/openai/v1/chat/completions';
-  const cleanKey = (apiKey || '').trim();
-  const isKie = requestUrl.includes('kie.ai');
-
-  // Intelligent URL mapping for Kie.ai:
-  // Standard chat models on Kie.ai use https://api.kie.ai/openai/v1/chat/completions
-  if (isKie && model) {
-    const mLower = model.toLowerCase();
-    if (mLower === 'gpt-5.2' || mLower === 'gpt-5-2') {
-      requestUrl = 'https://api.kie.ai/gpt-5-2/v1/chat/completions';
-    }
+/**
+ * Intelligent endpoint and payload router for Kie.ai chat models.
+ * Automatically handles model-specific endpoints (GPT-5.2, DeepSeek, Claude, Gemini, Grok, etc.)
+ * and strips multi-vendor prefixes (e.g. from prior Requesty or Cloudflare use).
+ */
+export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, cleanMessages }) {
+  let cleanModel = (model || 'gpt-5-2').trim();
+  // Strip provider prefixes (e.g. "openai/gpt-4o" -> "gpt-4o", "anthropic/claude-3-5-sonnet" -> "claude-3-5-sonnet")
+  if (cleanModel.includes('/')) {
+    cleanModel = cleanModel.split('/').pop().trim();
   }
 
+  const mLower = cleanModel.toLowerCase();
+  let targetModel = cleanModel;
+  let requestUrl = endpoint || 'https://api.kie.ai/openai/v1/chat/completions';
   const headers = {
     'Content-Type': 'application/json',
-    'Authorization': `Bearer ${cleanKey}`
-  };
-
-  // Kie.ai natively supports browser CORS (Access-Control-Allow-Origin: *).
-  // Only route via /api/chat proxy if explicitly set to proxy or non-Kie endpoint.
-  if (!isKie && (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')))) {
-    requestUrl = '/api/chat';
-    headers['x-api-endpoint'] = endpoint;
-  }
-
-  const cleanMessages = (messages || [])
-    .filter(m => m && m.content && String(m.content).trim())
-    .map(m => ({ role: m.role || 'user', content: String(m.content) }));
-
-  // Responses API on Kie.ai (/openai/v1/responses) accepts "input", while chat completions accepts "messages"
-  const isResponsesApi = requestUrl.includes('/responses');
-  const payload = {
-    model: model || 'gpt-5.2',
-    stream: true
+    'Authorization': `Bearer ${apiKey}`
   };
 
   const messageList = [
@@ -531,13 +505,95 @@ export async function streamChatCompletion({
     ...cleanMessages
   ];
 
-  if (isResponsesApi) {
-    payload.input = messageList;
-    payload.messages = messageList; // support both
-  } else {
-    payload.messages = messageList;
+  let payload = {
+    model: targetModel,
+    stream: true,
+    messages: messageList
+  };
+
+  // Route 1: GPT-5.2 Universal (must be gpt-5-2 with dashes on Kie.ai)
+  if (mLower === 'gpt-5.2' || mLower === 'gpt-5-2' || mLower === 'gpt-5' || mLower.startsWith('gpt-5')) {
+    targetModel = 'gpt-5-2';
+    requestUrl = 'https://api.kie.ai/gpt-5-2/v1/chat/completions';
+    payload.model = targetModel;
+  }
+  // Route 2: DeepSeek Reasoner & Chat (uses /openai/v1/responses)
+  else if (mLower.includes('deepseek')) {
+    requestUrl = 'https://api.kie.ai/openai/v1/responses';
+    targetModel = cleanModel;
+    payload = {
+      model: targetModel,
+      stream: true,
+      input: messageList,
+      messages: messageList
+    };
+  }
+  // Route 3: Claude Anthropic Models (uses Anthropic Messages API on Kie.ai)
+  else if (mLower.includes('claude')) {
+    requestUrl = 'https://api.kie.ai/claude/v1/messages';
+    targetModel = cleanModel;
+    headers['anthropic-version'] = '2023-06-01';
+    headers['x-api-key'] = apiKey;
+    payload = {
+      model: targetModel,
+      stream: true,
+      max_tokens: 4096,
+      messages: cleanMessages.map(m => ({
+        role: m.role === 'assistant' ? 'assistant' : 'user',
+        content: m.content
+      })),
+      ...(sysPrompt ? { system: sysPrompt } : {})
+    };
+  }
+  // Route 4: Gemini Models (uses dedicated Gemini completions endpoint)
+  else if (mLower.includes('gemini')) {
+    if (mLower.includes('flash')) {
+      requestUrl = 'https://api.kie.ai/gemini-3-6-flash-openai/v1/chat/completions';
+      targetModel = 'gemini-3-6-flash-openai';
+    } else {
+      requestUrl = 'https://api.kie.ai/gemini-3.1-pro/v1/chat/completions';
+      targetModel = 'gemini-3.1-pro';
+    }
+    payload.model = targetModel;
+  }
+  // Route 5: Grok (xAI responses)
+  else if (mLower.includes('grok')) {
+    requestUrl = 'https://api.kie.ai/xai/v1/responses';
+    targetModel = cleanModel;
+    payload = {
+      model: targetModel,
+      stream: true,
+      input: messageList,
+      messages: messageList
+    };
+  }
+  // Route 6: OpenAI Native Models (gpt-4o, gpt-4o-mini, o1, etc.)
+  else if (mLower.includes('gpt-4') || mLower.startsWith('o1') || mLower.startsWith('o3')) {
+    requestUrl = 'https://api.kie.ai/openai/v1/chat/completions';
+    targetModel = cleanModel;
+    payload.model = targetModel;
+  }
+  // Route 7: If the request is targeted to the default openai endpoint with an unknown model,
+  // Kie.ai will reject with 422, so default to gpt-5-2
+  else if (requestUrl.includes('openai/v1/chat/completions')) {
+    requestUrl = 'https://api.kie.ai/gpt-5-2/v1/chat/completions';
+    targetModel = 'gpt-5-2';
+    payload.model = targetModel;
   }
 
+  return { requestUrl, targetModel, headers, payload };
+}
+
+async function executeStreamFetch({
+  requestUrl,
+  headers,
+  payload,
+  cleanKey,
+  isKie,
+  corsMode,
+  signal,
+  onDelta
+}) {
   let response;
   try {
     response = await fetch(requestUrl, {
@@ -550,12 +606,15 @@ export async function streamChatCompletion({
     if (signal?.aborted) throw netErr;
     // Fallback to /api/chat proxy if direct fetch fails (e.g. browser CORS restrictions or extensions)
     if (requestUrl !== '/api/chat' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
-      console.warn('Direct fetch to Kie.ai failed, falling back to /api/chat proxy:', netErr.message);
+      console.warn('Direct fetch failed, falling back to /api/chat proxy:', netErr.message);
       const proxyHeaders = {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${cleanKey}`,
         'x-api-endpoint': requestUrl
       };
+      if (headers['anthropic-version']) proxyHeaders['anthropic-version'] = headers['anthropic-version'];
+      if (headers['x-api-key']) proxyHeaders['x-api-key'] = headers['x-api-key'];
+
       response = await fetch('/api/chat', {
         method: 'POST',
         headers: proxyHeaders,
@@ -570,13 +629,17 @@ export async function streamChatCompletion({
   if (!response.ok) {
     const errText = await response.text().catch(() => '');
     let errMsg = `HTTP ${response.status}: ${response.statusText}`;
+    let errCode = response.status;
     try {
       const errJson = JSON.parse(errText);
       errMsg = errJson.msg || errJson.error?.message || errJson.error || errJson.message || errMsg;
+      if (errJson.code) errCode = errJson.code;
     } catch {
       if (errText) errMsg = errText;
     }
-    throw new Error(errMsg);
+    const err = new Error(errMsg);
+    err.code = errCode;
+    throw err;
   }
 
   const reader = response.body.getReader();
@@ -593,18 +656,25 @@ export async function streamChatCompletion({
     buffer += chunk;
     rawBodyText += chunk;
 
-    // Check if the upstream returned an error JSON payload with HTTP 200 (e.g. Kie.ai code 401/429/empty)
+    // Check if the upstream returned an error JSON payload with HTTP 200 (e.g. Kie.ai code 401/422/429)
     if (buffer.trim().startsWith('{') && !buffer.includes('data:')) {
       try {
         const errJson = JSON.parse(buffer.trim());
         if (errJson.code && errJson.code !== 200 && errJson.code !== '200') {
-          throw new Error(errJson.msg || errJson.message || `Kie.ai Fehler (Code ${errJson.code})`);
+          const errMsg = errJson.msg || errJson.message || `Code ${errJson.code}`;
+          const err = new Error(`Kie.ai Fehler (Code ${errJson.code}): ${errMsg}`);
+          err.code = errJson.code;
+          err.rawJson = errJson;
+          throw err;
         }
         if (errJson.error) {
-          throw new Error(errJson.error?.message || errJson.error);
+          const errMsg = errJson.error?.message || errJson.error;
+          const err = new Error(errMsg);
+          err.rawJson = errJson;
+          throw err;
         }
       } catch (e) {
-        if (e.message.includes('Kie.ai') || e.message.includes('Fehler')) throw e;
+        if (e.code || e.rawJson || e.message.includes('Kie.ai') || e.message.includes('Fehler')) throw e;
       }
     }
 
@@ -672,10 +742,17 @@ export async function streamChatCompletion({
       try {
         const fullJson = JSON.parse(candidateText);
         if (fullJson.code && fullJson.code !== 200 && fullJson.code !== '200') {
-          throw new Error(fullJson.msg || fullJson.message || `Kie.ai Fehler (Code ${fullJson.code})`);
+          const errMsg = fullJson.msg || fullJson.message || `Code ${fullJson.code}`;
+          const err = new Error(`Kie.ai Fehler (Code ${fullJson.code}): ${errMsg}`);
+          err.code = fullJson.code;
+          err.rawJson = fullJson;
+          throw err;
         }
         if (fullJson.error) {
-          throw new Error(fullJson.error?.message || fullJson.error);
+          const errMsg = fullJson.error?.message || fullJson.error;
+          const err = new Error(errMsg);
+          err.rawJson = fullJson;
+          throw err;
         }
         const reply = fullJson.choices?.[0]?.message?.content 
           || fullJson.choices?.[0]?.text 
@@ -692,7 +769,7 @@ export async function streamChatCompletion({
           throw new Error(`Kie.ai meldete: ${JSON.stringify(fullJson)}`);
         }
       } catch (e) {
-        if (e.message.includes('Kie.ai') || e.message.includes('Fehler') || e.message.includes('meldete')) throw e;
+        if (e.code || e.rawJson || e.message.includes('Kie.ai') || e.message.includes('Fehler') || e.message.includes('meldete')) throw e;
         console.warn('[streamChatCompletion] Raw non-JSON response received:', candidateText);
         throw new Error(`Unerwartete Antwort von Kie.ai: ${candidateText.slice(0, 150)}`);
       }
@@ -704,6 +781,119 @@ export async function streamChatCompletion({
   }
 
   return accumulated;
+}
+
+export async function streamChatCompletion({
+  messages,
+  endpoint,
+  apiKey,
+  model,
+  sysPrompt,
+  corsMode = 'auto',
+  onDelta,
+  signal
+}) {
+  const cleanKey = (apiKey || '').trim();
+  const rawEndpoint = endpoint || 'https://api.kie.ai/openai/v1/chat/completions';
+  const isKie = rawEndpoint.includes('kie.ai');
+
+  const cleanMessages = (messages || [])
+    .filter(m => m && m.content && String(m.content).trim())
+    .map(m => ({ role: m.role || 'user', content: String(m.content) }));
+
+  if (isKie) {
+    const config = resolveKieChatConfig({
+      endpoint: rawEndpoint,
+      model,
+      apiKey: cleanKey,
+      sysPrompt,
+      cleanMessages
+    });
+
+    try {
+      return await executeStreamFetch({
+        requestUrl: config.requestUrl,
+        headers: config.headers,
+        payload: config.payload,
+        cleanKey,
+        isKie: true,
+        corsMode,
+        signal,
+        onDelta
+      });
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      // If Kie.ai returned 422 (The model is not supported) and we didn't already use gpt-5-2:
+      // Auto-fallback to gpt-5-2 universally!
+      const isNotSupported = err.code === 422 || err.code === '422' || String(err.message).toLowerCase().includes('not supported');
+      if (isNotSupported && config.targetModel !== 'gpt-5-2') {
+        console.warn(`[streamChatCompletion] Kie.ai model "${config.targetModel}" not supported (422). Auto-retrying with gpt-5-2...`);
+        try {
+          localStorage.setItem('vibe_model', 'gpt-5-2');
+          localStorage.setItem('vibe_primary_model', 'gpt-5-2');
+        } catch {}
+
+        const fallbackNotice = `[Hinweis: Modell "${config.targetModel}" ist auf Kie.ai nicht verfügbar. Automatisch auf GPT-5.2 gewechselt.]\n\n`;
+        onDelta(fallbackNotice, fallbackNotice);
+
+        const fallbackConfig = resolveKieChatConfig({
+          endpoint: 'https://api.kie.ai/gpt-5-2/v1/chat/completions',
+          model: 'gpt-5-2',
+          apiKey: cleanKey,
+          sysPrompt,
+          cleanMessages
+        });
+
+        return await executeStreamFetch({
+          requestUrl: fallbackConfig.requestUrl,
+          headers: fallbackConfig.headers,
+          payload: fallbackConfig.payload,
+          cleanKey,
+          isKie: true,
+          corsMode,
+          signal,
+          onDelta: (accumulated, delta) => {
+            onDelta(fallbackNotice + accumulated, delta);
+          }
+        });
+      }
+      throw err;
+    }
+  }
+
+  // Non-Kie (OpenAI, Cloudflare, Requesty, etc.)
+  let requestUrl = rawEndpoint;
+  const headers = {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${cleanKey}`
+  };
+
+  if (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http'))) {
+    requestUrl = '/api/chat';
+    headers['x-api-endpoint'] = rawEndpoint;
+  }
+
+  const messageList = [
+    ...(sysPrompt ? [{ role: 'system', content: sysPrompt }] : []),
+    ...cleanMessages
+  ];
+
+  const payload = {
+    model: model || 'gpt-4o',
+    stream: true,
+    messages: messageList
+  };
+
+  return await executeStreamFetch({
+    requestUrl,
+    headers,
+    payload,
+    cleanKey,
+    isKie: false,
+    corsMode,
+    signal,
+    onDelta
+  });
 }
 
 export async function generateImageRequest({
@@ -1380,6 +1570,14 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
         const latencyMs = Date.now() - startTime;
         if (res.ok) {
           const json = await res.json().catch(() => ({}));
+          if (json.code && json.code !== 200 && json.code !== '200') {
+            return {
+              success: false,
+              status: json.code,
+              latencyMs,
+              message: `Kie.ai Fehler: ${json.msg || 'API-Key ungültig'}`
+            };
+          }
           const creditVal = json.data?.credit ?? json.credit;
           const creditMsg = creditVal !== undefined ? ` (Guthaben: ${creditVal})` : '';
           return {
@@ -1463,13 +1661,18 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
         size: '1024x1024'
       };
     } else {
-      // Cloudflare v1 / OpenAI format
+      // Cloudflare v1 / OpenAI / Kie format
       let testModel = model;
       if (endpoint.includes('cloudflare.com') && (!testModel || testModel.includes('gpt-4o'))) {
         testModel = '@cf/meta/llama-3.3-70b-instruct';
+      } else if (endpoint.includes('kie.ai')) {
+        testModel = (model === 'gpt-4o' || model === 'gpt-4o-mini') ? model : 'gpt-5-2';
+        if (testModel === 'gpt-5-2') {
+          requestUrl = 'https://api.kie.ai/gpt-5-2/v1/chat/completions';
+        }
       }
       payload = {
-        model: testModel || 'openai/gpt-4o-mini',
+        model: testModel || 'gpt-5-2',
         messages: [{ role: 'user', content: 'Ping' }],
         max_tokens: 3,
         stream: false
@@ -1503,6 +1706,18 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
         if (text) errMsg = text;
       }
       return { success: false, status: res.status, latencyMs, message: errMsg };
+    }
+
+    if (res.ok) {
+      const data = await res.clone().json().catch(() => null);
+      if (data && data.code && data.code !== 200 && data.code !== '200') {
+        return {
+          success: false,
+          status: data.code,
+          latencyMs,
+          message: `Kie.ai Fehler (Code ${data.code}): ${data.msg || 'Modell nicht unterstützt'}`
+        };
+      }
     }
 
     return {
@@ -1617,7 +1832,7 @@ export async function fetchProviderModels({
   // 0. Kie.ai Universal Platform
   if (id === 'kie' || ep.includes('kie.ai')) {
     const defaultKieChat = [
-      { id: 'gpt-5.2', label: 'GPT-5.2 (Kie.ai Universal)', lab: 'openai', pricing: { input: '$0.60', output: '$2.50', credits: '10', type: 'chat' }, price: '$2.50 / 1M Out' },
+      { id: 'gpt-5-2', label: 'GPT-5.2 (Kie.ai Universal)', lab: 'openai', pricing: { input: '$0.60', output: '$2.50', credits: '10', type: 'chat' }, price: '$2.50 / 1M Out' },
       { id: 'gpt-4o', label: 'GPT-4o (Kie.ai Direct)', lab: 'openai', pricing: { input: '$0.60', output: '$2.50', credits: '10', type: 'chat' }, price: '$2.50 / 1M Out' },
       { id: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Kie.ai)', lab: 'anthropic', pricing: { input: '$0.80', output: '$4.00', credits: '16', type: 'chat' }, price: '$4.00 / 1M Out' },
       { id: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Kie.ai)', lab: 'anthropic', pricing: { input: '$0.80', output: '$4.00', credits: '16', type: 'chat' }, price: '$4.00 / 1M Out' },

@@ -78,7 +78,7 @@ const DEFAULT_PROVIDERS = [
     endpoint: 'https://api.kie.ai/openai/v1/chat/completions',
     imgEndpoint: 'https://api.kie.ai/api/v1/jobs/createTask',
     apiKey: '',
-    defaultModel: 'gpt-5.2',
+    defaultModel: 'gpt-5-2',
     defaultImgModel: '4o-image-api',
     type: 'kie'
   }
@@ -126,7 +126,11 @@ export function AppProvider({ children }) {
   });
 
   const [primaryModel, setPrimaryModel] = useState(() => {
-    return localStorage.getItem('vibe_primary_model') || localStorage.getItem('vibe_model') || 'gpt-5.2';
+    const raw = localStorage.getItem('vibe_primary_model') || localStorage.getItem('vibe_model');
+    if (!raw || raw === 'gpt-5.2' || raw.includes('openai/') || raw.includes('anthropic/') || raw.includes('azure/') || raw.startsWith('@cf/')) {
+      return 'gpt-5-2';
+    }
+    return raw;
   });
   const [primaryRole, setPrimaryRole] = useState(() => {
     return localStorage.getItem('vibe_primary_role') || 'planner';
@@ -181,9 +185,8 @@ export function AppProvider({ children }) {
 
     const kieKey = localStorage.getItem('vibe_key_kie') || localStorage.getItem('vibe_apikey') || '';
     const rawModel = localStorage.getItem('vibe_model');
-    const savedModel = (rawModel && !rawModel.includes('openai/') && !rawModel.includes('azure/'))
-      ? rawModel
-      : 'gpt-5.2';
+    const isLegacyOrInvalid = !rawModel || rawModel === 'gpt-5.2' || rawModel.includes('openai/') || rawModel.includes('anthropic/') || rawModel.includes('azure/') || rawModel.startsWith('@cf/');
+    const savedModel = isLegacyOrInvalid ? 'gpt-5-2' : rawModel;
 
     const rawImgModel = localStorage.getItem('vibe_default_img_model');
     const savedImgModel = (rawImgModel && !rawImgModel.includes('dall-e') && !rawImgModel.includes('azure/'))
@@ -240,7 +243,7 @@ export function AppProvider({ children }) {
     return {
       kie: {
         chatModels: [
-          { id: 'gpt-5.2', label: 'GPT-5.2 (Kie.ai Universal)', lab: 'openai' },
+          { id: 'gpt-5-2', label: 'GPT-5.2 (Kie.ai Universal)', lab: 'openai' },
           { id: 'gpt-4o', label: 'GPT-4o (Kie.ai Direct)', lab: 'openai' },
           { id: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Kie.ai)', lab: 'anthropic' },
           { id: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Kie.ai)', lab: 'anthropic' },
@@ -270,7 +273,7 @@ export function AppProvider({ children }) {
 
   const activeProvider = 'kie';
   const activeChatModels = providerModelsCache['kie']?.chatModels || [
-    { id: 'gpt-5.2', label: 'GPT-5.2 (Kie.ai Universal)' },
+    { id: 'gpt-5-2', label: 'GPT-5.2 (Kie.ai Universal)' },
     { id: 'gpt-4o', label: 'GPT-4o (Kie.ai Direct)' },
     { id: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Kie.ai)' },
     { id: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro (Kie.ai)' },

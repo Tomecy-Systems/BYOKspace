@@ -79,7 +79,11 @@ export default function SettingsModal() {
 
   // Kie.ai wizard sub-state (Primary & Exclusive)
   const [kieKey, setKieKey] = useState(settings.keys?.kie || settings.apiKey || '');
-  const [kieChatModel, setKieChatModel] = useState(settings.model || 'gpt-5.2');
+  const [kieChatModel, setKieChatModel] = useState(() => {
+    const cur = settings.model;
+    if (!cur || cur === 'gpt-5.2' || cur.includes('/') || cur.startsWith('@cf/')) return 'gpt-5-2';
+    return cur;
+  });
   const [kieImgModel, setKieImgModel] = useState(settings.defaultImgModel || '4o-image-api');
 
   // Cloudflare wizard sub-state
@@ -142,7 +146,7 @@ export default function SettingsModal() {
 
   // Cached Provider Models helpers
   const kieChatList = providerModelsCache?.kie?.chatModels || [
-    { id: 'gpt-5.2', label: 'GPT-5.2 (Kie.ai Universal)' },
+    { id: 'gpt-5-2', label: 'GPT-5.2 (Kie.ai Universal)' },
     { id: 'gpt-4o', label: 'GPT-4o (Kie.ai Direct)' },
     { id: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Kie.ai)' },
     { id: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Kie.ai)' },
@@ -172,7 +176,8 @@ export default function SettingsModal() {
     if (isSettingsOpen) {
       setFormData(settings);
       setKieKey(settings.keys?.kie || settings.apiKey || '');
-      setKieChatModel(settings.model || 'gpt-5.2');
+      const cur = settings.model;
+      setKieChatModel((!cur || cur === 'gpt-5.2' || cur.includes('/') || cur.startsWith('@cf/')) ? 'gpt-5-2' : cur);
       setKieImgModel(settings.defaultImgModel || '4o-image-api');
       setSelectedWizardId('kie');
       setCfAccountId(settings.keys?.cloudflareAccount || '');
@@ -269,7 +274,7 @@ export default function SettingsModal() {
       ep = 'https://api.kie.ai/openai/v1/chat/completions';
       imgEp = 'https://api.kie.ai/api/v1/jobs/createTask';
       key = kieKey.trim();
-      chatModel = kieChatModel || 'gpt-5.2';
+      chatModel = kieChatModel || 'gpt-5-2';
       imgModel = kieImgModel || '4o-image-api';
     } else if (selectedWizardId === 'cloudflare') {
       name = `Cloudflare (${cfMode === 'direct' ? 'Direct' : 'Gateway'})`;
@@ -1621,7 +1626,7 @@ export default function SettingsModal() {
                       onClick={() => runTest({
                         endpoint: 'https://api.kie.ai/openai/v1/chat/completions',
                         apiKey: formData.keys?.kie || formData.apiKey || kieKey,
-                        model: formData.model || 'gpt-5.2',
+                        model: formData.model || 'gpt-5-2',
                         type: 'chat'
                       })}
                       className="text-[11px] px-2.5 py-1 rounded-md bg-blue-600/30 hover:bg-blue-600/50 text-blue-200 border border-blue-500/40 flex items-center gap-1 transition-colors"
