@@ -753,8 +753,8 @@ export default function CanvasViewport() {
                       <Sparkles className="w-4 h-4 text-pink-400" />
                       <span>
                         {clothesImage
-                          ? 'Model & Clothes sind geladen! Klicke auf "Im Canvas öffnen", um Bereiche zu maskieren.'
-                          : 'Model ist geladen! Du kannst Clothes hinzufügen oder direkt im Canvas Outfits aus der Wardrobe wählen.'}
+                          ? 'Model & Clothes sind geladen! Klicke auf "Im Canvas öffnen" zum Starten.'
+                          : 'Model ist geladen! Füge noch das gewünschte Kleidungsstück hinzu.'}
                       </span>
                     </span>
                     <button

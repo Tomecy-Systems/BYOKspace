@@ -612,9 +612,6 @@ export function AppProvider({ children }) {
   const [cfgScale, setCfgScale] = useState(7.0);
   const [batchCount, setBatchCount] = useState(1);
   const [seed, setSeed] = useState(-1);
-  const [selectedOutfit, setSelectedOutfit] = useState('Tailored Italian business suit with crisp white dress shirt and silk tie');
-  const [selectedOutfitColor, setSelectedOutfitColor] = useState('');
-  const [selectedOutfitFabric, setSelectedOutfitFabric] = useState('');
   const [img2imgStrength, setImg2imgStrength] = useState(0.65);
   const [brushSize, setBrushSize] = useState(30);
   const [brushMode, setBrushMode] = useState('brush'); // 'brush' | 'eraser'
@@ -890,9 +887,6 @@ export function AppProvider({ children }) {
       cfgScale, setCfgScale,
       batchCount, setBatchCount,
       seed, setSeed,
-      selectedOutfit, setSelectedOutfit,
-      selectedOutfitColor, setSelectedOutfitColor,
-      selectedOutfitFabric, setSelectedOutfitFabric,
       img2imgStrength, setImg2imgStrength,
       brushSize, setBrushSize,
       brushMode, setBrushMode,

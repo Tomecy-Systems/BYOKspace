@@ -37,9 +37,6 @@ export default function PromptDock() {
     setImg2imgStrength,
     maskTarget,
     hasDrawnMask,
-    selectedOutfit,
-    selectedOutfitColor,
-    selectedOutfitFabric,
     activeImageItem,
     setActiveImageItem,
     setBatchResults,
@@ -96,20 +93,17 @@ export default function PromptDock() {
     { label: 'Gothic', style: 'Dark gothic baroque art, dramatic shadows, moody chiaroscuro' }
   ];
 
-  // Auto-sync prompt when in clothes mode
+  // Auto-sync prompt when in clothes mode (no manual prompt needed)
   useEffect(() => {
     if (studioMode === 'clothes') {
-      const color = selectedOutfitColor ? `${selectedOutfitColor} ` : '';
-      const fabric = selectedOutfitFabric ? `${selectedOutfitFabric} ` : '';
       if (clothesImage) {
         const cleanName = (clothesImage.name || 'reference clothes').replace(/\.[^/.]+$/, '');
-        setPrompt(`wearing ${color}${fabric}${cleanName}, highly detailed texture, realistic lighting, sharp focus`);
+        setPrompt(`clothing swap, wearing ${cleanName}, exact clothes from reference, perfect fit, highly detailed realistic texture, seamless transition, preserved model face and body pose`);
       } else {
-        const outfitDesc = selectedOutfit || 'custom clothing';
-        setPrompt(`wearing ${color}${fabric}${outfitDesc}, highly detailed texture, realistic lighting, sharp focus`);
+        setPrompt('clothing swap, wear new stylish outfit, highly detailed realistic texture, sharp focus, natural lighting, preserved model face and body pose');
       }
     }
-  }, [studioMode, selectedOutfit, selectedOutfitColor, selectedOutfitFabric, clothesImage]);
+  }, [studioMode, clothesImage]);
 
   const handleEnhance = async () => {
     if (!prompt.trim() || isEnhancing) return;
@@ -445,7 +439,7 @@ export default function PromptDock() {
         </div>
       )}
 
-      {/* Model & Style Bar */}
+      {/* Model & Style Bar (hidden in clothes mode for simple 1-click swap) */}
       <div className="flex items-center gap-2 py-0.5 text-xs">
         {/* Model Selector Dropdown */}
         <div className="flex items-center gap-1 bg-ide-card/80 border border-purple-500/30 rounded-lg px-1.5 py-0.5 text-[11px] flex-shrink-0">
@@ -476,150 +470,185 @@ export default function PromptDock() {
           </button>
         </div>
 
-        <div className="h-4 w-px bg-ide-border/60 flex-shrink-0" />
+        {studioMode !== 'clothes' && (
+          <>
+            <div className="h-4 w-px bg-ide-border/60 flex-shrink-0" />
 
-        <div className="flex items-center gap-2 overflow-x-auto py-0.5 flex-1 min-w-0">
-          <span className="text-gray-400 font-medium text-[11px] flex-shrink-0">Style:</span>
-          {/* LoRA Manager Trigger Button */}
-          <button
-            type="button"
-            onClick={() => setIsLoraModalOpen(true)}
-            className={`px-2 py-0.5 rounded-md text-[11px] flex items-center gap-1 transition-colors flex-shrink-0 font-medium ${
-              activeLoras.length > 0
-                ? 'bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/30'
-                : 'bg-ide-card border border-ide-border text-gray-400 hover:text-white hover:bg-ide-subpanel'
-            }`}
-            title="LoRAs verwalten, einbinden oder entfernen"
-          >
-            <span>💾</span>
-            <span>
-              {activeLoras.length > 0
-                ? `${activeLoras.length} ${activeLoras.length === 1 ? 'LoRA' : 'LoRAs'} aktiv`
-                : 'LoRA einbinden'}
-            </span>
-          </button>
-          <div className="flex items-center gap-1">
-            {styleChips.map(chip => {
-              const isActive = currentStyle === chip.style;
-              return (
-                <button
-                  key={chip.label}
-                  type="button"
-                  onClick={() => setCurrentStyle(chip.style)}
-                  className={`px-2.5 py-1 rounded-md text-[11px] whitespace-nowrap transition-colors ${
-                    isActive
-                      ? 'bg-ide-accent text-white font-semibold shadow-sm'
-                      : 'bg-ide-card border border-ide-border text-gray-400 hover:text-white hover:bg-ide-subpanel'
-                  }`}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Prompt Textarea & Action Dock */}
-      <div className="flex gap-2 items-stretch">
-        <div className="flex-1 rounded-xl bg-ide-card border border-ide-border focus-within:border-ide-accent transition-colors p-2 flex flex-col justify-between">
-          <textarea
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                e.preventDefault();
-                handleGenerate();
-              }
-            }}
-            placeholder="Describe what you want to create or transform... (Ctrl + Enter to generate)"
-            rows={2}
-            className="w-full bg-transparent text-xs text-white placeholder-gray-500 resize-none focus:outline-none"
-          />
-
-          <div className="flex items-center justify-between pt-1 border-t border-ide-border/50 text-xs">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2 overflow-x-auto py-0.5 flex-1 min-w-0">
+              <span className="text-gray-400 font-medium text-[11px] flex-shrink-0">Style:</span>
+              {/* LoRA Manager Trigger Button */}
               <button
                 type="button"
-                onClick={handleEnhance}
-                disabled={isEnhancing || !prompt.trim()}
-                className="px-2 py-0.5 rounded text-[11px] text-purple-400 hover:text-white hover:bg-ide-subpanel flex items-center gap-1 transition-colors disabled:opacity-40"
+                onClick={() => setIsLoraModalOpen(true)}
+                className={`px-2 py-0.5 rounded-md text-[11px] flex items-center gap-1 transition-colors flex-shrink-0 font-medium ${
+                  activeLoras.length > 0
+                    ? 'bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/30'
+                    : 'bg-ide-card border border-ide-border text-gray-400 hover:text-white hover:bg-ide-subpanel'
+                }`}
+                title="LoRAs verwalten, einbinden oder entfernen"
               >
-                {isEnhancing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
-                <span>Enhance Prompt</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowNegPrompt(!showNegPrompt)}
-                className="px-2 py-0.5 rounded text-[11px] text-gray-400 hover:text-white hover:bg-ide-subpanel flex items-center gap-1 transition-colors"
-              >
-                <Ban className="w-3 h-3" />
-                <span>Negative Prompt</span>
-              </button>
-
-              <div className="h-3 w-px bg-ide-border mx-0.5 hidden sm:block" />
-
-              {/* Style Adherence (CFG Scale) */}
-              <div
-                className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-ide-subpanel/60 border border-ide-border/60"
-                title="Style Adherence (CFG Scale): Determines how strictly the AI adheres to the prompt and style"
-              >
-                <Sliders className="w-3 h-3 text-cyan-400 flex-shrink-0" />
-                <span className="text-[11px] text-gray-400 font-medium whitespace-nowrap">Style Adherence:</span>
-                <span className="text-[11px] font-mono text-cyan-300 font-semibold min-w-[24px] text-center">
-                  {cfgScale.toFixed(1)}
+                <span>💾</span>
+                <span>
+                  {activeLoras.length > 0
+                    ? `${activeLoras.length} ${activeLoras.length === 1 ? 'LoRA' : 'LoRAs'} aktiv`
+                    : 'LoRA einbinden'}
                 </span>
-                <input
-                  type="range"
-                  min="1.0"
-                  max="20.0"
-                  step="0.5"
-                  value={cfgScale}
-                  onChange={(e) => setCfgScale(parseFloat(e.target.value))}
-                  className="w-16 h-1 cursor-pointer accent-cyan-400"
-                />
+              </button>
+              <div className="flex items-center gap-1">
+                {styleChips.map(chip => {
+                  const isActive = currentStyle === chip.style;
+                  return (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      onClick={() => setCurrentStyle(chip.style)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] whitespace-nowrap transition-colors ${
+                        isActive
+                          ? 'bg-ide-accent text-white font-semibold shadow-sm'
+                          : 'bg-ide-card border border-ide-border text-gray-400 hover:text-white hover:bg-ide-subpanel'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
+          </>
+        )}
+      </div>
 
-            <span className="text-[10px] text-gray-500 font-mono hidden sm:inline">
-              Ctrl + Enter
+      {/* Prompt Textarea & Action Dock (In Clothes Swap, prompt is fully automated) */}
+      {studioMode === 'clothes' ? (
+        <div className="flex items-center justify-between p-3 rounded-xl bg-ide-card border border-ide-border gap-3">
+          <div className="flex items-center gap-2 text-xs text-gray-300">
+            <Shirt className="w-4 h-4 text-pink-400 shrink-0" />
+            <span>
+              {clothesImage
+                ? `Bereit zum Tausch: Model wird mit "${clothesImage.name || 'Clothes'}" ausgestattet.`
+                : 'Lade ein Model-Bild und ein Clothes-Bild hoch, um den Kleidungstausch zu starten.'}
             </span>
           </div>
 
-          {showNegPrompt && (
-            <div className="mt-2 pt-2 border-t border-ide-border">
-              <input
-                type="text"
-                value={negPrompt}
-                onChange={(e) => setNegPrompt(e.target.value)}
-                placeholder="Negative prompt (e.g. blurry, bad anatomy, text, low quality, artifacts)"
-                className="w-full bg-ide-subpanel border border-ide-border rounded px-2 py-1 text-xs text-white placeholder-gray-500 focus:outline-none"
-              />
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={handleGenerate}
+            disabled={isGeneratingImage || !hasCompatibleModel || (!referenceImage && !activeImageItem)}
+            className={`px-6 py-2.5 rounded-xl font-semibold text-xs shadow-lg flex items-center justify-center gap-2 transition-all shrink-0 ${
+              isGeneratingImage || !hasCompatibleModel || (!referenceImage && !activeImageItem)
+                ? 'opacity-50 cursor-not-allowed bg-ide-panel text-gray-500 border border-ide-border'
+                : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-purple-900/40'
+            }`}
+          >
+            {isGeneratingImage ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Wand2 className="w-4 h-4" />
+            )}
+            <span>{isGeneratingImage ? 'Swapping clothes...' : 'Swap Clothes'}</span>
+          </button>
         </div>
+      ) : (
+        <div className="flex gap-2 items-stretch">
+          <div className="flex-1 rounded-xl bg-ide-card border border-ide-border focus-within:border-ide-accent transition-colors p-2 flex flex-col justify-between">
+            <textarea
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault();
+                  handleGenerate();
+                }
+              }}
+              placeholder="Describe what you want to create or transform... (Ctrl + Enter to generate)"
+              rows={2}
+              className="w-full bg-transparent text-xs text-white placeholder-gray-500 resize-none focus:outline-none"
+            />
 
-        {/* Big Generate Button */}
-        <button
-          type="button"
-          onClick={handleGenerate}
-          disabled={isGeneratingImage || (isImg2ImgMode && !hasCompatibleModel)}
-          className={`px-5 rounded-xl font-semibold text-xs shadow-lg flex flex-col items-center justify-center gap-1 min-w-[130px] transition-all ${
-            isGeneratingImage || (isImg2ImgMode && !hasCompatibleModel)
-              ? 'opacity-50 cursor-not-allowed bg-ide-panel text-gray-500 border border-ide-border'
-              : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-purple-900/40'
-          }`}
-        >
-          {isGeneratingImage ? (
-            <Loader2 className="w-5 h-5 animate-spin" />
-          ) : (
-            <Wand2 className="w-5 h-5" />
-          )}
-          <span className="text-center leading-tight">
-            {getButtonLabel()}
-          </span>
-        </button>
-      </div>
+            <div className="flex items-center justify-between pt-1 border-t border-ide-border/50 text-xs">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleEnhance}
+                  disabled={isEnhancing || !prompt.trim()}
+                  className="px-2 py-0.5 rounded text-[11px] text-purple-400 hover:text-white hover:bg-ide-subpanel flex items-center gap-1 transition-colors disabled:opacity-40"
+                >
+                  {isEnhancing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                  <span>Enhance Prompt</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowNegPrompt(!showNegPrompt)}
+                  className="px-2 py-0.5 rounded text-[11px] text-gray-400 hover:text-white hover:bg-ide-subpanel flex items-center gap-1 transition-colors"
+                >
+                  <Ban className="w-3 h-3" />
+                  <span>Negative Prompt</span>
+                </button>
+
+                <div className="h-3 w-px bg-ide-border mx-0.5 hidden sm:block" />
+
+                {/* Style Adherence (CFG Scale) */}
+                <div
+                  className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-ide-subpanel/60 border border-ide-border/60"
+                  title="Style Adherence (CFG Scale): Determines how strictly the AI adheres to the prompt and style"
+                >
+                  <Sliders className="w-3 h-3 text-cyan-400 flex-shrink-0" />
+                  <span className="text-[11px] text-gray-400 font-medium whitespace-nowrap">Style Adherence:</span>
+                  <span className="text-[11px] font-mono text-cyan-300 font-semibold min-w-[24px] text-center">
+                    {cfgScale.toFixed(1)}
+                  </span>
+                  <input
+                    type="range"
+                    min="1.0"
+                    max="20.0"
+                    step="0.5"
+                    value={cfgScale}
+                    onChange={(e) => setCfgScale(parseFloat(e.target.value))}
+                    className="w-16 h-1 cursor-pointer accent-cyan-400"
+                  />
+                </div>
+              </div>
+
+              <span className="text-[10px] text-gray-500 font-mono hidden sm:inline">
+                Ctrl + Enter
+              </span>
+            </div>
+
+            {showNegPrompt && (
+              <div className="mt-2 pt-2 border-t border-ide-border">
+                <input
+                  type="text"
+                  value={negPrompt}
+                  onChange={(e) => setNegPrompt(e.target.value)}
+                  placeholder="Negative prompt (e.g. blurry, bad anatomy, text, low quality, artifacts)"
+                  className="w-full bg-ide-subpanel border border-ide-border rounded px-2 py-1 text-xs text-white placeholder-gray-500 focus:outline-none"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Big Generate Button */}
+          <button
+            type="button"
+            onClick={handleGenerate}
+            disabled={isGeneratingImage || (isImg2ImgMode && !hasCompatibleModel)}
+            className={`px-5 rounded-xl font-semibold text-xs shadow-lg flex flex-col items-center justify-center gap-1 min-w-[130px] transition-all ${
+              isGeneratingImage || (isImg2ImgMode && !hasCompatibleModel)
+                ? 'opacity-50 cursor-not-allowed bg-ide-panel text-gray-500 border border-ide-border'
+                : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-purple-900/40'
+            }`}
+          >
+            {isGeneratingImage ? (
+              <Loader2 className="w-5 h-5 animate-spin" />
+            ) : (
+              <Wand2 className="w-5 h-5" />
+            )}
+            <span className="text-center leading-tight">
+              {getButtonLabel()}
+            </span>
+          </button>
+        </div>
+      )}
     </div>
   );
 }
