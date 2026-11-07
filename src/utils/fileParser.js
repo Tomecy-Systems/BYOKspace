@@ -164,9 +164,10 @@ export function buildAgenticSystemPrompt({
   activeFilePath = null,
   activeFile = null,
   openFiles = [],
-  injectedContext = ''
+  injectedContext = '',
+  projectFilesContext = ''
 }) {
-  const existingFiles = flattenFileTree(fileTree, 50);
+  const existingFiles = flattenFileTree(fileTree, 60);
   const filesListStr = existingFiles.length > 0
     ? existingFiles.map(f => `- ${f}`).join('\n')
     : '(Noch keine Dateien im Workspace vorhanden oder Projektordner ist leer)';
@@ -175,26 +176,31 @@ export function buildAgenticSystemPrompt({
     ? `Geöffnet (${projectName}), Berechtigung: ${permissions === 'rw' ? 'Lesen & Schreiben (Vollzugriff)' : 'Schreibgeschützt (Read-Only)'}`
     : 'Kein lokaler Ordner verbunden';
 
-  // Inject active open file contents so the AI has direct read access to current code!
+  // Full project file contents read from disk (injected by Chat.jsx via readAllProjectFiles)
   let openFilesContextStr = '';
-  const filesToInclude = [];
-  if (activeFile && activeFile.path) {
-    filesToInclude.push(activeFile);
-  }
-  if (Array.isArray(openFiles)) {
-    for (const f of openFiles) {
-      if (f && f.path && !filesToInclude.some(x => x.path === f.path)) {
-        filesToInclude.push(f);
+  if (projectFilesContext) {
+    openFilesContextStr = `\n[VOLLSTÄNDIGER PROJEKTINHALT – DIREKTER LESEZUGRIFF AUF ALLE DATEIEN]:\n${projectFilesContext}\n`;
+  } else {
+    // Fallback: inject currently open editor tabs only
+    const filesToInclude = [];
+    if (activeFile && activeFile.path) {
+      filesToInclude.push(activeFile);
+    }
+    if (Array.isArray(openFiles)) {
+      for (const f of openFiles) {
+        if (f && f.path && !filesToInclude.some(x => x.path === f.path)) {
+          filesToInclude.push(f);
+        }
       }
     }
-  }
 
-  if (filesToInclude.length > 0) {
-    const formattedBlocks = filesToInclude.map(f => {
-      const contentSnippet = typeof f.content === 'string' ? f.content : '';
-      return `--- DATEI: ${f.path} ---\n${contentSnippet}\n--- ENDE DATEI: ${f.path} ---`;
-    });
-    openFilesContextStr = `\n[INHALT DER AKTUELLEN PROJEKTDATEIEN (DIREKTER LESEZUGRIFF)]:\n${formattedBlocks.join('\n\n')}\n`;
+    if (filesToInclude.length > 0) {
+      const formattedBlocks = filesToInclude.map(f => {
+        const contentSnippet = typeof f.content === 'string' ? f.content : '';
+        return `--- DATEI: ${f.path} ---\n${contentSnippet}\n--- ENDE DATEI: ${f.path} ---`;
+      });
+      openFilesContextStr = `\n[INHALT DER AKTUELLEN PROJEKTDATEIEN (DIREKTER LESEZUGRIFF)]:\n${formattedBlocks.join('\n\n')}\n`;
+    }
   }
 
   const agenticInstructions = `

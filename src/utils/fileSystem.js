@@ -110,6 +110,55 @@ export async function readFileFromPath(rootHandle, relativePath) {
   return await file.text();
 }
 
+const BINARY_EXTENSIONS = new Set([
+  'png','jpg','jpeg','gif','webp','ico','svg','bmp','tiff','avif',
+  'woff','woff2','ttf','otf','eot',
+  'mp4','webm','ogg','mp3','wav','flac',
+  'zip','tar','gz','bz2','rar','7z',
+  'exe','dll','so','dylib','bin','dat',
+  'pdf','doc','docx','xls','xlsx','ppt','pptx',
+  'map','lock'
+]);
+
+/**
+ * Reads all text files from the project directory and returns a formatted context string.
+ * Skips binary files, files > maxSizeBytes, and respects the maxFiles cap.
+ */
+export async function readAllProjectFiles(rootHandle, fileTree, {
+  maxFiles = 60,
+  maxSizeBytes = 30000,  // 30KB per file
+  maxTotalBytes = 150000 // 150KB total
+} = {}) {
+  if (!rootHandle || !fileTree || fileTree.length === 0) return '';
+
+  const paths = flattenFileTree(fileTree, maxFiles);
+  const blocks = [];
+  let totalBytes = 0;
+
+  for (const relPath of paths) {
+    if (totalBytes >= maxTotalBytes) break;
+
+    const ext = relPath.split('.').pop().toLowerCase();
+    if (BINARY_EXTENSIONS.has(ext)) continue;
+
+    try {
+      const content = await readFileFromPath(rootHandle, relPath);
+      if (!content || typeof content !== 'string') continue;
+
+      const byteLen = new Blob([content]).size;
+      if (byteLen > maxSizeBytes) continue;
+      if (totalBytes + byteLen > maxTotalBytes) break;
+
+      totalBytes += byteLen;
+      blocks.push(`--- DATEI: ${relPath} ---\n${content}\n--- ENDE DATEI: ${relPath} ---`);
+    } catch {
+      // File may have been deleted or is inaccessible — skip silently
+    }
+  }
+
+  return blocks.join('\n\n');
+}
+
 /**
  * Flattens recursive directory entries into a compact list of relative file paths.
  */

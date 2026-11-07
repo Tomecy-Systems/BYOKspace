@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { usePlugins } from '../context/PluginContext';
 import { streamChatCompletion } from '../utils/api';
 import { parseMessageFiles, buildAgenticSystemPrompt } from '../utils/fileParser';
+import { readAllProjectFiles } from '../utils/fileSystem';
 import ModelSelect from './ModelSelect';
 import {
   Send,
@@ -591,6 +592,16 @@ export default function Chat() {
       // Dynamic Prompt context injected by active plugins
       const injectedContext = await getInjectedPromptContext();
 
+      // Read ALL project files from disk for full directory read access
+      let projectFilesContext = '';
+      if (effectiveHandle && fileTree && fileTree.length > 0) {
+        try {
+          projectFilesContext = await readAllProjectFiles(effectiveHandle, fileTree);
+        } catch (rfErr) {
+          console.warn('[DirectRead] Could not read project files:', rfErr);
+        }
+      }
+
       // Build Agentic System Prompt with full workspace file awareness
       const effectiveSysPrompt1 = buildAgenticSystemPrompt({
         rolePrefix: role1.promptPrefix,
@@ -602,7 +613,8 @@ export default function Chat() {
         activeFilePath,
         activeFile,
         openFiles,
-        injectedContext
+        injectedContext,
+        projectFilesContext
       });
 
       // Phase 1: Run Model 1
@@ -685,7 +697,8 @@ export default function Chat() {
           activeFilePath,
           activeFile,
           openFiles,
-          injectedContext
+          injectedContext,
+          projectFilesContext
         });
 
         await streamChatCompletion({
