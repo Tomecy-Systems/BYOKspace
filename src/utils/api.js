@@ -1114,15 +1114,49 @@ export async function generateImageRequest({
           console.warn('[Kie] Reference image upload failed, using original data:', uploadErr);
         }
       }
-      inputPayload.input_urls = [refUrl];
-      inputPayload.image_urls = [refUrl];
-      inputPayload.filesUrl = [refUrl];
-      inputPayload.image = refUrl;
-      inputPayload.init_image = refUrl;
-      inputPayload.strength = strength;
-    }
 
-    if (isMaskedMode && (maskDataUrl || maskBlob)) {
+      let mUrl = null;
+      if (isMaskedMode && (maskDataUrl || maskBlob)) {
+        mUrl = maskDataUrl;
+        if (typeof maskDataUrl === 'string' && maskDataUrl.startsWith('data:')) {
+          try {
+            mUrl = await uploadKieBase64Image(maskDataUrl, apiKey, corsMode);
+          } catch (uploadErr) {
+            console.warn('[Kie] Mask image upload failed, using original data:', uploadErr);
+          }
+        }
+      }
+
+      const isGptImage2 = targetModel.includes('gpt-image-2') || targetModel.includes('sunburst') || targetModel.includes('flare');
+      const is4oImage = targetModel.includes('4o-image');
+
+      if (isGptImage2) {
+        // GPT Image 2.6 expects input_urls (array) and mask_url (string)
+        inputPayload.input_urls = [refUrl];
+        if (mUrl) {
+          inputPayload.mask_url = mUrl;
+        }
+      } else if (is4oImage) {
+        // 4o Image API expects filesUrl (array) and maskUrl (string)
+        inputPayload.filesUrl = [refUrl];
+        if (mUrl) {
+          inputPayload.maskUrl = mUrl;
+        }
+      } else {
+        // Generic / Flux / Kontext / Seedream inpainting models
+        inputPayload.input_urls = [refUrl];
+        inputPayload.input_image = refUrl;
+        inputPayload.image = refUrl;
+        inputPayload.image_urls = [refUrl];
+        inputPayload.init_image = refUrl;
+        inputPayload.strength = strength;
+        if (mUrl) {
+          inputPayload.mask = mUrl;
+          inputPayload.mask_image = mUrl;
+          inputPayload.mask_url = mUrl;
+        }
+      }
+    } else if (isMaskedMode && (maskDataUrl || maskBlob)) {
       let mUrl = maskDataUrl;
       if (typeof maskDataUrl === 'string' && maskDataUrl.startsWith('data:')) {
         try {
@@ -1131,9 +1165,12 @@ export async function generateImageRequest({
           console.warn('[Kie] Mask image upload failed, using original data:', uploadErr);
         }
       }
-      inputPayload.mask = mUrl;
-      inputPayload.mask_image = mUrl;
-      inputPayload.mask_url = mUrl;
+      if (targetModel.includes('4o-image')) {
+        inputPayload.maskUrl = mUrl;
+      } else {
+        inputPayload.mask_url = mUrl;
+        inputPayload.mask = mUrl;
+      }
     }
 
     const taskPayload = {
