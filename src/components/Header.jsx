@@ -73,19 +73,21 @@ export default function Header() {
 
         {/* Layout View Modes */}
         <div className="hidden sm:flex items-center bg-ide-subpanel rounded-lg p-0.5 border border-ide-border">
-          <button
-            type="button"
-            onClick={() => setViewMode('split')}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs transition-all ${
-              viewMode === 'split'
-                ? 'bg-ide-card text-white'
-                : 'text-gray-400 hover:text-gray-200'
-            }`}
-            title="Split view (Editor/Studio + Chat)"
-          >
-            <Columns className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline">Split</span>
-          </button>
+          {appMode === 'code' && (
+            <button
+              type="button"
+              onClick={() => setViewMode('split')}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs transition-all ${
+                viewMode === 'split'
+                  ? 'bg-ide-card text-white'
+                  : 'text-gray-400 hover:text-gray-200'
+              }`}
+              title="Split view (Editor + Chat)"
+            >
+              <Columns className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Split</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setViewMode('chat')}
@@ -107,7 +109,7 @@ export default function Header() {
                 ? 'bg-ide-card text-white'
                 : 'text-gray-400 hover:text-gray-200'
             }`}
-            title="Full Stage (Editor / Studio only)"
+            title={appMode === 'images' ? 'Full Stage (Studio only)' : 'Full Stage (Editor only)'}
           >
             <Maximize2 className="w-3.5 h-3.5" />
             <span className="hidden lg:inline">Full Stage</span>
