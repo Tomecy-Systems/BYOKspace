@@ -23,7 +23,9 @@ import {
   deleteChatSessionFromDB,
   saveGeneratedImages,
   loadGeneratedImages,
-  clearAllGeneratedImages
+  clearAllGeneratedImages,
+  saveStoredDirectoryHandle,
+  getStoredDirectoryHandle
 } from '../utils/localDB';
 import { pluginBus } from '../plugins/pluginBus';
 
@@ -687,8 +689,9 @@ export function AppProvider({ children }) {
     let mounted = true;
     Promise.all([
       loadAllChatSessions(),
-      loadGeneratedImages()
-    ]).then(([chatData, savedImages]) => {
+      loadGeneratedImages(),
+      getStoredDirectoryHandle()
+    ]).then(async ([chatData, savedImages, storedHandle]) => {
       if (!mounted) return;
       if (chatData && Array.isArray(chatData.sessions) && chatData.sessions.length > 0) {
         setChatSessions(chatData.sessions);
@@ -699,6 +702,19 @@ export function AppProvider({ children }) {
       if (Array.isArray(savedImages) && savedImages.length > 0) {
         setImageHistory(savedImages);
         setActiveImageItem(prev => prev || savedImages[0]);
+      }
+      if (storedHandle) {
+        try {
+          const perm = await storedHandle.queryPermission({ mode: 'readwrite' });
+          if (perm === 'granted') {
+            setRootHandle(storedHandle);
+            setProjectName(storedHandle.name);
+            const tree = await scanDirectoryTree(storedHandle);
+            setFileTree(tree);
+          }
+        } catch (hErr) {
+          console.debug('[AppContext] Directory handle permission verification:', hErr);
+        }
       }
       setIsLocalDataLoaded(true);
     }).catch(err => {
@@ -864,6 +880,7 @@ export function AppProvider({ children }) {
       const handle = await openDirectoryPicker();
       setRootHandle(handle);
       setProjectName(handle.name);
+      saveStoredDirectoryHandle(handle);
       const tree = await scanDirectoryTree(handle);
       setFileTree(tree);
       return handle;

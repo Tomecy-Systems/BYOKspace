@@ -401,9 +401,10 @@ export default function Chat() {
   const [fileErrors, setFileErrors] = useState({});
   const [autoWrite, setAutoWrite] = useState(() => {
     try {
-      return localStorage.getItem('vibe_chat_autowrite') === 'true';
+      const saved = localStorage.getItem('vibe_chat_autowrite');
+      return saved === null ? true : saved === 'true';
     } catch {
-      return false;
+      return true;
     }
   });
 
@@ -511,6 +512,16 @@ export default function Chat() {
       }
     }
 
+    let currentRoot = rootHandle;
+    if (!currentRoot && autoWrite) {
+      // Prompt user to pick their workspace folder once so the AI can write directly
+      try {
+        currentRoot = await handleOpenFolder();
+      } catch (fErr) {
+        console.debug('Folder selection skipped:', fErr);
+      }
+    }
+
     const newMessages = [
       ...messages,
       { role: 'user', content: userText, timestamp: new Date().toLocaleTimeString() }
@@ -583,7 +594,7 @@ export default function Chat() {
         rolePrefix: role1.promptPrefix,
         userSysPrompt: settings.sysPrompt,
         projectName,
-        rootHandle,
+        rootHandle: effectiveHandle,
         permissions,
         fileTree,
         activeFilePath,
@@ -594,6 +605,27 @@ export default function Chat() {
       const chatHistory1 = newMessages
         .filter(m => m && m.content && typeof m.content === 'string' && m.content.trim())
         .map(m => ({ role: m.role, content: m.content }));
+
+      const writtenFilesMap = new Set();
+      const saveParsedFilesStream = async (textChunk, parentMsgId) => {
+        if (!autoWrite || !effectiveHandle || permissions !== 'rw') return;
+        const parsed = parseMessageFiles(textChunk);
+        for (const file of parsed.files) {
+          if (file.isClosed && !writtenFilesMap.has(file.path)) {
+            writtenFilesMap.add(file.path);
+            const statusKey = `${parentMsgId}_${file.path}`;
+            setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'saving' }));
+            try {
+              await saveFileToProject(file.path, file.content, true);
+              setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'saved' }));
+            } catch (wErr) {
+              console.warn('[DirectWrite] Error saving file to disk:', file.path, wErr);
+              setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'error' }));
+              setFileErrors(prev => ({ ...prev, [statusKey]: wErr.message }));
+            }
+          }
+        }
+      };
 
       await streamChatCompletion({
         messages: chatHistory1,
@@ -608,6 +640,8 @@ export default function Chat() {
           setMessages(prev =>
             prev.map(m => (m.id === msgId1 ? { ...m, content: accumulated } : m))
           );
+          // Directly save closed file blocks as they finish streaming
+          saveParsedFilesStream(accumulated, msgId1);
         }
       });
 
@@ -641,7 +675,7 @@ export default function Chat() {
           rolePrefix: role2.promptPrefix,
           userSysPrompt: settings.sysPrompt,
           projectName,
-          rootHandle,
+          rootHandle: effectiveHandle,
           permissions,
           fileTree,
           activeFilePath,
@@ -661,20 +695,29 @@ export default function Chat() {
             setMessages(prev =>
               prev.map(m => (m.id === msgId2 ? { ...m, content: accumulated } : m))
             );
+            saveParsedFilesStream(accumulated, msgId2);
           }
         });
       }
 
-      // Auto-Write Check: If enabled and project folder is open with write permission
-      if (autoWrite && rootHandle && permissions === 'rw') {
+      // Final Auto-Write verification: ensure any files not captured during streaming are written
+      if (autoWrite && effectiveHandle && permissions === 'rw') {
         const filesToAutoSave = [];
         if (model1Output) {
           const p1 = parseMessageFiles(model1Output);
-          for (const f of p1.files) filesToAutoSave.push({ ...f, parentMsgId: msgId1 });
+          for (const f of p1.files) {
+            if (!writtenFilesMap.has(f.path)) {
+              filesToAutoSave.push({ ...f, parentMsgId: msgId1 });
+            }
+          }
         }
         if (model2Output && msgId2) {
           const p2 = parseMessageFiles(model2Output);
-          for (const f of p2.files) filesToAutoSave.push({ ...f, parentMsgId: msgId2 });
+          for (const f of p2.files) {
+            if (!writtenFilesMap.has(f.path)) {
+              filesToAutoSave.push({ ...f, parentMsgId: msgId2 });
+            }
+          }
         }
 
         if (filesToAutoSave.length > 0) {

@@ -5,9 +5,10 @@
  */
 
 const DB_NAME = 'VibeCoding_Storage_v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_CHATS = 'chats';
 const STORE_IMAGES = 'images';
+const STORE_HANDLES = 'handles';
 
 let dbPromise = null;
 
@@ -33,6 +34,10 @@ function getDB() {
         const imgStore = db.createObjectStore(STORE_IMAGES, { keyPath: 'id' });
         imgStore.createIndex('order', 'order', { unique: false });
       }
+
+      if (!db.objectStoreNames.contains(STORE_HANDLES)) {
+        db.createObjectStore(STORE_HANDLES, { keyPath: 'key' });
+      }
     };
 
     request.onsuccess = () => {
@@ -46,6 +51,61 @@ function getDB() {
   });
 
   return dbPromise;
+}
+
+/**
+ * Persists the project DirectoryHandle in IndexedDB.
+ */
+export async function saveStoredDirectoryHandle(handle) {
+  try {
+    const db = await getDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_HANDLES, 'readwrite');
+      const store = tx.objectStore(STORE_HANDLES);
+      const req = store.put({ key: 'last_root_handle', handle });
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    console.warn('[localDB] Konnte DirectoryHandle nicht speichern:', err);
+  }
+}
+
+/**
+ * Retrieves the stored DirectoryHandle from IndexedDB.
+ */
+export async function getStoredDirectoryHandle() {
+  try {
+    const db = await getDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_HANDLES, 'readonly');
+      const store = tx.objectStore(STORE_HANDLES);
+      const req = store.get('last_root_handle');
+      req.onsuccess = () => resolve(req.result?.handle || null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    console.warn('[localDB] Konnte DirectoryHandle nicht abrufen:', err);
+    return null;
+  }
+}
+
+/**
+ * Removes the stored DirectoryHandle from IndexedDB.
+ */
+export async function clearStoredDirectoryHandle() {
+  try {
+    const db = await getDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_HANDLES, 'readwrite');
+      const store = tx.objectStore(STORE_HANDLES);
+      const req = store.delete('last_root_handle');
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    console.warn('[localDB] Konnte DirectoryHandle nicht löschen:', err);
+  }
 }
 
 // ----------------------------------------------------

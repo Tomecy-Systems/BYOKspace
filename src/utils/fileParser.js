@@ -75,9 +75,10 @@ export function parseMessageFiles(text = '') {
     }
   }
 
-  // Fallback: If no primary blocks found, check for fenced code blocks with filename/path info
+  // Fallback: If no primary blocks found, check for ANY markdown code blocks that specify or indicate a file path
   if (files.length === 0) {
-    const FENCED_REGEX = /```([a-zA-Z0-9_-]+)?(?:\s+(?:filename|path)=["']([^"']+)["']|:([^\n\r`]+))?\r?\n([\s\S]*?)```/g;
+    // Matches ```lang:path or ```lang filename="path" or unclosed streaming block ```...
+    const FENCED_REGEX = /```([a-zA-Z0-9_.-]+)?(?:\s+(?:filename|path|file)=["']([^"']+)["']|:([^\n\r`]+))?\r?\n([\s\S]*?)(?:```|$)/g;
     let fLastIndex = 0;
     let fMatch;
     let foundFencedFiles = false;
@@ -86,16 +87,31 @@ export function parseMessageFiles(text = '') {
     const tempFiles = [];
 
     while ((fMatch = FENCED_REGEX.exec(text)) !== null) {
-      const rawLang = fMatch[1] || '';
+      const rawLang = (fMatch[1] || '').trim();
       let filePath = (fMatch[2] || fMatch[3] || '').trim();
       let codeContent = fMatch[4] || '';
+      const isBlockClosed = fMatch[0].endsWith('```');
 
-      // Check if line 1 has // path: ... or // filepath: ... or # filepath: ...
-      if (!filePath) {
-        const firstLineMatch = codeContent.match(/^(?:\/\/|#)\s*(?:path|filepath|file):\s*([^\r\n]+)\r?\n/i);
+      // Check if line 1 of code block has // path: ... or // filepath: ... or # filepath: ... or /* path: ... */
+      if (!filePath && codeContent) {
+        const firstLineMatch = codeContent.match(/^(?:\/\/|#|\/\*)\s*(?:path|filepath|file|datei|filename):\s*([^\r\n*]+?)(?:\*\/)?\r?\n/i);
         if (firstLineMatch) {
           filePath = firstLineMatch[1].trim();
           codeContent = codeContent.slice(firstLineMatch[0].length);
+        }
+      }
+
+      // Check if rawLang itself looks like a file name (e.g. ```src/App.jsx or ```App.vue or ```index.html)
+      if (!filePath && rawLang && (rawLang.includes('.') || rawLang.includes('/'))) {
+        filePath = rawLang;
+      }
+
+      // Check if text immediately before the code block mentions the file path (e.g. "**src/App.jsx**:" or "`index.html`:")
+      if (!filePath && fMatch.index > 0) {
+        const precedingSlice = text.slice(Math.max(0, fMatch.index - 120), fMatch.index);
+        const leadingPathMatch = precedingSlice.match(/(?:`|\*\*|Datei:\s*|File:\s*|in\s+)([a-zA-Z0-9_./\\-]+\.[a-zA-Z0-9]{1,6})(?:`|\*\*|:|\s*\n)/i);
+        if (leadingPathMatch) {
+          filePath = leadingPathMatch[1].trim();
         }
       }
 
@@ -105,7 +121,7 @@ export function parseMessageFiles(text = '') {
           const tBefore = text.slice(fLastIndex, fMatch.index);
           if (tBefore.trim()) tempSegments.push({ type: 'text', content: tBefore });
         }
-        const cleanPath = filePath.replace(/^[\\/]+/, '').replace(/^['"]|['"]$/g, '');
+        const cleanPath = filePath.replace(/^[\\/]+/, '').replace(/^['"`]|['"`]$/g, '').trim();
         const filename = cleanPath.split('/').pop().split('\\').pop() || 'untitled';
         const language = getFileLanguage(filename) || rawLang || 'javascript';
         const fileObj = {
@@ -114,7 +130,7 @@ export function parseMessageFiles(text = '') {
           filename,
           content: codeContent.replace(/^\r?\n/, '').replace(/\r?\n$/, ''),
           language,
-          isClosed: true
+          isClosed: isBlockClosed
         };
         tempSegments.push(fileObj);
         tempFiles.push(fileObj);
@@ -122,7 +138,7 @@ export function parseMessageFiles(text = '') {
       }
     }
 
-    if (foundFencedFiles) {
+    if (foundFencedFiles && tempFiles.length > 0) {
       if (fLastIndex < text.length) {
         const tAfter = text.slice(fLastIndex);
         if (tAfter.trim()) tempSegments.push({ type: 'text', content: tAfter });
@@ -170,9 +186,9 @@ Aktueller Workspace-Status:
 - Vorhandene Projektdateien:
 ${filesListStr}
 
-[PROTOKOLL ZUR DATEIERSTELLUNG & DATEIBEARBEITUNG]:
+[PROTOKOLL ZUR DIREKTEN DATEIERSTELLUNG & DATEIBEARBEITUNG]:
 Wenn der Nutzer dich bittet, eine App zu programmieren, neue Features zu implementieren, Dateien zu erstellen oder existierende Dateien zu bearbeiten:
-1. Erstelle jede Datei in einem separaten Block im exakten folgenden Format:
+1. Erstelle oder bearbeite jede Datei IMMER in einem separaten Block im exakten folgenden Format:
 <<<FILE: relativer/dateipfad.ext>>>
 [Vollständiger, produktionsreifer Dateiinhalt]
 <<<END_FILE>>>
@@ -186,10 +202,11 @@ export default function App() {
 }
 <<<END_FILE>>>
 
-2. REGELN FÜR DATEIEN:
+2. WICHTIGE REGELN FÜR DIREKTEN DISK-SCHREIBZUGRIFF:
 - Gib IMMER den relativen Pfad an (z. B. "package.json", "index.html", "src/App.jsx", "src/components/Todo.jsx").
 - Gib IMMER den VOLLSTÄNDIGEN Dateiinhalt an. Verwende NIEMALS Platzhalter wie "// Rest bleibt unverändert" oder "// ...".
-- Die IDE erkennt deine <<<FILE: ...>>> Blöcke automatisch, bietet dem Nutzer 1-Klick-Speicherung auf die lokale Festplatte an oder schreibt sie bei aktiviertem Auto-Write direkt auf die Disk.
+- Schließe den Block IMMER mit <<<END_FILE>>> ab! Die IDE schreibt diesen Code DIREKT auf die Festplatte in den geöffneten Workspace-Ordner des Nutzers!
+- Gib keinen losen Code aus, sondern verpacke jeden Programmiercode in <<<FILE: dateipfad>>> ... <<<END_FILE>>> Blöcke, damit er direkt in die Datei auf der Festplatte geschrieben wird.
 - Erkläre kurz und prägnant vor oder nach den Datei-Blöcken, was du erstellt hast und wie der Nutzer das Projekt testet/startet.
 `;
 
