@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useApp } from '../../context/AppContext';
 import { optimizeImageForImg2Img, dataURLtoBlob } from '../../utils/maskUtils';
+import ModelSelect from '../ModelSelect';
 import {
   Upload,
   Repeat,
@@ -363,35 +364,31 @@ export default function CanvasViewport() {
       {/* Top Canvas Action Bar */}
       <div className="h-9 bg-ide-panel border-b border-ide-border px-3 flex items-center justify-between flex-shrink-0 select-none text-xs">
         <div className="flex items-center gap-2">
-          <span className="text-gray-400 font-medium">Model:</span>
           {isLoadingRequestyModels && activeImageProvider === 'requesty' && availableImageModelsForCurrentMode.length === 0 ? (
-            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-pink-500/10 text-pink-300 border border-pink-500/20 text-[11px] font-mono">
-              <Loader2 className="w-3 h-3 animate-spin text-pink-400" />
+            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/20 text-[11px] font-mono">
+              <Loader2 className="w-3 h-3 animate-spin text-purple-400" />
               <span>Modelle laden...</span>
             </div>
           ) : availableImageModelsForCurrentMode.length > 0 ? (
-            <select
-              value={settings.defaultImgModel}
-              onChange={(e) => updateImageModel(e.target.value)}
-              className="bg-ide-subpanel border border-ide-border text-gray-200 text-xs rounded px-2 py-0.5 focus:outline-none focus:border-ide-accent font-mono max-w-[320px] truncate"
-              title={`Aktives Modell (${getModeLabel(studioMode)}): ${settings.defaultImgModel}`}
-            >
-              {availableImageModelsForCurrentMode.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label || m.id}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-1 bg-ide-card/80 border border-purple-500/30 rounded-lg px-1.5 py-0.5 text-[11px]">
+              <ModelSelect
+                value={settings.defaultImgModel}
+                onChange={updateImageModel}
+                models={availableImageModelsForCurrentMode}
+                recommendedModelIds={['4o-image-api', 'flux-kontext', 'gpt-image/1.5-text-to-image', 'flux-1-schnell']}
+                badge="Modell:"
+                badgeColor="text-purple-400"
+                title={`Aktives Modell (${getModeLabel(studioMode)}): ${settings.defaultImgModel}`}
+                buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[260px]"
+                showPrice={true}
+                align="left"
+                direction="down"
+              />
+            </div>
           ) : (
-            <select
-              disabled
-              className="bg-amber-950/20 border border-amber-500/40 text-amber-300 text-xs rounded px-2 py-0.5 font-sans cursor-not-allowed max-w-[320px] truncate"
-              title={`In der aktuellen API (${activeImageProvider}) ist kein Modell für ${getModeLabel(studioMode)} vorhanden.`}
-            >
-              <option value="" disabled selected>
-                ⚠️ Kein {getModeLabel(studioMode)}-Modell in API
-              </option>
-            </select>
+            <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-amber-950/20 border border-amber-500/40 text-amber-300 text-[11px] font-mono">
+              <span>⚠️ Kein {getModeLabel(studioMode)}-Modell in API</span>
+            </div>
           )}
         </div>
 

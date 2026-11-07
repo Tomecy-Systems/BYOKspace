@@ -442,66 +442,70 @@ export default function PromptDock() {
       )}
 
       {/* Model & Style Bar */}
-      <div className="flex items-center gap-2 overflow-x-auto py-0.5 text-xs">
+      <div className="flex items-center gap-2 py-0.5 text-xs">
         {/* Model Selector Dropdown */}
-        <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-pink-500/10 border border-pink-500/30 text-xs flex-shrink-0">
-          <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
-          <span className="text-pink-300 font-semibold text-[11px]">Modell:</span>
+        <div className="flex items-center gap-1 bg-ide-card/80 border border-purple-500/30 rounded-lg px-1.5 py-0.5 text-[11px] flex-shrink-0">
           {modelsList.length > 0 ? (
             <ModelSelect
               value={settings.defaultImgModel}
               onChange={updateImageModel}
               models={modelsList}
+              recommendedModelIds={['4o-image-api', 'flux-kontext', 'gpt-image/1.5-text-to-image', 'flux-1-schnell']}
+              badge="Modell:"
+              badgeColor="text-purple-400"
               title={`${modelsList.length} Modelle verfügbar für Modus "${studioMode}": ${settings.defaultImgModel}`}
-              buttonClassName="bg-ide-panel hover:bg-pink-500/15 text-white font-mono text-[11px] rounded px-2 py-0.5 border border-pink-500/30 max-w-[220px]"
+              buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[200px]"
               showPrice={true}
               align="left"
+              direction="up"
             />
           ) : (
-            <span className="text-amber-400 text-[11px] font-mono">Kein passendes Modell</span>
+            <span className="text-amber-400 text-[11px] font-mono px-1">Kein Modell</span>
           )}
           <button
             type="button"
             onClick={() => syncProviderModels('kie')}
-            className="p-1 rounded text-pink-400 hover:text-pink-200 hover:bg-pink-500/20 transition-colors"
+            className="p-1 rounded text-purple-400 hover:text-purple-200 hover:bg-purple-500/20 transition-colors shrink-0"
             title="Kie.ai Modelle neu abrufen"
           >
-            <RefreshCw className={`w-3 h-3 ${isLoadingModels ? 'animate-spin text-pink-300' : ''}`} />
+            <RefreshCw className={`w-3 h-3 ${isLoadingModels ? 'animate-spin text-purple-300' : ''}`} />
           </button>
         </div>
 
         <div className="h-4 w-px bg-ide-border/60 flex-shrink-0" />
 
-        <span className="text-gray-400 font-medium text-[11px] flex-shrink-0">Style:</span>
-        {activeLoras.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setIsSettingsOpen(true)}
-            className="px-2 py-0.5 rounded-md text-[11px] bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/25 flex items-center gap-1 transition-colors flex-shrink-0"
-            title="In API Config verwalten"
-          >
-            <span>💾</span>
-            <span>{activeLoras.length} {activeLoras.length === 1 ? 'LoRA' : 'LoRAs'} aktiv</span>
-          </button>
-        )}
-        <div className="flex items-center gap-1 overflow-x-auto">
-          {styleChips.map(chip => {
-            const isActive = currentStyle === chip.style;
-            return (
-              <button
-                key={chip.label}
-                type="button"
-                onClick={() => setCurrentStyle(chip.style)}
-                className={`px-2.5 py-1 rounded-md text-[11px] whitespace-nowrap transition-colors ${
-                  isActive
-                    ? 'bg-ide-accent text-white font-semibold shadow-sm'
-                    : 'bg-ide-card border border-ide-border text-gray-400 hover:text-white hover:bg-ide-subpanel'
-                }`}
-              >
-                {chip.label}
-              </button>
-            );
-          })}
+        <div className="flex items-center gap-2 overflow-x-auto py-0.5 flex-1 min-w-0">
+          <span className="text-gray-400 font-medium text-[11px] flex-shrink-0">Style:</span>
+          {activeLoras.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setIsSettingsOpen(true)}
+              className="px-2 py-0.5 rounded-md text-[11px] bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/25 flex items-center gap-1 transition-colors flex-shrink-0"
+              title="In API Config verwalten"
+            >
+              <span>💾</span>
+              <span>{activeLoras.length} {activeLoras.length === 1 ? 'LoRA' : 'LoRAs'} aktiv</span>
+            </button>
+          )}
+          <div className="flex items-center gap-1">
+            {styleChips.map(chip => {
+              const isActive = currentStyle === chip.style;
+              return (
+                <button
+                  key={chip.label}
+                  type="button"
+                  onClick={() => setCurrentStyle(chip.style)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] whitespace-nowrap transition-colors ${
+                    isActive
+                      ? 'bg-ide-accent text-white font-semibold shadow-sm'
+                      : 'bg-ide-card border border-ide-border text-gray-400 hover:text-white hover:bg-ide-subpanel'
+                  }`}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

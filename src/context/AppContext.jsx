@@ -277,9 +277,12 @@ export function AppProvider({ children }) {
     { id: 'deepseek-r1', label: 'DeepSeek R1 (Kie.ai Reasoner)' }
   ];
   const activeImageModels = providerModelsCache['kie']?.imageModels || [
-    { id: '4o-image-api', label: '4o Image API (Kie.ai)' },
-    { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)' },
-    { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)' }
+    { id: '4o-image-api', label: '4o Image API (Kie.ai)', pricing: { input: '-', output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
+    { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)', pricing: { input: '-', output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
+    { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)', pricing: { input: '-', output: '$0.030', credits: '6 Cr', type: 'image' }, price: '~6 Cr ($0.030)' },
+    { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)', pricing: { input: '-', output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
+    { id: 'seedream', label: 'Seedream (Kie.ai)', pricing: { input: '-', output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
+    { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', pricing: { input: '-', output: '$0.005', credits: '1 Cr', type: 'image' }, price: '~1 Cr ($0.005)' }
   ];
 
   const syncProviderModels = async (targetProvider = null, overrides = {}) => {

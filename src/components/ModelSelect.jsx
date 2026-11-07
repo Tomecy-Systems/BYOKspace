@@ -22,15 +22,42 @@ export default function ModelSelect({
   className = '',
   buttonClassName = '',
   align = 'left', // 'left' | 'right'
+  direction = 'auto', // 'auto' | 'up' | 'down'
   showPrice = true,
   disabled = false
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [openUpward, setOpenUpward] = useState(false);
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState('model'); // 'model' | 'price'
   const [sortOrder, setSortOrder] = useState('asc'); // 'asc' | 'desc'
   const containerRef = useRef(null);
   const searchInputRef = useRef(null);
+
+  // Detect whether models set is primarily image models
+  const isImageModelSet = useMemo(() => {
+    return models.some(m => 
+      m?.category === 'image' || 
+      m?.pricing?.type === 'image' || 
+      (m?.id && (m.id.includes('flux') || m.id.includes('image') || m.id.includes('dall-e') || m.id.includes('sdxl') || m.id.includes('banana') || m.id.includes('seedream')))
+    );
+  }, [models]);
+
+  // Position detection for auto opening direction
+  useEffect(() => {
+    if (isOpen) {
+      if (direction === 'up') {
+        setOpenUpward(true);
+      } else if (direction === 'down') {
+        setOpenUpward(false);
+      } else if (containerRef.current) {
+        const rect = containerRef.current.getBoundingClientRect();
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const spaceAbove = rect.top;
+        setOpenUpward(spaceBelow < 380 && spaceAbove > spaceBelow);
+      }
+    }
+  }, [isOpen, direction]);
 
   // Close on click outside
   useEffect(() => {
@@ -62,10 +89,18 @@ export default function ModelSelect({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen]);
 
-  // Helper: Extract numeric input price for sorting
-  const getNumericInputPrice = (m) => {
-    const raw = m.pricing?.input || (m.price?.includes('In:') ? m.price.split('|')[0] : m.price) || '';
-    const match = String(raw).match(/[\d.]+/);
+  // Helper: Extract numeric price for sorting (works for both chat LLMs and image models)
+  const getNumericPrice = (m) => {
+    const p = m.pricing || {};
+    let val = '';
+    if (p.input && p.input !== '-') {
+      val = p.input;
+    } else if (p.output && p.output !== '-') {
+      val = p.output;
+    } else if (m.price) {
+      val = m.price;
+    }
+    const match = String(val).match(/[\d.]+/);
     return match ? parseFloat(match[0]) : 999999;
   };
 
@@ -79,12 +114,12 @@ export default function ModelSelect({
     }
   };
 
-  // 1. Sort models by Name or by Input Price
+  // 1. Sort models by Name or by Price
   const sortedModels = useMemo(() => {
     return [...models].sort((a, b) => {
       if (sortBy === 'price') {
-        const priceA = getNumericInputPrice(a);
-        const priceB = getNumericInputPrice(b);
+        const priceA = getNumericPrice(a);
+        const priceB = getNumericPrice(b);
         if (priceA !== priceB) {
           return sortOrder === 'asc' ? priceA - priceB : priceB - priceA;
         }
@@ -147,7 +182,10 @@ export default function ModelSelect({
     const p = m.pricing || {};
     const inputPrice = p.input || (m.price?.includes('In:') ? m.price.split('|')[0] : '-');
     const outputPrice = p.output || m.price || '-';
-    const creditsVal = p.credits || (m.price?.includes('Cr') ? m.price : '-');
+    let creditsVal = p.credits || (m.price?.includes('Cr') ? m.price : '-');
+    if (typeof creditsVal === 'string') {
+      creditsVal = creditsVal.replace(/\s*cr\b/i, '').trim();
+    }
 
     return (
       <button
@@ -190,10 +228,10 @@ export default function ModelSelect({
         {/* Multi-column Pricing: Input | Output | Credits */}
         {showPrice && (
           <div className="flex items-center gap-3 shrink-0 text-[10px] font-mono">
-            <span className="w-14 text-right text-blue-300/90 truncate" title="Input-Preis pro 1M Tokens">
+            <span className="w-14 text-right text-blue-300/90 truncate" title={isImageModelSet ? "Basis" : "Input-Preis pro 1M Tokens"}>
               {inputPrice}
             </span>
-            <span className="w-14 text-right text-emerald-300 font-semibold truncate" title="Output-Preis pro 1M Tokens">
+            <span className="w-14 text-right text-emerald-300 font-semibold truncate" title={isImageModelSet ? "Preis pro Bild" : "Output-Preis pro 1M Tokens"}>
               {outputPrice}
             </span>
             <span className="w-12 text-right text-purple-300 whitespace-nowrap font-medium" title="Credits">
@@ -233,7 +271,9 @@ export default function ModelSelect({
       {/* Dropdown Menu Modal */}
       {isOpen && (
         <div
-          className={`absolute z-50 mt-1 w-[460px] max-w-[92vw] rounded-xl bg-ide-panel/95 backdrop-blur-md border border-ide-border shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 ${
+          className={`absolute z-[100] ${
+            openUpward ? 'bottom-full mb-1.5' : 'mt-1'
+          } w-[460px] max-w-[92vw] rounded-xl bg-ide-panel/95 backdrop-blur-md border border-purple-500/30 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
           style={{ maxHeight: '440px' }}
@@ -262,7 +302,7 @@ export default function ModelSelect({
               )}
             </div>
 
-            {/* Table Header: Clickable Sort by Model or Input Price */}
+            {/* Table Header: Clickable Sort by Model or Input/Generation Price */}
             <div className="flex items-center justify-between mt-2 px-3 py-1 bg-ide-card/50 rounded-lg text-[10px] text-gray-400 font-mono border border-ide-border/30">
               <button
                 type="button"
@@ -283,17 +323,21 @@ export default function ModelSelect({
                     type="button"
                     onClick={() => handleToggleSort('price')}
                     className="w-14 text-right flex items-center justify-end gap-0.5 hover:text-blue-200 transition-colors cursor-pointer"
-                    title="Nach Input-Preis sortieren (Günstig -> Teuer / Teuer -> Günstig)"
+                    title={isImageModelSet ? "Nach Preis sortieren (Günstig -> Teuer / Teuer -> Günstig)" : "Nach Input-Preis sortieren (Günstig -> Teuer / Teuer -> Günstig)"}
                   >
-                    <span className={sortBy === 'price' ? 'text-blue-300 font-bold' : 'text-blue-300/80'}>Input / 1M</span>
+                    <span className={sortBy === 'price' ? 'text-blue-300 font-bold' : 'text-blue-300/80'}>
+                      {isImageModelSet ? 'Basis' : 'Input / 1M'}
+                    </span>
                     {sortBy === 'price' ? (
                       sortOrder === 'asc' ? <ArrowUp className="w-2.5 h-2.5 text-blue-400" /> : <ArrowDown className="w-2.5 h-2.5 text-blue-400" />
                     ) : (
                       <ArrowUpDown className="w-2.5 h-2.5 text-gray-500 opacity-60" />
                     )}
                   </button>
-                  <span className="w-14 text-right text-emerald-300">Output / 1M</span>
-                  <span className="w-12 text-right text-purple-300">Credits</span>
+                  <span className="w-14 text-right text-emerald-300" title={isImageModelSet ? "Preis pro generiertem Bild" : "Output-Preis pro 1M Tokens"}>
+                    {isImageModelSet ? 'Preis / Bild' : 'Output / 1M'}
+                  </span>
+                  <span className="w-12 text-right text-purple-300" title="Credits">Credits</span>
                 </div>
               )}
             </div>
