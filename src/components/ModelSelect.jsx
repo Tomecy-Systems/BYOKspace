@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, ChevronDown, Check, X } from 'lucide-react';
+import { Search, ChevronDown, Check, X, Sparkles } from 'lucide-react';
 
 /**
  * ModelSelect:
  * - Alphabetically sorted models
  * - Integrated live search filter
- * - Optional price display column
+ * - Optional price display column (Input / Output / Credits)
+ * - Top 3 recommended models section if recommendations are provided
  * - Keyboard navigation (Escape to close)
  * - Click outside detection
  */
@@ -13,6 +14,7 @@ export default function ModelSelect({
   value,
   onChange,
   models = [],
+  recommendedModelIds = [], // Top 3 recommended model IDs or keywords for this role
   placeholder = 'Modell wählen...',
   title = '',
   badge = '',
@@ -67,7 +69,34 @@ export default function ModelSelect({
     });
   }, [models]);
 
-  // 2. Filter by search query
+  // 2. Identify top 3 recommended models based on recommendedModelIds / keywords
+  const topRecommendations = useMemo(() => {
+    if (!recommendedModelIds || recommendedModelIds.length === 0) return [];
+    
+    const recs = [];
+    const usedIds = new Set();
+
+    for (const rec of recommendedModelIds) {
+      if (recs.length >= 3) break;
+      const recLow = rec.toLowerCase();
+
+      // Look for exact match or model containing the keyword
+      const matched = models.find(m => {
+        const id = (m.id || '').toLowerCase();
+        const label = (m.label || m.name || '').toLowerCase();
+        return (id === recLow || id.includes(recLow) || label.includes(recLow)) && !usedIds.has(m.id);
+      });
+
+      if (matched) {
+        usedIds.add(matched.id);
+        recs.push(matched);
+      }
+    }
+
+    return recs.slice(0, 3);
+  }, [models, recommendedModelIds]);
+
+  // 3. Filter by search query
   const filteredModels = useMemo(() => {
     if (!search.trim()) return sortedModels;
     const query = search.trim().toLowerCase();
@@ -83,6 +112,69 @@ export default function ModelSelect({
   const selectedModel = useMemo(() => {
     return models.find(m => m.id === value) || { id: value, label: value };
   }, [models, value]);
+
+  const renderModelItem = (m, isRecommended = false) => {
+    const isSelected = m.id === value;
+    const p = m.pricing || {};
+    const inputPrice = p.input || (m.price?.includes('In:') ? m.price.split('|')[0] : '-');
+    const outputPrice = p.output || m.price || '-';
+    const creditsVal = p.credits || (m.price?.includes('Cr') ? m.price : '-');
+
+    return (
+      <button
+        key={`${isRecommended ? 'rec_' : 'all_'}${m.id}`}
+        type="button"
+        onClick={() => {
+          onChange(m.id);
+          setIsOpen(false);
+          setSearch('');
+        }}
+        className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 text-xs transition-colors group ${
+          isSelected
+            ? 'bg-purple-600/20 text-white font-medium border-l-2 border-purple-500'
+            : isRecommended
+            ? 'bg-purple-500/5 hover:bg-purple-500/15 text-gray-200'
+            : 'text-gray-300 hover:bg-ide-card/80 hover:text-white'
+        }`}
+      >
+        <div className="min-w-0 flex-1 pr-2">
+          <div className="flex items-center gap-1.5">
+            {isRecommended && (
+              <span className="text-[9px] px-1 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold shrink-0">
+                Top Pick
+              </span>
+            )}
+            <span className="font-mono text-[11px] truncate text-white">
+              {m.label || m.id}
+            </span>
+            {isSelected && (
+              <Check className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+            )}
+          </div>
+          {m.description && (
+            <p className="text-[10px] text-gray-400 truncate mt-0.5">
+              {m.description}
+            </p>
+          )}
+        </div>
+
+        {/* Multi-column Pricing: Input | Output | Credits */}
+        {showPrice && (
+          <div className="flex items-center gap-3 shrink-0 text-[10px] font-mono">
+            <span className="w-14 text-right text-blue-300/90 truncate" title="Input-Preis pro 1M Tokens">
+              {inputPrice}
+            </span>
+            <span className="w-14 text-right text-emerald-300 font-semibold truncate" title="Output-Preis pro 1M Tokens">
+              {outputPrice}
+            </span>
+            <span className="w-12 text-right px-1.5 py-0.5 rounded bg-purple-500/10 border border-purple-500/20 text-purple-300 whitespace-nowrap font-semibold" title="Credits">
+              {creditsVal}
+            </span>
+          </div>
+        )}
+      </button>
+    );
+  };
 
   return (
     <div ref={containerRef} className={`relative inline-block text-left ${className}`}>
@@ -158,66 +250,23 @@ export default function ModelSelect({
 
           {/* Model Options List */}
           <div className="overflow-y-auto max-h-[300px] divide-y divide-ide-border/20 py-1">
+            {/* Top 3 Recommended Models Section (if available and no active search filter) */}
+            {!search.trim() && topRecommendations.length > 0 && (
+              <div className="pb-1.5 mb-1.5 border-b border-purple-500/30 bg-purple-950/20">
+                <div className="px-3 py-1 flex items-center gap-1.5 text-[10px] font-semibold text-amber-300 uppercase tracking-wide">
+                  <Sparkles className="w-3 h-3 text-amber-400" />
+                  <span>Empfohlene Modelle (Top 3)</span>
+                </div>
+                {topRecommendations.map((m) => renderModelItem(m, true))}
+              </div>
+            )}
+
             {filteredModels.length === 0 ? (
               <div className="py-6 text-center text-xs text-gray-500">
                 Kein Modell gefunden für "{search}"
               </div>
             ) : (
-              filteredModels.map((m) => {
-                const isSelected = m.id === value;
-                const p = m.pricing || {};
-                const inputPrice = p.input || (m.price?.includes('In:') ? m.price.split('|')[0] : '-');
-                const outputPrice = p.output || m.price || '-';
-                const creditsVal = p.credits || (m.price?.includes('Cr') ? m.price : '-');
-
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => {
-                      onChange(m.id);
-                      setIsOpen(false);
-                      setSearch('');
-                    }}
-                    className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 text-xs transition-colors group ${
-                      isSelected
-                        ? 'bg-purple-600/20 text-white font-medium border-l-2 border-purple-500'
-                        : 'text-gray-300 hover:bg-ide-card/80 hover:text-white'
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1 pr-2">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[11px] truncate text-white">
-                          {m.label || m.id}
-                        </span>
-                        {isSelected && (
-                          <Check className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                        )}
-                      </div>
-                      {m.description && (
-                        <p className="text-[10px] text-gray-400 truncate mt-0.5">
-                          {m.description}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Multi-column Pricing: Input | Output | Credits */}
-                    {showPrice && (
-                      <div className="flex items-center gap-3 shrink-0 text-[10px] font-mono">
-                        <span className="w-14 text-right text-blue-300/90 truncate" title="Input-Preis pro 1M Tokens">
-                          {inputPrice}
-                        </span>
-                        <span className="w-14 text-right text-emerald-300 font-semibold truncate" title="Output-Preis pro 1M Tokens">
-                          {outputPrice}
-                        </span>
-                        <span className="w-12 text-right px-1.5 py-0.5 rounded bg-purple-500/10 border border-purple-500/20 text-purple-300 whitespace-nowrap font-semibold" title="Credits">
-                          {creditsVal}
-                        </span>
-                      </div>
-                    )}
-                  </button>
-                );
-              })
+              filteredModels.map((m) => renderModelItem(m, false))
             )}
           </div>
         </div>

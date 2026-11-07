@@ -196,13 +196,22 @@ export default function Chat() {
     setIsGeneratingChat(true);
     abortControllerRef.current = new AbortController();
 
-    const role1 = CODING_ROLES?.find(r => r.id === primaryRole) || {
-      id: 'planner',
-      name: 'Architekt & Planer',
-      badge: 'Architekt',
-      color: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
-      promptPrefix: 'Du bist der Software-Architekt und Planer.'
-    };
+    const isSingleMode = codingMode !== 'dual';
+    const role1 = isSingleMode
+      ? {
+          id: 'general',
+          name: '',
+          badge: '',
+          color: 'text-purple-300 border-purple-500/30 bg-purple-500/10',
+          promptPrefix: 'Du bist ein erfahrener KI-Entwickler und Programmier-Assistent.'
+        }
+      : (CODING_ROLES?.find(r => r.id === primaryRole) || {
+          id: 'planner',
+          name: 'Architekt & Planer',
+          badge: 'Architekt',
+          color: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
+          promptPrefix: 'Du bist der Software-Architekt und Planer.'
+        });
 
     const role2 = CODING_ROLES?.find(r => r.id === secondaryRole) || {
       id: 'coder',
@@ -394,62 +403,81 @@ export default function Chat() {
             </button>
           </div>
 
-          {/* Model 1 & Role 1 */}
-          <div className="flex items-center gap-1 bg-ide-card/80 border border-blue-500/30 rounded-lg px-1.5 py-0.5 text-[11px]">
-            <ModelSelect
-              value={primaryModel}
-              onChange={updatePrimaryModel}
-              models={activeChatModels}
-              badge="M1:"
-              badgeColor="text-blue-400"
-              title={`Modell 1 (${activeProvider}): ${primaryModel}`}
-              buttonClassName="bg-transparent hover:bg-blue-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[145px]"
-              showPrice={true}
-              align="left"
-            />
-            <span className="text-gray-500">|</span>
-            <select
-              value={primaryRole}
-              onChange={(e) => updatePrimaryRole(e.target.value)}
-              className="bg-transparent text-blue-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate"
-              title="Rolle für Modell 1"
-            >
-              {CODING_ROLES.map((r) => (
-                <option key={r.id} value={r.id} className="bg-ide-panel text-white">
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Model 2 & Role 2 (if Dual-Model mode active) */}
-          {codingMode === 'dual' && (
-            <div className="flex items-center gap-1 bg-ide-card/80 border border-emerald-500/30 rounded-lg px-1.5 py-0.5 text-[11px] animate-fade-in">
+          {/* Single-Model Mode: Hide Role dropdown, show only clean Model selector */}
+          {codingMode !== 'dual' ? (
+            <div className="flex items-center gap-1 bg-ide-card/80 border border-purple-500/30 rounded-lg px-1.5 py-0.5 text-[11px]">
               <ModelSelect
-                value={secondaryModel}
-                onChange={updateSecondaryModel}
+                value={primaryModel}
+                onChange={updatePrimaryModel}
                 models={activeChatModels}
-                badge="M2:"
-                badgeColor="text-emerald-400"
-                title={`Modell 2 (${activeProvider}): ${secondaryModel}`}
-                buttonClassName="bg-transparent hover:bg-emerald-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[145px]"
+                badge="Modell:"
+                badgeColor="text-purple-400"
+                title={`Aktives Modell (${activeProvider}): ${primaryModel}`}
+                buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[200px]"
                 showPrice={true}
                 align="left"
               />
-              <span className="text-gray-500">|</span>
-              <select
-                value={secondaryRole}
-                onChange={(e) => updateSecondaryRole(e.target.value)}
-                className="bg-transparent text-emerald-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate"
-                title="Rolle für Modell 2"
-              >
-                {CODING_ROLES.map((r) => (
-                  <option key={r.id} value={r.id} className="bg-ide-panel text-white">
-                    {r.name}
-                  </option>
-                ))}
-              </select>
             </div>
+          ) : (
+            <>
+              {/* Dual-Model Mode: Model 1 & Role 1 with Role-based Top 3 Recommendations */}
+              <div className="flex items-center gap-1 bg-ide-card/80 border border-blue-500/30 rounded-lg px-1.5 py-0.5 text-[11px]">
+                <ModelSelect
+                  value={primaryModel}
+                  onChange={updatePrimaryModel}
+                  models={activeChatModels}
+                  recommendedModelIds={CODING_ROLES.find((r) => r.id === primaryRole)?.recommendedKeywords || []}
+                  badge="M1:"
+                  badgeColor="text-blue-400"
+                  title={`Modell 1 (${activeProvider}): ${primaryModel}`}
+                  buttonClassName="bg-transparent hover:bg-blue-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[145px]"
+                  showPrice={true}
+                  align="left"
+                />
+                <span className="text-gray-500">|</span>
+                <select
+                  value={primaryRole}
+                  onChange={(e) => updatePrimaryRole(e.target.value)}
+                  className="bg-transparent text-blue-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate"
+                  title="Rolle für Modell 1"
+                >
+                  {CODING_ROLES.map((r) => (
+                    <option key={r.id} value={r.id} className="bg-ide-panel text-white">
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Dual-Model Mode: Model 2 & Role 2 with Role-based Top 3 Recommendations */}
+              <div className="flex items-center gap-1 bg-ide-card/80 border border-emerald-500/30 rounded-lg px-1.5 py-0.5 text-[11px] animate-fade-in">
+                <ModelSelect
+                  value={secondaryModel}
+                  onChange={updateSecondaryModel}
+                  models={activeChatModels}
+                  recommendedModelIds={CODING_ROLES.find((r) => r.id === secondaryRole)?.recommendedKeywords || []}
+                  badge="M2:"
+                  badgeColor="text-emerald-400"
+                  title={`Modell 2 (${activeProvider}): ${secondaryModel}`}
+                  buttonClassName="bg-transparent hover:bg-emerald-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[145px]"
+                  showPrice={true}
+                  align="left"
+                />
+                <span className="text-gray-500">|</span>
+                <select
+                  value={secondaryRole}
+                  onChange={(e) => updateSecondaryRole(e.target.value)}
+                  className="bg-transparent text-emerald-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate"
+                  title="Rolle für Modell 2"
+                >
+                  {CODING_ROLES.map((r) => (
+                    <option key={r.id} value={r.id} className="bg-ide-panel text-white">
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
           )}
         </div>
 

@@ -25,7 +25,9 @@ export const CODING_ROLES = [
     badge: 'Architekt',
     color: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
     description: 'Analysiert das Problem, entwirft Software-Architektur und einen detaillierten Plan.',
-    promptPrefix: 'Du agierst als leitender Software-Architekt und System-Planer. Analysiere das Problem gründlich, entwerfe eine saubere, modulare Architektur und erstelle einen strukturierten Umsetzungsplan.'
+    promptPrefix: 'Du agierst als leitender Software-Architekt und System-Planer. Analysiere das Problem gründlich, entwerfe eine saubere, modulare Architektur und erstelle einen strukturierten Umsetzungsplan.',
+    // Top 3 Recommended Models for Architecture & Planning
+    recommendedKeywords: ['o1', 'o3', 'r1', 'reasoner', 'opus', 'sonnet', 'gpt-5', 'gpt-4o', 'pro']
   },
   {
     id: 'coder',
@@ -33,7 +35,9 @@ export const CODING_ROLES = [
     badge: 'Entwickler',
     color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
     description: 'Schreibt vollständigen, sauberen, modularen und produktionsreifen Code.',
-    promptPrefix: 'Du agierst als leitender Fullstack-Entwickler. Schreibe sauberen, vollständigen, modularen und lauffähigen Code nach modernen Best Practices und mit exzellenter Fehlerbehandlung.'
+    promptPrefix: 'Du agierst als leitender Fullstack-Entwickler. Schreibe sauberen, vollständigen, modularen und lauffähigen Code nach modernen Best Practices und mit exzellenter Fehlerbehandlung.',
+    // Top 3 Recommended Models for Coding & Implementation
+    recommendedKeywords: ['claude-3-7-sonnet', 'claude-3-5-sonnet', 'sonnet', 'coder', 'deepseek-v3', 'gpt-4o', 'qwen', 'codex']
   },
   {
     id: 'reviewer',
@@ -41,7 +45,9 @@ export const CODING_ROLES = [
     badge: 'Reviewer',
     color: 'text-amber-400 bg-amber-500/10 border-amber-500/30',
     description: 'Prüft Code kritisch auf Fehler, Grenzfälle, Anti-Patterns und Performance.',
-    promptPrefix: 'Du agierst als erfahrener Senior Code-Reviewer und QA-Experte. Untersuche den Entwurf/Code kritisch auf Bugs, Logikfehler, Edge Cases, Performance und Lesbarkeit. Schlage konkrete Verbesserungen und Code-Optimierungen vor.'
+    promptPrefix: 'Du agierst als erfahrener Senior Code-Reviewer und QA-Experte. Untersuche den Entwurf/Code kritisch auf Bugs, Logikfehler, Edge Cases, Performance und Lesbarkeit. Schlage konkrete Verbesserungen und Code-Optimierungen vor.',
+    // Top 3 Recommended Models for Code Review & QA
+    recommendedKeywords: ['deepseek-r1', 'claude-3-7-sonnet', 'sonnet-4-6', 'sonnet-4-5', 'gpt-4o', 'opus']
   },
   {
     id: 'security',
@@ -49,7 +55,9 @@ export const CODING_ROLES = [
     badge: 'Security',
     color: 'text-rose-400 bg-rose-500/10 border-rose-500/30',
     description: 'Auditiert Code auf Sicherheitslücken, XSS, Injection und Datenlecks.',
-    promptPrefix: 'Du agierst als IT-Sicherheits-Auditor. Prüfe den Code rigoros auf Sicherheitslücken, Angriffsvektoren, unsichere Abhängigkeiten und schlage gehärtete Sicherheits-Patches vor.'
+    promptPrefix: 'Du agierst als IT-Sicherheits-Auditor. Prüfe den Code rigoros auf Sicherheitslücken, Angriffsvektoren, unsichere Abhängigkeiten und schlage gehärtete Sicherheits-Patches vor.',
+    // Top 3 Recommended Models for Security Auditing
+    recommendedKeywords: ['opus', 'claude-opus', 'r1', 'reasoner', 'gpt-5', 'sonnet', 'gpt-4o']
   },
   {
     id: 'tester',
@@ -57,7 +65,9 @@ export const CODING_ROLES = [
     badge: 'Tester',
     color: 'text-purple-400 bg-purple-500/10 border-purple-500/30',
     description: 'Erstellt Unit-Tests, Integrationstests und Mocks für maximale Stabilität.',
-    promptPrefix: 'Du agierst als Lead QA & Test Automation Engineer. Erstelle präzise Unit-Tests, Integrationstests und Mock-Szenarien, um die Implementierung lückenlos abzusichern.'
+    promptPrefix: 'Du agierst als Lead QA & Test Automation Engineer. Erstelle präzise Unit-Tests, Integrationstests und Mock-Szenarien, um die Implementierung lückenlos abzusichern.',
+    // Top 3 Recommended Models for Test Automation
+    recommendedKeywords: ['claude-3-5-sonnet', 'sonnet', 'coder', 'deepseek-v3', 'gpt-4o-mini', 'flash']
   }
 ];
 
