@@ -1005,6 +1005,7 @@ export async function generateImageRequest({
   cfgScale = 7.0,
   referenceImageDataUrl = null,
   referenceImageBlob = null,
+  clothesImageDataUrl = null,
   isMasked = false,
   maskBlob = null,
   maskDataUrl = null,
@@ -1115,6 +1116,18 @@ export async function generateImageRequest({
         }
       }
 
+      let clothesUrl = null;
+      if (clothesImageDataUrl) {
+        clothesUrl = clothesImageDataUrl;
+        if (typeof clothesImageDataUrl === 'string' && clothesImageDataUrl.startsWith('data:')) {
+          try {
+            clothesUrl = await uploadKieBase64Image(clothesImageDataUrl, apiKey, corsMode);
+          } catch (uploadErr) {
+            console.warn('[Kie] Clothes image upload failed, using original data:', uploadErr);
+          }
+        }
+      }
+
       let mUrl = null;
       if (isMaskedMode && (maskDataUrl || maskBlob)) {
         mUrl = maskDataUrl;
@@ -1130,47 +1143,43 @@ export async function generateImageRequest({
       const isGptImage2 = targetModel.includes('gpt-image-2') || targetModel.includes('sunburst') || targetModel.includes('flare');
       const is4oImage = targetModel.includes('4o-image');
 
+      const allRefUrls = [refUrl];
+      if (clothesUrl && clothesUrl !== refUrl) {
+        allRefUrls.push(clothesUrl);
+      }
+
       if (isGptImage2) {
-        // GPT Image 2.6 expects input_urls (array) and mask_url (string)
-        inputPayload.input_urls = [refUrl];
-        if (mUrl) {
+        // GPT Image 2.6 expects input_urls (array) and optional mask_url (string)
+        inputPayload.input_urls = allRefUrls;
+        // In multi-image clothes swap, mask is omitted to let model synthesize reference garments
+        if (mUrl && allRefUrls.length === 1) {
           inputPayload.mask_url = mUrl;
         }
       } else if (is4oImage) {
         // 4o Image API expects filesUrl (array) and maskUrl (string)
-        inputPayload.filesUrl = [refUrl];
-        if (mUrl) {
+        // If multiple images are provided (model + clothes) or if mask is not single-image edit,
+        // Kie.ai requires maskUrl to be omitted when multiple filesUrl are used.
+        inputPayload.filesUrl = allRefUrls;
+        if (mUrl && allRefUrls.length === 1) {
           inputPayload.maskUrl = mUrl;
         }
       } else {
         // Generic / Flux / Kontext / Seedream inpainting models
-        inputPayload.input_urls = [refUrl];
+        inputPayload.input_urls = allRefUrls;
         inputPayload.input_image = refUrl;
         inputPayload.image = refUrl;
-        inputPayload.image_urls = [refUrl];
+        inputPayload.image_urls = allRefUrls;
         inputPayload.init_image = refUrl;
         inputPayload.strength = strength;
-        if (mUrl) {
+        if (mUrl && allRefUrls.length === 1) {
           inputPayload.mask = mUrl;
           inputPayload.mask_image = mUrl;
           inputPayload.mask_url = mUrl;
         }
       }
     } else if (isMaskedMode && (maskDataUrl || maskBlob)) {
-      let mUrl = maskDataUrl;
-      if (typeof maskDataUrl === 'string' && maskDataUrl.startsWith('data:')) {
-        try {
-          mUrl = await uploadKieBase64Image(maskDataUrl, apiKey, corsMode);
-        } catch (uploadErr) {
-          console.warn('[Kie] Mask image upload failed, using original data:', uploadErr);
-        }
-      }
-      if (targetModel.includes('4o-image')) {
-        inputPayload.maskUrl = mUrl;
-      } else {
-        inputPayload.mask_url = mUrl;
-        inputPayload.mask = mUrl;
-      }
+      // Mask provided without reference image
+      console.warn('[Kie] maskUrl provided without reference image; omitting maskUrl to avoid API rejection');
     }
 
     const taskPayload = {

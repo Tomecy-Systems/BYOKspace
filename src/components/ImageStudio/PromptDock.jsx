@@ -228,6 +228,7 @@ export default function PromptDock() {
             activeLoras,
             referenceImageDataUrl: activeRef?.dataUrl || null,
             referenceImageBlob: activeRef?.blob || null,
+            clothesImageDataUrl: studioMode === 'clothes' ? clothesImage?.dataUrl || null : null,
             isMasked: maskedFlag,
             maskBlob: finalMaskBlob,
             maskDataUrl: finalMaskDataUrl,
