@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { generateImageRequest, enhancePromptWithAI, checkImageModelImg2ImgSupport, checkImageModelSupport } from '../../utils/api';
 import { exportMasks, createClothesSwapAutoMask } from '../../utils/maskUtils';
@@ -315,6 +315,19 @@ export default function PromptDock() {
       });
     }
   };
+
+  const handleGenerateRef = useRef();
+  handleGenerateRef.current = handleGenerate;
+
+  useEffect(() => {
+    const handleTrigger = () => {
+      if (handleGenerateRef.current) {
+        handleGenerateRef.current();
+      }
+    };
+    window.addEventListener('vibe:generate-image', handleTrigger);
+    return () => window.removeEventListener('vibe:generate-image', handleTrigger);
+  }, []);
 
   const getButtonLabel = () => {
     if (isGeneratingImage) return 'Generating images...';

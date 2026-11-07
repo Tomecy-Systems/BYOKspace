@@ -20,7 +20,10 @@ import {
   Shirt,
   User,
   X,
-  Maximize2
+  Maximize2,
+  Minimize2,
+  Sliders,
+  Check
 } from 'lucide-react';
 
 export default function CanvasViewport() {
@@ -53,7 +56,9 @@ export default function CanvasViewport() {
     clothesImage,
     setClothesImage,
     imageHistory,
-    openImageModal
+    openImageModal,
+    img2imgStrength,
+    setImg2imgStrength
   } = useApp();
 
   const isImg2ImgMode = studioMode === 'img2img' || studioMode === 'inpaint' || studioMode === 'clothes';
@@ -73,17 +78,23 @@ export default function CanvasViewport() {
   const [isDragOver, setIsDragOver] = useState(false);
   const [modelDragOver, setModelDragOver] = useState(false);
   const [clothesDragOver, setClothesDragOver] = useState(false);
-  const [showClothesSetup, setShowClothesSetup] = useState(true);
+  const [isClothesModalOpen, setIsClothesModalOpen] = useState(false);
 
-  // In Clothes Swap mode, keep the 2 upload fields visible until both are loaded AND user opens canvas
-  const isClothesSetup = studioMode === 'clothes' && (showClothesSetup || !clothesImage || (!referenceImage && !activeImageItem));
+  // In Clothes Swap mode, keep the 2 upload fields visible in the main viewport
+  const isClothesSetup = studioMode === 'clothes';
 
-  // Reset to 2-field setup view whenever switching to Clothes Swap mode
+  // Handle ESC key to close clothes modal
   useEffect(() => {
-    if (studioMode === 'clothes') {
-      setShowClothesSetup(true);
-    }
-  }, [studioMode]);
+    if (!isClothesModalOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsClothesModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isClothesModalOpen]);
+
   const fileInputRef = useRef(null);
   const modelFileInputRef = useRef(null);
   const clothesFileInputRef = useRef(null);
@@ -109,7 +120,7 @@ export default function CanvasViewport() {
 
   useEffect(() => {
     syncCanvas();
-  }, [currentDisplayItem, studioMode, syncCanvas]);
+  }, [currentDisplayItem, studioMode, syncCanvas, isClothesModalOpen]);
 
   // Inpaint drawing logic
   useEffect(() => {
@@ -196,7 +207,7 @@ export default function CanvasViewport() {
       canvas.removeEventListener('touchmove', moveDraw);
       window.removeEventListener('touchend', stopDraw);
     };
-  }, [studioMode, brushMode, brushSize, setHasDrawnMask]);
+  }, [studioMode, brushMode, brushSize, setHasDrawnMask, isClothesModalOpen]);
 
   const handleClearMask = () => {
     const canvas = canvasRef.current;
@@ -256,7 +267,9 @@ export default function CanvasViewport() {
           prompt: file.name
         });
         handleClearMask();
-        setShowClothesSetup(true);
+        if (clothesImage) {
+          setIsClothesModalOpen(true);
+        }
       });
     };
     reader.readAsDataURL(file);
@@ -272,7 +285,9 @@ export default function CanvasViewport() {
           blob: optBlob,
           name: file.name
         });
-        setShowClothesSetup(true);
+        if (referenceImage || activeImageItem) {
+          setIsClothesModalOpen(true);
+        }
       });
     };
     reader.readAsDataURL(file);
@@ -446,8 +461,8 @@ export default function CanvasViewport() {
         </div>
       </div>
 
-      {/* Floating Inpainting Brush Toolbar (Inpaint or Clothes Mode) */}
-      {(studioMode === 'inpaint' || studioMode === 'clothes') && (
+      {/* Floating Inpainting Brush Toolbar (Inpaint Mode only) */}
+      {studioMode === 'inpaint' && (
         <div className="absolute top-12 left-1/2 -translate-x-1/2 z-30 bg-ide-panel/95 backdrop-blur border border-ide-border rounded-xl shadow-2xl px-3 py-1.5 flex items-center gap-3 text-xs select-none">
           <div className="flex items-center bg-ide-card rounded-md p-0.5 border border-ide-border">
             <button
@@ -618,7 +633,7 @@ export default function CanvasViewport() {
                               e.stopPropagation();
                               setReferenceImage(null);
                               setActiveImageItem(null);
-                              setShowClothesSetup(true);
+                              handleClearMask();
                             }}
                             className="absolute top-2 right-2 p-1 rounded-full bg-black/75 text-white hover:bg-red-600 transition-colors z-20"
                             title="Model entfernen"
@@ -708,7 +723,6 @@ export default function CanvasViewport() {
                             onClick={(e) => {
                               e.stopPropagation();
                               setClothesImage(null);
-                              setShowClothesSetup(true);
                             }}
                             className="absolute top-2 right-2 p-1 rounded-full bg-black/75 text-white hover:bg-red-600 transition-colors z-20"
                             title="Clothes entfernen"
@@ -748,9 +762,9 @@ export default function CanvasViewport() {
 
                 {/* Status Bar & Action */}
                 {(referenceImage || activeImageItem) && (
-                  <div className="mt-5 p-3 rounded-xl bg-ide-panel border border-ide-border flex items-center justify-between">
+                  <div className="mt-5 p-3.5 rounded-xl bg-ide-panel border border-ide-border flex items-center justify-between shadow-lg">
                     <span className="text-xs text-gray-300 flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-pink-400" />
+                      <Sparkles className="w-4 h-4 text-pink-400 shrink-0" />
                       <span>
                         {clothesImage
                           ? 'Model & Clothes sind geladen! Klicke auf "Im Canvas öffnen" zum Starten.'
@@ -759,11 +773,47 @@ export default function CanvasViewport() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setShowClothesSetup(false)}
-                      className="px-4 py-1.5 rounded-lg bg-ide-accent hover:bg-ide-accentHover text-white text-xs font-semibold shadow-md flex items-center gap-1.5 shrink-0 ml-2"
+                      onClick={() => setIsClothesModalOpen(true)}
+                      className={`px-5 py-2 rounded-xl text-xs font-semibold shadow-md flex items-center gap-2 shrink-0 ml-2 transition-all transform hover:scale-[1.02] ${
+                        clothesImage
+                          ? 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-purple-900/40 ring-2 ring-pink-500/40 animate-pulse'
+                          : 'bg-ide-accent hover:bg-ide-accentHover text-white'
+                      }`}
                     >
+                      <Maximize2 className="w-4 h-4" />
                       <span>Im Canvas öffnen</span>
                     </button>
+                  </div>
+                )}
+
+                {/* Latest Result Banner if Clothes Swap was generated */}
+                {activeImageItem && activeImageItem.model?.includes('Clothes') && (
+                  <div className="mt-3 p-3 rounded-xl bg-purple-950/30 border border-purple-500/30 flex items-center justify-between shadow-md">
+                    <div className="flex items-center gap-3">
+                      <img src={activeImageItem.dataUrl} alt="Ergebnis" className="w-11 h-11 rounded-lg object-cover border border-purple-500/40 shrink-0" />
+                      <div>
+                        <span className="text-xs font-semibold text-white block">Letztes Clothes Swap Ergebnis</span>
+                        <span className="text-[11px] text-gray-400 font-mono">{activeImageItem.timestamp || 'Neu generiert'}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsClothesModalOpen(true)}
+                        className="px-3 py-1.5 rounded-lg bg-ide-card hover:bg-ide-subpanel text-white text-xs border border-ide-border transition-colors flex items-center gap-1.5"
+                      >
+                        <Maximize2 className="w-3.5 h-3.5 text-pink-400" />
+                        <span>Im Canvas ansehen</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openImageModal(activeImageItem)}
+                        className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-medium transition-colors flex items-center gap-1.5 shadow"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Vollbild & Download</span>
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -1009,7 +1059,6 @@ export default function CanvasViewport() {
                   setActiveImageItem(null);
                   setClothesImage(null);
                   handleClearMask();
-                  setShowClothesSetup(true);
                 }}
                 className="p-1.5 rounded-md bg-black/80 backdrop-blur text-white text-xs hover:bg-red-600 transition-colors shadow"
                 title="Bilder entfernen"
@@ -1054,6 +1103,245 @@ export default function CanvasViewport() {
           </div>
         )}
       </div>
+
+      {/* Clothes Swap Canvas Modal */}
+      {studioMode === 'clothes' && isClothesModalOpen && currentDisplayItem && (
+        <div
+          onClick={() => setIsClothesModalOpen(false)}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 select-none animate-in fade-in duration-200"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#12131a] border border-ide-border rounded-2xl max-w-5xl w-full max-h-[92vh] shadow-2xl flex flex-col overflow-hidden text-gray-200 relative"
+          >
+            {/* Modal Header */}
+            <div className="h-14 px-5 border-b border-ide-border flex items-center justify-between bg-ide-panel/90 flex-shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-pink-500/15 border border-pink-500/30 text-pink-300 font-semibold text-xs">
+                  <Shirt className="w-4 h-4 text-pink-400" />
+                  <span>Clothes Swap Canvas</span>
+                </div>
+
+                <div className="hidden sm:flex items-center gap-2 text-xs">
+                  {/* Model Pill */}
+                  <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-300 text-[11px]">
+                    <User className="w-3 h-3" />
+                    <span className="truncate max-w-[120px]">{referenceImage?.name || activeImageItem?.name || 'Model'}</span>
+                  </span>
+
+                  {/* Clothes Pill */}
+                  {clothesImage && (
+                    <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-pink-500/10 border border-pink-500/20 text-pink-300 text-[11px]">
+                      <Shirt className="w-3 h-3" />
+                      <span className="truncate max-w-[120px]">{clothesImage.name}</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Header Right Actions */}
+              <div className="flex items-center gap-2">
+                {/* Zoom Toggle */}
+                <button
+                  type="button"
+                  onClick={() => setIsZoom100(!isZoom100)}
+                  className="p-1.5 rounded-lg bg-ide-card hover:bg-ide-subpanel text-gray-400 hover:text-white border border-ide-border transition-colors text-xs flex items-center gap-1"
+                  title={isZoom100 ? "Zoom anpassen" : "100% Zoom"}
+                >
+                  {isZoom100 ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                  <span className="text-[11px] hidden sm:inline">{isZoom100 ? 'Fit' : '100%'}</span>
+                </button>
+
+                {/* Close Modal */}
+                <button
+                  type="button"
+                  onClick={() => setIsClothesModalOpen(false)}
+                  className="p-1.5 rounded-lg bg-ide-card hover:bg-red-500/20 text-gray-400 hover:text-red-400 border border-ide-border transition-colors"
+                  title="Schließen"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Optional Brush Controls Toolbar inside Modal */}
+            <div className="px-4 py-2 border-b border-ide-border/60 bg-ide-panel/50 flex items-center justify-between flex-wrap gap-2 text-xs">
+              <div className="flex items-center gap-2">
+                <div className="flex items-center bg-ide-card rounded-md p-0.5 border border-ide-border">
+                  <button
+                    type="button"
+                    onClick={() => setBrushMode('brush')}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs transition-colors ${
+                      brushMode === 'brush' ? 'bg-ide-pink text-white font-medium' : 'text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    <Paintbrush className="w-3.5 h-3.5" />
+                    <span>Pinsel</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBrushMode('eraser')}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs transition-colors ${
+                      brushMode === 'eraser' ? 'bg-ide-accent text-white font-medium' : 'text-gray-400 hover:text-white'
+                    }`}
+                  >
+                    <Eraser className="w-3.5 h-3.5" />
+                    <span>Radierer</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5 text-xs text-gray-400">
+                  <span className="text-[11px]">{brushSize}px</span>
+                  <input
+                    type="range"
+                    min="10"
+                    max="100"
+                    value={brushSize}
+                    onChange={(e) => setBrushSize(parseInt(e.target.value, 10))}
+                    className="w-16 cursor-pointer"
+                  />
+                </div>
+
+                {hasDrawnMask && (
+                  <button
+                    type="button"
+                    onClick={handleClearMask}
+                    className="px-2 py-1 rounded bg-ide-card hover:bg-red-500/20 text-gray-300 hover:text-red-300 border border-ide-border text-[11px] flex items-center gap-1 transition-colors"
+                    title="Maske zurücksetzen"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Maske löschen</span>
+                  </button>
+                )}
+              </div>
+
+              <span className="text-[11px] text-gray-400 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-pink-400" />
+                <span>Auto-Erkennung aktiv (Maskieren ist optional)</span>
+              </span>
+            </div>
+
+            {/* Modal Canvas Viewport */}
+            <div className="flex-1 overflow-auto flex items-center justify-center p-4 bg-[#0a0b0e] relative min-h-[350px]">
+              {/* Loading Overlay */}
+              {isGeneratingImage && (
+                <div className="absolute inset-0 bg-black/80 backdrop-blur-sm z-30 flex flex-col items-center justify-center p-4 text-center">
+                  <Loader2 className="w-10 h-10 text-pink-500 animate-spin mb-3" />
+                  <h3 className="text-sm font-semibold text-white mb-1">{imageLoadingMsg}</h3>
+                  <p className="text-xs text-gray-400">Kleidungstausch wird ausgeführt...</p>
+                </div>
+              )}
+
+              <div className={`relative inline-block rounded-xl overflow-hidden border border-ide-border shadow-2xl ${
+                isZoom100 ? 'max-w-none' : 'max-h-[62vh]'
+              }`}>
+                <img
+                  ref={imgRef}
+                  src={currentDisplayItem.dataUrl}
+                  alt="Model Canvas"
+                  onLoad={syncCanvas}
+                  className={`block ${isZoom100 ? 'w-auto h-auto' : 'max-h-[62vh] w-auto object-contain'}`}
+                />
+
+                <canvas
+                  ref={canvasRef}
+                  className="absolute inset-0 w-full h-full cursor-crosshair z-10 block"
+                />
+
+                {/* Floating Clothes Preview Card */}
+                {clothesImage && (
+                  <div className="absolute top-3 left-3 z-20 flex items-center gap-2.5 p-2 rounded-xl bg-black/85 backdrop-blur border border-pink-500/40 shadow-xl">
+                    <img
+                      src={clothesImage.dataUrl}
+                      alt="Clothes"
+                      className="w-10 h-10 rounded-lg object-cover border border-pink-500/50"
+                    />
+                    <div className="text-left">
+                      <span className="text-[10px] text-pink-400 font-bold uppercase tracking-wider block">Outfit</span>
+                      <span className="text-xs text-gray-200 font-medium truncate max-w-[130px] block leading-tight">{clothesImage.name}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Modal Footer / Action Bar */}
+            <div className="h-16 px-5 border-t border-ide-border flex items-center justify-between bg-ide-panel/90 flex-shrink-0">
+              <div className="flex items-center gap-4">
+                {/* Strength Slider */}
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-gray-400 flex items-center gap-1">
+                    <Sliders className="w-3.5 h-3.5 text-pink-400" />
+                    <span>Strength:</span>
+                  </span>
+                  <span className="text-xs font-mono text-purple-300 font-semibold w-8 text-center">
+                    {img2imgStrength.toFixed(2)}
+                  </span>
+                  <input
+                    type="range"
+                    min="0.10"
+                    max="0.95"
+                    step="0.05"
+                    value={img2imgStrength}
+                    onChange={(e) => setImg2imgStrength(parseFloat(e.target.value))}
+                    className="w-24 cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                {/* Download Button if active image is generated result */}
+                {activeImageItem && activeImageItem.model?.includes('Clothes') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const a = document.createElement('a');
+                      a.href = activeImageItem.dataUrl;
+                      a.download = `clothes-swap-${Date.now()}.png`;
+                      document.body.appendChild(a);
+                      a.click();
+                      document.body.removeChild(a);
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-ide-card hover:bg-ide-subpanel text-white text-xs border border-ide-border transition-colors flex items-center gap-1.5"
+                    title="Ergebnis herunterladen"
+                  >
+                    <Download className="w-3.5 h-3.5 text-pink-400" />
+                    <span>Download</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setIsClothesModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-ide-card hover:bg-ide-subpanel text-gray-300 hover:text-white border border-ide-border text-xs font-medium transition-colors"
+                >
+                  Schließen
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent('vibe:generate-image'));
+                  }}
+                  disabled={isGeneratingImage}
+                  className={`px-6 py-2 rounded-xl font-semibold text-xs shadow-lg flex items-center gap-2 transition-all ${
+                    isGeneratingImage
+                      ? 'opacity-50 cursor-not-allowed bg-ide-panel text-gray-500 border border-ide-border'
+                      : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-purple-900/40 transform hover:scale-[1.02]'
+                  }`}
+                >
+                  {isGeneratingImage ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Wand2 className="w-4 h-4" />
+                  )}
+                  <span>{isGeneratingImage ? 'Tausche Kleidung...' : 'Swap Clothes ausführen'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
