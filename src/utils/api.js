@@ -919,6 +919,68 @@ export async function streamChatCompletion({
   });
 }
 
+// Helper to upload base64 images to Kie.ai's hosting endpoint so models expecting input_urls receive valid HTTP URLs
+export async function uploadKieBase64Image(dataUrlOrUrl, apiKey, corsMode = 'auto') {
+  if (!dataUrlOrUrl || typeof dataUrlOrUrl !== 'string') return '';
+  const trimmed = dataUrlOrUrl.trim();
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed;
+  }
+  if (!trimmed.startsWith('data:')) {
+    return trimmed;
+  }
+
+  const uploadEndpoint = 'https://api.kie.ai/api/file-base64-upload';
+  const headers = {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${apiKey}`
+  };
+
+  let proxyUrl = uploadEndpoint;
+  if (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http'))) {
+    proxyUrl = '/api/chat';
+    headers['x-api-endpoint'] = uploadEndpoint;
+  }
+
+  const extMatch = trimmed.match(/^data:image\/([a-zA-Z0-9]+);base64,/);
+  const ext = extMatch ? extMatch[1].replace('jpeg', 'jpg') : 'png';
+  const fileName = `kie_ref_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
+
+  const bodyPayload = {
+    base64Data: trimmed,
+    uploadPath: 'images/base64',
+    fileName
+  };
+
+  let res;
+  try {
+    res = await fetch(proxyUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(bodyPayload)
+    });
+  } catch (err) {
+    if (proxyUrl !== '/api/chat' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+      res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { ...headers, 'x-api-endpoint': uploadEndpoint },
+        body: JSON.stringify(bodyPayload)
+      }).catch(() => null);
+    }
+  }
+
+  if (res && res.ok) {
+    const json = await res.json().catch(() => null);
+    const uploadedUrl = json?.data?.downloadUrl || json?.downloadUrl || json?.url || json?.data?.url;
+    if (uploadedUrl) {
+      return uploadedUrl;
+    }
+  }
+
+  console.warn('[uploadKieBase64Image] Upload failed or returned no downloadUrl, falling back to original data URI');
+  return trimmed;
+}
+
 export async function generateImageRequest({
   prompt,
   model,
@@ -949,7 +1011,7 @@ export async function generateImageRequest({
 
   const isImg2Img = !!referenceImageDataUrl;
   const isMaskedMode = isMasked && (!!maskBlob || !!maskDataUrl);
-  const isKie = targetEndpoint.includes('kie.ai') || (model && (model.includes('4o-image') || model.includes('flux-kontext')));
+  const isKie = targetEndpoint.includes('kie.ai') || (model && (model.includes('4o-image') || model.includes('flux-kontext') || model.includes('sunburst') || model.includes('flare') || model.includes('gpt-image-2')));
   const isOpenAI = targetEndpoint.includes('api.openai.com');
   const isRequesty = targetEndpoint.includes('requesty.ai');
   const isCloudflare = targetEndpoint.includes('cloudflare.com') || (model && model.startsWith('@cf/'));
@@ -1004,6 +1066,14 @@ export async function generateImageRequest({
       }
       inputPayload.size = chosen4oSize;
       inputPayload.aspect_ratio = chosen4oSize;
+    } else if (targetModel.includes('gpt-image-2') || targetModel.includes('sunburst') || targetModel.includes('flare')) {
+      // Kie GPT Image 2.6 Sunburst & Flare requirements:
+      // aspect_ratio: 'auto', '1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16', '21:9', etc.
+      // resolution: '1K', '2K', or '4K'
+      // output_format: 'png'
+      inputPayload.aspect_ratio = ratioStr || 'auto';
+      inputPayload.resolution = '2K';
+      inputPayload.output_format = 'png';
     } else {
       // General Kie models (Flux Kontext, Seedream, Nano Banana, GPT Image 1.5, etc.)
       inputPayload.aspect_ratio = ratioStr;
@@ -1016,20 +1086,39 @@ export async function generateImageRequest({
       }
     }
 
-    if (negPrompt) {
+    if (negPrompt && !targetModel.includes('gpt-image-2') && !targetModel.includes('sunburst') && !targetModel.includes('flare')) {
       inputPayload.negative_prompt = negPrompt;
     }
 
     if (referenceImageDataUrl) {
-      inputPayload.image = referenceImageDataUrl;
-      inputPayload.image_urls = [referenceImageDataUrl];
-      inputPayload.init_image = referenceImageDataUrl;
+      let refUrl = referenceImageDataUrl;
+      if (typeof referenceImageDataUrl === 'string' && referenceImageDataUrl.startsWith('data:')) {
+        try {
+          refUrl = await uploadKieBase64Image(referenceImageDataUrl, apiKey, corsMode);
+        } catch (uploadErr) {
+          console.warn('[Kie] Reference image upload failed, using original data:', uploadErr);
+        }
+      }
+      inputPayload.input_urls = [refUrl];
+      inputPayload.image_urls = [refUrl];
+      inputPayload.filesUrl = [refUrl];
+      inputPayload.image = refUrl;
+      inputPayload.init_image = refUrl;
       inputPayload.strength = strength;
     }
 
     if (isMaskedMode && (maskDataUrl || maskBlob)) {
-      inputPayload.mask = maskDataUrl;
-      inputPayload.mask_image = maskDataUrl;
+      let mUrl = maskDataUrl;
+      if (typeof maskDataUrl === 'string' && maskDataUrl.startsWith('data:')) {
+        try {
+          mUrl = await uploadKieBase64Image(maskDataUrl, apiKey, corsMode);
+        } catch (uploadErr) {
+          console.warn('[Kie] Mask image upload failed, using original data:', uploadErr);
+        }
+      }
+      inputPayload.mask = mUrl;
+      inputPayload.mask_image = mUrl;
+      inputPayload.mask_url = mUrl;
     }
 
     const taskPayload = {

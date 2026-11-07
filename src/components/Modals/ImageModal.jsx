@@ -35,10 +35,8 @@ export default function ImageModal() {
   const [refSetSuccess, setRefSetSuccess] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  if (!previewImageModal) return null;
-
   // Find index in image history to allow prev/next navigation
-  const currentIndex = imageHistory.findIndex((item) => item.id === previewImageModal.id);
+  const currentIndex = previewImageModal ? imageHistory.findIndex((item) => item.id === previewImageModal.id) : -1;
   const hasHistory = imageHistory.length > 1;
   const hasPrev = currentIndex > 0;
   const hasNext = currentIndex !== -1 && currentIndex < imageHistory.length - 1;
@@ -69,6 +67,8 @@ export default function ImageModal() {
 
   // Keyboard navigation (Esc to close, ArrowLeft / ArrowRight to navigate)
   useEffect(() => {
+    if (!previewImageModal) return;
+
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         handleClose();
@@ -81,7 +81,9 @@ export default function ImageModal() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleClose, handlePrev, handleNext]);
+  }, [previewImageModal, handleClose, handlePrev, handleNext]);
+
+  if (!previewImageModal) return null;
 
   // Download Handler
   const handleDownload = () => {
