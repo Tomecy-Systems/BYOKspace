@@ -274,100 +274,85 @@ export function checkImageModelImg2ImgSupport(model, endpoint) {
 }
 
 /**
- * Structured pricing helper: input, output, credits (per 1M tokens or per image)
+ * Structured pricing helper: input, output, credits (per 1M tokens or per image).
+ * Only returns pricing data if explicitly provided by the API/model object (no fallback pricing).
  */
 export function getDetailedPricing(mObj, rawId, cat = 'chat') {
+  if (!mObj || typeof mObj !== 'object') {
+    return null;
+  }
+
+  // Check if API explicitly provided any pricing / cost / credits fields
+  const hasPromptPricing = mObj.pricing?.prompt !== undefined || mObj.input_price !== undefined;
+  const hasCompPricing = mObj.pricing?.completion !== undefined || mObj.pricing?.output !== undefined || mObj.output_price !== undefined;
+  const hasCost = mObj.cost !== undefined || mObj.price !== undefined;
+  const hasCredits = mObj.credits !== undefined || mObj.credit !== undefined;
+
+  if (!hasPromptPricing && !hasCompPricing && !hasCost && !hasCredits && !mObj.pricing) {
+    return null;
+  }
+
   const idLow = (rawId || '').toLowerCase();
+  const isImage = cat === 'image' || idLow.includes('image') || idLow.includes('flux') || idLow.includes('dall-e') || idLow.includes('seedream') || idLow.includes('banana') || idLow.includes('diffusion');
 
-  // Image models (billed per generation / credits)
-  if (cat === 'image' || idLow.includes('image') || idLow.includes('flux') || idLow.includes('dall-e') || idLow.includes('seedream') || idLow.includes('banana') || idLow.includes('diffusion')) {
-    let credits = 4;
-    let cost = '$0.020';
+  if (isImage) {
+    let cost = null;
+    let credits = null;
 
-    if (idLow.includes('flux-2') || idLow.includes('flux-kontext-pro')) {
-      credits = 5;
-      cost = '$0.025';
-    } else if (idLow.includes('schnell') || idLow.includes('lightning') || idLow.includes('fast')) {
-      credits = 1;
-      cost = '$0.005';
-    } else if (idLow.includes('dall-e-3') || idLow.includes('gpt-image-1.5')) {
-      credits = 6;
-      cost = '$0.030';
-    } else if (idLow.includes('dall-e-2')) {
-      credits = 4;
-      cost = '$0.020';
-    } else if (idLow.includes('recraft') || idLow.includes('ideogram')) {
-      credits = 5;
-      cost = '$0.025';
+    if (mObj.credits !== undefined) credits = Number(mObj.credits);
+    else if (mObj.credit !== undefined) credits = Number(mObj.credit);
+
+    if (mObj.cost !== undefined) cost = typeof mObj.cost === 'number' ? `$${mObj.cost}` : String(mObj.cost);
+    else if (mObj.price !== undefined) cost = String(mObj.price);
+    else if (mObj.pricing?.output !== undefined) cost = `$${mObj.pricing.output}`;
+
+    if (!cost && credits === null) {
+      return null;
     }
 
-    if (typeof mObj === 'object' && mObj) {
-      if (mObj.credits !== undefined) credits = Number(mObj.credits);
-      else if (mObj.credit !== undefined) credits = Number(mObj.credit);
-      if (mObj.cost !== undefined) cost = typeof mObj.cost === 'number' ? `$${mObj.cost}` : String(mObj.cost);
-      else if (mObj.price !== undefined) cost = String(mObj.price);
-    }
+    const summaryParts = [];
+    if (cost) summaryParts.push(cost);
+    if (credits !== null && !isNaN(credits)) summaryParts.push(`${credits} Cr`);
 
     return {
       type: 'image',
-      input: '-',
+      input: null,
       output: cost,
-      credits: `${credits} Cr`,
-      summary: `${cost} (${credits} Cr)`
+      credits: credits !== null && !isNaN(credits) ? `${credits} Cr` : null,
+      summary: summaryParts.join(' ')
     };
   }
 
-  // Chat / LLM models: input ($/1M), output ($/1M), credits (~output * 4 credits/cent approx)
-  let inputVal = '$0.40';
-  let outputVal = '$1.50';
-  let creditsVal = 6;
+  // Chat / LLM models
+  let inputVal = null;
+  let outputVal = null;
+  let creditsVal = null;
 
-  if (idLow.includes('haiku') || idLow.includes('mini') || idLow.includes('flash') || idLow.includes('8b')) {
-    inputVal = '$0.15';
-    outputVal = '$0.60';
-    creditsVal = 2;
-  } else if (idLow.includes('opus')) {
-    inputVal = '$1.60';
-    outputVal = '$8.00';
-    creditsVal = 32;
-  } else if (idLow.includes('sonnet')) {
-    inputVal = '$0.80';
-    outputVal = '$4.00';
-    creditsVal = 16;
-  } else if (idLow.includes('gpt-4o') || idLow.includes('gpt-5')) {
-    inputVal = '$0.60';
-    outputVal = '$2.50';
-    creditsVal = 10;
-  } else if (idLow.includes('deepseek-r1') || idLow.includes('reasoner')) {
-    inputVal = '$0.55';
-    outputVal = '$2.19';
-    creditsVal = 9;
-  } else if (idLow.includes('deepseek') || idLow.includes('grok')) {
-    inputVal = '$0.25';
-    outputVal = '$1.00';
-    creditsVal = 4;
-  } else if (idLow.includes('gemini')) {
-    inputVal = '$0.40';
-    outputVal = '$2.00';
-    creditsVal = 8;
+  if (mObj.pricing?.prompt !== undefined) inputVal = `$${mObj.pricing.prompt}`;
+  else if (mObj.input_price !== undefined) inputVal = `$${mObj.input_price}`;
+
+  if (mObj.pricing?.completion !== undefined) outputVal = `$${mObj.pricing.completion}`;
+  else if (mObj.pricing?.output !== undefined) outputVal = `$${mObj.pricing.output}`;
+  else if (mObj.output_price !== undefined) outputVal = `$${mObj.output_price}`;
+
+  if (mObj.credit !== undefined) creditsVal = mObj.credit;
+  else if (mObj.credits !== undefined) creditsVal = mObj.credits;
+
+  if (!inputVal && !outputVal && creditsVal === null) {
+    return null;
   }
 
-  if (typeof mObj === 'object' && mObj) {
-    if (mObj.pricing?.prompt !== undefined) inputVal = `$${mObj.pricing.prompt}`;
-    if (mObj.input_price !== undefined) inputVal = `$${mObj.input_price}`;
-    if (mObj.pricing?.completion !== undefined) outputVal = `$${mObj.pricing.completion}`;
-    else if (mObj.pricing?.output !== undefined) outputVal = `$${mObj.pricing.output}`;
-    else if (mObj.output_price !== undefined) outputVal = `$${mObj.output_price}`;
-    if (mObj.credit !== undefined) creditsVal = mObj.credit;
-    else if (mObj.credits !== undefined) creditsVal = mObj.credits;
-  }
+  const summaryParts = [];
+  if (inputVal) summaryParts.push(`In: ${inputVal}`);
+  if (outputVal) summaryParts.push(`Out: ${outputVal}`);
+  if (creditsVal !== null) summaryParts.push(`${creditsVal} Cr`);
 
   return {
     type: 'chat',
     input: inputVal,
     output: outputVal,
-    credits: String(creditsVal),
-    summary: `In: ${inputVal} | Out: ${outputVal} | ${creditsVal} Cr`
+    credits: creditsVal !== null ? String(creditsVal) : null,
+    summary: summaryParts.join(' | ')
   };
 }
 
@@ -393,8 +378,8 @@ export function getAvailableImageModelsForMode({
       category: m?.category || 'image',
       capabilities: m?.capabilities,
       description: m?.description,
-      pricing,
-      price: m?.price || pricing.summary || '~5 Cr ($0.025)',
+      pricing: pricing || undefined,
+      price: pricing?.summary || m?.price || undefined,
       lab: m?.lab || provider
     };
   };
@@ -1870,23 +1855,23 @@ export async function fetchProviderModels({
   // 0. Kie.ai Universal Platform
   if (id === 'kie' || ep.includes('kie.ai')) {
     const defaultKieChat = [
-      { id: 'gpt-5-2', label: 'GPT-5.2 (Kie.ai Universal)', lab: 'openai', pricing: { input: '$0.60', output: '$2.50', credits: '10', type: 'chat' }, price: '$2.50 / 1M Out' },
-      { id: 'gpt-4o', label: 'GPT-4o (Kie.ai Direct)', lab: 'openai', pricing: { input: '$0.60', output: '$2.50', credits: '10', type: 'chat' }, price: '$2.50 / 1M Out' },
-      { id: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Kie.ai)', lab: 'anthropic', pricing: { input: '$0.80', output: '$4.00', credits: '16', type: 'chat' }, price: '$4.00 / 1M Out' },
-      { id: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Kie.ai)', lab: 'anthropic', pricing: { input: '$0.80', output: '$4.00', credits: '16', type: 'chat' }, price: '$4.00 / 1M Out' },
-      { id: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro (Kie.ai)', lab: 'google', pricing: { input: '$0.40', output: '$2.00', credits: '8', type: 'chat' }, price: '$2.00 / 1M Out' },
-      { id: 'deepseek-r1', label: 'DeepSeek R1 (Kie.ai Reasoner)', lab: 'deepseek', pricing: { input: '$0.55', output: '$2.19', credits: '9', type: 'chat' }, price: '$2.19 / 1M Out' },
-      { id: 'deepseek-v3', label: 'DeepSeek V3 (Kie.ai Chat)', lab: 'deepseek', pricing: { input: '$0.25', output: '$1.00', credits: '4', type: 'chat' }, price: '$1.00 / 1M Out' },
-      { id: 'grok-3', label: 'Grok 3 (Kie.ai xAI)', lab: 'xai', pricing: { input: '$0.40', output: '$1.50', credits: '6', type: 'chat' }, price: '$1.50 / 1M Out' }
+      { id: 'gpt-5-2', label: 'GPT-5.2 (Kie.ai Universal)', lab: 'openai' },
+      { id: 'gpt-4o', label: 'GPT-4o (Kie.ai Direct)', lab: 'openai' },
+      { id: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Kie.ai)', lab: 'anthropic' },
+      { id: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Kie.ai)', lab: 'anthropic' },
+      { id: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro (Kie.ai)', lab: 'google' },
+      { id: 'deepseek-r1', label: 'DeepSeek R1 (Kie.ai Reasoner)', lab: 'deepseek' },
+      { id: 'deepseek-v3', label: 'DeepSeek V3 (Kie.ai Chat)', lab: 'deepseek' },
+      { id: 'grok-3', label: 'Grok 3 (Kie.ai xAI)', lab: 'xai' }
     ];
 
     const defaultKieImage = [
-      { id: '4o-image-api', label: '4o Image API (Kie.ai)', lab: 'kie', pricing: { input: '-', output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
-      { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)', lab: 'kie', pricing: { input: '-', output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
-      { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)', lab: 'kie', pricing: { input: '-', output: '$0.030', credits: '6 Cr', type: 'image' }, price: '~6 Cr ($0.030)' },
-      { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)', lab: 'kie', pricing: { input: '-', output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
-      { id: 'seedream', label: 'Seedream (Kie.ai)', lab: 'kie', pricing: { input: '-', output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
-      { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', lab: 'kie', pricing: { input: '-', output: '$0.005', credits: '1 Cr', type: 'image' }, price: '~1 Cr ($0.005)' }
+      { id: '4o-image-api', label: '4o Image API (Kie.ai)', lab: 'kie' },
+      { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)', lab: 'kie' },
+      { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)', lab: 'kie' },
+      { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)', lab: 'kie' },
+      { id: 'seedream', label: 'Seedream (Kie.ai)', lab: 'kie' },
+      { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', lab: 'kie' }
     ];
 
     try {
@@ -1965,8 +1950,8 @@ export async function fetchProviderModels({
             category: cat || (isExplicitImage || isImgKeyword ? 'image' : 'chat'),
             capabilities: typeof m === 'object' ? (m.capabilities || m.tasks || m.modes || m.task_types) : null,
             description: typeof m === 'object' ? m.description : null,
-            price: pricingInfo.summary,
-            pricing: pricingInfo
+            price: pricingInfo?.summary || undefined,
+            pricing: pricingInfo || undefined
           };
 
           if (isExplicitImage || (isImgKeyword && !isVidAudKeyword)) {

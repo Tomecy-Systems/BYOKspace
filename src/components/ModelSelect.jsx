@@ -34,6 +34,14 @@ export default function ModelSelect({
   const containerRef = useRef(null);
   const searchInputRef = useRef(null);
 
+  // Detect whether models set has any actual pricing information from API
+  const hasAnyPricing = useMemo(() => {
+    return showPrice && models.some(m => {
+      const p = m?.pricing;
+      return (p && (p.input || p.output || p.credits)) || (m?.price && m.price !== '-');
+    });
+  }, [models, showPrice]);
+
   // Detect whether models set is primarily image models
   const isImageModelSet = useMemo(() => {
     return models.some(m => 
@@ -180,12 +188,13 @@ export default function ModelSelect({
   const renderModelItem = (m, isRecommended = false) => {
     const isSelected = m.id === value;
     const p = m.pricing || {};
-    const inputPrice = p.input || (m.price?.includes('In:') ? m.price.split('|')[0] : '-');
-    const outputPrice = p.output || m.price || '-';
-    let creditsVal = p.credits || (m.price?.includes('Cr') ? m.price : '-');
+    const inputPrice = p.input || (m.price?.includes('In:') ? m.price.split('|')[0] : null);
+    const outputPrice = p.output || m.price || null;
+    let creditsVal = p.credits || (m.price?.includes('Cr') ? m.price : null);
     if (typeof creditsVal === 'string') {
       creditsVal = creditsVal.replace(/\s*cr\b/i, '').trim();
     }
+    const hasItemPricing = Boolean(inputPrice || outputPrice || creditsVal);
 
     return (
       <button
@@ -225,17 +234,17 @@ export default function ModelSelect({
           )}
         </div>
 
-        {/* Multi-column Pricing: Input | Output | Credits */}
-        {showPrice && (
+        {/* Multi-column Pricing: only shown if the model set has actual pricing data */}
+        {hasAnyPricing && (
           <div className="flex items-center gap-3 shrink-0 text-[10px] font-mono">
             <span className="w-14 text-right text-blue-300/90 truncate" title={isImageModelSet ? "Basis" : "Input-Preis pro 1M Tokens"}>
-              {inputPrice}
+              {inputPrice || '-'}
             </span>
             <span className="w-14 text-right text-emerald-300 font-semibold truncate" title={isImageModelSet ? "Preis pro Bild" : "Output-Preis pro 1M Tokens"}>
-              {outputPrice}
+              {outputPrice || '-'}
             </span>
             <span className="w-12 text-right text-purple-300 whitespace-nowrap font-medium" title="Credits">
-              {creditsVal}
+              {creditsVal || '-'}
             </span>
           </div>
         )}
@@ -317,7 +326,7 @@ export default function ModelSelect({
                   <ArrowUpDown className="w-2.5 h-2.5 text-gray-500 opacity-60" />
                 )}
               </button>
-              {showPrice && (
+              {hasAnyPricing && (
                 <div className="flex items-center gap-3 shrink-0 text-right">
                   <button
                     type="button"
