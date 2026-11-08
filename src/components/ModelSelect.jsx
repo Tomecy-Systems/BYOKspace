@@ -366,11 +366,41 @@ export default function ModelSelect({
             )}
 
             {filteredModels.length === 0 ? (
-              <div className="py-6 text-center text-xs text-gray-500">
-                Kein Modell gefunden für "{search}"
+              <div className="py-5 px-3 text-center space-y-2.5">
+                <div className="text-xs text-gray-400">Kein vordefiniertes Modell für "{search}" gefunden.</div>
+                {search.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChange(search.trim());
+                      setIsOpen(false);
+                      setSearch('');
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-mono text-xs shadow-md transition-colors inline-flex items-center gap-1.5"
+                  >
+                    <span>"{search.trim()}" als Modell verwenden</span>
+                  </button>
+                )}
               </div>
             ) : (
-              filteredModels.map((m) => renderModelItem(m, false))
+              <>
+                {filteredModels.map((m) => renderModelItem(m, false))}
+                {search.trim() && !filteredModels.some(m => m.id.toLowerCase() === search.trim().toLowerCase()) && (
+                  <div className="p-2 border-t border-ide-border/40 bg-purple-950/20 text-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChange(search.trim());
+                        setIsOpen(false);
+                        setSearch('');
+                      }}
+                      className="w-full py-1.5 px-2 rounded-lg bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500/40 text-purple-200 font-mono text-xs transition-colors flex items-center justify-center gap-1.5"
+                    >
+                      <span>"{search.trim()}" als benutzerdefiniertes Modell wählen</span>
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>

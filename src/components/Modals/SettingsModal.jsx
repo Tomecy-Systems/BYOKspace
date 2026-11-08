@@ -39,13 +39,35 @@ const WIZARD_PROVIDERS = [
   {
     id: 'kie',
     name: 'Kie.ai Universal AI',
-    tag: 'Aktiv / Exklusiv',
+    tag: 'All-in-One Gateway',
     color: 'from-blue-500/20 to-indigo-500/10 border-blue-500/40 text-blue-400',
     badgeColor: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
     icon: '✨',
     description: 'Alle modernen KI-Modelle (GPT-5.2, Claude 3.7, Gemini 3.1 Pro, DeepSeek R1 & modernste Bildgenerierung) über einen einzigen Kie.ai API-Key.',
     docsUrl: 'https://kie.ai/api-key',
     keyHint: 'Deinen persönlichen Kie.ai API-Key findest du auf kie.ai/api-key.'
+  },
+  {
+    id: 'custom',
+    name: 'Custom / Eigener Endpoint',
+    tag: 'OpenAI-kompatibel',
+    color: 'from-emerald-500/20 to-teal-500/10 border-emerald-500/40 text-emerald-400',
+    badgeColor: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    icon: '🌐',
+    description: 'Beliebige OpenAI-kompatible Chat-Endpunkte (Requesty, OpenRouter, Groq, Ollama, vLLM, LM Studio oder eigene Proxies).',
+    docsUrl: '',
+    keyHint: 'API-Key für deinen Endpunkt (bei lokalen Modellen wie Ollama optional).'
+  },
+  {
+    id: 'requesty',
+    name: 'Requesty Router',
+    tag: 'LLM & Code Router',
+    color: 'from-cyan-500/20 to-blue-500/10 border-cyan-500/40 text-cyan-400',
+    badgeColor: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+    icon: '🚀',
+    description: 'Requesty AI Router mit voller Modellvielfalt (inkl. gpt-6.1-terra, Claude 3.7, GPT-4o) über router.requesty.ai.',
+    docsUrl: 'https://requesty.ai',
+    keyHint: 'Deinen Requesty API-Key findest du im Requesty Dashboard.'
   }
 ];
 
@@ -207,17 +229,25 @@ export default function SettingsModal() {
   if (!isSettingsOpen) return null;
 
   const handleSave = () => {
-    const effectiveKie = (kieKey || formData.keys?.kie || formData.apiKey || '').trim();
-    const effectiveChatModel = kieChatModel || formData.model;
-    const effectiveImgModel = kieImgModel || formData.defaultImgModel;
+    const isKie = !formData.endpoint || formData.endpoint.includes('kie.ai');
+    const effectiveKie = (kieKey || formData.keys?.kie || (isKie ? formData.apiKey : '')).trim();
+    const effectiveCustomKey = (customKey || formData.keys?.custom || (!isKie ? formData.apiKey : '')).trim();
+
+    const effectiveApiKey = isKie ? (effectiveKie || formData.apiKey) : (effectiveCustomKey || formData.apiKey);
+    const effectiveChatModel = formData.model || (isKie ? kieChatModel : customChatModel) || 'gpt-5-2';
+    const effectiveImgModel = formData.defaultImgModel || (isKie ? kieImgModel : customImgModel) || '4o-image-api';
+
     const updated = {
       ...formData,
+      endpoint: formData.endpoint,
+      imgEndpoint: formData.imgEndpoint,
       model: effectiveChatModel,
       defaultImgModel: effectiveImgModel,
-      apiKey: effectiveKie,
+      apiKey: effectiveApiKey,
       keys: {
         ...formData.keys,
-        kie: effectiveKie
+        kie: effectiveKie,
+        custom: effectiveCustomKey
       }
     };
     updateSettings(updated);
@@ -1200,27 +1230,119 @@ export default function SettingsModal() {
 
                       {/* Custom Step 2 */}
                       {selectedWizardId === 'custom' && (
-                        <div className="space-y-3">
+                        <div className="space-y-4">
+                          {/* Quick Presets */}
+                          <div className="space-y-1.5">
+                            <label className="text-[11px] font-medium text-gray-400">Schnellauswahl / Presets:</label>
+                            <div className="flex flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCustomEndpoint('https://router.requesty.ai/v1/chat/completions');
+                                  setCustomImgEndpoint('https://router.requesty.ai/v1/images/generations');
+                                  setCustomChatModel('openai/gpt-6.1-terra');
+                                }}
+                                className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/25 transition-colors"
+                              >
+                                🚀 Requesty AI
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCustomEndpoint('https://openrouter.ai/api/v1/chat/completions');
+                                  setCustomChatModel('openai/gpt-4o');
+                                }}
+                                className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-purple-500/15 text-purple-300 border border-purple-500/30 hover:bg-purple-500/25 transition-colors"
+                              >
+                                🌐 OpenRouter
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCustomEndpoint('http://localhost:11434/v1/chat/completions');
+                                  setCustomChatModel('llama3.3');
+                                }}
+                                className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-colors"
+                              >
+                                🦙 Ollama (Lokal)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCustomEndpoint('http://localhost:1234/v1/chat/completions');
+                                  setCustomChatModel('local-model');
+                                }}
+                                className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-blue-500/15 text-blue-300 border border-blue-500/30 hover:bg-blue-500/25 transition-colors"
+                              >
+                                💻 LM Studio
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCustomEndpoint('https://api.kie.ai/openai/v1/chat/completions');
+                                  setCustomImgEndpoint('https://api.kie.ai/api/v1/jobs/createTask');
+                                  setCustomChatModel('gpt-5-2');
+                                }}
+                                className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition-colors"
+                              >
+                                ✨ Kie.ai
+                              </button>
+                            </div>
+                          </div>
+
                           <div className="space-y-1">
-                            <label className="text-xs font-medium text-gray-300">Chat Endpoint URL:</label>
+                            <label className="text-xs font-medium text-gray-300">Chat Completion Endpoint URL:</label>
                             <input
                               type="text"
                               value={customEndpoint}
                               onChange={(e) => setCustomEndpoint(e.target.value)}
-                              placeholder="http://localhost:11434/v1/chat/completions"
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
+                              placeholder="https://router.requesty.ai/v1/chat/completions oder http://localhost:11434/v1/chat/completions"
+                              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-emerald-500"
                             />
                           </div>
 
                           <div className="space-y-1">
-                            <label className="text-xs font-medium text-gray-300">API Key (optional für lokale Server):</label>
-                            <input
-                              type="password"
-                              value={customKey}
-                              onChange={(e) => setCustomKey(e.target.value)}
-                              placeholder="Leer lassen für Ollama / LM Studio"
-                              className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-blue-500"
-                            />
+                            <label className="text-xs font-medium text-gray-300">API Key (optional für lokale Server wie Ollama):</label>
+                            <div className="relative">
+                              <input
+                                type={showKey ? 'text' : 'password'}
+                                value={customKey}
+                                onChange={(e) => setCustomKey(e.target.value)}
+                                placeholder="sk-..."
+                                className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-emerald-500 pr-10"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowKey(!showKey)}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
+                              >
+                                {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="space-y-1">
+                              <label className="text-xs font-medium text-gray-300">Standard Chat-Modell:</label>
+                              <input
+                                type="text"
+                                value={customChatModel}
+                                onChange={(e) => setCustomChatModel(e.target.value)}
+                                placeholder="openai/gpt-6.1-terra oder gpt-4o"
+                                className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-emerald-500"
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <label className="text-xs font-medium text-gray-300">Optional: Image Endpoint URL:</label>
+                              <input
+                                type="text"
+                                value={customImgEndpoint}
+                                onChange={(e) => setCustomImgEndpoint(e.target.value)}
+                                placeholder="https://router.requesty.ai/v1/images/generations"
+                                className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-emerald-500"
+                              />
+                            </div>
                           </div>
                         </div>
                       )}
@@ -1280,14 +1402,24 @@ export default function SettingsModal() {
                         <div className="bg-ide-card p-2.5 rounded-lg border border-ide-border/40">
                           <span className="text-gray-400 block text-[10px]">API Key Status</span>
                           <span className="text-emerald-400 font-mono text-[11px]">
-                            {kieKey ? `${kieKey.substring(0, 6)}••••••••` : (formData.apiKey ? 'Hinterlegt' : 'Nicht hinterlegt')}
+                            {selectedWizardId === 'custom'
+                              ? (customKey ? `${customKey.substring(0, 6)}••••••••` : 'Optional / Frei')
+                              : selectedWizardId === 'requesty'
+                              ? (requestyKey ? `${requestyKey.substring(0, 6)}••••••••` : 'Nicht hinterlegt')
+                              : (kieKey ? `${kieKey.substring(0, 6)}••••••••` : (formData.apiKey ? 'Hinterlegt' : 'Nicht hinterlegt'))}
                           </span>
                         </div>
 
                         <div className="bg-ide-card p-2.5 rounded-lg border border-ide-border/40">
-                          <span className="text-gray-400 block text-[10px]">Modellauswahl</span>
-                          <span className="text-purple-300 font-medium text-[11px]">
-                            Per Dropdown in Chat & Image Studio
+                          <span className="text-gray-400 block text-[10px]">
+                            {selectedWizardId === 'custom' ? 'Konfiguriertes Modell' : 'Modellauswahl'}
+                          </span>
+                          <span className="text-purple-300 font-medium text-[11px] truncate block">
+                            {selectedWizardId === 'custom'
+                              ? (customChatModel || 'Standard (gpt-4o)')
+                              : selectedWizardId === 'requesty'
+                              ? (requestyChatModel || 'openai/gpt-4o-mini')
+                              : 'Per Dropdown in Chat & Image Studio'}
                           </span>
                         </div>
                       </div>
@@ -1672,12 +1804,66 @@ export default function SettingsModal() {
                   </div>
                 </div>
 
-                {/* Notice for other providers */}
-                <div className="p-3 rounded-lg border border-ide-border/50 bg-ide-card/30 text-gray-400 text-xs flex items-center gap-2">
-                  <Info className="w-4 h-4 text-gray-500 shrink-0" />
-                  <span>
-                    Vorerst ist das System so konfiguriert, dass ausschließlich die API von <strong>Kie.ai</strong> verwendet werden kann. Andere Provider sind temporär deaktiviert.
-                  </span>
+                {/* Custom / Eigener Endpoint Dedicated Card */}
+                <div className="p-4 rounded-xl border border-emerald-500/40 bg-gradient-to-br from-emerald-950/20 to-teal-950/10 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xl">🌐</span>
+                      <div>
+                        <div className="text-xs font-semibold text-white flex items-center gap-2">
+                          <span>Custom / Eigener Endpoint Key</span>
+                          <span className="text-[10px] px-2 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 font-medium border border-emerald-500/30">
+                            OpenAI-kompatibel
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-gray-400">Key für Requesty, OpenRouter, Groq oder eigene Proxies</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="relative">
+                    <input
+                      type={showKey ? 'text' : 'password'}
+                      value={formData.keys?.custom || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFormData({
+                          ...formData,
+                          keys: { ...formData.keys, custom: val }
+                        });
+                        setCustomKey(val);
+                      }}
+                      placeholder="Dein API-Key für Custom Endpoints (z. B. Requesty sk-...)"
+                      className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-emerald-500 pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowKey(!showKey)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
+                    >
+                      {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-[10px] text-gray-400">
+                      Wird aktiv, wenn ein eigener Endpunkt eingetragen ist. Bei lokalen Modellen (Ollama) optional.
+                    </span>
+                    <button
+                      type="button"
+                      disabled={testStatus?.loading}
+                      onClick={() => runTest({
+                        endpoint: formData.endpoint,
+                        apiKey: formData.keys?.custom || customKey || formData.apiKey,
+                        model: formData.model || 'gpt-4o',
+                        type: 'chat'
+                      })}
+                      className="text-[11px] px-2.5 py-1 rounded-md bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-200 border border-emerald-500/40 flex items-center gap-1 transition-colors"
+                    >
+                      {testStatus?.loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                      <span>Key testen</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -1687,12 +1873,107 @@ export default function SettingsModal() {
               <div className="space-y-4">
                 <div>
                   <h3 className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
-                    <Globe className="w-4 h-4 text-blue-400" />
-                    Endpoints & System-Prompt
+                    <Globe className="w-4 h-4 text-emerald-400" />
+                    Endpoints, Custom Provider & System-Prompt
                   </h3>
                   <p className="text-xs text-gray-400">
-                    Direkte Konfiguration der Ziel-URLs und des globalen System-Prompts für den Programmierassistenten.
+                    Konfiguriere beliebige benutzerdefinierte OpenAI-kompatible Endpoints (Requesty, OpenRouter, Ollama, LM Studio oder eigene Proxies).
                   </p>
+                </div>
+
+                {/* Presets Bar */}
+                <div className="p-3 rounded-xl border border-ide-border bg-ide-panel/80 space-y-2">
+                  <span className="text-[11px] font-medium text-gray-400 block">Schnellkonfiguration / Presets:</span>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormData({
+                          ...formData,
+                          endpoint: 'https://router.requesty.ai/v1/chat/completions',
+                          imgEndpoint: 'https://router.requesty.ai/v1/images/generations',
+                          model: 'openai/gpt-6.1-terra'
+                        });
+                        setCustomEndpoint('https://router.requesty.ai/v1/chat/completions');
+                        setCustomImgEndpoint('https://router.requesty.ai/v1/images/generations');
+                        setCustomChatModel('openai/gpt-6.1-terra');
+                      }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/25 transition-colors flex items-center gap-1.5"
+                    >
+                      <span>🚀</span>
+                      <span>Requesty AI (Terra)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormData({
+                          ...formData,
+                          endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+                          model: 'openai/gpt-4o'
+                        });
+                        setCustomEndpoint('https://openrouter.ai/api/v1/chat/completions');
+                        setCustomChatModel('openai/gpt-4o');
+                      }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-purple-500/15 text-purple-300 border border-purple-500/30 hover:bg-purple-500/25 transition-colors flex items-center gap-1.5"
+                    >
+                      <span>🌐</span>
+                      <span>OpenRouter</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormData({
+                          ...formData,
+                          endpoint: 'http://localhost:11434/v1/chat/completions',
+                          model: 'llama3.3'
+                        });
+                        setCustomEndpoint('http://localhost:11434/v1/chat/completions');
+                        setCustomChatModel('llama3.3');
+                      }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-colors flex items-center gap-1.5"
+                    >
+                      <span>🦙</span>
+                      <span>Ollama (Lokal)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormData({
+                          ...formData,
+                          endpoint: 'http://localhost:1234/v1/chat/completions',
+                          model: 'local-model'
+                        });
+                        setCustomEndpoint('http://localhost:1234/v1/chat/completions');
+                        setCustomChatModel('local-model');
+                      }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-500/15 text-blue-300 border border-blue-500/30 hover:bg-blue-500/25 transition-colors flex items-center gap-1.5"
+                    >
+                      <span>💻</span>
+                      <span>LM Studio</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormData({
+                          ...formData,
+                          endpoint: 'https://api.kie.ai/openai/v1/chat/completions',
+                          imgEndpoint: 'https://api.kie.ai/api/v1/jobs/createTask',
+                          model: 'gpt-5-2'
+                        });
+                        setCustomEndpoint('https://api.kie.ai/openai/v1/chat/completions');
+                        setCustomImgEndpoint('https://api.kie.ai/api/v1/jobs/createTask');
+                        setCustomChatModel('gpt-5-2');
+                      }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25 transition-colors flex items-center gap-1.5"
+                    >
+                      <span>✨</span>
+                      <span>Kie.ai Standard</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-3">
@@ -1704,27 +1985,149 @@ export default function SettingsModal() {
                     <input
                       type="text"
                       value={formData.endpoint}
-                      onChange={(e) => setFormData({ ...formData, endpoint: e.target.value })}
-                      placeholder="https://..."
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFormData({ ...formData, endpoint: val });
+                        setCustomEndpoint(val);
+                      }}
+                      placeholder="https://router.requesty.ai/v1/chat/completions"
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                        <Key className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>API-Key für diesen Endpoint:</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showKey ? 'text' : 'password'}
+                          value={formData.keys?.custom || (!formData.endpoint?.includes('kie.ai') ? formData.apiKey : '') || ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setFormData({
+                              ...formData,
+                              apiKey: !formData.endpoint?.includes('kie.ai') ? val : formData.apiKey,
+                              keys: { ...formData.keys, custom: val }
+                            });
+                            setCustomKey(val);
+                          }}
+                          placeholder="sk-... (bei Ollama optional)"
+                          className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent pr-10"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowKey(!showKey)}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1"
+                        >
+                          {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
+                        <Bot className="w-3.5 h-3.5 text-purple-400" />
+                        <span>Standard Chat-Modell:</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.model || ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setFormData({ ...formData, model: val });
+                          setCustomChatModel(val);
+                        }}
+                        placeholder="z. B. openai/gpt-6.1-terra oder claude-3-7-sonnet"
+                        className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
+                      />
+                    </div>
                   </div>
 
                   <div className="space-y-1">
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
                       <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
-                      <span>Image Generations Endpoint URL:</span>
+                      <span>Image Generations Endpoint URL (optional):</span>
                     </label>
                     <input
                       type="text"
                       value={formData.imgEndpoint}
-                      onChange={(e) => setFormData({ ...formData, imgEndpoint: e.target.value })}
-                      placeholder="https://..."
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFormData({ ...formData, imgEndpoint: val });
+                        setCustomImgEndpoint(val);
+                      }}
+                      placeholder="https://router.requesty.ai/v1/images/generations"
                       className="w-full bg-ide-card border border-ide-border rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-ide-accent"
                     />
                   </div>
 
-                  <div className="space-y-1">
+                  {/* Direct Connection Test for Endpoint Tab */}
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      disabled={testStatus?.loading}
+                      onClick={() => runTest({
+                        endpoint: formData.endpoint,
+                        apiKey: formData.keys?.custom || customKey || formData.apiKey,
+                        model: formData.model || 'gpt-4o',
+                        type: 'chat'
+                      })}
+                      className="w-full py-2 rounded-xl border border-emerald-500/40 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-200 text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                    >
+                      {testStatus?.loading ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+                          <span>Endpoint wird getestet...</span>
+                        </>
+                      ) : (
+                        <>
+                          <RefreshCw className="w-4 h-4 text-emerald-400" />
+                          <span>Diesen Endpoint jetzt testen</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Test Result Message Box */}
+                  {testStatus && (
+                    <div
+                      className={`p-3 rounded-xl border text-xs flex items-center gap-2.5 transition-all ${
+                        testStatus.loading
+                          ? 'bg-blue-500/10 border-blue-500/30 text-blue-300'
+                          : testStatus.success
+                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                          : 'bg-red-500/10 border-red-500/30 text-red-300'
+                      }`}
+                    >
+                      {testStatus.loading ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-blue-400 shrink-0" />
+                      ) : testStatus.success ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                      ) : (
+                        <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                      )}
+                      <div className="flex-1">
+                        <div className="font-semibold text-xs">
+                          {testStatus.loading
+                            ? 'Test läuft...'
+                            : testStatus.success
+                            ? 'Endpoint erfolgreich erreichbar!'
+                            : 'Endpoint-Test fehlgeschlagen'}
+                        </div>
+                        <div className="text-[11px] mt-0.5 opacity-90 break-all">{testStatus.message}</div>
+                      </div>
+                      {testStatus.latencyMs && (
+                        <div className="font-mono text-xs px-2 py-0.5 rounded bg-black/40 border border-current opacity-80 shrink-0">
+                          {testStatus.latencyMs}ms
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="space-y-1 pt-1">
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
                       <Sliders className="w-3.5 h-3.5 text-purple-400" />
                       <span>System Prompt für Code-Assistent:</span>

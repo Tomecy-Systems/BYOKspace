@@ -1809,26 +1809,30 @@ export async function enhancePromptWithAI({ prompt, endpoint, apiKey, model, cor
 }
 
 export async function testProviderConnection({ endpoint, apiKey, model, type = 'chat', corsMode = 'auto' }) {
-  if (!apiKey || !apiKey.trim()) {
-    return { success: false, message: 'Bitte gib zuerst einen API-Key oder Token ein.' };
-  }
   if (!endpoint || !endpoint.trim()) {
     return { success: false, message: 'Kein Endpoint angegeben.' };
+  }
+  const cleanEp = endpoint.trim();
+  const isLocal = cleanEp.includes('localhost') || cleanEp.includes('127.0.0.1');
+  const cleanKey = (apiKey || '').trim() || (isLocal ? 'dummy-local-key' : '');
+
+  if (!isLocal && !cleanKey) {
+    return { success: false, message: 'Bitte gib zuerst einen API-Key oder Token ein.' };
   }
   if (endpoint.includes('{ACCOUNT_ID}')) {
     return { success: false, message: 'In der URL steht noch der Platzhalter {ACCOUNT_ID}. Bitte trage deine echte Cloudflare Account-ID ein.' };
   }
 
   const startTime = Date.now();
-  let requestUrl = endpoint.trim();
+  let requestUrl = cleanEp;
   const headers = {
     'Content-Type': 'application/json',
-    'Authorization': `Bearer ${apiKey.trim()}`
+    'Authorization': `Bearer ${cleanKey}`
   };
 
-  if (!endpoint.includes('kie.ai') && (corsMode === 'proxy' || (corsMode === 'auto' && window.location.protocol.startsWith('http')))) {
+  if (!cleanEp.includes('kie.ai') && (corsMode === 'proxy' || (corsMode === 'auto' && window.location.protocol.startsWith('http')))) {
     requestUrl = '/api/chat';
-    headers['x-api-endpoint'] = endpoint.trim();
+    headers['x-api-endpoint'] = cleanEp;
   }
 
   try {
@@ -1940,16 +1944,18 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
     } else {
       // Cloudflare v1 / OpenAI / Kie format
       let testModel = model;
-      if (endpoint.includes('cloudflare.com') && (!testModel || testModel.includes('gpt-4o'))) {
+      if (cleanEp.includes('cloudflare.com') && (!testModel || testModel.includes('gpt-4o'))) {
         testModel = '@cf/meta/llama-3.3-70b-instruct';
-      } else if (endpoint.includes('kie.ai')) {
+      } else if (cleanEp.includes('kie.ai')) {
         testModel = (model === 'gpt-4o' || model === 'gpt-4o-mini') ? model : 'gpt-5-2';
         if (testModel === 'gpt-5-2') {
           requestUrl = 'https://api.kie.ai/gpt-5-2/v1/chat/completions';
         }
+      } else {
+        testModel = model || 'gpt-4o-mini';
       }
       payload = {
-        model: testModel || 'gpt-5-2',
+        model: testModel,
         messages: [{ role: 'user', content: 'Ping' }],
         max_tokens: 3,
         stream: false

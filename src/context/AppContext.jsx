@@ -94,6 +94,16 @@ const DEFAULT_PROVIDERS = [
     defaultModel: 'gpt-5-2',
     defaultImgModel: '4o-image-api',
     type: 'kie'
+  },
+  {
+    id: 'custom_default',
+    name: 'Custom / Eigener Endpoint',
+    endpoint: 'https://router.requesty.ai/v1/chat/completions',
+    imgEndpoint: 'https://router.requesty.ai/v1/images/generations',
+    apiKey: '',
+    defaultModel: 'openai/gpt-6.1-terra',
+    defaultImgModel: '4o-image-api',
+    type: 'custom'
   }
 ];
 
@@ -112,14 +122,14 @@ export function AppProvider({ children }) {
   const [activeFilePath, setActiveFilePath] = useState(null);
   const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 });
 
-  // Settings & Providers (Exclusively Kie.ai)
+  // Settings & Providers (Kie.ai + Custom Endpoints)
   const [providers, setProviders] = useState(() => {
     try {
       const saved = localStorage.getItem('vibe_providers_v2');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.some(p => p.id === 'kie_default' || p.type === 'kie')) {
-          return parsed.filter(p => p.id === 'kie_default' || p.type === 'kie');
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
         }
       }
       return DEFAULT_PROVIDERS;
@@ -130,7 +140,7 @@ export function AppProvider({ children }) {
 
   const [activeProviderId, setActiveProviderId] = useState(() => {
     const saved = localStorage.getItem('vibe_active_provider_id');
-    if (saved && (saved.includes('kie') || saved === 'kie_default')) return saved;
+    if (saved) return saved;
     return 'kie_default';
   });
 
@@ -141,7 +151,7 @@ export function AppProvider({ children }) {
 
   const [primaryModel, setPrimaryModel] = useState(() => {
     const raw = localStorage.getItem('vibe_primary_model') || localStorage.getItem('vibe_model');
-    if (!raw || raw === 'gpt-5.2' || raw.includes('openai/') || raw.includes('anthropic/') || raw.includes('azure/') || raw.startsWith('@cf/')) {
+    if (!raw || raw === 'gpt-5.2') {
       return 'gpt-5-2';
     }
     return raw;
@@ -188,29 +198,33 @@ export function AppProvider({ children }) {
 
   const [settings, setSettings] = useState(() => {
     const rawEndpoint = localStorage.getItem('vibe_endpoint');
-    const savedEndpoint = (rawEndpoint && rawEndpoint.includes('kie.ai'))
-      ? rawEndpoint
+    const savedEndpoint = (rawEndpoint && rawEndpoint.trim())
+      ? rawEndpoint.trim()
       : 'https://api.kie.ai/openai/v1/chat/completions';
 
     const rawImgEndpoint = localStorage.getItem('vibe_img_endpoint');
-    const savedImgEndpoint = (rawImgEndpoint && rawImgEndpoint.includes('kie.ai'))
-      ? rawImgEndpoint
+    const savedImgEndpoint = (rawImgEndpoint && rawImgEndpoint.trim())
+      ? rawImgEndpoint.trim()
       : 'https://api.kie.ai/api/v1/jobs/createTask';
 
+    const isCustomEndpoint = savedEndpoint && !savedEndpoint.includes('kie.ai');
     const kieKey = localStorage.getItem('vibe_key_kie') || localStorage.getItem('vibe_apikey') || '';
+    const customKey = localStorage.getItem('vibe_key_custom') || '';
+    const activeKey = isCustomEndpoint ? (customKey || kieKey) : kieKey;
+
     const rawModel = localStorage.getItem('vibe_model');
-    const isLegacyOrInvalid = !rawModel || rawModel === 'gpt-5.2' || rawModel.includes('openai/') || rawModel.includes('anthropic/') || rawModel.includes('azure/') || rawModel.startsWith('@cf/');
+    const isLegacyOrInvalid = !rawModel || rawModel === 'gpt-5.2';
     const savedModel = isLegacyOrInvalid ? 'gpt-5-2' : rawModel;
 
     const rawImgModel = localStorage.getItem('vibe_default_img_model');
-    const savedImgModel = (rawImgModel && !rawImgModel.includes('dall-e') && !rawImgModel.includes('azure/'))
-      ? rawImgModel
+    const savedImgModel = (rawImgModel && rawImgModel.trim())
+      ? rawImgModel.trim()
       : '4o-image-api';
 
     return {
       endpoint: savedEndpoint,
       imgEndpoint: savedImgEndpoint,
-      apiKey: kieKey,
+      apiKey: activeKey,
       keys: {
         kie: kieKey,
         requesty: localStorage.getItem('vibe_key_requesty') || '',
@@ -223,7 +237,7 @@ export function AppProvider({ children }) {
         cloudflareGateway: localStorage.getItem('vibe_key_cf_gateway') || 'my-gateway',
         stability: localStorage.getItem('vibe_key_stability') || '',
         civitai: localStorage.getItem('vibe_key_civitai') || '',
-        custom: localStorage.getItem('vibe_key_custom') || ''
+        custom: customKey
       },
       model: savedModel,
       defaultImgModel: savedImgModel,
@@ -236,6 +250,14 @@ export function AppProvider({ children }) {
     // If a dedicated override key is set for images and this is an image request:
     if (type === 'image' && settings.keys?.image && settings.keys.image.trim()) {
       return settings.keys.image.trim();
+    }
+    const isCustom = settings.endpoint && !settings.endpoint.includes('kie.ai');
+    if (isCustom) {
+      if (settings.keys?.custom && settings.keys.custom.trim()) return settings.keys.custom.trim();
+      if (settings.keys?.requesty && settings.endpoint.includes('requesty') && settings.keys.requesty.trim()) return settings.keys.requesty.trim();
+      if (settings.apiKey && settings.apiKey.trim()) return settings.apiKey.trim();
+      const localCustom = typeof window !== 'undefined' ? (localStorage.getItem('vibe_key_custom') || localStorage.getItem('vibe_apikey')) : '';
+      if (localCustom && localCustom.trim()) return localCustom.trim();
     }
     const rawKey = settings.keys?.kie || settings.apiKey || (typeof window !== 'undefined' ? (localStorage.getItem('vibe_key_kie') || localStorage.getItem('vibe_apikey')) : '') || '';
     return typeof rawKey === 'string' ? rawKey.trim() : '';
@@ -282,25 +304,65 @@ export function AppProvider({ children }) {
   const [modelsSyncError, setModelsSyncError] = useState(null);
 
   const getProviderName = (endpoint = '') => {
-    return 'kie';
+    const ep = (endpoint || settings?.endpoint || '').toLowerCase();
+    if (ep.includes('kie.ai')) return 'kie';
+    if (ep.includes('requesty.ai')) return 'requesty';
+    if (ep.includes('openrouter.ai')) return 'openrouter';
+    return 'custom';
   };
 
-  const activeProvider = 'kie';
-  const activeChatModels = providerModelsCache['kie']?.chatModels || [
-    { id: 'gpt-5-2', label: 'GPT-5.2 (Kie.ai Universal)' },
-    { id: 'gpt-4o', label: 'GPT-4o (Kie.ai Direct)' },
-    { id: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Kie.ai)' },
-    { id: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro (Kie.ai)' },
-    { id: 'deepseek-r1', label: 'DeepSeek R1 (Kie.ai Reasoner)' }
-  ];
-  const activeImageModels = providerModelsCache['kie']?.imageModels || [
-    { id: '4o-image-api', label: '4o Image API (Kie.ai)', pricing: { input: '-', output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
-    { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)', pricing: { input: '-', output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
-    { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)', pricing: { input: '-', output: '$0.030', credits: '6 Cr', type: 'image' }, price: '~6 Cr ($0.030)' },
-    { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)', pricing: { input: '-', output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
-    { id: 'seedream', label: 'Seedream (Kie.ai)', pricing: { input: '-', output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
-    { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', pricing: { input: '-', output: '$0.005', credits: '1 Cr', type: 'image' }, price: '~1 Cr ($0.005)' }
-  ];
+  const activeProvider = getProviderName(settings?.endpoint);
+
+  const activeChatModels = useMemo(() => {
+    if (activeProvider === 'kie') {
+      return providerModelsCache['kie']?.chatModels || [
+        { id: 'gpt-5-2', label: 'GPT-5.2 (Kie.ai Universal)' },
+        { id: 'gpt-4o', label: 'GPT-4o (Kie.ai Direct)' },
+        { id: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Kie.ai)' },
+        { id: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro (Kie.ai)' },
+        { id: 'deepseek-r1', label: 'DeepSeek R1 (Kie.ai Reasoner)' }
+      ];
+    }
+    const cached = providerModelsCache[activeProvider]?.chatModels || providerModelsCache['custom']?.chatModels;
+    let list = cached && cached.length > 0 ? [...cached] : [
+      { id: 'openai/gpt-6.1-terra', label: 'GPT-6.1 Terra (Requesty / OpenAI)' },
+      { id: 'openai/gpt-4o', label: 'GPT-4o (OpenAI)' },
+      { id: 'openai/gpt-4o-mini', label: 'GPT-4o Mini (OpenAI)' },
+      { id: 'anthropic/claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Anthropic)' },
+      { id: 'anthropic/claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Anthropic)' },
+      { id: 'deepseek/deepseek-r1', label: 'DeepSeek R1 (Reasoner)' },
+      { id: 'deepseek/deepseek-chat', label: 'DeepSeek V3 (Chat)' },
+      { id: 'meta-llama/llama-3.3-70b-instruct', label: 'Llama 3.3 70B (Meta)' },
+      { id: 'mistralai/codestral-2501', label: 'Codestral 2501 (Mistral)' }
+    ];
+    if (primaryModel && !list.some(m => m.id === primaryModel)) {
+      list = [{ id: primaryModel, label: primaryModel }, ...list];
+    }
+    if (secondaryModel && !list.some(m => m.id === secondaryModel)) {
+      list = [...list, { id: secondaryModel, label: secondaryModel }];
+    }
+    return list;
+  }, [activeProvider, providerModelsCache, primaryModel, secondaryModel]);
+
+  const activeImageModels = useMemo(() => {
+    if (activeProvider === 'kie') {
+      return providerModelsCache['kie']?.imageModels || [
+        { id: '4o-image-api', label: '4o Image API (Kie.ai)', pricing: { input: '-', output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
+        { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)', pricing: { input: '-', output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
+        { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)', pricing: { input: '-', output: '$0.030', credits: '6 Cr', type: 'image' }, price: '~6 Cr ($0.030)' },
+        { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)', pricing: { input: '-', output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
+        { id: 'seedream', label: 'Seedream (Kie.ai)', pricing: { input: '-', output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
+        { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', pricing: { input: '-', output: '$0.005', credits: '1 Cr', type: 'image' }, price: '~1 Cr ($0.005)' }
+      ];
+    }
+    const cached = providerModelsCache[activeProvider]?.imageModels || providerModelsCache['custom']?.imageModels;
+    return cached && cached.length > 0 ? cached : [
+      { id: '4o-image-api', label: '4o Image API' },
+      { id: 'dall-e-3', label: 'DALL-E 3 (OpenAI)' },
+      { id: 'azure/openai/gpt-image-1', label: 'GPT Image (Requesty)' },
+      { id: 'flux-1-schnell', label: 'Flux 1 Schnell' }
+    ];
+  }, [activeProvider, providerModelsCache]);
 
   const syncProviderModels = async (targetProvider = null, overrides = {}) => {
     const pId = (targetProvider || activeProvider).toLowerCase();
@@ -349,14 +411,14 @@ export function AppProvider({ children }) {
         return next;
       });
 
-      // If active provider matches the synced provider, auto-align active models
+      // If active provider matches the synced provider and user has no model selected yet
       if (pId === activeProvider) {
-        if (res.chatModels && res.chatModels.length > 0 && !res.chatModels.some(m => m.id === settings.model)) {
+        if (!settings.model && res.chatModels && res.chatModels.length > 0) {
           const nextModel = res.chatModels[0].id;
           localStorage.setItem('vibe_model', nextModel);
           setSettings(prev => ({ ...prev, model: nextModel }));
         }
-        if (res.imageModels && res.imageModels.length > 0 && !res.imageModels.some(m => m.id === settings.defaultImgModel)) {
+        if (!settings.defaultImgModel && res.imageModels && res.imageModels.length > 0) {
           const nextImgModel = res.imageModels[0].id;
           localStorage.setItem('vibe_default_img_model', nextImgModel);
           setSettings(prev => ({ ...prev, defaultImgModel: nextImgModel }));
@@ -777,15 +839,16 @@ export function AppProvider({ children }) {
   // Persist Settings
   const updateSettings = (newSettings) => {
     setSettings(newSettings);
-    localStorage.setItem('vibe_endpoint', newSettings.endpoint);
-    localStorage.setItem('vibe_img_endpoint', newSettings.imgEndpoint);
+    const isKie = !newSettings.endpoint || newSettings.endpoint.includes('kie.ai');
+    localStorage.setItem('vibe_endpoint', newSettings.endpoint || 'https://api.kie.ai/openai/v1/chat/completions');
+    localStorage.setItem('vibe_img_endpoint', newSettings.imgEndpoint || 'https://api.kie.ai/api/v1/jobs/createTask');
     localStorage.setItem('vibe_apikey', newSettings.apiKey || '');
-    localStorage.setItem('vibe_key_kie', newSettings.keys?.kie || newSettings.apiKey || '');
+    localStorage.setItem('vibe_key_kie', newSettings.keys?.kie || (isKie ? newSettings.apiKey : '') || '');
+    localStorage.setItem('vibe_key_custom', newSettings.keys?.custom || (!isKie ? newSettings.apiKey : '') || '');
     localStorage.setItem('vibe_key_requesty', newSettings.keys?.requesty || '');
     localStorage.setItem('vibe_key_openai', newSettings.keys?.openai || '');
     localStorage.setItem('vibe_key_anthropic', newSettings.keys?.anthropic || '');
     localStorage.setItem('vibe_key_deepseek', newSettings.keys?.deepseek || '');
-    localStorage.setItem('vibe_key_custom', newSettings.keys?.custom || '');
     localStorage.setItem('vibe_key_image', newSettings.keys?.image || '');
     localStorage.setItem('vibe_key_cf_token', newSettings.keys?.cloudflareToken || '');
     localStorage.setItem('vibe_key_cf_account', newSettings.keys?.cloudflareAccount || '');
