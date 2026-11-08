@@ -19,7 +19,7 @@ import { getFileLanguage, flattenFileTree } from './fileSystem';
  *    ...content...
  *    ```
  */
-export function parseMessageFiles(text = '') {
+export function parseMessageFiles(text = '', context = {}) {
   if (!text || typeof text !== 'string') {
     return { segments: [], files: [] };
   }
@@ -112,6 +112,41 @@ export function parseMessageFiles(text = '') {
         const leadingPathMatch = precedingSlice.match(/(?:`|\*\*|Datei:\s*|File:\s*|in\s+)([a-zA-Z0-9_./\\-]+\.[a-zA-Z0-9]{1,6})(?:`|\*\*|:|\s*\n)/i);
         if (leadingPathMatch) {
           filePath = leadingPathMatch[1].trim();
+        }
+      }
+
+      // Check if context (activeFilePath / fileTree) can unambiguously identify the target file
+      if (!filePath && context) {
+        const activePath = context.activeFilePath || '';
+        const langLow = (rawLang || '').toLowerCase();
+
+        // 1. If active file matches the code block language or doctype
+        if (activePath) {
+          const actExt = activePath.split('.').pop()?.toLowerCase();
+          const isHtmlMatch = (langLow === 'html' || langLow === 'htm') && (actExt === 'html' || actExt === 'htm');
+          const isJsMatch = (langLow === 'js' || langLow === 'jsx' || langLow === 'ts' || langLow === 'tsx') && (actExt === 'js' || actExt === 'jsx' || actExt === 'ts' || actExt === 'tsx');
+          const isCssMatch = (langLow === 'css' || langLow === 'scss') && (actExt === 'css' || actExt === 'scss');
+          const isDocType = codeContent.includes('<!DOCTYPE html>') || codeContent.includes('<html');
+
+          if (isHtmlMatch || isJsMatch || isCssMatch || (isDocType && (actExt === 'html' || actExt === 'htm'))) {
+            filePath = activePath;
+          }
+        }
+
+        // 2. If still no path, search fileTree for a unique matching file
+        if (!filePath && Array.isArray(context.fileTree)) {
+          const flat = flattenFileTree(context.fileTree, 40);
+          if (langLow === 'html' || codeContent.includes('<!DOCTYPE html>') || codeContent.includes('<html')) {
+            const htmlFiles = flat.filter(f => f.endsWith('.html') || f.endsWith('.htm'));
+            if (htmlFiles.length === 1) {
+              filePath = htmlFiles[0];
+            }
+          } else if (langLow === 'css') {
+            const cssFiles = flat.filter(f => f.endsWith('.css'));
+            if (cssFiles.length === 1) {
+              filePath = cssFiles[0];
+            }
+          }
         }
       }
 

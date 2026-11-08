@@ -249,9 +249,11 @@ function AssistantMessageBody({
   onSaveAllFiles,
   onOpenFile,
   fileSaveStatuses,
-  fileErrors
+  fileErrors,
+  activeFilePath,
+  fileTree
 }) {
-  const { segments, files } = parseMessageFiles(message.content || '');
+  const { segments, files } = parseMessageFiles(message.content || '', { activeFilePath, fileTree });
 
   if (files.length === 0) {
     return <FormattedContent text={message.content} />;
@@ -645,11 +647,11 @@ export default function Chat() {
         .slice(-10);
 
       const writtenFilesMap = new Set();
-      const saveParsedFilesStream = async (textChunk, parentMsgId) => {
+      const saveParsedFilesStream = async (textChunk, parentMsgId, isFinal = false) => {
         if (!autoWrite || !effectiveHandle || permissions !== 'rw') return;
-        const parsed = parseMessageFiles(textChunk);
+        const parsed = parseMessageFiles(textChunk, { activeFilePath, fileTree });
         for (const file of parsed.files) {
-          if (file.isClosed && !writtenFilesMap.has(file.path)) {
+          if ((file.isClosed || isFinal) && !writtenFilesMap.has(file.path)) {
             writtenFilesMap.add(file.path);
             const statusKey = `${parentMsgId}_${file.path}`;
             setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'saving' }));
@@ -679,9 +681,13 @@ export default function Chat() {
             prev.map(m => (m.id === msgId1 ? { ...m, content: accumulated } : m))
           );
           // Directly save closed file blocks as they finish streaming
-          saveParsedFilesStream(accumulated, msgId1);
+          saveParsedFilesStream(accumulated, msgId1, false);
         }
       });
+      // Save any final file blocks when stream concludes
+      if (model1Output) {
+        await saveParsedFilesStream(model1Output, msgId1, true);
+      }
 
       // Phase 2: If Dual-Model mode is active, run Model 2 (Partner)
       if (codingMode === 'dual' && !abortControllerRef.current.signal.aborted && model1Output.trim()) {
@@ -737,9 +743,12 @@ export default function Chat() {
               setMessages(prev =>
                 prev.map(m => (m.id === msgId2 ? { ...m, content: accumulated } : m))
               );
-              saveParsedFilesStream(accumulated, msgId2);
+              saveParsedFilesStream(accumulated, msgId2, false);
             }
           });
+          if (model2Output && msgId2) {
+            await saveParsedFilesStream(model2Output, msgId2, true);
+          }
         } catch (m2Err) {
           console.warn('[DualMode] Model 2 encountered an error:', m2Err);
           setMessages(prev =>
@@ -757,7 +766,7 @@ export default function Chat() {
       if (autoWrite && effectiveHandle && permissions === 'rw') {
         const filesToAutoSave = [];
         if (model1Output) {
-          const p1 = parseMessageFiles(model1Output);
+          const p1 = parseMessageFiles(model1Output, { activeFilePath, fileTree });
           for (const f of p1.files) {
             if (!writtenFilesMap.has(f.path)) {
               filesToAutoSave.push({ ...f, parentMsgId: msgId1 });
@@ -765,7 +774,7 @@ export default function Chat() {
           }
         }
         if (model2Output && msgId2) {
-          const p2 = parseMessageFiles(model2Output);
+          const p2 = parseMessageFiles(model2Output, { activeFilePath, fileTree });
           for (const f of p2.files) {
             if (!writtenFilesMap.has(f.path)) {
               filesToAutoSave.push({ ...f, parentMsgId: msgId2 });
@@ -1143,6 +1152,8 @@ export default function Chat() {
                     onOpenFile={openFileByPath}
                     fileSaveStatuses={fileSaveStatuses}
                     fileErrors={fileErrors}
+                    activeFilePath={activeFilePath}
+                    fileTree={fileTree}
                   />
                 )}
               </div>
