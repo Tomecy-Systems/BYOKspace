@@ -573,6 +573,19 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
     requestUrl = 'https://api.kie.ai/gpt-5-2/v1/chat/completions';
     payload.model = targetModel;
   }
+  // Route 1b: GPT-6.1 Terra & Codex on Kie.ai (uses /codex/v1/responses)
+  else if (mLower.includes('terra') || mLower.startsWith('gpt-6')) {
+    requestUrl = 'https://api.kie.ai/codex/v1/responses';
+    targetModel = cleanModel;
+    payload = {
+      model: targetModel,
+      stream: true,
+      temperature: 0.7,
+      max_tokens: 4096,
+      input: messageList,
+      messages: messageList
+    };
+  }
   // Route 2: DeepSeek Reasoner & Chat (OpenAI chat completions)
   else if (mLower.includes('deepseek')) {
     requestUrl = 'https://api.kie.ai/openai/v1/chat/completions';
