@@ -746,8 +746,8 @@ export default function Chat() {
             prev.map(m => (m.id === msgId2 ? {
               ...m,
               content: m.content
-                ? `${m.content}\n\n[Hinweis: Partner-Modell ${m2} war vorübergehend nicht erreichbar (${m2Err.message})]`
-                : `[Hinweis: Partner-Modell ${m2} war vorübergehend nicht erreichbar (${m2Err.message}). Modell 1 hat deine Anfrage bereits erfolgreich beantwortet.]`
+                ? `${m.content}\n\n[Fehler bei Partner-Modell "${m2}": ${m2Err.message}]`
+                : `[Fehler bei Partner-Modell "${m2}": ${m2Err.message}]`
             } : m))
           );
         }

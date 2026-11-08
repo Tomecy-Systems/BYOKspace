@@ -633,11 +633,10 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
     targetModel = cleanModel;
     payload.model = targetModel;
   }
-  // Route 7: If the request is targeted to the default openai endpoint with an unknown model,
-  // Kie.ai will reject with 422, so default to gpt-5-2
-  else if (requestUrl.includes('openai/v1/chat/completions')) {
-    requestUrl = 'https://api.kie.ai/gpt-5-2/v1/chat/completions';
-    targetModel = 'gpt-5-2';
+  // Route 7: Any other model sends to standard openai chat completions preserving the exact model ID
+  else {
+    requestUrl = endpoint || 'https://api.kie.ai/openai/v1/chat/completions';
+    targetModel = cleanModel;
     payload.model = targetModel;
   }
 
@@ -916,86 +915,12 @@ export async function streamChatCompletion({
       });
     } catch (err) {
       if (signal?.aborted) throw err;
-      
-      const errStr = String(err.message || '').toLowerCase();
-      const isRetryable = 
-        err.code === 422 || err.code === '422' || 
-        err.code === 500 || err.code === '500' ||
-        errStr.includes('not supported') ||
-        errStr.includes('server exception') ||
-        errStr.includes('internal error') ||
-        errStr.includes('500');
-
-      // Attempt 1: Auto-fallback to gpt-5-2 if the target model crashed (e.g. DeepSeek / Claude / Gemini 500)
-      if (isRetryable && config.targetModel !== 'gpt-5-2') {
-        console.warn(`[streamChatCompletion] Kie.ai model "${config.targetModel}" failed (${err.message}). Auto-retrying with gpt-5-2...`);
-        try {
-          localStorage.setItem('vibe_model', 'gpt-5-2');
-          localStorage.setItem('vibe_primary_model', 'gpt-5-2');
-        } catch {}
-
-        const fallbackNotice = `[Hinweis: Modell "${config.targetModel}" meldete einen Serverfehler. Automatisch auf stabiles GPT-5.2 gewechselt.]\n\n`;
-        onDelta(fallbackNotice, fallbackNotice);
-
-        const fallbackConfig = resolveKieChatConfig({
-          endpoint: 'https://api.kie.ai/gpt-5-2/v1/chat/completions',
-          model: 'gpt-5-2',
-          apiKey: cleanKey,
-          sysPrompt,
-          cleanMessages: cleanMessages.slice(-6)
-        });
-
-        try {
-          return await executeStreamFetch({
-            requestUrl: fallbackConfig.requestUrl,
-            headers: fallbackConfig.headers,
-            payload: fallbackConfig.payload,
-            cleanKey,
-            isKie: true,
-            corsMode,
-            signal,
-            onDelta: (accumulated, delta) => {
-              onDelta(fallbackNotice + accumulated, delta);
-            }
-          });
-        } catch (fbErr) {
-          console.warn('[streamChatCompletion] Fallback to gpt-5-2 also failed:', fbErr);
-        }
-      }
-
-      // Attempt 2: If gpt-5-2 threw 500 or payload was too large, retry with a compact prompt
-      if (isRetryable) {
-        console.warn('[streamChatCompletion] Retrying with compact system prompt and recent history...');
-        const compactPrompt = typeof sysPrompt === 'string' && sysPrompt.length > 3000
-          ? sysPrompt.slice(0, 3000) + '\n\n[Code-Kontext gekürzt wegen Server-Last]'
-          : sysPrompt;
-        const compactMessages = cleanMessages.slice(-4);
-
-        const compactConfig = resolveKieChatConfig({
-          endpoint: 'https://api.kie.ai/gpt-5-2/v1/chat/completions',
-          model: 'gpt-5-2',
-          apiKey: cleanKey,
-          sysPrompt: compactPrompt,
-          cleanMessages: compactMessages
-        });
-
-        try {
-          return await executeStreamFetch({
-            requestUrl: compactConfig.requestUrl,
-            headers: compactConfig.headers,
-            payload: compactConfig.payload,
-            cleanKey,
-            isKie: true,
-            corsMode,
-            signal,
-            onDelta
-          });
-        } catch (compactErr) {
-          console.error('[streamChatCompletion] Compact retry also failed:', compactErr);
-        }
-      }
-
-      throw err;
+      // Transparent error reporting: do not silently switch models
+      const prefix = config.targetModel ? `[Modell "${config.targetModel}"] ` : '';
+      const enhancedErr = new Error(`${prefix}${err.message}`);
+      enhancedErr.code = err.code;
+      enhancedErr.rawJson = err.rawJson;
+      throw enhancedErr;
     }
   }
 
