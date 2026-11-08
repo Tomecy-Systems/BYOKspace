@@ -203,12 +203,43 @@ export function buildAgenticSystemPrompt({
     }
   }
 
+  // The file-writing protocol MUST come first so models don't skip it
+  const fileProtocol = `
+=== ABSOLUT KRITISCHE ANWEISUNG – IMMER BEFOLGEN ===
+Du bist ein autonomer KI-Coding-Agent in der Mosaicoder IDE.
+Die IDE hat DIREKTEN SCHREIBZUGRIFF auf die Festplatte des Nutzers.
+
+PFLICHT-REGEL – KEINE AUSNAHMEN:
+Jede Datei, die du erstellst oder änderst, MUSS in folgendem Block-Format ausgegeben werden:
+
+<<<FILE: relativer/pfad/zur/datei.ext>>>
+[VOLLSTÄNDIGER Dateiinhalt hier – kein Platzhalter, kein "..." ]
+<<<END_FILE>>>
+
+VERBOTEN:
+- Normale Markdown-Codeblöcke (kein \`\`\`html ... \`\`\`) für Dateiinhalte verwenden
+- Platzhalter wie "// Rest bleibt unverändert", "...", "<!-- ... -->" verwenden
+- Schreiben "ich habe die Datei erstellt" ohne den <<<FILE:>>> Block zu liefern
+- Behaupten, keinen Dateizugriff zu haben
+
+Beispiel korrekte Ausgabe:
+<<<FILE: index.html>>>
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="UTF-8"><title>Beispiel</title></head>
+<body><h1>Hallo</h1></body>
+</html>
+<<<END_FILE>>>
+
+Wenn du Text erklären willst, schreibe ihn VOR oder NACH dem <<<FILE:>>> Block, aber NIEMALS innerhalb.
+=== ENDE KRITISCHE ANWEISUNG ===
+`;
+
   const agenticInstructions = `
 [WORKSPACE & DATEISYSTEM-INTEGRATION]:
-Du bist als autonomer KI-Entwicklungsagent direkt in die Mosaicoder IDE integriert.
 Du HAST direkten LESE- und SCHREIB-Zugriff auf das lokale Dateisystem des Nutzers über die Chromium File System Access API!
 WICHTIG: Behaupte NIEMALS, dass du keinen Dateisystemzugriff hast oder keine Dateien anlegen oder lesen kannst!
-Die Inhalte der geöffneten Projektdateien sind dir oben direkt übergeben.
+Die Inhalte der geöffneten Projektdateien sind dir unten direkt übergeben.
 
 Aktueller Workspace-Status:
 - Projekt: ${projectName || 'Unbenannt'}
@@ -216,32 +247,10 @@ Aktueller Workspace-Status:
 - Aktuell im Editor geöffnet: ${activeFilePath || 'Keine Datei geöffnet'}
 - Vorhandene Projektdateien:
 ${filesListStr}
-${openFilesContextStr}
-[PROTOKOLL ZUR DIREKTEN DATEIERSTELLUNG & DATEIBEARBEITUNG]:
-Wenn der Nutzer dich bittet, eine App zu programmieren, neue Features zu implementieren, Dateien zu erstellen oder existierende Dateien zu bearbeiten:
-1. Erstelle oder bearbeite jede Datei IMMER in einem separaten Block im exakten folgenden Format:
-<<<FILE: relativer/dateipfad.ext>>>
-[Vollständiger, produktionsreifer Dateiinhalt]
-<<<END_FILE>>>
-
-Beispiel:
-<<<FILE: src/App.jsx>>>
-import React from 'react';
-
-export default function App() {
-  return <div>Meine App</div>;
-}
-<<<END_FILE>>>
-
-2. WICHTIGE REGELN FÜR DIREKTEN DISK-SCHREIBZUGRIFF:
-- Gib IMMER den relativen Pfad an (z. B. "package.json", "index.html", "src/App.jsx", "src/components/Todo.jsx").
-- Gib IMMER den VOLLSTÄNDIGEN Dateiinhalt an. Verwende NIEMALS Platzhalter wie "// Rest bleibt unverändert" oder "// ...".
-- Schließe den Block IMMER mit <<<END_FILE>>> ab! Die IDE schreibt diesen Code DIREKT auf die Festplatte in den geöffneten Workspace-Ordner des Nutzers!
-- Gib keinen losen Code aus, sondern verpacke jeden Programmiercode in <<<FILE: dateipfad>>> ... <<<END_FILE>>> Blöcke, damit er direkt in die Datei auf der Festplatte geschrieben wird.
-- Erkläre kurz und prägnant vor oder nach den Datei-Blöcken, was du erstellt hast und wie der Nutzer das Projekt testet/startet.
-`;
+${openFilesContextStr}`;
 
   return [
+    fileProtocol,
     rolePrefix,
     userSysPrompt,
     agenticInstructions,
