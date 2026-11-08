@@ -208,8 +208,12 @@ export default function SettingsModal() {
 
   const handleSave = () => {
     const effectiveKie = (kieKey || formData.keys?.kie || formData.apiKey || '').trim();
+    const effectiveChatModel = kieChatModel || formData.model;
+    const effectiveImgModel = kieImgModel || formData.defaultImgModel;
     const updated = {
       ...formData,
+      model: effectiveChatModel,
+      defaultImgModel: effectiveImgModel,
       apiKey: effectiveKie,
       keys: {
         ...formData.keys,

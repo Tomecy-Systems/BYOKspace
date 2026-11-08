@@ -793,6 +793,10 @@ export function AppProvider({ children }) {
     localStorage.setItem('vibe_key_stability', newSettings.keys?.stability || '');
     localStorage.setItem('vibe_key_civitai', newSettings.keys?.civitai || '');
     localStorage.setItem('vibe_model', newSettings.model);
+    if (newSettings.model) {
+      setPrimaryModel(newSettings.model);
+      try { localStorage.setItem('vibe_primary_model', newSettings.model); } catch {}
+    }
     localStorage.setItem('vibe_default_img_model', newSettings.defaultImgModel);
     localStorage.setItem('vibe_sysprompt', newSettings.sysPrompt);
   };
