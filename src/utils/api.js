@@ -1856,6 +1856,7 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
               success: false,
               status: json.code,
               latencyMs,
+              isKie: true,
               message: `Kie.ai Fehler: ${json.msg || 'API-Key ungültig'}`
             };
           }
@@ -1865,13 +1866,15 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
             success: true,
             status: 200,
             latencyMs,
-            message: `Erfolgreich mit Kie.ai verbunden${creditMsg} (${latencyMs}ms)`
+            isKie: true,
+            message: `Mit Kie.ai verbunden${creditMsg} (${latencyMs}ms)`
           };
         } else if (res.status === 401 || res.status === 403) {
           return {
             success: false,
             status: res.status,
             latencyMs,
+            isKie: true,
             message: 'Kie.ai API-Key ist ungültig oder abgelaufen.'
           };
         }

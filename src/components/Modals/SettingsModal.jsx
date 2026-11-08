@@ -266,6 +266,7 @@ export default function SettingsModal() {
   // Run connection test
   const runTest = async (testConfig) => {
     setTestStatus({ loading: true, message: 'Verbindung wird getestet...' });
+    const isTargetKie = (testConfig.endpoint || '').includes('kie.ai') || testConfig.providerId === 'kie' || selectedWizardId === 'kie';
     try {
       const result = await testProviderConnection({
         endpoint: testConfig.endpoint,
@@ -279,7 +280,8 @@ export default function SettingsModal() {
         success: result.success,
         message: result.message,
         latencyMs: result.latencyMs,
-        type: testConfig.type || 'chat'
+        type: testConfig.type || 'chat',
+        isKie: isTargetKie || result.isKie
       });
       return result;
     } catch (err) {
@@ -287,7 +289,8 @@ export default function SettingsModal() {
         loading: false,
         success: false,
         message: err.message || 'Unbekannter Testfehler',
-        type: testConfig.type || 'chat'
+        type: testConfig.type || 'chat',
+        isKie: isTargetKie
       };
       setTestStatus(fail);
       return fail;
@@ -1481,6 +1484,22 @@ export default function SettingsModal() {
                           )}
                         </div>
                       )}
+
+                      {/* Red Info Banner for Kie.ai: Chat Incompatibility Warning */}
+                      {(selectedWizardId === 'kie' || testStatus?.isKie) && (
+                        <div className="p-3.5 rounded-xl border border-red-500/50 bg-red-950/30 text-red-200 text-xs flex items-start gap-2.5 animate-fade-in shadow-md">
+                          <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                          <div className="space-y-1">
+                            <div className="font-semibold text-red-300 flex items-center gap-1.5">
+                              <span>Wichtiger Hinweis: Kie.ai funktioniert nicht mit Chat!</span>
+                            </div>
+                            <p className="text-[11px] text-red-200/90 leading-relaxed">
+                              Kie.ai unterstützt kein standardisiertes OpenAI-Chat-Routing für die Modellvielfalt und bricht im Programmier-Chat mit Fehlern (Code 422 / 500) ab.
+                              Verwende für den Chat und das direkte Coden stattdessen <strong>Requesty AI</strong> (über Presets) oder einen OpenAI-kompatiblen Custom Endpoint.
+                            </p>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     {/* Step Navigation Bar */}
@@ -1770,6 +1789,17 @@ export default function SettingsModal() {
                       {testStatus?.loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
                       <span>Key testen</span>
                     </button>
+                  </div>
+
+                  {/* Red Alert Banner for Kie.ai */}
+                  <div className="p-3 rounded-lg border border-red-500/50 bg-red-950/30 text-red-200 text-xs flex items-start gap-2.5 shadow-sm">
+                    <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <span className="font-semibold text-red-300 block">Hinweis: Kie.ai funktioniert nicht mit Chat!</span>
+                      <span className="text-[11px] text-red-200/90 leading-relaxed block">
+                        Kie.ai bricht im Programmier-Chat mit Modell- und Serverfehlern (422 / 500) ab. Für den Chat-Betrieb und autonomes Coden bitte Requesty AI verwenden.
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -2127,6 +2157,22 @@ export default function SettingsModal() {
                     </div>
                   )}
 
+                  {/* Red Warning Banner for Kie.ai */}
+                  {(formData.endpoint?.includes('kie.ai') || testStatus?.isKie) && (
+                    <div className="p-3 rounded-xl border border-red-500/50 bg-red-950/30 text-red-200 text-xs flex items-start gap-2.5 animate-fade-in shadow-md">
+                      <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                      <div className="space-y-1">
+                        <div className="font-semibold text-red-300 flex items-center gap-1.5">
+                          <span>Wichtiger Hinweis: Kie.ai funktioniert nicht mit Chat!</span>
+                        </div>
+                        <p className="text-[11px] text-red-200/90 leading-relaxed">
+                          Kie.ai unterstützt kein standardisiertes OpenAI-Chat-Routing für die Modellvielfalt und bricht im Programmier-Chat mit Fehlern (Code 422 / 500) ab.
+                          Verwende für den Chat und das direkte Coden stattdessen <strong>Requesty AI</strong> (über Presets) oder einen anderen OpenAI-kompatiblen Router.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="space-y-1 pt-1">
                     <label className="text-[11px] font-medium text-gray-300 flex items-center gap-1.5">
                       <Sliders className="w-3.5 h-3.5 text-purple-400" />
@@ -2284,6 +2330,22 @@ export default function SettingsModal() {
                         {testStatus.latencyMs}ms
                       </div>
                     )}
+                  </div>
+                )}
+
+                {/* Red Warning Banner for Kie.ai */}
+                {(testStatus?.isKie || formData.endpoint?.includes('kie.ai')) && (
+                  <div className="p-3.5 rounded-xl border border-red-500/50 bg-red-950/30 text-red-200 text-xs flex items-start gap-2.5 animate-fade-in shadow-md">
+                    <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <div className="font-semibold text-red-300 flex items-center gap-1.5">
+                        <span>Wichtiger Hinweis: Kie.ai funktioniert nicht mit Chat!</span>
+                      </div>
+                      <p className="text-[11px] text-red-200/90 leading-relaxed">
+                        Kie.ai unterstützt kein standardisiertes OpenAI-Chat-Routing für die Modellvielfalt und bricht im Programmier-Chat mit Fehlern (Code 422 / 500) ab.
+                        Verwende für den Chat und das direkte Coden stattdessen <strong>Requesty AI</strong> (über Presets) oder einen OpenAI-kompatiblen Custom Endpoint.
+                      </p>
+                    </div>
                   </div>
                 )}
               </div>
