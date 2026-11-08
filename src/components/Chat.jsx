@@ -380,6 +380,8 @@ export default function Chat() {
     updateSecondaryRole,
     CODING_ROLES,
     rootHandle,
+    pendingStoredHandle,
+    restorePendingDirectoryHandle,
     projectName,
     permissions,
     fileTree,
@@ -516,6 +518,13 @@ export default function Chat() {
     }
 
     let effectiveHandle = rootHandle;
+    if (!effectiveHandle && pendingStoredHandle) {
+      try {
+        effectiveHandle = await restorePendingDirectoryHandle();
+      } catch (rErr) {
+        console.debug('Failed to restore pending handle:', rErr);
+      }
+    }
     if (!effectiveHandle && autoWrite) {
       // Prompt user to pick their workspace folder once so the AI can write directly
       try {
@@ -620,7 +629,18 @@ export default function Chat() {
       // Phase 1: Run Model 1
       const chatHistory1 = newMessages
         .filter(m => m && m.content && typeof m.content === 'string' && m.content.trim())
-        .map(m => ({ role: m.role, content: m.content }));
+        .map(m => {
+          let cleanContent = m.content;
+          if (m.role === 'assistant') {
+            // Strip hallucinated system limitations so the model doesn't repeat them
+            cleanContent = cleanContent
+              .replace(/Wichtig:\s*Ich kann (?:hier )?nicht direkt in deinen lokalen[^\n.]*[.\n]?/gi, '')
+              .replace(/Eine wichtige Einschränkung:[^\n.]*nicht selbst bestätigen[^\n.]*[.\n]?/gi, '')
+              .replace(/Ich kann den lokalen (?:Mosaicoder-)?Speichervorgang[^\n.]*[.\n]?/gi, '')
+              .trim();
+          }
+          return { role: m.role, content: cleanContent || m.content };
+        });
 
       const writtenFilesMap = new Set();
       const saveParsedFilesStream = async (textChunk, parentMsgId) => {
@@ -632,7 +652,7 @@ export default function Chat() {
             const statusKey = `${parentMsgId}_${file.path}`;
             setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'saving' }));
             try {
-              await saveFileToProject(file.path, file.content, true);
+              await saveFileToProject(file.path, file.content, true, effectiveHandle);
               setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'saved' }));
             } catch (wErr) {
               console.warn('[DirectWrite] Error saving file to disk:', file.path, wErr);
@@ -741,7 +761,7 @@ export default function Chat() {
 
         if (filesToAutoSave.length > 0) {
           try {
-            await saveMultipleFilesToProject(filesToAutoSave);
+            await saveMultipleFilesToProject(filesToAutoSave, effectiveHandle);
             setFileSaveStatuses(prev => {
               const next = { ...prev };
               for (const f of filesToAutoSave) {

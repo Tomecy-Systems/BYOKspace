@@ -105,6 +105,7 @@ export function AppProvider({ children }) {
 
   // Files & File System
   const [rootHandle, setRootHandle] = useState(null);
+  const [pendingStoredHandle, setPendingStoredHandle] = useState(null);
   const [projectName, setProjectName] = useState('VibeCoding Project');
   const [fileTree, setFileTree] = useState([]);
   const [openFiles, setOpenFiles] = useState([]); // [{ name, path, content, savedContent, handle, dirty }]
@@ -711,9 +712,15 @@ export function AppProvider({ children }) {
             setProjectName(storedHandle.name);
             const tree = await scanDirectoryTree(storedHandle);
             setFileTree(tree);
+          } else {
+            // Keep pending so a user click (or prompt send gesture) can re-grant without picking folder again
+            setPendingStoredHandle(storedHandle);
+            setProjectName(storedHandle.name);
           }
         } catch (hErr) {
           console.debug('[AppContext] Directory handle permission verification:', hErr);
+          setPendingStoredHandle(storedHandle);
+          setProjectName(storedHandle.name);
         }
       }
       setIsLocalDataLoaded(true);
@@ -865,20 +872,41 @@ export function AppProvider({ children }) {
     }
   };
 
-  const refreshFileTree = async () => {
-    if (!rootHandle) return;
+  const refreshFileTree = async (customHandle = null) => {
+    const handleToUse = customHandle || rootHandle;
+    if (!handleToUse) return;
     try {
-      const tree = await scanDirectoryTree(rootHandle);
+      const tree = await scanDirectoryTree(handleToUse);
       setFileTree(tree);
     } catch (err) {
       console.error('Failed to refresh tree:', err);
     }
   };
 
+  const restorePendingDirectoryHandle = async () => {
+    if (!pendingStoredHandle) return null;
+    try {
+      const perm = await pendingStoredHandle.requestPermission({ mode: 'readwrite' });
+      if (perm === 'granted') {
+        const handle = pendingStoredHandle;
+        setRootHandle(handle);
+        setProjectName(handle.name);
+        setPendingStoredHandle(null);
+        const tree = await scanDirectoryTree(handle);
+        setFileTree(tree);
+        return handle;
+      }
+    } catch (err) {
+      console.warn('Could not restore pending directory handle:', err);
+    }
+    return null;
+  };
+
   const handleOpenFolder = async () => {
     try {
       const handle = await openDirectoryPicker();
       setRootHandle(handle);
+      setPendingStoredHandle(null);
       setProjectName(handle.name);
       saveStoredDirectoryHandle(handle);
       const tree = await scanDirectoryTree(handle);
@@ -892,15 +920,16 @@ export function AppProvider({ children }) {
     }
   };
 
-  const saveFileToProject = async (relativePath, content, shouldOpen = false) => {
-    if (!rootHandle) {
+  const saveFileToProject = async (relativePath, content, shouldOpen = false, customHandle = null) => {
+    const handleToUse = customHandle || rootHandle || pendingStoredHandle;
+    if (!handleToUse) {
       throw new Error('Kein Projektordner geöffnet. Bitte wähle zuerst einen Ordner im Explorer aus.');
     }
     if (permissions === 'ro') {
       throw new Error('Dateisystem ist schreibgeschützt (Read-Only). Bitte oben auf Read/Write umschalten.');
     }
-    const result = await saveFileToPath(rootHandle, relativePath, content);
-    await refreshFileTree();
+    const result = await saveFileToPath(handleToUse, relativePath, content);
+    await refreshFileTree(handleToUse);
 
     setOpenFiles(prev => {
       const idx = prev.findIndex(f => f.path === result.path);
@@ -928,8 +957,9 @@ export function AppProvider({ children }) {
     return result;
   };
 
-  const saveMultipleFilesToProject = async (filesList) => {
-    if (!rootHandle) {
+  const saveMultipleFilesToProject = async (filesList, customHandle = null) => {
+    const handleToUse = customHandle || rootHandle || pendingStoredHandle;
+    if (!handleToUse) {
       throw new Error('Kein Projektordner geöffnet.');
     }
     if (permissions === 'ro') {
@@ -937,10 +967,10 @@ export function AppProvider({ children }) {
     }
     const results = [];
     for (const f of filesList) {
-      const res = await saveFileToPath(rootHandle, f.path, f.content);
+      const res = await saveFileToPath(handleToUse, f.path, f.content);
       results.push(res);
     }
-    await refreshFileTree();
+    await refreshFileTree(handleToUse);
 
     setOpenFiles(prev => {
       let next = [...prev];
@@ -1009,6 +1039,7 @@ export function AppProvider({ children }) {
       viewMode, setViewMode,
       permissions, setPermissions,
       rootHandle, setRootHandle,
+      pendingStoredHandle, restorePendingDirectoryHandle,
       projectName, setProjectName,
       fileTree, setFileTree,
       openFiles, setOpenFiles,

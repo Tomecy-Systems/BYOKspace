@@ -6,8 +6,27 @@ export async function openDirectoryPicker() {
   if (!window.showDirectoryPicker) {
     throw new Error('File System Access API is not supported in this browser. Please use Chrome, Edge or Brave.');
   }
-  const handle = await window.showDirectoryPicker();
+  const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
   return handle;
+}
+
+/**
+ * Verifies or requests permission for a file or directory handle.
+ */
+export async function verifyHandlePermission(handle, readWrite = true) {
+  if (!handle) return false;
+  const options = { mode: readWrite ? 'readwrite' : 'read' };
+  try {
+    if ((await handle.queryPermission(options)) === 'granted') {
+      return true;
+    }
+    if ((await handle.requestPermission(options)) === 'granted') {
+      return true;
+    }
+  } catch (err) {
+    console.warn('Permission request error:', err);
+  }
+  return false;
 }
 
 export async function scanDirectoryTree(dirHandle, path = '') {

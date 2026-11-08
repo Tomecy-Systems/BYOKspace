@@ -143,6 +143,8 @@ export default function Sidebar() {
   const {
     rootHandle,
     setRootHandle,
+    pendingStoredHandle,
+    restorePendingDirectoryHandle,
     projectName,
     setProjectName,
     fileTree,
@@ -281,15 +283,43 @@ export default function Sidebar() {
             ) : (
               <div className="h-full flex flex-col items-center justify-center p-4 text-center">
                 <FolderOpen className="w-8 h-8 text-gray-600 mb-2" />
-                <p className="text-xs text-gray-400 mb-3">No folder opened</p>
-                <button
-                  type="button"
-                  onClick={handleOpenFolder}
-                  className="px-3 py-1.5 rounded-md bg-ide-accent text-white text-xs font-medium hover:bg-ide-accentHover shadow transition-colors flex items-center gap-1.5"
-                >
-                  <FolderOpen className="w-3.5 h-3.5" />
-                  <span>Open Project Folder</span>
-                </button>
+                {pendingStoredHandle ? (
+                  <>
+                    <p className="text-xs text-purple-300 mb-1 font-semibold truncate max-w-[180px]">
+                      {projectName}
+                    </p>
+                    <p className="text-[11px] text-gray-400 mb-3">
+                      Zugriff nach Seiten-Neuladen reaktivieren
+                    </p>
+                    <button
+                      type="button"
+                      onClick={restorePendingDirectoryHandle}
+                      className="px-3 py-1.5 rounded-md bg-purple-600 hover:bg-purple-500 text-white text-xs font-medium shadow transition-colors flex items-center gap-1.5 cursor-pointer mb-2"
+                    >
+                      <FolderOpen className="w-3.5 h-3.5" />
+                      <span>Zugriff erlauben</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleOpenFolder}
+                      className="text-[10px] text-gray-500 hover:text-gray-300 underline cursor-pointer"
+                    >
+                      Anderen Ordner wählen
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-xs text-gray-400 mb-3">Kein Ordner geöffnet</p>
+                    <button
+                      type="button"
+                      onClick={handleOpenFolder}
+                      className="px-3 py-1.5 rounded-md bg-ide-accent text-white text-xs font-medium hover:bg-ide-accentHover shadow transition-colors flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <FolderOpen className="w-3.5 h-3.5" />
+                      <span>Projektordner öffnen</span>
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>
