@@ -629,6 +629,7 @@ export default function Chat() {
       // Phase 1: Run Model 1
       const chatHistory1 = newMessages
         .filter(m => m && m.content && typeof m.content === 'string' && m.content.trim())
+        .filter(m => !m.content.trim().startsWith('[Fehler:'))
         .map(m => {
           let cleanContent = m.content;
           if (m.role === 'assistant') {
@@ -640,7 +641,8 @@ export default function Chat() {
               .trim();
           }
           return { role: m.role, content: cleanContent || m.content };
-        });
+        })
+        .slice(-10);
 
       const writtenFilesMap = new Set();
       const saveParsedFilesStream = async (textChunk, parentMsgId) => {
@@ -683,60 +685,72 @@ export default function Chat() {
 
       // Phase 2: If Dual-Model mode is active, run Model 2 (Partner)
       if (codingMode === 'dual' && !abortControllerRef.current.signal.aborted && model1Output.trim()) {
-        msgId2 = `ast_${Date.now()}_2`;
-        setMessages(prev => [
-          ...prev,
-          {
-            id: msgId2,
-            role: 'assistant',
+        try {
+          msgId2 = `ast_${Date.now()}_2`;
+          setMessages(prev => [
+            ...prev,
+            {
+              id: msgId2,
+              role: 'assistant',
+              model: m2,
+              roleTitle: role2.name,
+              roleBadge: role2.badge,
+              roleColor: role2.color,
+              content: '',
+              timestamp: new Date().toLocaleTimeString()
+            }
+          ]);
+
+          const partnerPromptMessages = [
+            ...chatHistory1.slice(-6),
+            { role: 'assistant', content: model1Output },
+            {
+              role: 'user',
+              content: `[Anweisung an Partner-Modell (${m2} - ${role2.name})]: Analysiere, überprüfe oder setze die Ausarbeitung von Modell 1 (${m1} - ${role1.name}) gemäß deiner Rolle (${role2.name}) fort.`
+            }
+          ];
+
+          const effectiveSysPrompt2 = buildAgenticSystemPrompt({
+            rolePrefix: role2.promptPrefix,
+            userSysPrompt: settings.sysPrompt,
+            projectName,
+            rootHandle: effectiveHandle,
+            permissions,
+            fileTree,
+            activeFilePath,
+            activeFile,
+            openFiles,
+            injectedContext,
+            projectFilesContext
+          });
+
+          await streamChatCompletion({
+            messages: partnerPromptMessages,
+            endpoint: settings.endpoint,
+            apiKey,
             model: m2,
-            roleTitle: role2.name,
-            roleBadge: role2.badge,
-            roleColor: role2.color,
-            content: '',
-            timestamp: new Date().toLocaleTimeString()
-          }
-        ]);
-
-        const partnerPromptMessages = [
-          ...chatHistory1,
-          { role: 'assistant', content: model1Output },
-          {
-            role: 'user',
-            content: `[Anweisung an Partner-Modell (${m2} - ${role2.name})]: Analysiere, überprüfe oder setze die Ausarbeitung von Modell 1 (${m1} - ${role1.name}) gemäß deiner Rolle (${role2.name}) fort.`
-          }
-        ];
-
-        const effectiveSysPrompt2 = buildAgenticSystemPrompt({
-          rolePrefix: role2.promptPrefix,
-          userSysPrompt: settings.sysPrompt,
-          projectName,
-          rootHandle: effectiveHandle,
-          permissions,
-          fileTree,
-          activeFilePath,
-          activeFile,
-          openFiles,
-          injectedContext,
-          projectFilesContext
-        });
-
-        await streamChatCompletion({
-          messages: partnerPromptMessages,
-          endpoint: settings.endpoint,
-          apiKey,
-          model: m2,
-          sysPrompt: effectiveSysPrompt2,
-          corsMode: settings.corsMode,
-          signal: abortControllerRef.current.signal,
-          onDelta: (accumulated) => {
-            model2Output = accumulated;
-            setMessages(prev =>
-              prev.map(m => (m.id === msgId2 ? { ...m, content: accumulated } : m))
-            );
-            saveParsedFilesStream(accumulated, msgId2);
-          }
-        });
+            sysPrompt: effectiveSysPrompt2,
+            corsMode: settings.corsMode,
+            signal: abortControllerRef.current.signal,
+            onDelta: (accumulated) => {
+              model2Output = accumulated;
+              setMessages(prev =>
+                prev.map(m => (m.id === msgId2 ? { ...m, content: accumulated } : m))
+              );
+              saveParsedFilesStream(accumulated, msgId2);
+            }
+          });
+        } catch (m2Err) {
+          console.warn('[DualMode] Model 2 encountered an error:', m2Err);
+          setMessages(prev =>
+            prev.map(m => (m.id === msgId2 ? {
+              ...m,
+              content: m.content
+                ? `${m.content}\n\n[Hinweis: Partner-Modell ${m2} war vorübergehend nicht erreichbar (${m2Err.message})]`
+                : `[Hinweis: Partner-Modell ${m2} war vorübergehend nicht erreichbar (${m2Err.message}). Modell 1 hat deine Anfrage bereits erfolgreich beantwortet.]`
+            } : m))
+          );
+        }
       }
 
       // Final Auto-Write verification: ensure any files not captured during streaming are written

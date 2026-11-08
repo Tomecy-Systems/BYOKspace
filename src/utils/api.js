@@ -573,16 +573,15 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
     requestUrl = 'https://api.kie.ai/gpt-5-2/v1/chat/completions';
     payload.model = targetModel;
   }
-  // Route 2: DeepSeek Reasoner & Chat (uses /openai/v1/responses)
+  // Route 2: DeepSeek Reasoner & Chat (OpenAI chat completions)
   else if (mLower.includes('deepseek')) {
-    requestUrl = 'https://api.kie.ai/openai/v1/responses';
+    requestUrl = 'https://api.kie.ai/openai/v1/chat/completions';
     targetModel = cleanModel;
     payload = {
       model: targetModel,
       stream: true,
       temperature: 0.7,
       max_tokens: 4096,
-      input: messageList,
       messages: messageList
     };
   }
@@ -889,7 +888,11 @@ export async function streamChatCompletion({
 
   const cleanMessages = (messages || [])
     .filter(m => m && m.content && String(m.content).trim())
-    .map(m => ({ role: m.role || 'user', content: String(m.content) }));
+    // Exclude prior internal error messages so they don't break message schemas or confuse the model
+    .filter(m => !String(m.content).trim().startsWith('[Fehler: Kie.ai') && !String(m.content).trim().startsWith('[Fehler: Verbindung'))
+    .map(m => ({ role: m.role || 'user', content: String(m.content) }))
+    // Keep last 10 messages max to prevent token buffer overflow on Kie.ai
+    .slice(-10);
 
   if (isKie) {
     const config = resolveKieChatConfig({
@@ -913,17 +916,25 @@ export async function streamChatCompletion({
       });
     } catch (err) {
       if (signal?.aborted) throw err;
-      // If Kie.ai returned 422 (The model is not supported) and we didn't already use gpt-5-2:
-      // Auto-fallback to gpt-5-2 universally!
-      const isNotSupported = err.code === 422 || err.code === '422' || String(err.message).toLowerCase().includes('not supported');
-      if (isNotSupported && config.targetModel !== 'gpt-5-2') {
-        console.warn(`[streamChatCompletion] Kie.ai model "${config.targetModel}" not supported (422). Auto-retrying with gpt-5-2...`);
+      
+      const errStr = String(err.message || '').toLowerCase();
+      const isRetryable = 
+        err.code === 422 || err.code === '422' || 
+        err.code === 500 || err.code === '500' ||
+        errStr.includes('not supported') ||
+        errStr.includes('server exception') ||
+        errStr.includes('internal error') ||
+        errStr.includes('500');
+
+      // Attempt 1: Auto-fallback to gpt-5-2 if the target model crashed (e.g. DeepSeek / Claude / Gemini 500)
+      if (isRetryable && config.targetModel !== 'gpt-5-2') {
+        console.warn(`[streamChatCompletion] Kie.ai model "${config.targetModel}" failed (${err.message}). Auto-retrying with gpt-5-2...`);
         try {
           localStorage.setItem('vibe_model', 'gpt-5-2');
           localStorage.setItem('vibe_primary_model', 'gpt-5-2');
         } catch {}
 
-        const fallbackNotice = `[Hinweis: Modell "${config.targetModel}" ist auf Kie.ai nicht verfügbar. Automatisch auf GPT-5.2 gewechselt.]\n\n`;
+        const fallbackNotice = `[Hinweis: Modell "${config.targetModel}" meldete einen Serverfehler. Automatisch auf stabiles GPT-5.2 gewechselt.]\n\n`;
         onDelta(fallbackNotice, fallbackNotice);
 
         const fallbackConfig = resolveKieChatConfig({
@@ -931,22 +942,59 @@ export async function streamChatCompletion({
           model: 'gpt-5-2',
           apiKey: cleanKey,
           sysPrompt,
-          cleanMessages
+          cleanMessages: cleanMessages.slice(-6)
         });
 
-        return await executeStreamFetch({
-          requestUrl: fallbackConfig.requestUrl,
-          headers: fallbackConfig.headers,
-          payload: fallbackConfig.payload,
-          cleanKey,
-          isKie: true,
-          corsMode,
-          signal,
-          onDelta: (accumulated, delta) => {
-            onDelta(fallbackNotice + accumulated, delta);
-          }
-        });
+        try {
+          return await executeStreamFetch({
+            requestUrl: fallbackConfig.requestUrl,
+            headers: fallbackConfig.headers,
+            payload: fallbackConfig.payload,
+            cleanKey,
+            isKie: true,
+            corsMode,
+            signal,
+            onDelta: (accumulated, delta) => {
+              onDelta(fallbackNotice + accumulated, delta);
+            }
+          });
+        } catch (fbErr) {
+          console.warn('[streamChatCompletion] Fallback to gpt-5-2 also failed:', fbErr);
+        }
       }
+
+      // Attempt 2: If gpt-5-2 threw 500 or payload was too large, retry with a compact prompt
+      if (isRetryable) {
+        console.warn('[streamChatCompletion] Retrying with compact system prompt and recent history...');
+        const compactPrompt = typeof sysPrompt === 'string' && sysPrompt.length > 3000
+          ? sysPrompt.slice(0, 3000) + '\n\n[Code-Kontext gekürzt wegen Server-Last]'
+          : sysPrompt;
+        const compactMessages = cleanMessages.slice(-4);
+
+        const compactConfig = resolveKieChatConfig({
+          endpoint: 'https://api.kie.ai/gpt-5-2/v1/chat/completions',
+          model: 'gpt-5-2',
+          apiKey: cleanKey,
+          sysPrompt: compactPrompt,
+          cleanMessages: compactMessages
+        });
+
+        try {
+          return await executeStreamFetch({
+            requestUrl: compactConfig.requestUrl,
+            headers: compactConfig.headers,
+            payload: compactConfig.payload,
+            cleanKey,
+            isKie: true,
+            corsMode,
+            signal,
+            onDelta
+          });
+        } catch (compactErr) {
+          console.error('[streamChatCompletion] Compact retry also failed:', compactErr);
+        }
+      }
+
       throw err;
     }
   }

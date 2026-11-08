@@ -144,9 +144,9 @@ const BINARY_EXTENSIONS = new Set([
  * Skips binary files, files > maxSizeBytes, and respects the maxFiles cap.
  */
 export async function readAllProjectFiles(rootHandle, fileTree, {
-  maxFiles = 60,
-  maxSizeBytes = 30000,  // 30KB per file
-  maxTotalBytes = 150000 // 150KB total
+  maxFiles = 25,
+  maxSizeBytes = 12000,  // 12KB per file
+  maxTotalBytes = 35000  // 35KB total (~8,500 tokens, perfectly safe for all LLM gateways)
 } = {}) {
   if (!rootHandle || !fileTree || fileTree.length === 0) return '';
 
