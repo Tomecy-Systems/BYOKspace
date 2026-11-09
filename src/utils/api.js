@@ -867,18 +867,21 @@ async function executeStreamFetch({
           return accumulated;
         } else {
           console.warn('[streamChatCompletion] Received JSON without standard text choices:', fullJson);
-          throw new Error(`Kie.ai meldete: ${JSON.stringify(fullJson)}`);
+          const providerLabel = isKie ? 'Kie.ai' : 'Der API-Endpunkt';
+          throw new Error(`${providerLabel} meldete: ${JSON.stringify(fullJson)}`);
         }
       } catch (e) {
         if (e.code || e.rawJson || e.message.includes('Kie.ai') || e.message.includes('Fehler') || e.message.includes('meldete')) throw e;
         console.warn('[streamChatCompletion] Raw non-JSON response received:', candidateText);
-        throw new Error(`Unerwartete Antwort von Kie.ai: ${candidateText.slice(0, 150)}`);
+        const providerLabel = isKie ? 'Kie.ai' : 'dem API-Endpunkt';
+        throw new Error(`Unerwartete Antwort von ${providerLabel}: ${candidateText.slice(0, 150)}`);
       }
     }
   }
 
   if (!accumulated || !accumulated.trim()) {
-    throw new Error('Keine Textantwort von Kie.ai für dieses Modell erhalten. Eventuell unterstützt dieses Modell kein Chat-Streaming oder der API-Endpunkt erfordert ein anderes Modell.');
+    const providerLabel = isKie ? 'Kie.ai' : 'dem ausgewählten API-Endpunkt';
+    throw new Error(`Keine Textantwort von ${providerLabel} für dieses Modell erhalten. Eventuell unterstützt dieses Modell kein Chat-Streaming oder der API-Endpunkt erfordert ein anderes Modell.`);
   }
 
   return accumulated;
@@ -937,14 +940,18 @@ export async function streamChatCompletion({
     }
   }
 
-  // Non-Kie (OpenAI, Cloudflare, Requesty, etc.)
+  // Non-Kie (OpenAI, Cloudflare, Requesty, Ollama, LM Studio, etc.)
+  const isLocal = rawEndpoint.includes('localhost') || rawEndpoint.includes('127.0.0.1');
   let requestUrl = rawEndpoint;
   const headers = {
     'Content-Type': 'application/json',
-    'Authorization': `Bearer ${cleanKey}`
+    'Authorization': cleanKey ? `Bearer ${cleanKey}` : undefined
   };
+  if (!cleanKey) {
+    delete headers['Authorization'];
+  }
 
-  if (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http'))) {
+  if (!isLocal && (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')))) {
     requestUrl = '/api/chat';
     headers['x-api-endpoint'] = rawEndpoint;
   }
@@ -1830,7 +1837,7 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
     'Authorization': `Bearer ${cleanKey}`
   };
 
-  if (!cleanEp.includes('kie.ai') && (corsMode === 'proxy' || (corsMode === 'auto' && window.location.protocol.startsWith('http')))) {
+  if (!cleanEp.includes('kie.ai') && !isLocal && (corsMode === 'proxy' || (corsMode === 'auto' && window.location.protocol.startsWith('http')))) {
     requestUrl = '/api/chat';
     headers['x-api-endpoint'] = cleanEp;
   }
@@ -1839,7 +1846,7 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
     let payload;
 
     if (endpoint.includes('kie.ai')) {
-      // Test Kie.ai via credits check without consuming tokens
+      // Test Kie.ai via credits check without consuming tokens or needing a model
       const creditEp = 'https://api.kie.ai/api/v1/chat/credit';
       let testReqUrl = creditEp;
       if (corsMode === 'proxy') {
@@ -1883,6 +1890,53 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
       }
     }
 
+    // Model-Agnostic Check: Attempt GET /models for OpenAI/Groq/Ollama/OpenRouter/DeepSeek/LM Studio
+    if (!endpoint.includes('kie.ai') && !endpoint.includes('anthropic.com')) {
+      let modelsUrl = null;
+      if (cleanEp.endsWith('/chat/completions')) {
+        modelsUrl = cleanEp.replace(/\/chat\/completions\/?$/, '/models');
+      } else if (cleanEp.endsWith('/completions')) {
+        modelsUrl = cleanEp.replace(/\/completions\/?$/, '/models');
+      } else if (cleanEp.endsWith('/v1')) {
+        modelsUrl = `${cleanEp}/models`;
+      } else if (cleanEp.includes('/v1/')) {
+        modelsUrl = cleanEp.split('/v1/')[0] + '/v1/models';
+      }
+
+      if (modelsUrl) {
+        let mReqUrl = modelsUrl;
+        const mHeaders = { ...headers };
+        if (!isLocal && (corsMode === 'proxy' || (corsMode === 'auto' && window.location.protocol.startsWith('http')))) {
+          mReqUrl = '/api/chat';
+          mHeaders['x-api-endpoint'] = modelsUrl;
+        }
+        try {
+          const mRes = await fetch(mReqUrl, { method: 'GET', headers: mHeaders });
+          const latencyMs = Date.now() - startTime;
+          if (mRes.ok) {
+            const mJson = await mRes.json().catch(() => ({}));
+            const modelCount = Array.isArray(mJson.data) ? mJson.data.length : null;
+            const countMsg = modelCount !== null ? ` (${modelCount} Modelle verfügbar)` : '';
+            return {
+              success: true,
+              status: 200,
+              latencyMs,
+              message: `Verbindung erfolgreich hergestellt${countMsg} (${latencyMs}ms)`
+            };
+          } else if (mRes.status === 401 || mRes.status === 403) {
+            return {
+              success: false,
+              status: mRes.status,
+              latencyMs,
+              message: 'Authentifizierungsfehler: API-Key ist ungültig oder unzureichend berechtigt.'
+            };
+          }
+        } catch {
+          // If models endpoint is not available, fallback to completion request below
+        }
+      }
+    }
+
     const isCloudflareDirect = endpoint.includes('api.cloudflare.com');
     const isCloudflareV1 = endpoint.includes('/ai/v1');
 
@@ -1893,7 +1947,7 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
         payload = { prompt: 'ping', max_tokens: 2 };
       }
     } else if (endpoint.includes('api.anthropic.com')) {
-      headers['x-api-key'] = apiKey.trim();
+      headers['x-api-key'] = cleanKey;
       headers['anthropic-version'] = '2023-06-01';
       payload = {
         model: model || 'claude-3-5-sonnet-20241022',
@@ -1955,7 +2009,7 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
           requestUrl = 'https://api.kie.ai/gpt-5-2/v1/chat/completions';
         }
       } else {
-        testModel = model || 'gpt-4o-mini';
+        testModel = model || (cleanEp.includes('groq.com') ? 'llama-3.3-70b-versatile' : (cleanEp.includes('deepseek.com') ? 'deepseek-chat' : 'gpt-4o-mini'));
       }
       payload = {
         model: testModel,

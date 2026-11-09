@@ -370,6 +370,14 @@ export default function Chat() {
     isLoadingModels,
     syncProviderModels,
     clearChatMessages,
+    endpoints,
+    primaryEndpointId,
+    setPrimaryEndpointId,
+    secondaryEndpointId,
+    setSecondaryEndpointId,
+    getEffectiveEndpointConfig,
+    primaryChatModels,
+    secondaryChatModels,
     codingMode,
     updateCodingMode,
     primaryModel,
@@ -542,23 +550,46 @@ export default function Chat() {
     ];
     setMessages(newMessages);
 
-    const apiKey = getEffectiveApiKey('chat');
-    if (!apiKey) {
-      alert('Please set your API Key in Settings (top right gear icon).');
+    const epConfig1 = getEffectiveEndpointConfig(primaryEndpointId);
+    const isMultiMode = codingMode === 'dual' || codingMode === 'parallel';
+    const epConfig2 = isMultiMode ? getEffectiveEndpointConfig(secondaryEndpointId) : null;
+
+    // Check API Key for Cloud Endpoints (skip for local endpoints like Ollama / LM Studio)
+    const isLocal1 = (epConfig1.endpoint || '').includes('localhost') || (epConfig1.endpoint || '').includes('127.0.0.1');
+    if (!isLocal1 && !epConfig1.apiKey) {
+      alert(`Bitte trage deinen API-Key für "${epConfig1.name}" in den Einstellungen (Zahnrad oben rechts) ein.`);
       return;
+    }
+
+    if (epConfig2) {
+      const isLocal2 = (epConfig2.endpoint || '').includes('localhost') || (epConfig2.endpoint || '').includes('127.0.0.1');
+      if (!isLocal2 && !epConfig2.apiKey) {
+        alert(`Bitte trage deinen API-Key für den zweiten Endpunkt "${epConfig2.name}" in den Einstellungen ein.`);
+        return;
+      }
     }
 
     setIsGeneratingChat(true);
     abortControllerRef.current = new AbortController();
 
-    const isSingleMode = codingMode !== 'dual';
+    const isSingleMode = codingMode === 'single';
+    const isParallelMode = codingMode === 'parallel';
+
     const role1 = isSingleMode
       ? {
           id: 'general',
-          name: '',
-          badge: '',
+          name: epConfig1.name,
+          badge: epConfig1.name,
           color: 'text-purple-300 border-purple-500/30 bg-purple-500/10',
           promptPrefix: 'Du bist ein erfahrener KI-Entwickler und autonomer Programmier-Assistent.'
+        }
+      : isParallelMode
+      ? {
+          id: 'parallel_1',
+          name: `Simultan 1: ${epConfig1.name}`,
+          badge: `EP 1: ${epConfig1.name}`,
+          color: 'text-purple-300 border-purple-500/30 bg-purple-500/10',
+          promptPrefix: 'Du bist ein führender Software-Entwickler. Bearbeite die folgende Anfrage vollständig, präzise und liefere produktionsreifen Code.'
         }
       : (CODING_ROLES?.find(r => r.id === primaryRole) || {
           id: 'planner',
@@ -568,36 +599,75 @@ export default function Chat() {
           promptPrefix: 'Du bist der Software-Architekt und Planer.'
         });
 
-    const role2 = CODING_ROLES?.find(r => r.id === secondaryRole) || {
-      id: 'coder',
-      name: 'Lead Developer / Coder',
-      badge: 'Entwickler',
-      color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
-      promptPrefix: 'Du bist der Lead Developer.'
-    };
+    const role2 = isParallelMode
+      ? {
+          id: 'parallel_2',
+          name: `Simultan 2: ${epConfig2?.name || 'Endpoint 2'}`,
+          badge: `EP 2: ${epConfig2?.name || 'Endpoint 2'}`,
+          color: 'text-teal-300 border-teal-500/30 bg-teal-500/10',
+          promptPrefix: 'Du bist ein führender Software-Entwickler. Bearbeite die folgende Anfrage unabhängig, vollständig, präzise und liefere produktionsreifen Code.'
+        }
+      : (CODING_ROLES?.find(r => r.id === secondaryRole) || {
+          id: 'coder',
+          name: 'Lead Developer / Coder',
+          badge: 'Entwickler',
+          color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
+          promptPrefix: 'Du bist der Lead Developer.'
+        });
 
-    const m1 = primaryModel || settings.model || 'gpt-5-2';
-    const m2 = secondaryModel || 'deepseek-r1';
+    const m1 = primaryModel || epConfig1.defaultModel || 'gpt-5-2';
+    const m2 = secondaryModel || epConfig2?.defaultModel || 'deepseek-r1';
 
-    // Unique ID for Model 1 assistant placeholder
+    // Unique IDs for assistant placeholders
     const msgId1 = `ast_${Date.now()}_1`;
-    setMessages(prev => [
-      ...prev,
-      {
-        id: msgId1,
-        role: 'assistant',
-        model: m1,
-        roleTitle: role1.name,
-        roleBadge: role1.badge,
-        roleColor: role1.color,
-        content: '',
-        timestamp: new Date().toLocaleTimeString()
-      }
-    ]);
+    const msgId2 = isParallelMode ? `ast_${Date.now()}_2` : null;
+
+    if (isParallelMode) {
+      setMessages(prev => [
+        ...prev,
+        {
+          id: msgId1,
+          role: 'assistant',
+          model: m1,
+          endpointName: epConfig1.name,
+          roleTitle: role1.name,
+          roleBadge: role1.badge,
+          roleColor: role1.color,
+          content: '',
+          timestamp: new Date().toLocaleTimeString()
+        },
+        {
+          id: msgId2,
+          role: 'assistant',
+          model: m2,
+          endpointName: epConfig2.name,
+          roleTitle: role2.name,
+          roleBadge: role2.badge,
+          roleColor: role2.color,
+          content: '',
+          timestamp: new Date().toLocaleTimeString()
+        }
+      ]);
+    } else {
+      setMessages(prev => [
+        ...prev,
+        {
+          id: msgId1,
+          role: 'assistant',
+          model: m1,
+          endpointName: epConfig1.name,
+          roleTitle: role1.name,
+          roleBadge: role1.badge,
+          roleColor: role1.color,
+          content: '',
+          timestamp: new Date().toLocaleTimeString()
+        }
+      ]);
+    }
 
     let model1Output = '';
     let model2Output = '';
-    let msgId2 = null;
+    let activeMsgId2 = msgId2;
 
     try {
       // Dynamic Prompt context injected by active plugins
@@ -613,8 +683,8 @@ export default function Chat() {
         }
       }
 
-      // Build Agentic System Prompt with full workspace file awareness
-      const effectiveSysPrompt1 = buildAgenticSystemPrompt({
+      // Build Agentic System Prompt with full workspace file awareness & Endpoint Vorab-Prompt
+      const baseSysPrompt1 = buildAgenticSystemPrompt({
         rolePrefix: role1.promptPrefix,
         userSysPrompt: settings.sysPrompt,
         projectName,
@@ -627,6 +697,10 @@ export default function Chat() {
         injectedContext,
         projectFilesContext
       });
+
+      const effectiveSysPrompt1 = epConfig1.customPrompt?.trim()
+        ? `[ENDPOINT-VORAB-INSTRUKTION (${epConfig1.name})]:\n${epConfig1.customPrompt.trim()}\n\n---\n\n${baseSysPrompt1}`
+        : baseSysPrompt1;
 
       // Phase 1: Run Model 1
       const chatHistory1 = newMessages
@@ -667,56 +741,8 @@ export default function Chat() {
         }
       };
 
-      await streamChatCompletion({
-        messages: chatHistory1,
-        endpoint: settings.endpoint,
-        apiKey,
-        model: m1,
-        sysPrompt: effectiveSysPrompt1,
-        corsMode: settings.corsMode,
-        signal: abortControllerRef.current.signal,
-        onDelta: (accumulated) => {
-          model1Output = accumulated;
-          setMessages(prev =>
-            prev.map(m => (m.id === msgId1 ? { ...m, content: accumulated } : m))
-          );
-          // Directly save closed file blocks as they finish streaming
-          saveParsedFilesStream(accumulated, msgId1, false);
-        }
-      });
-      // Save any final file blocks when stream concludes
-      if (model1Output) {
-        await saveParsedFilesStream(model1Output, msgId1, true);
-      }
-
-      // Phase 2: If Dual-Model mode is active, run Model 2 (Partner)
-      if (codingMode === 'dual' && !abortControllerRef.current.signal.aborted && model1Output.trim()) {
-        try {
-          msgId2 = `ast_${Date.now()}_2`;
-          setMessages(prev => [
-            ...prev,
-            {
-              id: msgId2,
-              role: 'assistant',
-              model: m2,
-              roleTitle: role2.name,
-              roleBadge: role2.badge,
-              roleColor: role2.color,
-              content: '',
-              timestamp: new Date().toLocaleTimeString()
-            }
-          ]);
-
-          const partnerPromptMessages = [
-            ...chatHistory1.slice(-6),
-            { role: 'assistant', content: model1Output },
-            {
-              role: 'user',
-              content: `[Anweisung an Partner-Modell (${m2} - ${role2.name})]: Analysiere, überprüfe oder setze die Ausarbeitung von Modell 1 (${m1} - ${role1.name}) gemäß deiner Rolle (${role2.name}) fort.`
-            }
-          ];
-
-          const effectiveSysPrompt2 = buildAgenticSystemPrompt({
+      const baseSysPrompt2 = isMultiMode
+        ? buildAgenticSystemPrompt({
             rolePrefix: role2.promptPrefix,
             userSysPrompt: settings.sysPrompt,
             projectName,
@@ -728,37 +754,164 @@ export default function Chat() {
             openFiles,
             injectedContext,
             projectFilesContext
-          });
+          })
+        : '';
 
-          await streamChatCompletion({
-            messages: partnerPromptMessages,
-            endpoint: settings.endpoint,
-            apiKey,
-            model: m2,
-            sysPrompt: effectiveSysPrompt2,
-            corsMode: settings.corsMode,
-            signal: abortControllerRef.current.signal,
-            onDelta: (accumulated) => {
-              model2Output = accumulated;
-              setMessages(prev =>
-                prev.map(m => (m.id === msgId2 ? { ...m, content: accumulated } : m))
-              );
-              saveParsedFilesStream(accumulated, msgId2, false);
-            }
-          });
-          if (model2Output && msgId2) {
-            await saveParsedFilesStream(model2Output, msgId2, true);
+      const effectiveSysPrompt2 = (epConfig2?.customPrompt?.trim() && baseSysPrompt2)
+        ? `[ENDPOINT-VORAB-INSTRUKTION (${epConfig2.name})]:\n${epConfig2.customPrompt.trim()}\n\n---\n\n${baseSysPrompt2}`
+        : baseSysPrompt2;
+
+      if (isParallelMode) {
+        // Parallel / Simultaneous Mode: Query both API endpoints concurrently
+        const p1 = streamChatCompletion({
+          messages: chatHistory1,
+          endpoint: epConfig1.endpoint,
+          apiKey: epConfig1.apiKey,
+          model: m1,
+          sysPrompt: effectiveSysPrompt1,
+          corsMode: epConfig1.corsMode,
+          signal: abortControllerRef.current.signal,
+          onDelta: (accumulated) => {
+            model1Output = accumulated;
+            setMessages(prev =>
+              prev.map(m => (m.id === msgId1 ? { ...m, content: accumulated } : m))
+            );
+            saveParsedFilesStream(accumulated, msgId1, false);
           }
-        } catch (m2Err) {
-          console.warn('[DualMode] Model 2 encountered an error:', m2Err);
-          setMessages(prev =>
-            prev.map(m => (m.id === msgId2 ? {
-              ...m,
-              content: m.content
-                ? `${m.content}\n\n[Fehler bei Partner-Modell "${m2}": ${m2Err.message}]`
-                : `[Fehler bei Partner-Modell "${m2}": ${m2Err.message}]`
-            } : m))
-          );
+        });
+
+        const p2 = streamChatCompletion({
+          messages: chatHistory1,
+          endpoint: epConfig2.endpoint,
+          apiKey: epConfig2.apiKey,
+          model: m2,
+          sysPrompt: effectiveSysPrompt2,
+          corsMode: epConfig2.corsMode,
+          signal: abortControllerRef.current.signal,
+          onDelta: (accumulated) => {
+            model2Output = accumulated;
+            setMessages(prev =>
+              prev.map(m => (m.id === activeMsgId2 ? { ...m, content: accumulated } : m))
+            );
+            saveParsedFilesStream(accumulated, activeMsgId2, false);
+          }
+        });
+
+        const parallelResults = await Promise.allSettled([p1, p2]);
+
+        if (parallelResults[0].status === 'rejected') {
+          const err1 = parallelResults[0].reason;
+          if (!abortControllerRef.current.signal.aborted) {
+            setMessages(prev =>
+              prev.map(m => (m.id === msgId1 ? {
+                ...m,
+                content: m.content
+                  ? `${m.content}\n\n[Fehler von ${epConfig1.name}: ${err1.message}]`
+                  : `[Fehler von ${epConfig1.name}: ${err1.message}]`
+              } : m))
+            );
+          }
+        } else if (model1Output) {
+          await saveParsedFilesStream(model1Output, msgId1, true);
+        }
+
+        if (parallelResults[1].status === 'rejected') {
+          const err2 = parallelResults[1].reason;
+          if (!abortControllerRef.current.signal.aborted) {
+            setMessages(prev =>
+              prev.map(m => (m.id === activeMsgId2 ? {
+                ...m,
+                content: m.content
+                  ? `${m.content}\n\n[Fehler von ${epConfig2.name}: ${err2.message}]`
+                  : `[Fehler von ${epConfig2.name}: ${err2.message}]`
+              } : m))
+            );
+          }
+        } else if (model2Output && activeMsgId2) {
+          await saveParsedFilesStream(model2Output, activeMsgId2, true);
+        }
+      } else {
+        // Single or Duo Mode: Stream Model 1 first
+        await streamChatCompletion({
+          messages: chatHistory1,
+          endpoint: epConfig1.endpoint,
+          apiKey: epConfig1.apiKey,
+          model: m1,
+          sysPrompt: effectiveSysPrompt1,
+          corsMode: epConfig1.corsMode,
+          signal: abortControllerRef.current.signal,
+          onDelta: (accumulated) => {
+            model1Output = accumulated;
+            setMessages(prev =>
+              prev.map(m => (m.id === msgId1 ? { ...m, content: accumulated } : m))
+            );
+            // Directly save closed file blocks as they finish streaming
+            saveParsedFilesStream(accumulated, msgId1, false);
+          }
+        });
+        // Save any final file blocks when stream concludes
+        if (model1Output) {
+          await saveParsedFilesStream(model1Output, msgId1, true);
+        }
+
+        // Phase 2: If Dual-Model mode is active, run Model 2 (Partner) on Endpoint 2
+        if (codingMode === 'dual' && !abortControllerRef.current.signal.aborted && model1Output.trim()) {
+          try {
+            activeMsgId2 = `ast_${Date.now()}_2`;
+            setMessages(prev => [
+              ...prev,
+              {
+                id: activeMsgId2,
+                role: 'assistant',
+                model: m2,
+                endpointName: epConfig2.name,
+                roleTitle: role2.name,
+                roleBadge: role2.badge,
+                roleColor: role2.color,
+                content: '',
+                timestamp: new Date().toLocaleTimeString()
+              }
+            ]);
+
+            const partnerPromptMessages = [
+              ...chatHistory1.slice(-6),
+              { role: 'assistant', content: model1Output },
+              {
+                role: 'user',
+                content: `[Anweisung an Partner-Modell (${m2} - ${role2.name}) auf ${epConfig2.name}]: Analysiere, überprüfe oder setze die Ausarbeitung von Modell 1 (${m1} - ${role1.name}) gemäß deiner Rolle (${role2.name}) fort.`
+              }
+            ];
+
+            await streamChatCompletion({
+              messages: partnerPromptMessages,
+              endpoint: epConfig2.endpoint,
+              apiKey: epConfig2.apiKey,
+              model: m2,
+              sysPrompt: effectiveSysPrompt2,
+              corsMode: epConfig2.corsMode,
+              signal: abortControllerRef.current.signal,
+              onDelta: (accumulated) => {
+                model2Output = accumulated;
+                setMessages(prev =>
+                  prev.map(m => (m.id === activeMsgId2 ? { ...m, content: accumulated } : m))
+                );
+                saveParsedFilesStream(accumulated, activeMsgId2, false);
+              }
+            });
+            if (model2Output && activeMsgId2) {
+              await saveParsedFilesStream(model2Output, activeMsgId2, true);
+            }
+          } catch (m2Err) {
+            console.warn('[DualMode] Model 2 encountered an error:', m2Err);
+            setMessages(prev =>
+              prev.map(m => (m.id === activeMsgId2 ? {
+                ...m,
+                content: m.content
+                  ? `${m.content}\n\n[Fehler bei Partner-Modell "${m2}" (${epConfig2.name}): ${m2Err.message}]`
+                  : `[Fehler bei Partner-Modell "${m2}" (${epConfig2.name}): ${m2Err.message}]`
+              } : m))
+            );
+          }
         }
       }
 
@@ -861,7 +1014,7 @@ export default function Chat() {
             <span className="hidden sm:inline">AI Coder:</span>
           </div>
 
-          {/* Mode Selector: Single vs Duo Pair */}
+          {/* Mode Selector: Single vs Duo Pair vs Simultan */}
           <div className="flex items-center bg-ide-card/90 rounded-lg p-0.5 border border-ide-border text-[11px]">
             <button
               type="button"
@@ -871,9 +1024,9 @@ export default function Chat() {
                   ? 'bg-purple-600 text-white shadow-sm'
                   : 'text-gray-400 hover:text-white'
               }`}
-              title="Einzelnes KI-Modell"
+              title="Einzelner API-Endpoint & Modell"
             >
-              1 Modell
+              1 Endpoint
             </button>
             <button
               type="button"
@@ -883,40 +1036,79 @@ export default function Chat() {
                   ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
                   : 'text-gray-400 hover:text-white'
               }`}
-              title="Pair Programming: 2 Modelle mit Rollen arbeiten zusammen"
+              title="2 Endpunkte sequenziell: M1 plant/arbeitet vor, M2 prüft/implementiert"
             >
-              <span>👥 2 Modelle (Duo)</span>
+              <span>👥 2 Endpunkte (Duo)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => updateCodingMode('parallel')}
+              className={`px-2 py-0.5 rounded font-medium transition-colors flex items-center gap-1 ${
+                codingMode === 'parallel'
+                  ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-sm'
+                  : 'text-gray-400 hover:text-white'
+              }`}
+              title="Gleichzeitige Abfrage: Beide API-Endpunkte antworten parallel zur selben Zeit"
+            >
+              <span>⚡ Simultan (Parallel)</span>
             </button>
           </div>
 
-          {/* Single-Model Mode: Hide Role dropdown, show only clean Model selector */}
-          {codingMode !== 'dual' ? (
+          {/* Mode 1: Single-Model Mode with Endpoint Picker */}
+          {codingMode === 'single' && (
             <div className="flex items-center gap-1 bg-ide-card/80 border border-purple-500/30 rounded-lg px-1.5 py-0.5 text-[11px]">
+              <select
+                value={primaryEndpointId}
+                onChange={(e) => setPrimaryEndpointId(e.target.value)}
+                className="bg-transparent text-purple-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[125px] truncate border-r border-ide-border pr-1"
+                title="API-Endpoint wählen"
+              >
+                {endpoints.map((ep) => (
+                  <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
+                    {ep.name}
+                  </option>
+                ))}
+              </select>
               <ModelSelect
                 value={primaryModel}
                 onChange={updatePrimaryModel}
-                models={activeChatModels}
+                models={primaryChatModels}
                 badge="Modell:"
                 badgeColor="text-purple-400"
-                title={`Aktives Modell (${activeProvider}): ${primaryModel}`}
-                buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[200px]"
+                title={`Aktives Modell: ${primaryModel}`}
+                buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[180px]"
                 showPrice={true}
                 align="left"
               />
             </div>
-          ) : (
+          )}
+
+          {/* Mode 2: Dual-Model Mode with Independent Endpoints */}
+          {codingMode === 'dual' && (
             <>
-              {/* Dual-Model Mode: Model 1 & Role 1 with Role-based Top 3 Recommendations */}
+              {/* Dual-Model Mode: Model 1 Slot */}
               <div className="flex items-center gap-1 bg-ide-card/80 border border-blue-500/30 rounded-lg px-1.5 py-0.5 text-[11px]">
+                <select
+                  value={primaryEndpointId}
+                  onChange={(e) => setPrimaryEndpointId(e.target.value)}
+                  className="bg-transparent text-blue-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[110px] truncate border-r border-ide-border pr-1"
+                  title="Endpoint für Modell 1"
+                >
+                  {endpoints.map((ep) => (
+                    <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
+                      M1: {ep.name}
+                    </option>
+                  ))}
+                </select>
                 <ModelSelect
                   value={primaryModel}
                   onChange={updatePrimaryModel}
-                  models={activeChatModels}
+                  models={primaryChatModels}
                   recommendedModelIds={CODING_ROLES.find((r) => r.id === primaryRole)?.recommendedKeywords || []}
-                  badge="M1:"
+                  badge="Modell:"
                   badgeColor="text-blue-400"
-                  title={`Modell 1 (${activeProvider}): ${primaryModel}`}
-                  buttonClassName="bg-transparent hover:bg-blue-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[145px]"
+                  title={`Modell 1: ${primaryModel}`}
+                  buttonClassName="bg-transparent hover:bg-blue-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[130px]"
                   showPrice={true}
                   align="left"
                 />
@@ -924,7 +1116,7 @@ export default function Chat() {
                 <select
                   value={primaryRole}
                   onChange={(e) => updatePrimaryRole(e.target.value)}
-                  className="bg-transparent text-blue-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate"
+                  className="bg-transparent text-blue-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[110px] truncate"
                   title="Rolle für Modell 1"
                 >
                   {CODING_ROLES.map((r) => (
@@ -935,17 +1127,29 @@ export default function Chat() {
                 </select>
               </div>
 
-              {/* Dual-Model Mode: Model 2 & Role 2 with Role-based Top 3 Recommendations */}
+              {/* Dual-Model Mode: Model 2 Slot with Independent Endpoint */}
               <div className="flex items-center gap-1 bg-ide-card/80 border border-emerald-500/30 rounded-lg px-1.5 py-0.5 text-[11px] animate-fade-in">
+                <select
+                  value={secondaryEndpointId}
+                  onChange={(e) => setSecondaryEndpointId(e.target.value)}
+                  className="bg-transparent text-emerald-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[110px] truncate border-r border-ide-border pr-1"
+                  title="Endpoint für Modell 2"
+                >
+                  {endpoints.map((ep) => (
+                    <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
+                      M2: {ep.name}
+                    </option>
+                  ))}
+                </select>
                 <ModelSelect
                   value={secondaryModel}
                   onChange={updateSecondaryModel}
-                  models={activeChatModels}
+                  models={secondaryChatModels}
                   recommendedModelIds={CODING_ROLES.find((r) => r.id === secondaryRole)?.recommendedKeywords || []}
-                  badge="M2:"
+                  badge="Modell:"
                   badgeColor="text-emerald-400"
-                  title={`Modell 2 (${activeProvider}): ${secondaryModel}`}
-                  buttonClassName="bg-transparent hover:bg-emerald-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[145px]"
+                  title={`Modell 2: ${secondaryModel}`}
+                  buttonClassName="bg-transparent hover:bg-emerald-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[130px]"
                   showPrice={true}
                   align="left"
                 />
@@ -953,7 +1157,7 @@ export default function Chat() {
                 <select
                   value={secondaryRole}
                   onChange={(e) => updateSecondaryRole(e.target.value)}
-                  className="bg-transparent text-emerald-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate"
+                  className="bg-transparent text-emerald-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[110px] truncate"
                   title="Rolle für Modell 2"
                 >
                   {CODING_ROLES.map((r) => (
@@ -964,6 +1168,67 @@ export default function Chat() {
                 </select>
               </div>
             </>
+          )}
+
+          {/* Mode 3: Parallel / Simultaneous Multi-Endpoint Mode */}
+          {codingMode === 'parallel' && (
+            <div className="flex items-center gap-2 flex-wrap animate-fade-in">
+              {/* Endpoint 1 Slot */}
+              <div className="flex items-center gap-1 bg-ide-card/80 border border-purple-500/40 rounded-lg px-1.5 py-0.5 text-[11px]">
+                <span className="text-[10px] font-bold text-purple-400 px-1 py-0.2 rounded bg-purple-500/15">EP 1:</span>
+                <select
+                  value={primaryEndpointId}
+                  onChange={(e) => setPrimaryEndpointId(e.target.value)}
+                  className="bg-transparent text-purple-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[115px] truncate border-r border-ide-border pr-1"
+                  title="Erster API-Endpoint"
+                >
+                  {endpoints.map((ep) => (
+                    <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
+                      {ep.name}
+                    </option>
+                  ))}
+                </select>
+                <ModelSelect
+                  value={primaryModel}
+                  onChange={updatePrimaryModel}
+                  models={primaryChatModels}
+                  title={`Modell 1: ${primaryModel}`}
+                  buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[130px]"
+                  showPrice={true}
+                  align="left"
+                />
+              </div>
+
+              <span className="text-amber-400 font-bold text-xs flex items-center gap-0.5" title="Beide Endpunkte antworten gleichzeitig parallel!">
+                ⚡
+              </span>
+
+              {/* Endpoint 2 Slot */}
+              <div className="flex items-center gap-1 bg-ide-card/80 border border-teal-500/40 rounded-lg px-1.5 py-0.5 text-[11px]">
+                <span className="text-[10px] font-bold text-teal-400 px-1 py-0.2 rounded bg-teal-500/15">EP 2:</span>
+                <select
+                  value={secondaryEndpointId}
+                  onChange={(e) => setSecondaryEndpointId(e.target.value)}
+                  className="bg-transparent text-teal-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[115px] truncate border-r border-ide-border pr-1"
+                  title="Zweiter API-Endpoint"
+                >
+                  {endpoints.map((ep) => (
+                    <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
+                      {ep.name}
+                    </option>
+                  ))}
+                </select>
+                <ModelSelect
+                  value={secondaryModel}
+                  onChange={updateSecondaryModel}
+                  models={secondaryChatModels}
+                  title={`Modell 2: ${secondaryModel}`}
+                  buttonClassName="bg-transparent hover:bg-teal-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[130px]"
+                  showPrice={true}
+                  align="left"
+                />
+              </div>
+            </div>
           )}
 
           {/* Auto-Write Toggle Button */}
@@ -1061,6 +1326,11 @@ export default function Chat() {
                       <span className={`text-[10px] font-semibold px-1.5 py-0.2 rounded border shrink-0 ${msg.roleColor || 'text-purple-300 border-purple-500/30 bg-purple-500/10'}`}>
                         {msg.roleBadge || msg.roleTitle || 'AI Assistant'}
                       </span>
+                      {msg.endpointName && (
+                        <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-ide-card text-gray-300 border border-ide-border shrink-0 flex items-center gap-1">
+                          <span className="text-[9px]">🌐</span> {msg.endpointName}
+                        </span>
+                      )}
                       {msg.model && (
                         <span className="text-[10px] font-mono text-gray-400 truncate">
                           {msg.model}
