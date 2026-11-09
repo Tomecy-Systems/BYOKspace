@@ -13,7 +13,7 @@ import ImageModal from './components/Modals/ImageModal';
 import LoraModal from './components/Modals/LoraModal';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 
-class ErrorBoundary extends Component {
+export class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
     this.state = { hasError: false, error: null };
@@ -27,6 +27,18 @@ class ErrorBoundary extends Component {
     console.error('Unhandled Application Error:', error, errorInfo);
   }
 
+  handleResetAndReload = () => {
+    try {
+      localStorage.removeItem('vibe_endpoints_v3');
+      localStorage.removeItem('vibe_configured_profiles');
+      localStorage.removeItem('vibe_providers_v2');
+      localStorage.removeItem('vibe_primary_endpoint_id');
+      localStorage.removeItem('vibe_secondary_endpoint_id');
+      localStorage.removeItem('vibe_image_endpoint_id');
+    } catch {}
+    window.location.reload();
+  };
+
   render() {
     if (this.state.hasError) {
       return (
@@ -35,18 +47,28 @@ class ErrorBoundary extends Component {
             <div className="w-12 h-12 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center justify-center mx-auto mb-4 text-red-400">
               <AlertTriangle className="w-6 h-6" />
             </div>
-            <h2 className="text-base font-bold text-white mb-2">Ein Fehler ist aufgetreten</h2>
+            <h2 className="text-base font-bold text-white mb-2">Ein Anwendungsfehler ist aufgetreten</h2>
             <p className="text-xs text-gray-400 mb-4 font-mono bg-black/40 p-3 rounded-lg border border-ide-border text-left overflow-auto max-h-32">
               {this.state.error?.message || 'Unbekannter Anwendungsfehler'}
             </p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white text-xs font-semibold flex items-center justify-center gap-2 mx-auto shadow-lg transition-all"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Neu laden</span>
-            </button>
+            <div className="flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-lg transition-all"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Neu laden</span>
+              </button>
+              <button
+                type="button"
+                onClick={this.handleResetAndReload}
+                className="px-3 py-2 rounded-xl bg-ide-card hover:bg-ide-subpanel text-gray-300 hover:text-white border border-ide-border text-xs font-medium transition-all"
+                title="Setzt die Endpoint-Konfigurationen im Cache zurück"
+              >
+                Cache zurücksetzen
+              </button>
+            </div>
           </div>
         </div>
       );

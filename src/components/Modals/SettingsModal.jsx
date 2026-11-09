@@ -204,7 +204,7 @@ export default function SettingsModal() {
   const [formName, setFormName] = useState('Kie.ai');
   const [formEndpoint, setFormEndpoint] = useState('https://api.kie.ai/openai/v1/chat/completions');
   const [formImgEndpoint, setFormImgEndpoint] = useState('https://api.kie.ai/api/v1/jobs/createTask');
-  const [formApiKey, setFormApiKey] = useState(settings.keys?.kie || settings.apiKey || '');
+  const [formApiKey, setFormApiKey] = useState(settings?.keys?.kie || settings?.apiKey || '');
   const [formCapabilities, setFormCapabilities] = useState(['chat', 'image']);
   const [formCustomPrompt, setFormCustomPrompt] = useState('');
   const [formDefaultModel, setFormDefaultModel] = useState('gpt-5-2');
@@ -218,7 +218,8 @@ export default function SettingsModal() {
   useEffect(() => {
     if (isSettingsOpen) {
       // Default to editing the current primary endpoint
-      const primaryEp = endpoints?.find(e => e.id === primaryEndpointId) || endpoints?.[0];
+      const epList = (endpoints || []).filter(Boolean);
+      const primaryEp = epList.find(e => e?.id === primaryEndpointId) || epList[0];
       if (primaryEp) {
         loadEndpointIntoWizard(primaryEp);
       } else {
@@ -984,7 +985,7 @@ export default function SettingsModal() {
               <div>
                 <h3 className="text-sm font-semibold text-white flex items-center gap-2">
                   <Layers className="w-4 h-4 text-amber-400" />
-                  Gespeicherte API-Profile ({endpoints?.length || 0})
+                  Gespeicherte API-Profile ({(endpoints || []).length})
                 </h3>
                 <p className="text-xs text-gray-400">
                   Klicke auf ein Profil, um es oben im Wizard zu bearbeiten, oder weise es per 1-Klick M1, M2 oder dem Bild-Studio zu.
@@ -1003,7 +1004,7 @@ export default function SettingsModal() {
 
             {/* Profile Cards Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-1">
-              {endpoints.map((ep) => {
+              {(endpoints || []).filter(Boolean).map((ep) => {
                 const isEditing = editingEndpointId === ep.id;
                 const isM1 = primaryEndpointId === ep.id;
                 const isM2 = secondaryEndpointId === ep.id;
@@ -1044,7 +1045,7 @@ export default function SettingsModal() {
                           </div>
                         </div>
 
-                        {endpoints.length > 1 && (
+                        {(endpoints || []).length > 1 && (
                           <button
                             type="button"
                             onClick={(e) => {

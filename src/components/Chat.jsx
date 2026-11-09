@@ -1063,7 +1063,7 @@ export default function Chat() {
                 className="bg-transparent text-purple-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[125px] truncate border-r border-ide-border pr-1"
                 title="API-Endpoint wählen"
               >
-                {endpoints.map((ep) => (
+                {(endpoints || []).filter(Boolean).map((ep) => (
                   <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
                     {ep.name}
                   </option>
@@ -1094,7 +1094,7 @@ export default function Chat() {
                   className="bg-transparent text-blue-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[110px] truncate border-r border-ide-border pr-1"
                   title="Endpoint für Modell 1"
                 >
-                  {endpoints.map((ep) => (
+                  {(endpoints || []).filter(Boolean).map((ep) => (
                     <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
                       M1: {ep.name}
                     </option>
@@ -1135,7 +1135,7 @@ export default function Chat() {
                   className="bg-transparent text-emerald-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[110px] truncate border-r border-ide-border pr-1"
                   title="Endpoint für Modell 2"
                 >
-                  {endpoints.map((ep) => (
+                  {(endpoints || []).filter(Boolean).map((ep) => (
                     <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
                       M2: {ep.name}
                     </option>
@@ -1182,7 +1182,7 @@ export default function Chat() {
                   className="bg-transparent text-purple-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[115px] truncate border-r border-ide-border pr-1"
                   title="Erster API-Endpoint"
                 >
-                  {endpoints.map((ep) => (
+                  {(endpoints || []).filter(Boolean).map((ep) => (
                     <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
                       {ep.name}
                     </option>
@@ -1212,7 +1212,7 @@ export default function Chat() {
                   className="bg-transparent text-teal-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[115px] truncate border-r border-ide-border pr-1"
                   title="Zweiter API-Endpoint"
                 >
-                  {endpoints.map((ep) => (
+                  {(endpoints || []).filter(Boolean).map((ep) => (
                     <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
                       {ep.name}
                     </option>
@@ -1268,7 +1268,7 @@ export default function Chat() {
             type="button"
             onClick={() => syncProviderModels(activeProvider)}
             className="p-1 rounded text-gray-400 hover:text-purple-300 hover:bg-ide-card transition-colors"
-            title={`Freigeschaltete ${activeProvider.toUpperCase()}-Modelle neu synchronisieren`}
+            title={`Freigeschaltete ${(activeProvider || 'API').toUpperCase()}-Modelle neu synchronisieren`}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoadingModels ? 'animate-spin text-purple-400' : ''}`} />
           </button>
