@@ -28,8 +28,41 @@ import {
   ChevronDown,
   ChevronUp,
   AlertCircle,
-  Zap
+  Zap,
+  Clock,
+  History,
+  Edit2,
+  X
 } from 'lucide-react';
+
+function formatRelativeTime(timestamp) {
+  if (!timestamp) return '';
+  const diffSec = Math.floor((Date.now() - timestamp) / 1000);
+  if (diffSec < 60) return 'Gerade eben';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `vor ${diffMin}m`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `vor ${diffHours}h`;
+  const diffDays = Math.floor(diffHours / 24);
+  return `vor ${diffDays}d`;
+}
+
+function isEndpointConnected(ep, settings = {}) {
+  if (!ep) return false;
+  if (ep.connected === true || ep.isConfigured === true) return true;
+  if (typeof ep.apiKey === 'string' && ep.apiKey.trim().length > 0) return true;
+  const keys = settings?.keys || {};
+  const epType = ep.type || ep.id;
+  if (keys[epType] && typeof keys[epType] === 'string' && keys[epType].trim().length > 0) return true;
+  if (keys[ep.id] && typeof keys[ep.id] === 'string' && keys[ep.id].trim().length > 0) return true;
+  if ((epType === 'kie' || ep.id === 'kie' || (ep.endpoint && ep.endpoint.includes('kie.ai'))) && (settings?.apiKey?.trim() || keys.kie?.trim())) {
+    return true;
+  }
+  if (ep.id?.startsWith('custom_') && ep.endpoint?.trim()) {
+    return true;
+  }
+  return false;
+}
 
 function CodeBlock({ code, language }) {
   const [copied, setCopied] = useState(false);
@@ -359,8 +392,10 @@ export default function Chat() {
     activeChat,
     createNewChat,
     switchChat,
+    renameChat,
     deleteChat,
     clearCurrentChat,
+    setIsSettingsOpen,
     settings,
     updateSettings,
     getEffectiveApiKey,
@@ -422,6 +457,83 @@ export default function Chat() {
       return true;
     }
   });
+
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [editingSessionId, setEditingSessionId] = useState(null);
+  const [editSessionTitle, setEditSessionTitle] = useState('');
+  const historyDropdownRef = useRef(null);
+
+  // Filter endpoints to only show those that are actually connected / configured
+  const connectedEndpoints = useMemo(() => {
+    const list = (endpoints || []).filter(Boolean);
+    const connected = list.filter(ep => isEndpointConnected(ep, settings));
+    const result = [...connected];
+    
+    // Always ensure the currently selected active endpoints are visible so select value is never broken
+    [primaryEndpointId, secondaryEndpointId].forEach(selId => {
+      if (selId && !result.some(e => e.id === selId)) {
+        const found = list.find(e => e.id === selId);
+        if (found) result.push(found);
+      }
+    });
+
+    // Fallback: If nothing connected, at least show the first provider
+    if (result.length === 0) {
+      const first = list[0] || { id: 'kie', name: 'Kie.ai' };
+      return [first];
+    }
+
+    return result;
+  }, [endpoints, settings, primaryEndpointId, secondaryEndpointId]);
+
+  // Click outside listener for history dropdown
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (historyDropdownRef.current && !historyDropdownRef.current.contains(e.target)) {
+        setIsHistoryOpen(false);
+        setEditingSessionId(null);
+      }
+    };
+    if (isHistoryOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isHistoryOpen]);
+
+  const handleStartRenameSession = (e, session) => {
+    e.stopPropagation();
+    setEditingSessionId(session.id);
+    setEditSessionTitle(session.title || '');
+  };
+
+  const handleSaveRenameSession = (e, sessionId) => {
+    e.stopPropagation();
+    if (editSessionTitle.trim() && renameChat) {
+      renameChat(sessionId, editSessionTitle.trim());
+    }
+    setEditingSessionId(null);
+  };
+
+  const handleDeleteSession = (e, sessionId) => {
+    e.stopPropagation();
+    if (window.confirm('Diesen Chat wirklich löschen?')) {
+      deleteChat(sessionId);
+    }
+  };
+
+  const handleEndpointChange = (slot, value) => {
+    if (value === '__open_settings__') {
+      setIsSettingsOpen(true);
+      return;
+    }
+    if (slot === 'primary') {
+      setPrimaryEndpointId(value);
+    } else if (slot === 'secondary') {
+      setSecondaryEndpointId(value);
+    }
+  };
 
   const abortControllerRef = useRef(null);
   const messagesEndRef = useRef(null);
@@ -1006,68 +1118,266 @@ export default function Chat() {
 
   return (
     <div className="flex-1 flex flex-col h-full bg-ide-panel border-l border-ide-border overflow-hidden">
-      {/* Top Bar: Model Selector, Duo Pair, Auto-Write & Actions */}
-      <div className="h-auto min-h-[38px] bg-ide-panel border-b border-ide-border px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 flex-shrink-0 select-none">
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-200">
-            <Bot className="w-3.5 h-3.5 text-purple-400" />
-            <span className="hidden sm:inline">AI Coder:</span>
+      {/* Top Bar: Always structured with dedicated rows for each Provider + Model */}
+      <div className="bg-ide-panel border-b border-ide-border px-3 py-2 flex flex-col gap-2 flex-shrink-0 select-none">
+        {/* Row 1: Mode Switcher & Global Actions */}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          {/* Left: AI Coder & Mode Switcher */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-200">
+              <Bot className="w-3.5 h-3.5 text-purple-400" />
+              <span className="hidden sm:inline">AI Coder:</span>
+            </div>
+
+            {/* Mode Selector: Single vs Duo Pair vs Simultan */}
+            <div className="flex items-center bg-ide-card/90 rounded-lg p-0.5 border border-ide-border text-[11px]">
+              <button
+                type="button"
+                onClick={() => updateCodingMode('single')}
+                className={`px-2.5 py-1 rounded font-medium transition-colors ${
+                  codingMode === 'single'
+                    ? 'bg-purple-600 text-white shadow-sm'
+                    : 'text-gray-400 hover:text-white'
+                }`}
+                title="1 Endpoint: Einzelner API-Endpoint & Modell"
+              >
+                1 Endpoint
+              </button>
+              <button
+                type="button"
+                onClick={() => updateCodingMode('dual')}
+                className={`px-2.5 py-1 rounded font-medium transition-colors flex items-center gap-1 ${
+                  codingMode === 'dual'
+                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
+                    : 'text-gray-400 hover:text-white'
+                }`}
+                title="2 Endpunkte sequenziell: M1 plant/arbeitet vor, M2 prüft/implementiert"
+              >
+                <span>👥 2 Endpunkte (Duo)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => updateCodingMode('parallel')}
+                className={`px-2.5 py-1 rounded font-medium transition-colors flex items-center gap-1 ${
+                  codingMode === 'parallel'
+                    ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-sm'
+                    : 'text-gray-400 hover:text-white'
+                }`}
+                title="Gleichzeitige Abfrage: Beide API-Endpunkte antworten parallel zur selben Zeit"
+              >
+                <span>⚡ Simultan (Parallel)</span>
+              </button>
+            </div>
           </div>
 
-          {/* Mode Selector: Single vs Duo Pair vs Simultan */}
-          <div className="flex items-center bg-ide-card/90 rounded-lg p-0.5 border border-ide-border text-[11px]">
+          {/* Right: Actions (Neuer Chat, 🕒 Zeit-Symbol mit Dropdown, Sync, Export, Clear) */}
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => updateCodingMode('single')}
-              className={`px-2 py-0.5 rounded font-medium transition-colors ${
-                codingMode === 'single'
-                  ? 'bg-purple-600 text-white shadow-sm'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-              title="Einzelner API-Endpoint & Modell"
+              onClick={() => createNewChat()}
+              className="flex items-center gap-1 px-2.5 py-1 rounded bg-purple-600 hover:bg-purple-500 text-white text-[11px] font-medium transition-colors shadow-sm"
+              title="Neuen Chat beginnen"
             >
-              1 Endpoint
+              <Plus className="w-3.5 h-3.5" />
+              <span>Neuer Chat</span>
+            </button>
+
+            {/* Zeit-Symbol / History Popover */}
+            <div className="relative" ref={historyDropdownRef}>
+              <button
+                type="button"
+                onClick={() => setIsHistoryOpen(prev => !prev)}
+                className={`p-1.5 rounded transition-colors flex items-center gap-1 border ${
+                  isHistoryOpen
+                    ? 'bg-purple-600/25 text-purple-300 border-purple-500/50 shadow-sm'
+                    : 'bg-ide-card/80 text-gray-300 hover:text-purple-300 hover:bg-ide-card border-ide-border'
+                }`}
+                title="Vergangene Chats anzeigen"
+              >
+                <Clock className="w-3.5 h-3.5" />
+              </button>
+
+              {/* History Dropdown Menu */}
+              {isHistoryOpen && (
+                <div className="absolute right-0 top-full mt-1.5 w-80 max-h-96 bg-[#111218] border border-ide-border rounded-xl shadow-2xl z-50 flex flex-col overflow-hidden animate-fade-in select-none">
+                  {/* Dropdown Header */}
+                  <div className="px-3 py-2 border-b border-ide-border bg-ide-subpanel/60 flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                      <Clock className="w-3.5 h-3.5 text-purple-400" />
+                      <span>Vergangene Chats ({chatSessions.length})</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        createNewChat();
+                        setIsHistoryOpen(false);
+                      }}
+                      className="text-[10px] text-purple-300 hover:text-white px-2 py-0.5 rounded bg-purple-600/30 hover:bg-purple-600/60 transition-colors flex items-center gap-1"
+                      title="Neuen Chat erstellen"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Neu</span>
+                    </button>
+                  </div>
+
+                  {/* Dropdown Session List */}
+                  <div className="flex-1 overflow-y-auto p-1.5 space-y-1 max-h-72">
+                    {chatSessions.length === 0 ? (
+                      <div className="p-4 text-center text-xs text-gray-500">
+                        Keine vergangenen Chats vorhanden
+                      </div>
+                    ) : (
+                      chatSessions.map((session) => {
+                        const isActive = session.id === activeChatId;
+                        const isEditing = editingSessionId === session.id;
+                        const msgCount = session.messages?.length || 0;
+                        const timeAgo = formatRelativeTime(session.updatedAt || session.createdAt);
+
+                        return (
+                          <div
+                            key={session.id}
+                            onClick={() => {
+                              if (!isEditing) {
+                                switchChat(session.id);
+                                setIsHistoryOpen(false);
+                              }
+                            }}
+                            className={`group flex items-center justify-between px-2.5 py-2 rounded-lg text-xs cursor-pointer transition-all border ${
+                              isActive
+                                ? 'bg-purple-600/20 border-purple-500/50 text-white font-medium shadow-sm'
+                                : 'border-transparent text-gray-300 hover:bg-ide-card/80 hover:text-white'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 truncate min-w-0 flex-1">
+                              {isActive ? (
+                                <span className="w-2 h-2 rounded-full bg-purple-400 ring-2 ring-purple-500/30 flex-shrink-0" />
+                              ) : (
+                                <MessageSquare className="w-3.5 h-3.5 text-gray-500 group-hover:text-gray-300 flex-shrink-0 transition-colors" />
+                              )}
+
+                              {isEditing ? (
+                                <div className="flex items-center gap-1 flex-1 min-w-0" onClick={(e) => e.stopPropagation()}>
+                                  <input
+                                    type="text"
+                                    value={editSessionTitle}
+                                    onChange={(e) => setEditSessionTitle(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') handleSaveRenameSession(e, session.id);
+                                      if (e.key === 'Escape') setEditingSessionId(null);
+                                    }}
+                                    autoFocus
+                                    className="w-full bg-[#0d0e14] border border-purple-500/50 rounded px-1.5 py-0.5 text-xs text-white focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={(e) => handleSaveRenameSession(e, session.id)}
+                                    className="p-1 text-emerald-400 hover:bg-emerald-500/20 rounded"
+                                    title="Speichern"
+                                  >
+                                    <Check className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setEditingSessionId(null);
+                                    }}
+                                    className="p-1 text-red-400 hover:bg-red-500/20 rounded"
+                                    title="Abbrechen"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate text-left text-[11.5px] font-medium" title={session.title}>
+                                    {session.title || 'Unbenannter Chat'}
+                                  </div>
+                                  <div className="text-[10px] text-gray-400 font-mono flex items-center gap-1.5">
+                                    <span>{msgCount} {msgCount === 1 ? 'Nachricht' : 'Nachrichten'}</span>
+                                    {timeAgo && <span>• {timeAgo}</span>}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+
+                            {!isEditing && (
+                              <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity ml-2 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleStartRenameSession(e, session)}
+                                  className="p-1 rounded text-gray-400 hover:text-white hover:bg-ide-subpanel transition-colors"
+                                  title="Chat umbenennen"
+                                >
+                                  <Edit2 className="w-3 h-3" />
+                                </button>
+                                {chatSessions.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => handleDeleteSession(e, session.id)}
+                                    className="p-1 rounded text-gray-400 hover:text-red-400 hover:bg-ide-subpanel transition-colors"
+                                    title="Chat löschen"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => syncProviderModels(activeProvider)}
+              className="p-1.5 rounded text-gray-400 hover:text-purple-300 hover:bg-ide-card transition-colors"
+              title={`Freigeschaltete ${(activeProvider || 'API').toUpperCase()}-Modelle neu synchronisieren`}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingModels ? 'animate-spin text-purple-400' : ''}`} />
             </button>
             <button
               type="button"
-              onClick={() => updateCodingMode('dual')}
-              className={`px-2 py-0.5 rounded font-medium transition-colors flex items-center gap-1 ${
-                codingMode === 'dual'
-                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-              title="2 Endpunkte sequenziell: M1 plant/arbeitet vor, M2 prüft/implementiert"
+              onClick={handleExportChat}
+              className="p-1.5 rounded text-gray-400 hover:text-purple-300 hover:bg-ide-card transition-colors"
+              title="Chatverlauf als Markdown (.md) herunterladen"
             >
-              <span>👥 2 Endpunkte (Duo)</span>
+              <Download className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
-              onClick={() => updateCodingMode('parallel')}
-              className={`px-2 py-0.5 rounded font-medium transition-colors flex items-center gap-1 ${
-                codingMode === 'parallel'
-                  ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-sm'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-              title="Gleichzeitige Abfrage: Beide API-Endpunkte antworten parallel zur selben Zeit"
+              onClick={handleClear}
+              className="p-1.5 rounded text-gray-400 hover:text-red-400 hover:bg-ide-card transition-colors"
+              title="Chatverlauf leeren"
             >
-              <span>⚡ Simultan (Parallel)</span>
+              <Trash2 className="w-3.5 h-3.5" />
             </button>
           </div>
+        </div>
 
-          {/* Mode 1: Single-Model Mode with Endpoint Picker */}
-          {codingMode === 'single' && (
-            <div className="flex items-center gap-1 bg-ide-card/80 border border-purple-500/30 rounded-lg px-1.5 py-0.5 text-[11px]">
+        {/* Row 2 (and Row 3): Jeder Provider mit Modell pro Zeile */}
+        {/* Mode 1: Single Mode (1 Provider-Zeile) */}
+        {codingMode === 'single' && (
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            <div className="flex items-center gap-1.5 bg-ide-card/90 border border-purple-500/30 rounded-lg px-2 py-1 text-[11px] min-w-0">
               <select
                 value={primaryEndpointId}
-                onChange={(e) => setPrimaryEndpointId(e.target.value)}
-                className="bg-transparent text-purple-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[125px] truncate border-r border-ide-border pr-1"
-                title="API-Endpoint wählen"
+                onChange={(e) => handleEndpointChange('primary', e.target.value)}
+                className="bg-transparent text-purple-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[135px] truncate border-r border-ide-border pr-1.5"
+                title="API-Endpoint wählen (nur verbundene Provider angezeigt)"
               >
-                {(endpoints || []).filter(Boolean).map((ep) => (
+                {connectedEndpoints.map((ep) => (
                   <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
                     {ep.name}
                   </option>
                 ))}
+                <option value="__open_settings__" className="bg-ide-subpanel text-purple-300">
+                  ⚙️ + Provider verbinden...
+                </option>
               </select>
               <ModelSelect
                 value={primaryModel}
@@ -1076,70 +1386,100 @@ export default function Chat() {
                 badge="Modell:"
                 badgeColor="text-purple-400"
                 title={`Aktives Modell: ${primaryModel}`}
-                buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[180px]"
+                buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[190px]"
                 showPrice={true}
                 align="left"
               />
             </div>
-          )}
 
-          {/* Mode 2: Dual-Model Mode with Independent Endpoints */}
-          {codingMode === 'dual' && (
-            <>
-              {/* Dual-Model Mode: Model 1 Slot */}
-              <div className="flex items-center gap-1 bg-ide-card/80 border border-blue-500/30 rounded-lg px-1.5 py-0.5 text-[11px]">
-                <select
-                  value={primaryEndpointId}
-                  onChange={(e) => setPrimaryEndpointId(e.target.value)}
-                  className="bg-transparent text-blue-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[110px] truncate border-r border-ide-border pr-1"
-                  title="Endpoint für Modell 1"
-                >
-                  {(endpoints || []).filter(Boolean).map((ep) => (
-                    <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
-                      M1: {ep.name}
-                    </option>
-                  ))}
-                </select>
-                <ModelSelect
-                  value={primaryModel}
-                  onChange={updatePrimaryModel}
-                  models={primaryChatModels}
-                  recommendedModelIds={CODING_ROLES.find((r) => r.id === primaryRole)?.recommendedKeywords || []}
-                  badge="Modell:"
-                  badgeColor="text-blue-400"
-                  title={`Modell 1: ${primaryModel}`}
-                  buttonClassName="bg-transparent hover:bg-blue-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[130px]"
-                  showPrice={true}
-                  align="left"
-                />
-                <span className="text-gray-500">|</span>
-                <select
-                  value={primaryRole}
-                  onChange={(e) => updatePrimaryRole(e.target.value)}
-                  className="bg-transparent text-blue-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[110px] truncate"
-                  title="Rolle für Modell 1"
-                >
-                  {CODING_ROLES.map((r) => (
-                    <option key={r.id} value={r.id} className="bg-ide-panel text-white">
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            {/* Auto-Write Toggle aligned right */}
+            <label
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-ide-card/80 border border-ide-border hover:border-purple-500/40 text-[11px] text-gray-300 hover:text-white cursor-pointer select-none transition-colors shrink-0"
+              title="Dateien nach der Generierung automatisch direkt auf die lokale Festplatte schreiben"
+            >
+              <input
+                type="checkbox"
+                checked={autoWrite}
+                onChange={(e) => {
+                  setAutoWrite(e.target.checked);
+                  try {
+                    localStorage.setItem('vibe_chat_autowrite', String(e.target.checked));
+                  } catch {}
+                }}
+                className="w-3 h-3 rounded accent-purple-600 cursor-pointer"
+              />
+              <span className="flex items-center gap-1 font-medium text-purple-300">
+                <Zap className="w-3 h-3 text-amber-400" />
+                <span>Auto-Write</span>
+              </span>
+            </label>
+          </div>
+        )}
 
-              {/* Dual-Model Mode: Model 2 Slot with Independent Endpoint */}
-              <div className="flex items-center gap-1 bg-ide-card/80 border border-emerald-500/30 rounded-lg px-1.5 py-0.5 text-[11px] animate-fade-in">
+        {/* Mode 2: Dual Mode (2 separate Zeilen: M1 oben, M2 unten + Auto-Write) */}
+        {codingMode === 'dual' && (
+          <div className="flex flex-col gap-1.5 pt-0.5">
+            {/* Zeile 1: M1 Slot */}
+            <div className="flex items-center gap-1.5 bg-ide-card/90 border border-blue-500/30 rounded-lg px-2 py-1 text-[11px] self-start min-w-0">
+              <select
+                value={primaryEndpointId}
+                onChange={(e) => handleEndpointChange('primary', e.target.value)}
+                className="bg-transparent text-blue-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate border-r border-ide-border pr-1.5"
+                title="Endpoint für Modell 1"
+              >
+                {connectedEndpoints.map((ep) => (
+                  <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
+                    M1: {ep.name}
+                  </option>
+                ))}
+                <option value="__open_settings__" className="bg-ide-subpanel text-purple-300">
+                  ⚙️ + Provider verbinden...
+                </option>
+              </select>
+              <ModelSelect
+                value={primaryModel}
+                onChange={updatePrimaryModel}
+                models={primaryChatModels}
+                recommendedModelIds={CODING_ROLES.find((r) => r.id === primaryRole)?.recommendedKeywords || []}
+                badge="Modell:"
+                badgeColor="text-blue-400"
+                title={`Modell 1: ${primaryModel}`}
+                buttonClassName="bg-transparent hover:bg-blue-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[150px]"
+                showPrice={true}
+                align="left"
+              />
+              <span className="text-gray-500">|</span>
+              <select
+                value={primaryRole}
+                onChange={(e) => updatePrimaryRole(e.target.value)}
+                className="bg-transparent text-blue-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[125px] truncate"
+                title="Rolle für Modell 1"
+              >
+                {CODING_ROLES.map((r) => (
+                  <option key={r.id} value={r.id} className="bg-ide-panel text-white">
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Zeile 2: M2 Slot + Auto-Write rechts */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 bg-ide-card/90 border border-emerald-500/30 rounded-lg px-2 py-1 text-[11px] min-w-0">
                 <select
                   value={secondaryEndpointId}
-                  onChange={(e) => setSecondaryEndpointId(e.target.value)}
-                  className="bg-transparent text-emerald-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[110px] truncate border-r border-ide-border pr-1"
+                  onChange={(e) => handleEndpointChange('secondary', e.target.value)}
+                  className="bg-transparent text-emerald-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate border-r border-ide-border pr-1.5"
                   title="Endpoint für Modell 2"
                 >
-                  {(endpoints || []).filter(Boolean).map((ep) => (
+                  {connectedEndpoints.map((ep) => (
                     <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
                       M2: {ep.name}
                     </option>
                   ))}
+                  <option value="__open_settings__" className="bg-ide-subpanel text-purple-300">
+                    ⚙️ + Provider verbinden...
+                  </option>
                 </select>
                 <ModelSelect
                   value={secondaryModel}
@@ -1149,7 +1489,7 @@ export default function Chat() {
                   badge="Modell:"
                   badgeColor="text-emerald-400"
                   title={`Modell 2: ${secondaryModel}`}
-                  buttonClassName="bg-transparent hover:bg-emerald-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[130px]"
+                  buttonClassName="bg-transparent hover:bg-emerald-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[150px]"
                   showPrice={true}
                   align="left"
                 />
@@ -1157,7 +1497,7 @@ export default function Chat() {
                 <select
                   value={secondaryRole}
                   onChange={(e) => updateSecondaryRole(e.target.value)}
-                  className="bg-transparent text-emerald-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[110px] truncate"
+                  className="bg-transparent text-emerald-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[125px] truncate"
                   title="Rolle für Modell 2"
                 >
                   {CODING_ROLES.map((r) => (
@@ -1167,128 +1507,118 @@ export default function Chat() {
                   ))}
                 </select>
               </div>
-            </>
-          )}
 
-          {/* Mode 3: Parallel / Simultaneous Multi-Endpoint Mode */}
-          {codingMode === 'parallel' && (
-            <div className="flex items-center gap-2 flex-wrap animate-fade-in">
-              {/* Endpoint 1 Slot */}
-              <div className="flex items-center gap-1 bg-ide-card/80 border border-purple-500/40 rounded-lg px-1.5 py-0.5 text-[11px]">
-                <span className="text-[10px] font-bold text-purple-400 px-1 py-0.2 rounded bg-purple-500/15">EP 1:</span>
-                <select
-                  value={primaryEndpointId}
-                  onChange={(e) => setPrimaryEndpointId(e.target.value)}
-                  className="bg-transparent text-purple-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[115px] truncate border-r border-ide-border pr-1"
-                  title="Erster API-Endpoint"
-                >
-                  {(endpoints || []).filter(Boolean).map((ep) => (
-                    <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
-                      {ep.name}
-                    </option>
-                  ))}
-                </select>
-                <ModelSelect
-                  value={primaryModel}
-                  onChange={updatePrimaryModel}
-                  models={primaryChatModels}
-                  title={`Modell 1: ${primaryModel}`}
-                  buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[130px]"
-                  showPrice={true}
-                  align="left"
+              {/* Auto-Write Toggle */}
+              <label
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-ide-card/80 border border-ide-border hover:border-purple-500/40 text-[11px] text-gray-300 hover:text-white cursor-pointer select-none transition-colors shrink-0"
+                title="Dateien nach der Generierung automatisch direkt auf die lokale Festplatte schreiben"
+              >
+                <input
+                  type="checkbox"
+                  checked={autoWrite}
+                  onChange={(e) => {
+                    setAutoWrite(e.target.checked);
+                    try {
+                      localStorage.setItem('vibe_chat_autowrite', String(e.target.checked));
+                    } catch {}
+                  }}
+                  className="w-3 h-3 rounded accent-purple-600 cursor-pointer"
                 />
-              </div>
+                <span className="flex items-center gap-1 font-medium text-purple-300">
+                  <Zap className="w-3 h-3 text-amber-400" />
+                  <span>Auto-Write</span>
+                </span>
+              </label>
+            </div>
+          </div>
+        )}
 
-              <span className="text-amber-400 font-bold text-xs flex items-center gap-0.5" title="Beide Endpunkte antworten gleichzeitig parallel!">
-                ⚡
-              </span>
+        {/* Mode 3: Parallel / Simultan Mode (2 separate Zeilen: EP 1 oben, EP 2 unten + Auto-Write) */}
+        {codingMode === 'parallel' && (
+          <div className="flex flex-col gap-1.5 pt-0.5">
+            {/* Zeile 1: EP 1 Slot */}
+            <div className="flex items-center gap-1.5 bg-ide-card/90 border border-purple-500/40 rounded-lg px-2 py-1 text-[11px] self-start min-w-0">
+              <span className="text-[10px] font-bold text-purple-400 px-1 py-0.2 rounded bg-purple-500/15 shrink-0">EP 1:</span>
+              <select
+                value={primaryEndpointId}
+                onChange={(e) => handleEndpointChange('primary', e.target.value)}
+                className="bg-transparent text-purple-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate border-r border-ide-border pr-1.5"
+                title="Erster API-Endpoint"
+              >
+                {connectedEndpoints.map((ep) => (
+                  <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
+                    {ep.name}
+                  </option>
+                ))}
+                <option value="__open_settings__" className="bg-ide-subpanel text-purple-300">
+                  ⚙️ + Provider verbinden...
+                </option>
+              </select>
+              <ModelSelect
+                value={primaryModel}
+                onChange={updatePrimaryModel}
+                models={primaryChatModels}
+                title={`Modell 1: ${primaryModel}`}
+                buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[180px]"
+                showPrice={true}
+                align="left"
+              />
+            </div>
 
-              {/* Endpoint 2 Slot */}
-              <div className="flex items-center gap-1 bg-ide-card/80 border border-teal-500/40 rounded-lg px-1.5 py-0.5 text-[11px]">
-                <span className="text-[10px] font-bold text-teal-400 px-1 py-0.2 rounded bg-teal-500/15">EP 2:</span>
+            {/* Zeile 2: EP 2 Slot + Auto-Write rechts */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 bg-ide-card/90 border border-teal-500/40 rounded-lg px-2 py-1 text-[11px] min-w-0">
+                <span className="text-[10px] font-bold text-teal-400 px-1 py-0.2 rounded bg-teal-500/15 shrink-0">EP 2:</span>
                 <select
                   value={secondaryEndpointId}
-                  onChange={(e) => setSecondaryEndpointId(e.target.value)}
-                  className="bg-transparent text-teal-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[115px] truncate border-r border-ide-border pr-1"
+                  onChange={(e) => handleEndpointChange('secondary', e.target.value)}
+                  className="bg-transparent text-teal-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate border-r border-ide-border pr-1.5"
                   title="Zweiter API-Endpoint"
                 >
-                  {(endpoints || []).filter(Boolean).map((ep) => (
+                  {connectedEndpoints.map((ep) => (
                     <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
                       {ep.name}
                     </option>
                   ))}
+                  <option value="__open_settings__" className="bg-ide-subpanel text-purple-300">
+                    ⚙️ + Provider verbinden...
+                  </option>
                 </select>
                 <ModelSelect
                   value={secondaryModel}
                   onChange={updateSecondaryModel}
                   models={secondaryChatModels}
                   title={`Modell 2: ${secondaryModel}`}
-                  buttonClassName="bg-transparent hover:bg-teal-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[130px]"
+                  buttonClassName="bg-transparent hover:bg-teal-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[180px]"
                   showPrice={true}
                   align="left"
                 />
               </div>
+
+              {/* Auto-Write Toggle */}
+              <label
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-ide-card/80 border border-ide-border hover:border-purple-500/40 text-[11px] text-gray-300 hover:text-white cursor-pointer select-none transition-colors shrink-0"
+                title="Dateien nach der Generierung automatisch direkt auf die lokale Festplatte schreiben"
+              >
+                <input
+                  type="checkbox"
+                  checked={autoWrite}
+                  onChange={(e) => {
+                    setAutoWrite(e.target.checked);
+                    try {
+                      localStorage.setItem('vibe_chat_autowrite', String(e.target.checked));
+                    } catch {}
+                  }}
+                  className="w-3 h-3 rounded accent-purple-600 cursor-pointer"
+                />
+                <span className="flex items-center gap-1 font-medium text-purple-300">
+                  <Zap className="w-3 h-3 text-amber-400" />
+                  <span>Auto-Write</span>
+                </span>
+              </label>
             </div>
-          )}
-
-          {/* Auto-Write Toggle Button */}
-          <label
-            className="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-ide-card/80 border border-ide-border hover:border-purple-500/40 text-[11px] text-gray-300 hover:text-white cursor-pointer select-none transition-colors"
-            title="Dateien nach der Generierung automatisch direkt auf die lokale Festplatte schreiben"
-          >
-            <input
-              type="checkbox"
-              checked={autoWrite}
-              onChange={(e) => {
-                setAutoWrite(e.target.checked);
-                try {
-                  localStorage.setItem('vibe_chat_autowrite', String(e.target.checked));
-                } catch {}
-              }}
-              className="w-3 h-3 rounded accent-purple-600 cursor-pointer"
-            />
-            <span className="flex items-center gap-1 font-medium text-purple-300">
-              <Zap className="w-3 h-3 text-amber-400" />
-              <span>Auto-Write</span>
-            </span>
-          </label>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => createNewChat()}
-            className="flex items-center gap-1 px-2 py-1 rounded bg-purple-600/80 hover:bg-purple-600 text-white text-[11px] font-medium transition-colors shadow-sm"
-            title="Neuen Chat beginnen"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Neuer Chat</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => syncProviderModels(activeProvider)}
-            className="p-1 rounded text-gray-400 hover:text-purple-300 hover:bg-ide-card transition-colors"
-            title={`Freigeschaltete ${(activeProvider || 'API').toUpperCase()}-Modelle neu synchronisieren`}
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoadingModels ? 'animate-spin text-purple-400' : ''}`} />
-          </button>
-          <button
-            type="button"
-            onClick={handleExportChat}
-            className="p-1 rounded text-gray-400 hover:text-purple-300 hover:bg-ide-card transition-colors"
-            title="Chatverlauf als Markdown (.md) herunterladen"
-          >
-            <Download className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={handleClear}
-            className="p-1 rounded text-gray-400 hover:text-red-400 hover:bg-ide-card transition-colors"
-            title="Chatverlauf leeren"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Message History */}
