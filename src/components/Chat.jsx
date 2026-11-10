@@ -1742,7 +1742,7 @@ export default function Chat() {
                 {/* Fallback if finished without text */}
                 {!isUser && !msg.content && !isGeneratingChat && (
                   <span className="text-gray-400 italic text-[11px] select-none">
-                    [Keine Antwort von Kie.ai empfangen]
+                    {msg.model ? `[Keine Antwort von ${msg.model} empfangen]` : '[Keine Antwort vom Modell empfangen]'}
                   </span>
                 )}
 

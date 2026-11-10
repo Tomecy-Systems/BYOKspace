@@ -106,10 +106,10 @@ export function parseMessageFiles(text = '', context = {}) {
         filePath = rawLang;
       }
 
-      // Check if text immediately before the code block mentions the file path (e.g. "**src/App.jsx**:" or "`index.html`:")
+      // Check if text immediately before the code block explicitly labels the file path (e.g. "Datei: src/App.jsx", "**src/App.jsx**:", "`index.html`:")
       if (!filePath && fMatch.index > 0) {
-        const precedingSlice = text.slice(Math.max(0, fMatch.index - 120), fMatch.index);
-        const leadingPathMatch = precedingSlice.match(/(?:`|\*\*|Datei:\s*|File:\s*|in\s+)([a-zA-Z0-9_./\\-]+\.[a-zA-Z0-9]{1,6})(?:`|\*\*|:|\s*\n)/i);
+        const precedingSlice = text.slice(Math.max(0, fMatch.index - 80), fMatch.index).trimEnd();
+        const leadingPathMatch = precedingSlice.match(/(?:(?:Datei|File|Filename|Pfad):\s*[`*]?|(?:^|\n)\s*(?:###?\s+|[`*]{1,2}))([a-zA-Z0-9_./\\-]+\.[a-zA-Z0-9]{1,6})[`*]{0,2}\s*:?\s*$/i);
         if (leadingPathMatch) {
           filePath = leadingPathMatch[1].trim();
         }

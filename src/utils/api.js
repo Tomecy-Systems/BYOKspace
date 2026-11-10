@@ -705,8 +705,9 @@ async function executeStreamFetch({
     });
   } catch (netErr) {
     if (signal?.aborted) throw netErr;
-    // Fallback to /api/chat proxy if direct fetch fails (e.g. browser CORS restrictions or extensions)
-    if (requestUrl !== '/api/chat' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+    const isLocal = requestUrl.includes('localhost') || requestUrl.includes('127.0.0.1') || requestUrl.includes('0.0.0.0') || requestUrl.includes('::1');
+    // Fallback to /api/chat proxy if direct fetch fails (e.g. browser CORS restrictions or extensions), but never for local endpoints
+    if (!isLocal && requestUrl !== '/api/chat' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
       console.warn('Direct fetch failed, falling back to /api/chat proxy:', netErr.message);
       const proxyHeaders = {
         'Content-Type': 'application/json',

@@ -136,14 +136,18 @@ export async function loadAllChatSessions() {
     console.warn('[localDB] Fehler beim Laden aller Chats aus IndexedDB:', err);
   }
 
-  // 2. Fallback auf LocalStorage
+  // 2. Fallback auf LocalStorage (nur wenn valide Sessions vorhanden sind)
   if (!Array.isArray(sessions) || sessions.length === 0) {
     try {
       const cached = localStorage.getItem(CHATS_STORE_KEY);
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          sessions = parsed;
+          // Sicherstellen, dass Session-Objekte immer mindestens ein leeres messages-Array haben
+          sessions = parsed.map(s => ({
+            ...s,
+            messages: Array.isArray(s.messages) ? s.messages : []
+          }));
         }
       }
     } catch (e) {}
@@ -277,9 +281,13 @@ const CHAT_STORAGE_KEY = 'vibe_chat_cache';
 export async function saveChatMessages(messages) {
   if (!Array.isArray(messages)) return;
 
-  // 1. Schneller Fallback / Cache im LocalStorage (für sofortiges Rendern)
+  // 1. Schneller Notfall-Fallback / Cache im LocalStorage (begrenzt auf die letzten 20 Nachrichten & max 100KB)
   try {
-    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages));
+    const recent = messages.slice(-20);
+    const json = JSON.stringify(recent);
+    if (json.length < 102400) {
+      localStorage.setItem(CHAT_STORAGE_KEY, json);
+    }
   } catch (err) {
     // LocalStorage quota warning ignorieren, IndexedDB übernimmt
   }

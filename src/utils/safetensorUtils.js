@@ -240,13 +240,18 @@ export async function processSafetensorsFile(file, onProgress = () => {}) {
     }
   }
 
-  // 3. Fallback: Search by clean filename if still not found
+  // 3. Fallback: Search by clean filename if still not found (exclude overly generic names)
   if (!civitaiMatch) {
     const cleanName = file.name
       .replace(/\.[^/.]+$/, '')
       .replace(/[_-]+/g, ' ')
       .trim();
-    if (cleanName.length > 3) {
+    const genericNames = new Set([
+      'model', 'models', 'lora', 'loras', 'checkpoint', 'checkpoints',
+      'v1', 'v2', 'v3', 'test', 'weights', 'final', 'flux', 'sdxl', 'sd15',
+      'base', 'output', 'latest'
+    ]);
+    if (cleanName.length > 3 && !genericNames.has(cleanName.toLowerCase())) {
       onProgress({ step: 'searching', message: `Suche "${cleanName}" im Civitai-Katalog...` });
       const searchResults = await searchCivitaiByName(cleanName);
       if (searchResults && searchResults.length > 0) {
@@ -258,7 +263,8 @@ export async function processSafetensorsFile(file, onProgress = () => {}) {
           baseModel: top.baseModel || meta?.baseModel || 'SDXL 1.0',
           air: top.air,
           thumbnail: top.thumbnail,
-          trainedWords: top.trainedWords || []
+          trainedWords: top.trainedWords || [],
+          isNameMatch: true
         };
       }
     }
