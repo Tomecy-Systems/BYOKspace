@@ -233,7 +233,9 @@ export default function PartnerChat() {
     partnerEndpointId,
     setPartnerEndpointId,
     partnerModel,
-    setPartnerModel
+    setPartnerModel,
+    partnerReadAccess,
+    setPartnerReadAccess
   } = useApp();
 
   const [input, setInput] = useState('');
@@ -346,9 +348,9 @@ export default function PartnerChat() {
       }
     }
 
-    // Read ALL workspace files for read access if folder is open
+    // Read workspace files ONLY if partnerReadAccess is true and folder is open
     let workspaceFilesSnippet = '';
-    if (currentHandle && fileTree && fileTree.length > 0) {
+    if (partnerReadAccess && currentHandle && fileTree && fileTree.length > 0) {
       try {
         workspaceFilesSnippet = await readAllProjectFiles(currentHandle, fileTree);
       } catch (rfErr) {
@@ -358,28 +360,37 @@ export default function PartnerChat() {
 
     // Format list of workspace files
     let filesListStr = '';
-    const extractPaths = (nodes, prefix = '') => {
-      const list = [];
-      for (const n of (nodes || [])) {
-        const full = prefix ? `${prefix}/${n.name}` : n.name;
-        if (n.kind === 'file') list.push(full);
-        if (n.children) list.push(...extractPaths(n.children, full));
+    if (partnerReadAccess) {
+      const extractPaths = (nodes, prefix = '') => {
+        const list = [];
+        for (const n of (nodes || [])) {
+          const full = prefix ? `${prefix}/${n.name}` : n.name;
+          if (n.kind === 'file') list.push(full);
+          if (n.children) list.push(...extractPaths(n.children, full));
+        }
+        return list;
+      };
+      const allPaths = extractPaths(fileTree);
+      if (allPaths.length > 0) {
+        filesListStr = allPaths.slice(0, 80).map(p => `- ${p}`).join('\n');
+        if (allPaths.length > 80) filesListStr += `\n... und ${allPaths.length - 80} weitere Dateien`;
       }
-      return list;
-    };
-    const allPaths = extractPaths(fileTree);
-    if (allPaths.length > 0) {
-      filesListStr = allPaths.slice(0, 80).map(p => `- ${p}`).join('\n');
-      if (allPaths.length > 80) filesListStr += `\n... und ${allPaths.length - 80} weitere Dateien`;
     }
 
-    const workspaceContext = [
-      `[PROJEKT- & DATEI-STATUS]:`,
-      `- Projektname: ${projectName || 'Unbenannt'}`,
-      `- Lokaler Ordner geöffnet: ${currentHandle ? 'JA (Lesezugriff aktiv)' : 'NEIN (Kein Ordner geöffnet)'}`,
-      allPaths.length > 0 ? `- Vorhandene Projektdateien:\n${filesListStr}` : '- Keine Dateien im Workspace gelistet.',
-      workspaceFilesSnippet ? `\n[INHALTE DER FREIGEGEBENEN PROJEKTDATEIEN (LESEZUGRIFF)]:\n${workspaceFilesSnippet}` : ''
-    ].filter(Boolean).join('\n');
+    const workspaceContext = partnerReadAccess
+      ? [
+          `[PROJEKT- & DATEI-STATUS]:`,
+          `- Projektname: ${projectName || 'Unbenannt'}`,
+          `- Lokaler Ordner geöffnet: ${currentHandle ? 'JA (Lesezugriff aktiv)' : 'NEIN (Kein Ordner geöffnet)'}`,
+          filesListStr ? `- Vorhandene Projektdateien:\n${filesListStr}` : '- Keine Dateien im Workspace gelistet.',
+          workspaceFilesSnippet ? `\n[INHALTE DER FREIGEGEBENEN PROJEKTDATEIEN (LESEZUGRIFF)]:\n${workspaceFilesSnippet}` : ''
+        ].filter(Boolean).join('\n')
+      : [
+          `[PROJEKT- & DATEI-STATUS]:`,
+          `- Projektname: ${projectName || 'Unbenannt'}`,
+          `- Leseberechtigung auf Projekt: DEAKTIVIERT / ENTZOGEN durch Benutzer.`,
+          `- WICHTIG: Du hast KEINEN Lesezugriff auf lokale Projektdateien oder Dateiinhalte. Beantworte Anfragen allgemein ohne Projektkontext.`
+        ].join('\n');
 
     const effectiveSysPrompt = [
       PARTNER_MASTER_PROMPT,
@@ -521,28 +532,56 @@ export default function PartnerChat() {
 
             {/* Read-Only File System Access Status Pill */}
             {effectiveHandle ? (
-              <div
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-[11px] text-emerald-300 select-none"
-                title="Der KI-Partner hat vollen Lesezugriff auf deinen geöffneten Projektordner"
+              <label
+                className={`flex items-center gap-2 px-2.5 py-1 rounded-lg border text-[11px] select-none cursor-pointer transition-colors ${
+                  partnerReadAccess
+                    ? 'bg-emerald-950/30 border-emerald-500/30 text-emerald-300 hover:border-emerald-500/60'
+                    : 'bg-amber-950/30 border-amber-500/30 text-amber-300 hover:border-amber-500/60'
+                }`}
+                title={
+                  partnerReadAccess
+                    ? 'Der KI-Partner hat Lesezugriff auf deinen geöffneten Projektordner. Häkchen entfernen, um Lesezugriff zu entziehen.'
+                    : 'Projekt-Lesezugriff entzogen (KI-Partner kann keine Projektdateien lesen). Häkchen setzen, um Zugriff zu gewähren.'
+                }
               >
-                <Folder className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+                <input
+                  type="checkbox"
+                  checked={partnerReadAccess}
+                  onChange={(e) => setPartnerReadAccess(e.target.checked)}
+                  className="w-3.5 h-3.5 rounded bg-ide-panel border-ide-border text-emerald-500 focus:ring-0 focus:ring-offset-0 cursor-pointer accent-emerald-500"
+                />
+                <Folder className="w-3.5 h-3.5 flex-shrink-0" />
                 <span className="font-medium truncate max-w-[170px] sm:max-w-[220px]">
                   {projectName || 'Workspace'} ({totalFilesCount} {totalFilesCount === 1 ? 'Datei' : 'Dateien'})
                 </span>
-                <span className="text-[10px] text-emerald-400/80 font-mono hidden md:inline">
-                  • Lesezugriff aktiv
+                <span className="text-[10px] font-mono hidden md:inline">
+                  {partnerReadAccess ? '• Lesezugriff aktiv' : '• Lesezugriff entzogen'}
                 </span>
-              </div>
+              </label>
             ) : (
-              <button
-                type="button"
-                onClick={handleOpenFolder}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-950/30 border border-amber-500/30 hover:border-amber-500/60 text-[11px] text-amber-300 hover:text-white transition-colors cursor-pointer select-none"
-                title="Klicke hier, um einen Projektordner zu öffnen und dem KI-Partner Lesezugriff auf deine Dateien zu geben"
-              >
-                <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
-                <span>Ordner freigeben (Dateizugriff)</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleOpenFolder}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-950/30 border border-amber-500/30 hover:border-amber-500/60 text-[11px] text-amber-300 hover:text-white transition-colors cursor-pointer select-none"
+                  title="Klicke hier, um einen Projektordner zu öffnen und dem KI-Partner Lesezugriff auf deine Dateien zu geben"
+                >
+                  <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Ordner freigeben (Dateizugriff)</span>
+                </button>
+                <label
+                  className="flex items-center gap-1.5 text-[11px] text-gray-400 select-none cursor-pointer hover:text-gray-200"
+                  title="Projekt-Leseberechtigung für KI-Partner ein- oder ausschalten"
+                >
+                  <input
+                    type="checkbox"
+                    checked={partnerReadAccess}
+                    onChange={(e) => setPartnerReadAccess(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded accent-blue-500 cursor-pointer"
+                  />
+                  <span>Leseberechtigung</span>
+                </label>
+              </div>
             )}
           </div>
 

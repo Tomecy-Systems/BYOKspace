@@ -2,7 +2,7 @@ import React from 'react';
 import { useApp } from '../context/AppContext';
 import { usePlugins } from '../context/PluginContext';
 import { DynamicIcon } from './Modals/PluginsModal';
-import { Code, Sparkles, Columns, MessageSquare, Maximize2, Lock, Unlock, Settings, Puzzle, BrainCircuit } from 'lucide-react';
+import { Code, Sparkles, Columns, Maximize2, Lock, Unlock, Settings, Puzzle, BrainCircuit } from 'lucide-react';
 
 export default function Header() {
   const {
@@ -13,7 +13,9 @@ export default function Header() {
     permissions,
     setIsPermissionsOpen,
     setIsSettingsOpen,
-    projectName
+    projectName,
+    partnerReadAccess,
+    setPartnerReadAccess
   } = useApp();
 
   const {
@@ -80,11 +82,42 @@ export default function Header() {
                 ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
                 : 'text-gray-400 hover:text-gray-200'
             }`}
-            title="Zu KI-Partner Chat wechseln (Analytischer Denk- und Sparringspartner mit Lesezugriff auf Projektdateien)"
+            title={
+              partnerReadAccess
+                ? "Zu KI-Partner Chat wechseln (Lesezugriff auf Projektdateien aktiv)"
+                : "Zu KI-Partner Chat wechseln (Projekt-Lesezugriff entzogen)"
+            }
           >
             <BrainCircuit className="w-3.5 h-3.5 text-blue-300" />
             <span>Chat</span>
           </button>
+
+          {/* Häkchen für Projekt-Leseberechtigung des Chats */}
+          <label
+            className="flex items-center gap-1.5 px-2 py-1 ml-0.5 pl-2 border-l border-ide-border text-xs cursor-pointer select-none transition-colors group"
+            title={
+              partnerReadAccess
+                ? "KI-Partner Chat hat Lesezugriff auf das Projekt. Häkchen entfernen, um Lesezugriff zu entziehen."
+                : "KI-Partner Chat hat KEINEN Lesezugriff auf das Projekt. Häkchen setzen, um Lesezugriff zu gewähren."
+            }
+          >
+            <input
+              type="checkbox"
+              checked={partnerReadAccess}
+              onChange={(e) => setPartnerReadAccess(e.target.checked)}
+              className="w-3.5 h-3.5 rounded bg-ide-panel border-ide-border text-blue-500 focus:ring-0 focus:ring-offset-0 cursor-pointer accent-blue-500"
+            />
+            <span
+              className={`text-[11px] whitespace-nowrap transition-colors ${
+                partnerReadAccess
+                  ? 'text-blue-300 group-hover:text-blue-200 font-medium'
+                  : 'text-gray-400 line-through group-hover:text-gray-300'
+              }`}
+            >
+              <span className="hidden md:inline">{partnerReadAccess ? 'Leseberechtigung' : 'Kein Lesezugriff'}</span>
+              <span className="md:hidden">{partnerReadAccess ? 'Lesen' : 'Aus'}</span>
+            </span>
+          </label>
         </div>
 
         {/* Layout View Modes */}
@@ -104,19 +137,6 @@ export default function Header() {
               <span className="hidden lg:inline">Split</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setViewMode('chat')}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs transition-all ${
-              viewMode === 'chat'
-                ? 'bg-ide-card text-white'
-                : 'text-gray-400 hover:text-gray-200'
-            }`}
-            title="Center Focused AI Chat"
-          >
-            <MessageSquare className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline">Chat</span>
-          </button>
           <button
             type="button"
             onClick={() => setViewMode('code')}

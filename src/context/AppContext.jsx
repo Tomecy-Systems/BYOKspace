@@ -935,6 +935,23 @@ export function AppProvider({ children }) {
     return localStorage.getItem('vibe_partner_model') || 'gpt-5-2';
   });
 
+  const [partnerReadAccess, setPartnerReadAccess] = useState(() => {
+    try {
+      const saved = localStorage.getItem('vibe_partner_read_access');
+      return saved !== null ? JSON.parse(saved) : true;
+    } catch {
+      return true;
+    }
+  });
+
+  const updatePartnerReadAccess = (val) => {
+    setPartnerReadAccess(prev => {
+      const nextVal = typeof val === 'function' ? val(prev) : val;
+      try { localStorage.setItem('vibe_partner_read_access', JSON.stringify(nextVal)); } catch {}
+      return nextVal;
+    });
+  };
+
   const updatePartnerModel = (m) => {
     setPartnerModel(m);
     try { localStorage.setItem('vibe_partner_model', m); } catch {}
@@ -1617,6 +1634,7 @@ export function AppProvider({ children }) {
       createNewPartnerChat, switchPartnerChat, renamePartnerChat, deletePartnerChat, clearCurrentPartnerChat,
       partnerEndpointId, setPartnerEndpointId: updatePartnerEndpointId,
       partnerModel, setPartnerModel: updatePartnerModel,
+      partnerReadAccess, setPartnerReadAccess: updatePartnerReadAccess,
       isGeneratingChat, setIsGeneratingChat,
       studioMode, setStudioMode: switchStudioMode,
       activeImageProvider, availableImageModelsForCurrentMode,
