@@ -37,8 +37,8 @@ export const CODING_ROLES = [
     name: 'Architekt & Planer',
     badge: 'Architekt',
     color: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
-    description: 'Analysiert das Problem, entwirft Software-Architektur und einen detaillierten Plan.',
-    promptPrefix: 'Du agierst als leitender Software-Architekt und System-Planer. Analysiere das Problem gründlich, entwerfe eine saubere, modulare Architektur und erstelle einen strukturierten Umsetzungsplan.',
+    description: 'Analysiert das Problem, entwirft Software-Architektur und einen detaillierten Plan (schreibt noch keinen Code).',
+    promptPrefix: 'Du agierst als leitender Software-Architekt und System-Planer. Analysiere das Problem gründlich, entwerfe eine saubere, modulare Architektur und erstelle einen strukturierten Umsetzungsplan für den Lead Developer. Schreibe KEINE vollständigen Codedateien und nutze KEINE <<<FILE: ...>>> Tags – überlasse die eigentliche Code-Implementierung vollständig dem Lead Developer.',
     // Top 3 Recommended Models for Architecture & Planning
     recommendedKeywords: ['o1', 'o3', 'r1', 'reasoner', 'opus', 'sonnet', 'gpt-5', 'gpt-4o', 'pro']
   },

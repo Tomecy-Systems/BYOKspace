@@ -32,6 +32,8 @@ export default defineConfig({
               'Content-Type': req.headers['content-type'] || 'application/json'
             };
             if (authHeader) upstreamHeaders['Authorization'] = authHeader;
+            if (req.headers['anthropic-version']) upstreamHeaders['anthropic-version'] = req.headers['anthropic-version'];
+            if (req.headers['x-api-key']) upstreamHeaders['x-api-key'] = req.headers['x-api-key'];
 
             const upstreamRes = await fetch(rawEndpoint, {
               method,
@@ -41,11 +43,17 @@ export default defineConfig({
 
             res.statusCode = upstreamRes.status;
             res.setHeader('Access-Control-Allow-Origin', '*');
+            res.setHeader('Cache-Control', 'no-cache, no-transform');
             upstreamRes.headers.forEach((val, key) => {
-              if (key.toLowerCase() !== 'content-encoding') {
+              const k = key.toLowerCase();
+              if (k !== 'content-encoding' && k !== 'content-length') {
                 res.setHeader(key, val);
               }
             });
+
+            if (typeof res.flushHeaders === 'function') {
+              res.flushHeaders();
+            }
 
             if (upstreamRes.body) {
               const reader = upstreamRes.body.getReader();
@@ -53,6 +61,9 @@ export default defineConfig({
                 const { done, value } = await reader.read();
                 if (done) break;
                 res.write(Buffer.from(value));
+                if (typeof res.flush === 'function') {
+                  res.flush();
+                }
               }
             }
             res.end();

@@ -190,6 +190,7 @@ export function parseMessageFiles(text = '', context = {}) {
  * existing project files, and explicit instructions to output files for automatic disk writing.
  */
 export function buildAgenticSystemPrompt({
+  roleId = '',
   rolePrefix = '',
   userSysPrompt = '',
   projectName = '',
@@ -238,6 +239,25 @@ export function buildAgenticSystemPrompt({
     }
   }
 
+  const isPlanner = roleId === 'planner';
+
+  const plannerProtocol = `
+=== ARCHITEKTUR- & PLANUNGSPHASE (KEIN CODE-OUTPUT, KEINE DATEIEN) ===
+Du agierst in der ersten Phase als leitender Software-Architekt & System-Planer.
+DEINE AUFGABE:
+- Analysiere das Problem, die Benutzeranforderung und den bestehenden Workspace gründlich.
+- Entwirf eine saubere, modulare Software-Architektur, Komponenten- und Datenflusspläne.
+- Erstelle einen strukturierten, schrittweisen Umsetzungsplan für den Lead Developer / Coder.
+- Definiere benötigte Dateien, Verzeichnisstrukturen, Schnittstellen, Datenstrukturen und APIs.
+
+STRENGSTENS UNTERSAGT IN DIESER PHASE:
+- Schreibe KEINEN produktionsreifen Code und KEINE kompletten Dateien!
+- Verwende UNTER KEINEN UMSTÄNDEN Dateiblöcke im Format <<<FILE: pfad>>>...<<<END_FILE>>>!
+- Die eigentliche Datei- und Codeerstellung wird im Anschluss vom Lead Developer / Coder übernommen.
+- Du darfst bei Bedarf kurze Signaturen, Typdefinitionen oder Konfigurationsskizzen in normalen Markdown-Codeblöcken (\`\`\`typescript, \`\`\`json) zeigen, aber keinesfalls fertige Quellcodedateien generieren.
+=== ENDE PLANUNGSANWEISUNG ===
+`;
+
   // The file-writing protocol MUST come first so models don't skip it
   const fileProtocol = `
 === ABSOLUT KRITISCHE ANWEISUNG – DATEI-SCHREIBPFLICHT ===
@@ -278,7 +298,21 @@ Deine Antwort:
 === ENDE KRITISCHE ANWEISUNG ===
 `;
 
-  const agenticInstructions = `
+  const agenticInstructions = isPlanner
+    ? `
+[WORKSPACE & DATEISYSTEM-INTEGRATION]:
+Du HAST direkten LESE-Zugriff auf das lokale Dateisystem des Nutzers über die Chromium File System Access API!
+Die Inhalte der vorhandenen Projektdateien sind dir unten direkt übergeben. Nutze sie zur fundierten Analyse und Planung.
+WICHTIG: Erstelle in dieser Planungsphase noch KEINE Dateien und führe keine Schreiboperationen durch – dies ist die exklusive Aufgabe des Lead Developers in Phase 2.
+
+Aktueller Workspace-Status:
+- Projekt: ${projectName || 'Unbenannt'}
+- Lokaler Ordner: ${folderStatus}
+- Aktuell im Editor geöffnet: ${activeFilePath || 'Keine Datei geöffnet'}
+- Vorhandene Projektdateien:
+${filesListStr}
+${openFilesContextStr}`
+    : `
 [WORKSPACE & DATEISYSTEM-INTEGRATION]:
 Du HAST direkten LESE- und SCHREIB-Zugriff auf das lokale Dateisystem des Nutzers über die Chromium File System Access API!
 WICHTIG: Behaupte NIEMALS, dass du keinen Dateisystemzugriff hast oder keine Dateien anlegen oder lesen kannst!
@@ -293,7 +327,7 @@ ${filesListStr}
 ${openFilesContextStr}`;
 
   return [
-    fileProtocol,
+    isPlanner ? plannerProtocol : fileProtocol,
     rolePrefix,
     userSysPrompt,
     agenticInstructions,

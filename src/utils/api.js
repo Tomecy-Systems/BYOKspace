@@ -539,6 +539,32 @@ export function getAvailableImageModelsForMode({
  * Automatically handles model-specific endpoints (GPT-5.2, DeepSeek, Claude, Gemini, Grok, etc.)
  * and strips multi-vendor prefixes (e.g. from prior Requesty or Cloudflare use).
  */
+/**
+ * Dynamically resolves the maximum allowed output token limit per model architecture.
+ * Prevents premature code truncation on long source files (e.g. Chrome extensions or multi-file scripts).
+ */
+export function resolveMaxTokens(model = '') {
+  const m = String(model || '').toLowerCase();
+  // Models supporting 16k output tokens
+  if (m.includes('gpt-4o') || m.includes('gpt-5') || m.includes('codex') || m.includes('terra')) {
+    return 16384;
+  }
+  // Claude 3.5 / 3.7 Sonnet & Opus
+  if (m.includes('claude') || m.includes('sonnet') || m.includes('opus')) {
+    return 8192;
+  }
+  // DeepSeek V3 / R1 (R1 uses several thousand tokens for reasoning before emitting code)
+  if (m.includes('deepseek') || m.includes('r1') || m.includes('reasoner')) {
+    return 8192;
+  }
+  // Gemini 1.5 / 2.0 / 3.x
+  if (m.includes('gemini')) {
+    return 8192;
+  }
+  // Default for modern high-capacity coding models
+  return 8192;
+}
+
 export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, cleanMessages }) {
   let cleanModel = (model || 'gpt-5-2').trim();
   // Strip provider prefixes (e.g. "openai/gpt-4o" -> "gpt-4o", "anthropic/claude-3-5-sonnet" -> "claude-3-5-sonnet")
@@ -559,11 +585,13 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
     ...cleanMessages
   ];
 
+  const maxTokens = resolveMaxTokens(cleanModel);
+
   let payload = {
     model: targetModel,
     stream: true,
     temperature: 0.7,
-    max_tokens: 4096,
+    max_tokens: maxTokens,
     messages: messageList
   };
 
@@ -581,7 +609,7 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
       model: targetModel,
       stream: true,
       temperature: 0.7,
-      max_tokens: 4096,
+      max_tokens: maxTokens,
       input: messageList,
       messages: messageList
     };
@@ -594,7 +622,7 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
       model: targetModel,
       stream: true,
       temperature: 0.7,
-      max_tokens: 4096,
+      max_tokens: maxTokens,
       messages: messageList
     };
   }
@@ -608,7 +636,7 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
       model: targetModel,
       stream: true,
       temperature: 0.7,
-      max_tokens: 4096,
+      max_tokens: maxTokens,
       messages: cleanMessages.map(m => ({
         role: m.role === 'assistant' ? 'assistant' : 'user',
         content: m.content
@@ -626,6 +654,7 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
       targetModel = 'gemini-3.1-pro';
     }
     payload.model = targetModel;
+    payload.max_tokens = maxTokens;
   }
   // Route 5: Grok (xAI responses)
   else if (mLower.includes('grok')) {
@@ -635,7 +664,7 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
       model: targetModel,
       stream: true,
       temperature: 0.7,
-      max_tokens: 4096,
+      max_tokens: maxTokens,
       input: messageList,
       messages: messageList
     };
@@ -722,15 +751,17 @@ async function executeStreamFetch({
   let loopTerminated = false;
 
   // Repetition Loop Protection helper:
-  // Detects if the model gets stuck in a runaway repetition loop (generating identical blocks)
+  // Detects if the model gets stuck in a genuine runaway repetition loop (generating identical blocks 3+ times consecutively).
+  // Requiring 3 consecutive identical occurrences prevents false positives on valid repetitive source code (e.g. switch-cases, comments, tables).
   const checkForRepetitionLoop = (text) => {
-    if (!text || text.length < 120) return 0;
-    // Check for identical repeated blocks of length 40 to 600 characters
-    const maxLen = Math.min(600, Math.floor(text.length / 2));
-    for (let len = 40; len <= maxLen; len++) {
-      const tail = text.slice(-len);
-      const prev = text.slice(-2 * len, -len);
-      if (tail === prev) {
+    if (!text || text.length < 300) return 0;
+    // Check for identical repeated blocks of length 30 to 300 characters repeating at least 3 times back-to-back
+    const maxLen = Math.min(300, Math.floor(text.length / 3));
+    for (let len = 30; len <= maxLen; len++) {
+      const part1 = text.slice(-len);
+      const part2 = text.slice(-2 * len, -len);
+      const part3 = text.slice(-3 * len, -2 * len);
+      if (part1 === part2 && part2 === part3) {
         return len;
       }
     }
@@ -965,7 +996,7 @@ export async function streamChatCompletion({
     model: model || 'gpt-4o',
     stream: true,
     temperature: 0.7,
-    max_tokens: 4096,
+    max_tokens: resolveMaxTokens(model),
     messages: messageList
   };
 

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { usePlugins } from '../context/PluginContext';
 import { streamChatCompletion } from '../utils/api';
@@ -708,7 +708,7 @@ export default function Chat() {
           name: 'Architekt & Planer',
           badge: 'Architekt',
           color: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
-          promptPrefix: 'Du bist der Software-Architekt und Planer.'
+          promptPrefix: 'Du agierst als leitender Software-Architekt und System-Planer. Analysiere das Problem gründlich, entwerfe eine saubere, modulare Architektur und erstelle einen strukturierten Umsetzungsplan für den Lead Developer. Schreibe KEINE vollständigen Codedateien und nutze KEINE <<<FILE: ...>>> Tags – überlasse die eigentliche Code-Implementierung vollständig dem Lead Developer.'
         });
 
     const role2 = isParallelMode
@@ -797,6 +797,7 @@ export default function Chat() {
 
       // Build Agentic System Prompt with full workspace file awareness & Endpoint Vorab-Prompt
       const baseSysPrompt1 = buildAgenticSystemPrompt({
+        roleId: role1.id,
         rolePrefix: role1.promptPrefix,
         userSysPrompt: settings.sysPrompt,
         projectName,
@@ -835,6 +836,8 @@ export default function Chat() {
       const writtenFilesMap = new Set();
       const saveParsedFilesStream = async (textChunk, parentMsgId, isFinal = false) => {
         if (!autoWrite || !effectiveHandle || permissions !== 'rw') return;
+        // Safeguard: Never write files to disk if the output comes from the planner role
+        if (parentMsgId === msgId1 && role1.id === 'planner') return;
         const parsed = parseMessageFiles(textChunk, { activeFilePath, fileTree });
         for (const file of parsed.files) {
           if ((file.isClosed || isFinal) && !writtenFilesMap.has(file.path)) {
@@ -855,6 +858,7 @@ export default function Chat() {
 
       const baseSysPrompt2 = isMultiMode
         ? buildAgenticSystemPrompt({
+            roleId: role2.id,
             rolePrefix: role2.promptPrefix,
             userSysPrompt: settings.sysPrompt,
             projectName,
@@ -985,12 +989,16 @@ export default function Chat() {
               }
             ]);
 
+            const partnerInstruction = (role1.id === 'planner' && role2.id === 'coder')
+              ? `[Anweisung an Lead Developer (${m2}) auf ${epConfig2.name}]: Der Architekt (${m1}) hat oben die Architektur und den Umsetzungsplan ausgearbeitet. Setze diesen Plan nun vollständig in sauberen, modularen und produktionsreifen Code um. Erstelle oder bearbeite alle erforderlichen Dateien im Format <<<FILE: relativer/pfad>>>...<<<END_FILE>>>, damit sie direkt im Workspace gespeichert werden.`
+              : `[Anweisung an Partner-Modell (${m2} - ${role2.name}) auf ${epConfig2.name}]: Analysiere, überprüfe oder setze die Ausarbeitung von Modell 1 (${m1} - ${role1.name}) gemäß deiner Rolle (${role2.name}) fort.`;
+
             const partnerPromptMessages = [
               ...chatHistory1.slice(-6),
               { role: 'assistant', content: model1Output },
               {
                 role: 'user',
-                content: `[Anweisung an Partner-Modell (${m2} - ${role2.name}) auf ${epConfig2.name}]: Analysiere, überprüfe oder setze die Ausarbeitung von Modell 1 (${m1} - ${role1.name}) gemäß deiner Rolle (${role2.name}) fort.`
+                content: partnerInstruction
               }
             ];
 
