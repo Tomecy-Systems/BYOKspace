@@ -24,16 +24,32 @@ function formatRelativeTime(timestamp) {
   return `${diffDays}d`;
 }
 
-export default function ChatListTab() {
+export default function ChatListTab({ forcedMode }) {
   const {
+    appMode,
     chatSessions,
     activeChatId,
     createNewChat,
     switchChat,
     renameChat,
     deleteChat,
+    partnerChatSessions = [],
+    activePartnerChatId,
+    createNewPartnerChat,
+    switchPartnerChat,
+    renamePartnerChat,
+    deletePartnerChat,
     projectName
   } = useApp();
+
+  const isPartner = forcedMode === 'partner' || (forcedMode !== 'code' && appMode === 'chat');
+
+  const sessions = isPartner ? partnerChatSessions : chatSessions;
+  const currentActiveId = isPartner ? activePartnerChatId : activeChatId;
+  const handleNewChat = isPartner ? createNewPartnerChat : createNewChat;
+  const handleSwitchChat = isPartner ? switchPartnerChat : switchChat;
+  const handleRenameChat = isPartner ? renamePartnerChat : renameChat;
+  const handleDeleteChat = isPartner ? deletePartnerChat : deleteChat;
 
   const [editingId, setEditingId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
@@ -47,7 +63,7 @@ export default function ChatListTab() {
   const handleSaveRename = (e, id) => {
     e.stopPropagation();
     if (editTitle.trim()) {
-      renameChat(id, editTitle.trim());
+      handleRenameChat(id, editTitle.trim());
     }
     setEditingId(null);
   };
@@ -60,7 +76,7 @@ export default function ChatListTab() {
   const handleDelete = (e, id) => {
     e.stopPropagation();
     if (window.confirm('Möchtest du diesen Chat wirklich löschen?')) {
-      deleteChat(id);
+      handleDeleteChat(id);
     }
   };
 
@@ -71,13 +87,15 @@ export default function ChatListTab() {
         <div className="flex items-center gap-1.5 truncate">
           <Folder className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
           <span className="text-[11px] font-semibold text-gray-300 truncate">
-            {projectName || 'VibeCoding'}
+            {isPartner ? 'KI-Partner Chats' : (projectName || 'VibeCoding')}
           </span>
         </div>
         <button
           type="button"
-          onClick={() => createNewChat()}
-          className="flex items-center gap-1 px-2 py-1 rounded bg-purple-600/80 hover:bg-purple-600 text-white text-[11px] font-medium transition-colors shadow-sm"
+          onClick={() => handleNewChat()}
+          className={`flex items-center gap-1 px-2 py-1 rounded text-white text-[11px] font-medium transition-colors shadow-sm cursor-pointer ${
+            isPartner ? 'bg-blue-600 hover:bg-blue-500' : 'bg-purple-600/80 hover:bg-purple-600'
+          }`}
           title="Neuen Chat erstellen"
         >
           <Plus className="w-3.5 h-3.5" />
@@ -87,31 +105,33 @@ export default function ChatListTab() {
 
       {/* Sessions Count Subheader */}
       <div className="px-3 py-1.5 bg-ide-subpanel/50 border-b border-ide-border flex items-center justify-between text-[10px] text-gray-400 uppercase tracking-wider font-semibold">
-        <span>Chats ({chatSessions.length})</span>
+        <span>{isPartner ? 'Partner-Chats' : 'Chats'} ({sessions.length})</span>
         <span className="text-[10px] lowercase text-gray-500">Chronologisch</span>
       </div>
 
       {/* Chat Session List */}
       <div className="flex-1 overflow-y-auto p-1.5 space-y-1">
-        {chatSessions.map((session) => {
-          const isActive = session.id === activeChatId;
+        {sessions.map((session) => {
+          const isActive = session.id === currentActiveId;
           const isEditing = editingId === session.id;
           const timeAgo = formatRelativeTime(session.updatedAt || session.createdAt);
 
           return (
             <div
               key={session.id}
-              onClick={() => !isEditing && switchChat(session.id)}
+              onClick={() => !isEditing && handleSwitchChat(session.id)}
               className={`group flex items-center justify-between px-2.5 py-2 rounded-lg text-xs cursor-pointer transition-all border ${
                 isActive
-                  ? 'bg-ide-card border-blue-500/40 text-white font-medium shadow-sm'
+                  ? isPartner
+                    ? 'bg-blue-600/20 border-blue-500/50 text-white font-medium shadow-sm'
+                    : 'bg-ide-card border-purple-500/40 text-white font-medium shadow-sm'
                   : 'border-transparent text-gray-300 hover:bg-ide-card/50 hover:text-white'
               }`}
             >
               <div className="flex items-center gap-2 truncate min-w-0 flex-1">
                 {/* Active indicator dot or icon */}
                 {isActive ? (
-                  <span className="w-2 h-2 rounded-full bg-blue-400 ring-2 ring-blue-500/30 flex-shrink-0" />
+                  <span className={`w-2 h-2 rounded-full ring-2 flex-shrink-0 ${isPartner ? 'bg-blue-400 ring-blue-500/30' : 'bg-purple-400 ring-purple-500/30'}`} />
                 ) : (
                   <MessageSquare className="w-3.5 h-3.5 text-gray-500 group-hover:text-gray-300 flex-shrink-0 transition-colors" />
                 )}
@@ -153,7 +173,6 @@ export default function ChatListTab() {
 
               {!isEditing && (
                 <div className="flex items-center gap-1.5 flex-shrink-0 pl-1">
-                  {/* Relative Timestamp (1m, 1h, 1d) exactly as in screenshot */}
                   <span className="text-[10px] text-gray-500 group-hover:hidden font-mono">
                     {timeAgo}
                   </span>
@@ -168,14 +187,16 @@ export default function ChatListTab() {
                     >
                       <Edit2 className="w-3 h-3" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={(e) => handleDelete(e, session.id)}
-                      className="p-1 rounded text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition-colors"
-                      title="Chat löschen"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
+                    {sessions.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleDelete(e, session.id)}
+                        className="p-1 rounded text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                        title="Chat löschen"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )}
                   </div>
                 </div>
               )}

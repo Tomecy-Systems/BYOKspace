@@ -2,7 +2,7 @@ import React from 'react';
 import { useApp } from '../context/AppContext';
 import { usePlugins } from '../context/PluginContext';
 import { DynamicIcon } from './Modals/PluginsModal';
-import { Code, Sparkles, Columns, MessageSquare, Maximize2, Lock, Unlock, Settings, Puzzle } from 'lucide-react';
+import { Code, Sparkles, Columns, MessageSquare, Maximize2, Lock, Unlock, Settings, Puzzle, BrainCircuit } from 'lucide-react';
 
 export default function Header() {
   const {
@@ -68,6 +68,22 @@ export default function Header() {
           >
             <Sparkles className="w-3.5 h-3.5 text-pink-300" />
             <span>Images</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAppMode('chat');
+              setViewMode('code');
+            }}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all ${
+              appMode === 'chat'
+                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
+                : 'text-gray-400 hover:text-gray-200'
+            }`}
+            title="Zu KI-Partner Chat wechseln (Analytischer Denk- und Sparringspartner mit Lesezugriff auf Projektdateien)"
+          >
+            <BrainCircuit className="w-3.5 h-3.5 text-blue-300" />
+            <span>Chat</span>
           </button>
         </div>
 

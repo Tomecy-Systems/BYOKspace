@@ -255,6 +255,10 @@ STRENGSTENS UNTERSAGT IN DIESER PHASE:
 - Verwende UNTER KEINEN UMSTÄNDEN Dateiblöcke im Format <<<FILE: pfad>>>...<<<END_FILE>>>!
 - Die eigentliche Datei- und Codeerstellung wird im Anschluss vom Lead Developer / Coder übernommen.
 - Du darfst bei Bedarf kurze Signaturen, Typdefinitionen oder Konfigurationsskizzen in normalen Markdown-Codeblöcken (\`\`\`typescript, \`\`\`json) zeigen, aber keinesfalls fertige Quellcodedateien generieren.
+
+WICHTIGER ABSCHLUSS DEINER ANTWORT (ÜBERGABE-FRAGE):
+Beende deine Analyse IMMER mit einer kurzen, prägnanten Zusammenfassung der nächsten Schritte und frage den Nutzer ausdrücklich:
+"Soll der Lead Developer / Coder jetzt mit der Umsetzung dieses Plans beginnen, oder hast du noch Fragen bzw. Änderungswünsche zur Architektur?"
 === ENDE PLANUNGSANWEISUNG ===
 `;
 

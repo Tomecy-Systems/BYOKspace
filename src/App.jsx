@@ -5,6 +5,7 @@ import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import Editor from './components/Editor';
 import Chat from './components/Chat';
+import PartnerChat from './components/PartnerChat';
 import ImageStudio from './components/ImageStudio/ImageStudio';
 import SettingsModal from './components/Modals/SettingsModal';
 import PermissionModal from './components/Modals/PermissionModal';
@@ -213,8 +214,15 @@ function AppContent() {
         {/* Left: Project File Explorer */}
         <Sidebar />
 
+        {/* Dedicated KI-Partner Chat Mode */}
+        {appMode === 'chat' && (
+          <div className="flex-1 flex overflow-hidden">
+            <PartnerChat />
+          </div>
+        )}
+
         {/* Center / Right Split View */}
-        {viewMode === 'split' && (
+        {appMode !== 'chat' && viewMode === 'split' && (
           <div className="flex-1 flex overflow-hidden">
             {/* Center Stage: Editor OR Image Creation Studio */}
             <div className="flex-[1.2] flex overflow-hidden">
@@ -229,7 +237,7 @@ function AppContent() {
         )}
 
         {/* Focused Center Chat View */}
-        {viewMode === 'chat' && (
+        {appMode !== 'chat' && viewMode === 'chat' && (
           <div className="flex-1 flex overflow-hidden justify-center bg-ide-subpanel/40">
             <div className="w-full max-w-4xl flex overflow-hidden shadow-2xl border-x border-ide-border">
               <Chat />
@@ -238,7 +246,7 @@ function AppContent() {
         )}
 
         {/* Full Stage View (Editor or Studio only) */}
-        {viewMode === 'code' && (
+        {appMode !== 'chat' && viewMode === 'code' && (
           <div className="flex-1 flex overflow-hidden">
             {appMode === 'code' ? <Editor /> : <ImageStudio />}
           </div>

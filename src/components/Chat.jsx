@@ -458,6 +458,17 @@ export default function Chat() {
     }
   });
 
+  const [askBeforeCoder, setAskBeforeCoder] = useState(() => {
+    try {
+      const saved = localStorage.getItem('vibe_ask_before_coder');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [pendingCoderHandover, setPendingCoderHandover] = useState(null);
+  const textareaRef = useRef(null);
+
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [editingSessionId, setEditingSessionId] = useState(null);
   const [editSessionTitle, setEditSessionTitle] = useState('');
@@ -594,11 +605,157 @@ export default function Chat() {
     }
   };
 
+  const executeCoderPhase = async (handoverData) => {
+    if (!handoverData) return;
+    const {
+      parentMsgId,
+      planContent,
+      role1,
+      role2,
+      m1,
+      m2,
+      epConfig2,
+      effectiveSysPrompt2,
+      chatHistory
+    } = handoverData;
+
+    if (!epConfig2) {
+      alert('Der zweite Endpunkt für den Coder ist nicht konfiguriert.');
+      return;
+    }
+
+    const isLocal2 = (epConfig2.endpoint || '').includes('localhost') || (epConfig2.endpoint || '').includes('127.0.0.1');
+    if (!isLocal2 && !epConfig2.apiKey) {
+      alert(`Bitte trage deinen API-Key für den Coder-Endpunkt "${epConfig2.name}" in den Einstellungen ein.`);
+      return;
+    }
+
+    setIsGeneratingChat(true);
+    abortControllerRef.current = new AbortController();
+
+    const activeMsgId2 = `ast_${Date.now()}_2`;
+    setMessages(prev => [
+      ...prev.map(m => m.id === parentMsgId ? { ...m, awaitingCoderConfirmation: false, coderStarted: true } : m),
+      {
+        id: activeMsgId2,
+        role: 'assistant',
+        model: m2,
+        endpointName: epConfig2.name,
+        roleTitle: role2.name,
+        roleBadge: role2.badge,
+        roleColor: role2.color,
+        content: '',
+        timestamp: new Date().toLocaleTimeString()
+      }
+    ]);
+
+    setPendingCoderHandover(null);
+
+    let effectiveHandle = rootHandle;
+    if (!effectiveHandle && pendingStoredHandle) {
+      try {
+        effectiveHandle = await restorePendingDirectoryHandle();
+      } catch (rErr) {
+        console.debug('Failed to restore pending handle:', rErr);
+      }
+    }
+
+    let model2Output = '';
+    const writtenFilesMap = new Set();
+    const saveParsedFilesStream = async (textChunk, parentId, isFinal = false) => {
+      if (!autoWrite || !effectiveHandle || permissions !== 'rw') return;
+      const parsed = parseMessageFiles(textChunk, { activeFilePath, fileTree });
+      for (const file of parsed.files) {
+        if ((file.isClosed || isFinal) && !writtenFilesMap.has(file.path)) {
+          writtenFilesMap.add(file.path);
+          const statusKey = `${parentId}_${file.path}`;
+          setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'saving' }));
+          try {
+            await saveFileToProject(file.path, file.content, true, effectiveHandle);
+            setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'saved' }));
+          } catch (wErr) {
+            console.warn('[DirectWrite] Error saving file to disk:', file.path, wErr);
+            setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'error' }));
+            setFileErrors(prev => ({ ...prev, [statusKey]: wErr.message }));
+          }
+        }
+      }
+    };
+
+    try {
+      const partnerInstruction = (role1.id === 'planner' && role2.id === 'coder')
+        ? `[Anweisung an Lead Developer (${m2}) auf ${epConfig2.name}]: Der Architekt (${m1}) hat oben die Architektur und den Umsetzungsplan ausgearbeitet. Setze diesen Plan nun vollständig in sauberen, modularen und produktionsreifen Code um. Erstelle oder bearbeite alle erforderlichen Dateien im Format <<<FILE: relativer/pfad>>>...<<<END_FILE>>>, damit sie direkt im Workspace gespeichert werden.`
+        : `[Anweisung an Partner-Modell (${m2} - ${role2.name}) auf ${epConfig2.name}]: Analysiere, überprüfe oder setze die Ausarbeitung von Modell 1 (${m1} - ${role1.name}) gemäß deiner Rolle (${role2.name}) fort.`;
+
+      const partnerPromptMessages = [
+        ...(chatHistory || []).slice(-6),
+        { role: 'assistant', content: planContent },
+        {
+          role: 'user',
+          content: partnerInstruction
+        }
+      ];
+
+      await streamChatCompletion({
+        messages: partnerPromptMessages,
+        endpoint: epConfig2.endpoint,
+        apiKey: epConfig2.apiKey,
+        model: m2,
+        sysPrompt: effectiveSysPrompt2,
+        corsMode: epConfig2.corsMode,
+        signal: abortControllerRef.current.signal,
+        onDelta: (accumulated) => {
+          model2Output = accumulated;
+          setMessages(prev =>
+            prev.map(m => (m.id === activeMsgId2 ? { ...m, content: accumulated } : m))
+          );
+          saveParsedFilesStream(accumulated, activeMsgId2, false);
+        }
+      });
+
+      if (model2Output && activeMsgId2) {
+        await saveParsedFilesStream(model2Output, activeMsgId2, true);
+      }
+    } catch (m2Err) {
+      if (!abortControllerRef.current?.signal?.aborted) {
+        console.warn('[DualMode] Model 2 encountered an error:', m2Err);
+        setMessages(prev =>
+          prev.map(m => (m.id === activeMsgId2 ? {
+            ...m,
+            content: m.content
+              ? `${m.content}\n\n[Fehler bei Partner-Modell "${m2}" (${epConfig2.name}): ${m2Err.message}]`
+              : `[Fehler bei Partner-Modell "${m2}" (${epConfig2.name}): ${m2Err.message}]`
+          } : m))
+        );
+      }
+    } finally {
+      setIsGeneratingChat(false);
+      if (autoWrite && effectiveHandle && permissions === 'rw' && model2Output) {
+        const p2 = parseMessageFiles(model2Output, { activeFilePath, fileTree });
+        for (const f of p2.files) {
+          if (!writtenFilesMap.has(f.path)) {
+            writtenFilesMap.add(f.path);
+            const statusKey = `${activeMsgId2}_${f.path}`;
+            setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'saving' }));
+            try {
+              await saveFileToProject(f.path, f.content, true, effectiveHandle);
+              setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'saved' }));
+            } catch (err) {
+              setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'error' }));
+              setFileErrors(prev => ({ ...prev, [statusKey]: err.message }));
+            }
+          }
+        }
+      }
+    }
+  };
+
   const handleSend = async () => {
     if (!input.trim() || isGeneratingChat) return;
 
     const userText = input.trim();
     setInput('');
+    setPendingCoderHandover(null);
 
     // Check for registered Plugin Slash Commands
     if (userText.startsWith('/')) {
@@ -708,7 +865,7 @@ export default function Chat() {
           name: 'Architekt & Planer',
           badge: 'Architekt',
           color: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
-          promptPrefix: 'Du agierst als leitender Software-Architekt und System-Planer. Analysiere das Problem gründlich, entwerfe eine saubere, modulare Architektur und erstelle einen strukturierten Umsetzungsplan für den Lead Developer. Schreibe KEINE vollständigen Codedateien und nutze KEINE <<<FILE: ...>>> Tags – überlasse die eigentliche Code-Implementierung vollständig dem Lead Developer.'
+          promptPrefix: 'Du agierst als leitender Software-Architekt und System-Planer. Analysiere das Problem gründlich, entwerfe eine saubere, modulare Architektur und erstelle einen strukturierten Umsetzungsplan für den Lead Developer. Schreibe KEINE vollständigen Codedateien und nutze KEINE <<<FILE: ...>>> Tags – überlasse die eigentliche Code-Implementierung vollständig dem Lead Developer. Frage am Ende deiner Ausarbeitung ausdrücklich, ob der Coder starten soll oder ob noch Fragen bzw. Anpassungswünsche zur Architektur bestehen.'
         });
 
     const role2 = isParallelMode
@@ -972,65 +1129,37 @@ export default function Chat() {
 
         // Phase 2: If Dual-Model mode is active, run Model 2 (Partner) on Endpoint 2
         if (codingMode === 'dual' && !abortControllerRef.current.signal.aborted && model1Output.trim()) {
-          try {
-            activeMsgId2 = `ast_${Date.now()}_2`;
-            setMessages(prev => [
-              ...prev,
-              {
-                id: activeMsgId2,
-                role: 'assistant',
-                model: m2,
-                endpointName: epConfig2.name,
-                roleTitle: role2.name,
-                roleBadge: role2.badge,
-                roleColor: role2.color,
-                content: '',
-                timestamp: new Date().toLocaleTimeString()
-              }
-            ]);
+          const handoverData = {
+            parentMsgId: msgId1,
+            planContent: model1Output,
+            role1,
+            role2,
+            m1,
+            m2,
+            epConfig1,
+            epConfig2,
+            effectiveSysPrompt2,
+            chatHistory: chatHistory1
+          };
 
-            const partnerInstruction = (role1.id === 'planner' && role2.id === 'coder')
-              ? `[Anweisung an Lead Developer (${m2}) auf ${epConfig2.name}]: Der Architekt (${m1}) hat oben die Architektur und den Umsetzungsplan ausgearbeitet. Setze diesen Plan nun vollständig in sauberen, modularen und produktionsreifen Code um. Erstelle oder bearbeite alle erforderlichen Dateien im Format <<<FILE: relativer/pfad>>>...<<<END_FILE>>>, damit sie direkt im Workspace gespeichert werden.`
-              : `[Anweisung an Partner-Modell (${m2} - ${role2.name}) auf ${epConfig2.name}]: Analysiere, überprüfe oder setze die Ausarbeitung von Modell 1 (${m1} - ${role1.name}) gemäß deiner Rolle (${role2.name}) fort.`;
-
-            const partnerPromptMessages = [
-              ...chatHistory1.slice(-6),
-              { role: 'assistant', content: model1Output },
-              {
-                role: 'user',
-                content: partnerInstruction
-              }
-            ];
-
-            await streamChatCompletion({
-              messages: partnerPromptMessages,
-              endpoint: epConfig2.endpoint,
-              apiKey: epConfig2.apiKey,
-              model: m2,
-              sysPrompt: effectiveSysPrompt2,
-              corsMode: epConfig2.corsMode,
-              signal: abortControllerRef.current.signal,
-              onDelta: (accumulated) => {
-                model2Output = accumulated;
-                setMessages(prev =>
-                  prev.map(m => (m.id === activeMsgId2 ? { ...m, content: accumulated } : m))
-                );
-                saveParsedFilesStream(accumulated, activeMsgId2, false);
-              }
-            });
-            if (model2Output && activeMsgId2) {
-              await saveParsedFilesStream(model2Output, activeMsgId2, true);
-            }
-          } catch (m2Err) {
-            console.warn('[DualMode] Model 2 encountered an error:', m2Err);
+          if (askBeforeCoder && role1.id === 'planner') {
+            // Interactive Handover: Pause and display choice card in Chat
+            setPendingCoderHandover(handoverData);
             setMessages(prev =>
-              prev.map(m => (m.id === activeMsgId2 ? {
-                ...m,
-                content: m.content
-                  ? `${m.content}\n\n[Fehler bei Partner-Modell "${m2}" (${epConfig2.name}): ${m2Err.message}]`
-                  : `[Fehler bei Partner-Modell "${m2}" (${epConfig2.name}): ${m2Err.message}]`
-              } : m))
+              prev.map(m =>
+                m.id === msgId1
+                  ? {
+                      ...m,
+                      isArchitectPlan: true,
+                      awaitingCoderConfirmation: true,
+                      handoverData
+                    }
+                  : m
+              )
             );
+          } else {
+            // Auto-start Coder directly
+            await executeCoderPhase(handoverData);
           }
         }
       }
@@ -1516,27 +1645,50 @@ export default function Chat() {
                 </select>
               </div>
 
-              {/* Auto-Write Toggle */}
-              <label
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-ide-card/80 border border-ide-border hover:border-purple-500/40 text-[11px] text-gray-300 hover:text-white cursor-pointer select-none transition-colors shrink-0"
-                title="Dateien nach der Generierung automatisch direkt auf die lokale Festplatte schreiben"
-              >
-                <input
-                  type="checkbox"
-                  checked={autoWrite}
-                  onChange={(e) => {
-                    setAutoWrite(e.target.checked);
-                    try {
-                      localStorage.setItem('vibe_chat_autowrite', String(e.target.checked));
-                    } catch {}
-                  }}
-                  className="w-3 h-3 rounded accent-purple-600 cursor-pointer"
-                />
-                <span className="flex items-center gap-1 font-medium text-purple-300">
-                  <Zap className="w-3 h-3 text-amber-400" />
-                  <span>Auto-Write</span>
-                </span>
-              </label>
+              <div className="flex items-center gap-2 shrink-0">
+                {/* Ask Before Coder Handover Toggle */}
+                <label
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-ide-card/80 border border-ide-border hover:border-blue-500/40 text-[11px] text-gray-300 hover:text-white cursor-pointer select-none transition-colors shrink-0"
+                  title="Nach dem Architekten pausieren und im Chat fragen, ob der Coder starten soll"
+                >
+                  <input
+                    type="checkbox"
+                    checked={askBeforeCoder}
+                    onChange={(e) => {
+                      setAskBeforeCoder(e.target.checked);
+                      try {
+                        localStorage.setItem('vibe_ask_before_coder', String(e.target.checked));
+                      } catch {}
+                    }}
+                    className="w-3 h-3 rounded accent-blue-600 cursor-pointer"
+                  />
+                  <span className="flex items-center gap-1 font-medium text-blue-300">
+                    <span>Vor Coder fragen</span>
+                  </span>
+                </label>
+
+                {/* Auto-Write Toggle */}
+                <label
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-ide-card/80 border border-ide-border hover:border-purple-500/40 text-[11px] text-gray-300 hover:text-white cursor-pointer select-none transition-colors shrink-0"
+                  title="Dateien nach der Generierung automatisch direkt auf die lokale Festplatte schreiben"
+                >
+                  <input
+                    type="checkbox"
+                    checked={autoWrite}
+                    onChange={(e) => {
+                      setAutoWrite(e.target.checked);
+                      try {
+                        localStorage.setItem('vibe_chat_autowrite', String(e.target.checked));
+                      } catch {}
+                    }}
+                    className="w-3 h-3 rounded accent-purple-600 cursor-pointer"
+                  />
+                  <span className="flex items-center gap-1 font-medium text-purple-300">
+                    <Zap className="w-3 h-3 text-amber-400" />
+                    <span>Auto-Write</span>
+                  </span>
+                </label>
+              </div>
             </div>
           </div>
         )}
@@ -1764,6 +1916,63 @@ export default function Chat() {
                     fileTree={fileTree}
                   />
                 )}
+
+                {/* Handover Choice Card for Architect -> Coder */}
+                {!isUser && msg.awaitingCoderConfirmation && (
+                  <div className="mt-3 p-3 rounded-xl bg-gradient-to-r from-blue-950/60 via-[#0e1329] to-indigo-950/50 border border-blue-500/40 shadow-xl select-none">
+                    <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-lg bg-blue-500/20 text-blue-400 border border-blue-500/30 flex items-center justify-center shadow-inner">
+                          <Sparkles className="w-3.5 h-3.5 text-blue-300" />
+                        </div>
+                        <div className="text-xs font-semibold text-white flex items-center gap-1.5 flex-wrap">
+                          <span>Architektur-Plan bereit</span>
+                          <span className="text-[10px] text-blue-300 bg-blue-500/20 border border-blue-500/30 px-2 py-0.5 rounded-full font-sans font-medium">
+                            Interaktive Auswahl
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <p className="text-[11.5px] text-gray-300 leading-relaxed mb-3">
+                      Der Architekt hat die Struktur ausgearbeitet. Soll der Lead Developer ({msg.handoverData?.m2 || secondaryModel || 'Coder'}) diesen Plan jetzt in produktionsreifen Code umsetzen, oder hast du noch Fragen bzw. Anpassungswünsche zur Architektur?
+                    </p>
+
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => executeCoderPhase(msg.handoverData || pendingCoderHandover)}
+                        disabled={isGeneratingChat}
+                        className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-950/50 hover:shadow-emerald-900/40 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+                        title="Startet den Lead Developer, um alle Dateien und Codezeilen zu generieren"
+                      >
+                        <Zap className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
+                        <span>⚡ Coder starten (Plan umsetzen)</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (textareaRef.current) {
+                            textareaRef.current.focus();
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-ide-card hover:bg-ide-subpanel text-blue-200 hover:text-white border border-blue-500/40 text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                        title="Fokussiert das Textfeld für Rückfragen an den Architekten"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5 text-blue-400" />
+                        <span>💬 Frage an Architekten stellen</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {!isUser && msg.coderStarted && (
+                  <div className="mt-2.5 px-2.5 py-1 rounded-md bg-emerald-950/40 border border-emerald-500/30 text-[10.5px] text-emerald-300 flex items-center gap-1.5 font-sans select-none">
+                    <Check className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+                    <span>Plan wurde an den Lead Developer übergeben und ausgeführt</span>
+                  </div>
+                )}
               </div>
             </div>
           );
@@ -1804,6 +2013,7 @@ export default function Chat() {
 
         <div className="relative rounded-lg bg-ide-card border border-ide-border focus-within:border-ide-accent transition-colors">
           <textarea
+            ref={textareaRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {

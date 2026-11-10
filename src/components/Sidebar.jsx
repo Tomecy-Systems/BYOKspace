@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { usePlugins } from '../context/PluginContext';
 import { DynamicIcon } from './Modals/PluginsModal';
 import { openDirectoryPicker, scanDirectoryTree, createNewFileInDirectory } from '../utils/fileSystem';
+import ChatListTab from './ChatListTab';
 import {
   FolderOpen,
   FilePlus,
@@ -151,8 +152,12 @@ export default function Sidebar() {
     refreshFileTree,
     saveActiveFile,
     activeFile,
-    handleOpenFolder
+    handleOpenFolder,
+    appMode
   } = useApp();
+
+  const [activeTabType, setActiveTabType] = useState('auto'); // 'auto' | 'files' | 'chats'
+  const effectiveTab = activeTabType === 'auto' ? (appMode === 'chat' ? 'chats' : 'files') : activeTabType;
 
   const {
     sidebarTabs,
@@ -179,47 +184,67 @@ export default function Sidebar() {
 
   return (
     <aside className="w-60 bg-ide-panel border-r border-ide-border flex flex-col flex-shrink-0 select-none overflow-hidden">
-      {/* Dynamic Tab Switcher (Files vs Plugins) */}
-      {sidebarTabs.length > 0 && (
-        <div className="flex items-center bg-ide-subpanel border-b border-ide-border px-1 py-1 gap-1 overflow-x-auto flex-shrink-0">
+      {/* Top Tab Switcher (Dateien vs Chats vs Plugins) */}
+      <div className="flex items-center bg-ide-subpanel border-b border-ide-border px-1 py-1 gap-1 overflow-x-auto flex-shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTabType('files');
+            setActiveSidebarTab('files');
+          }}
+          className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors flex-shrink-0 cursor-pointer ${
+            effectiveTab === 'files' && !activePluginTab
+              ? 'bg-ide-card text-white font-medium shadow-sm'
+              : 'text-gray-400 hover:text-gray-200 hover:bg-ide-card/50'
+          }`}
+          title="Dateien Explorer"
+        >
+          <Files className="w-3.5 h-3.5 text-purple-400" />
+          <span>Dateien</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTabType('chats');
+            setActiveSidebarTab('files');
+          }}
+          className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors flex-shrink-0 cursor-pointer ${
+            effectiveTab === 'chats' && !activePluginTab
+              ? 'bg-ide-card text-white font-medium shadow-sm'
+              : 'text-gray-400 hover:text-gray-200 hover:bg-ide-card/50'
+          }`}
+          title={appMode === 'chat' ? 'KI-Partner Chats' : 'Chat-Historie'}
+        >
+          <MessageSquare className="w-3.5 h-3.5 text-blue-400" />
+          <span>Chats</span>
+        </button>
+
+        {sidebarTabs.map(tab => (
           <button
+            key={tab.id}
             type="button"
-            onClick={() => setActiveSidebarTab('files')}
-            className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors flex-shrink-0 ${
-              activeSidebarTab === 'files'
+            onClick={() => setActiveSidebarTab(tab.id)}
+            className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors flex-shrink-0 cursor-pointer ${
+              activeSidebarTab === tab.id
                 ? 'bg-ide-card text-white font-medium shadow-sm'
                 : 'text-gray-400 hover:text-gray-200 hover:bg-ide-card/50'
             }`}
-            title="Dateien Explorer"
+            title={tab.title}
           >
-            <Files className="w-3.5 h-3.5 text-purple-400" />
-            <span>Dateien</span>
+            <DynamicIcon name={tab.icon} className="w-3.5 h-3.5 text-purple-400" />
+            <span className="truncate max-w-[80px]">{tab.title}</span>
           </button>
+        ))}
+      </div>
 
-          {sidebarTabs.map(tab => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveSidebarTab(tab.id)}
-              className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors flex-shrink-0 ${
-                activeSidebarTab === tab.id
-                  ? 'bg-ide-card text-white font-medium shadow-sm'
-                  : 'text-gray-400 hover:text-gray-200 hover:bg-ide-card/50'
-              }`}
-              title={tab.title}
-            >
-              <DynamicIcon name={tab.icon} className="w-3.5 h-3.5 text-purple-400" />
-              <span className="truncate max-w-[80px]">{tab.title}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Main sidebar content: Plugin or File Explorer */}
+      {/* Main sidebar content: Plugin or Chat List or File Explorer */}
       {activePluginTab ? (
         <div className="flex-1 flex flex-col overflow-hidden bg-ide-panel">
           <PluginTabContainer tab={activePluginTab} />
         </div>
+      ) : effectiveTab === 'chats' ? (
+        <ChatListTab />
       ) : (
         <>
           {/* Top action toolbar */}

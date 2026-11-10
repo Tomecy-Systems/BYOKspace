@@ -38,7 +38,7 @@ export const CODING_ROLES = [
     badge: 'Architekt',
     color: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
     description: 'Analysiert das Problem, entwirft Software-Architektur und einen detaillierten Plan (schreibt noch keinen Code).',
-    promptPrefix: 'Du agierst als leitender Software-Architekt und System-Planer. Analysiere das Problem gründlich, entwerfe eine saubere, modulare Architektur und erstelle einen strukturierten Umsetzungsplan für den Lead Developer. Schreibe KEINE vollständigen Codedateien und nutze KEINE <<<FILE: ...>>> Tags – überlasse die eigentliche Code-Implementierung vollständig dem Lead Developer.',
+    promptPrefix: 'Du agierst als leitender Software-Architekt und System-Planer. Analysiere das Problem gründlich, entwerfe eine saubere, modulare Architektur und erstelle einen strukturierten Umsetzungsplan für den Lead Developer. Schreibe KEINE vollständigen Codedateien und nutze KEINE <<<FILE: ...>>> Tags – überlasse die eigentliche Code-Implementierung vollständig dem Lead Developer. Frage am Ende deiner Ausarbeitung ausdrücklich, ob der Coder starten soll oder ob noch Fragen bzw. Anpassungswünsche zur Architektur bestehen.',
     // Top 3 Recommended Models for Architecture & Planning
     recommendedKeywords: ['o1', 'o3', 'r1', 'reasoner', 'opus', 'sonnet', 'gpt-5', 'gpt-4o', 'pro']
   },
@@ -891,6 +891,170 @@ export function AppProvider({ children }) {
       }
     ]);
   };
+
+  // ==========================================
+  // PARTNER CHAT STATE (Analytischer KI-Partner)
+  // ==========================================
+  const defaultPartnerWelcome = 'Hallo! Ich bin dein persönlicher KI-Partner, strategischer Denkpartner, Analyst und Problemlöser. Ich habe direkten Lesezugriff auf deine freigegebenen Workspace-Dateien, um Zusammenhänge zu analysieren, Annahmen kritisch zu hinterfragen und dir zu besseren Entscheidungen zu verhelfen.\n\nWelche Fragestellung, Annahme oder welches Projekt möchtest du mit mir analysieren?';
+
+  const [partnerChatSessions, setPartnerChatSessions] = useState(() => {
+    try {
+      const saved = localStorage.getItem('vibe_partner_chat_sessions');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return [
+      {
+        id: 'partner_default',
+        type: 'partner',
+        title: 'Neuer KI-Partner Chat',
+        messages: [
+          {
+            role: 'assistant',
+            content: defaultPartnerWelcome,
+            timestamp: new Date().toLocaleTimeString()
+          }
+        ],
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      }
+    ];
+  });
+
+  const [activePartnerChatId, setActivePartnerChatId] = useState(() => {
+    return localStorage.getItem('vibe_active_partner_chat_id') || 'partner_default';
+  });
+
+  const [partnerEndpointId, setPartnerEndpointId] = useState(() => {
+    return localStorage.getItem('vibe_partner_endpoint_id') || 'kie';
+  });
+
+  const [partnerModel, setPartnerModel] = useState(() => {
+    return localStorage.getItem('vibe_partner_model') || 'gpt-5-2';
+  });
+
+  const updatePartnerModel = (m) => {
+    setPartnerModel(m);
+    try { localStorage.setItem('vibe_partner_model', m); } catch {}
+  };
+
+  const updatePartnerEndpointId = (epId) => {
+    setPartnerEndpointId(epId);
+    try { localStorage.setItem('vibe_partner_endpoint_id', epId); } catch {}
+  };
+
+  const activePartnerChat = partnerChatSessions.find(s => s.id === activePartnerChatId) || partnerChatSessions[0] || null;
+  const partnerMessages = activePartnerChat?.messages || [];
+
+  const setPartnerMessages = (messagesOrUpdater) => {
+    setPartnerChatSessions(prev => {
+      const next = prev.map(s => {
+        if (s.id === (activePartnerChatId || s.id)) {
+          const newMessages = typeof messagesOrUpdater === 'function' ? messagesOrUpdater(s.messages || []) : messagesOrUpdater;
+          let newTitle = s.title;
+          if ((!newTitle || newTitle === 'Neuer KI-Partner Chat' || newTitle === 'Neuer Chat') && Array.isArray(newMessages)) {
+            const firstUser = newMessages.find(m => m.role === 'user');
+            if (firstUser && firstUser.content) {
+              const cleaned = firstUser.content.replace(/\n+/g, ' ').trim();
+              newTitle = cleaned.slice(0, 36) + (cleaned.length > 36 ? '...' : '');
+            }
+          }
+          return {
+            ...s,
+            title: newTitle || 'KI-Partner Chat',
+            messages: newMessages,
+            updatedAt: Date.now()
+          };
+        }
+        return s;
+      });
+      try {
+        localStorage.setItem('vibe_partner_chat_sessions', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const createNewPartnerChat = (customTitle) => {
+    const newSession = {
+      id: 'partner_' + Date.now(),
+      type: 'partner',
+      title: customTitle || 'Neuer KI-Partner Chat',
+      messages: [
+        {
+          role: 'assistant',
+          content: defaultPartnerWelcome,
+          timestamp: new Date().toLocaleTimeString()
+        }
+      ],
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    setPartnerChatSessions(prev => {
+      const next = [newSession, ...prev];
+      try { localStorage.setItem('vibe_partner_chat_sessions', JSON.stringify(next)); } catch {}
+      return next;
+    });
+    setActivePartnerChatId(newSession.id);
+    try { localStorage.setItem('vibe_active_partner_chat_id', newSession.id); } catch {}
+    return newSession.id;
+  };
+
+  const switchPartnerChat = (id) => {
+    if (partnerChatSessions.some(s => s.id === id)) {
+      setActivePartnerChatId(id);
+      try { localStorage.setItem('vibe_active_partner_chat_id', id); } catch {}
+    }
+  };
+
+  const renamePartnerChat = (id, newTitle) => {
+    if (!newTitle || !newTitle.trim()) return;
+    setPartnerChatSessions(prev => {
+      const next = prev.map(s => s.id === id ? { ...s, title: newTitle.trim(), updatedAt: Date.now() } : s);
+      try { localStorage.setItem('vibe_partner_chat_sessions', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
+  const deletePartnerChat = (id) => {
+    setPartnerChatSessions(prev => {
+      const remaining = prev.filter(s => s.id !== id);
+      const nextSessions = remaining.length > 0 ? remaining : [
+        {
+          id: 'partner_' + Date.now(),
+          type: 'partner',
+          title: 'Neuer KI-Partner Chat',
+          messages: [
+            {
+              role: 'assistant',
+              content: defaultPartnerWelcome,
+              timestamp: new Date().toLocaleTimeString()
+            }
+          ],
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        }
+      ];
+      if (activePartnerChatId === id) {
+        setActivePartnerChatId(nextSessions[0].id);
+        try { localStorage.setItem('vibe_active_partner_chat_id', nextSessions[0].id); } catch {}
+      }
+      try { localStorage.setItem('vibe_partner_chat_sessions', JSON.stringify(nextSessions)); } catch {}
+      return nextSessions;
+    });
+  };
+
+  const clearCurrentPartnerChat = () => {
+    setPartnerMessages([
+      {
+        role: 'assistant',
+        content: defaultPartnerWelcome,
+        timestamp: new Date().toLocaleTimeString()
+      }
+    ]);
+  };
   const [isGeneratingChat, setIsGeneratingChat] = useState(false);
 
   // Image Studio State
@@ -1176,7 +1340,7 @@ export function AppProvider({ children }) {
   // Switch App Mode Helper
   const switchAppMode = (mode) => {
     setAppMode(mode);
-    if (mode === 'images') {
+    if (mode === 'images' || mode === 'chat') {
       setViewMode('code'); // Switch into Full Stage mode
     }
   };
@@ -1448,6 +1612,11 @@ export function AppProvider({ children }) {
       chatSessions, activeChatId, activeChat,
       createNewChat, switchChat, renameChat, deleteChat, clearCurrentChat,
       messages, setMessages,
+      partnerChatSessions, activePartnerChatId, activePartnerChat,
+      partnerMessages, setPartnerMessages,
+      createNewPartnerChat, switchPartnerChat, renamePartnerChat, deletePartnerChat, clearCurrentPartnerChat,
+      partnerEndpointId, setPartnerEndpointId: updatePartnerEndpointId,
+      partnerModel, setPartnerModel: updatePartnerModel,
       isGeneratingChat, setIsGeneratingChat,
       studioMode, setStudioMode: switchStudioMode,
       activeImageProvider, availableImageModelsForCurrentMode,
