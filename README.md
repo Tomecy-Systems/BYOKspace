@@ -6,7 +6,7 @@
 [![Vite](https://img.shields.io/badge/Vite-6.0-646cff?logo=vite&logoColor=white)](https://vitejs.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4-38bdf8?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![CodeMirror](https://img.shields.io/badge/CodeMirror-6-d33a2c?logo=codemirror&logoColor=white)](https://codemirror.net/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License: Source-Available](https://img.shields.io/badge/License-Source--Available%20(Non--Commercial)-blue.svg)](LICENSE)
 
 ---
 
@@ -284,4 +284,10 @@ Die Serverless Edge Function `api/chat.js` fungiert als transparenter Relay-Prox
 
 ## 📄 Lizenz
 
-Dieses Projekt ist unter der **MIT-Lizenz** lizenziert – frei verwendbar für private und kommerzielle Projekte. Details siehe [LICENSE](LICENSE).
+Dieses Projekt ist unter einer **Source-Available Non-Commercial Lizenz (mit Plugin-Klausel)** lizenziert:
+* 👁️ **Quellcode einsehbar:** Jeder darf den Code einsehen, prüfen und für Sicherheits-Audits untersuchen.
+* 🆓 **Freie nicht-kommerzielle Nutzung:** Kostenlos für private, pädagogische und Evaluierungszwecke.
+* 🧩 **Plugin-Erweiterungen erlaubt:** Eigene Plugins dürfen über die dokumentierte Schnittstelle (`PLUGINS.md`) geschrieben, genutzt und geteilt werden.
+* 🚫 **Keine Veränderung des Kerncodes & keine kommerzielle Nutzung:** Der Kernquellcode darf nicht modifiziert, geforkt oder für kommerzielle Zwecke bzw. als Bezahl-SaaS angeboten werden.
+
+Vollständiger Wortlaut siehe [LICENSE](LICENSE).

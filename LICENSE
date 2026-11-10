@@ -1,0 +1,40 @@
+# Mosaicoder Source-Available Non-Commercial License (MSNC-1.0)
+## with Plugin & Extension Grant
+
+Copyright (c) 2026 flatgridnet-lab. All rights reserved.
+
+---
+
+### PREAMBLE
+
+This License governs your access to and use of the Mosaicoder software ("the Software"). 
+The author makes the source code available publicly to ensure transparency, security auditability, 
+and community extension through plugins, while retaining ownership and preventing commercial exploitation 
+or unauthorized alteration of the core software.
+
+---
+
+### 1. GRANT OF RIGHTS
+
+Subject to the restrictions in Section 2, the Licensor grants you a worldwide, royalty-free, non-exclusive, non-transferable license to:
+
+1. **Inspect & Audit:** View, download, read, and audit the source code for personal, research, security verification, and educational purposes.
+2. **Execute & Use:** Run and use the Software locally or internally for personal, non-commercial, and non-monetized purposes.
+3. **Plugin Development & Distribution:** Author, distribute, and execute custom plugins and extensions that integrate via the documented Mosaicoder Plugin Interface (`PLUGINS.md`), provided that such plugins interact with the Software as external modules and do not require or cause modification to the original core source code files.
+
+---
+
+### 2. RESTRICTIONS
+
+The rights granted above are subject to the following strict conditions:
+
+1. **No Core Modification (No Derivatives):** You may NOT alter, modify, patch, reverse engineer, decompile, adapt, or create derivative works of the core Software or its source files. You may not distribute modified versions of the Software.
+2. **No Commercial Use:** You may NOT sell, rent, lease, monetize, license, or sublicense the Software, nor use the Software (or any hosted version thereof) as a paid service, SaaS, or for direct commercial gain without a separate, written commercial license agreement from the Licensor.
+3. **No Commercial Hosting / Re-branding:** You may NOT host the Software on a public or private network as a service for third parties under a different name or branding.
+4. **Preservation of Notices:** All copyright notices, license texts, author credits, and branding within the Software and its documentation must remain completely intact.
+
+---
+
+### 3. DISCLAIMER OF WARRANTY
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

@@ -548,6 +548,15 @@ export default function Chat() {
 
   const abortControllerRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const messagesContainerRef = useRef(null);
+  const shouldAutoScrollRef = useRef(true);
+
+  const handleScroll = (e) => {
+    const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+    // Wenn der Abstand zum unteren Ende <= 100px ist, automatisches Scrollen aktiv halten
+    const isAtBottom = scrollHeight - scrollTop - clientHeight <= 100;
+    shouldAutoScrollRef.current = isAtBottom;
+  };
 
   const handleCopyMessage = (text, idx) => {
     if (!text) return;
@@ -559,7 +568,9 @@ export default function Chat() {
   };
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (shouldAutoScrollRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
   };
 
   useEffect(() => {
@@ -753,6 +764,7 @@ export default function Chat() {
   const handleSend = async () => {
     if (!input.trim() || isGeneratingChat) return;
 
+    shouldAutoScrollRef.current = true;
     const userText = input.trim();
     setInput('');
     setPendingCoderHandover(null);
@@ -1782,7 +1794,11 @@ export default function Chat() {
       </div>
 
       {/* Message History */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-3 select-text">
+      <div 
+        ref={messagesContainerRef}
+        onScroll={handleScroll}
+        className="flex-1 overflow-y-auto p-3 space-y-3 select-text"
+      >
         {messages.map((msg, idx) => {
           const isUser = msg.role === 'user';
           const isCopied = copiedMessageIdx === idx;

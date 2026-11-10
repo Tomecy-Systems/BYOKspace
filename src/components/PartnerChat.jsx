@@ -246,6 +246,8 @@ export default function PartnerChat() {
   const [editSessionTitle, setEditSessionTitle] = useState('');
   const abortControllerRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const messagesContainerRef = useRef(null);
+  const shouldAutoScrollRef = useRef(true);
   const textareaRef = useRef(null);
   const historyDropdownRef = useRef(null);
 
@@ -280,8 +282,16 @@ export default function PartnerChat() {
     return count;
   }, [fileTree]);
 
+  const handleScroll = (e) => {
+    const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+    const isAtBottom = scrollHeight - scrollTop - clientHeight <= 100;
+    shouldAutoScrollRef.current = isAtBottom;
+  };
+
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (shouldAutoScrollRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
   }, [partnerMessages]);
 
   // Click outside to close history dropdown
@@ -335,6 +345,7 @@ export default function PartnerChat() {
     const textToSend = typeof forcedText === 'string' ? forcedText.trim() : input.trim();
     if (!textToSend || isGenerating) return;
 
+    shouldAutoScrollRef.current = true;
     setInput('');
     setIsGenerating(true);
     abortControllerRef.current = new AbortController();
@@ -770,7 +781,11 @@ export default function PartnerChat() {
       </div>
 
       {/* Message History */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-3.5 select-text">
+      <div 
+        ref={messagesContainerRef}
+        onScroll={handleScroll}
+        className="flex-1 overflow-y-auto p-4 space-y-3.5 select-text"
+      >
         {partnerMessages.map((msg, idx) => {
           const isUser = msg.role === 'user';
           const isCopied = copiedMessageIdx === idx;
