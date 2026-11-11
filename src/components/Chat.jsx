@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext';
 import { usePlugins } from '../context/PluginContext';
 import { streamChatCompletion } from '../utils/api';
 import { parseMessageFiles, buildAgenticSystemPrompt } from '../utils/fileParser';
-import { readAllProjectFiles } from '../utils/fileSystem';
+import { readAllProjectFiles, readFileFromPath } from '../utils/fileSystem';
 import ModelSelect from './ModelSelect';
 import {
   Send,
@@ -32,6 +32,7 @@ import {
   Clock,
   History,
   Edit2,
+  Undo2,
   X
 } from 'lucide-react';
 
@@ -142,6 +143,8 @@ function AgentFileCard({
   file,
   onSave,
   onOpen,
+  onUndo,
+  hasSnapshot,
   saveStatus,
   errorMsg,
   rootHandle,
@@ -184,6 +187,12 @@ function AgentFileCard({
               <span>Auf Festplatte gespeichert</span>
             </span>
           )}
+          {saveStatus === 'reverted' && (
+            <span className="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full flex items-center gap-1 font-sans font-medium">
+              <Undo2 className="w-2.5 h-2.5 text-amber-400" />
+              <span>Rückgängig gemacht</span>
+            </span>
+          )}
           {saveStatus === 'error' && (
             <span className="text-[10px] bg-red-500/20 text-red-300 border border-red-500/40 px-2 py-0.5 rounded-full flex items-center gap-1 font-sans" title={errorMsg}>
               <AlertCircle className="w-2.5 h-2.5 text-red-400" />
@@ -216,20 +225,35 @@ function AgentFileCard({
               <span>Ordner öffnen</span>
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={onSave}
-              disabled={saveStatus === 'saving'}
-              className={`px-2.5 py-1 rounded text-[11px] font-medium flex items-center gap-1 transition-all cursor-pointer ${
-                saveStatus === 'saved'
-                  ? 'bg-emerald-950/40 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-900/40'
-                  : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm'
-              }`}
-              title="Datei auf deine lokale Festplatte schreiben"
-            >
-              <Save className="w-3 h-3" />
-              <span>{saveStatus === 'saved' ? 'Erneut speichern' : 'Speichern'}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={onSave}
+                disabled={saveStatus === 'saving'}
+                className={`px-2.5 py-1 rounded text-[11px] font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                  saveStatus === 'saved'
+                    ? 'bg-emerald-950/40 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-900/40'
+                    : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm'
+                }`}
+                title="Datei auf deine lokale Festplatte schreiben"
+              >
+                <Save className="w-3 h-3" />
+                <span>{saveStatus === 'saved' ? 'Erneut speichern' : 'Speichern'}</span>
+              </button>
+
+              {hasSnapshot && (
+                <button
+                  type="button"
+                  onClick={onUndo}
+                  disabled={saveStatus === 'saving'}
+                  className="px-2 py-1 rounded bg-amber-950/40 hover:bg-amber-900/60 text-amber-300 hover:text-amber-200 border border-amber-500/40 text-[11px] font-medium flex items-center gap-1 transition-all cursor-pointer"
+                  title="Änderung für diese Datei rückgängig machen (Vorher-Zustand wiederherstellen)"
+                >
+                  <Undo2 className="w-3 h-3 text-amber-400" />
+                  <span>Rückgängig</span>
+                </button>
+              )}
+            </>
           )}
 
           <button
@@ -280,6 +304,8 @@ function AssistantMessageBody({
   onOpenFolder,
   onSaveSingleFile,
   onSaveAllFiles,
+  onUndoSingleFile,
+  onUndoAllChanges,
   onOpenFile,
   fileSaveStatuses,
   fileErrors,
@@ -294,6 +320,8 @@ function AssistantMessageBody({
 
   const allSaved = files.every(f => fileSaveStatuses[`${msgId}_${f.path}`] === 'saved');
   const anySaving = files.some(f => fileSaveStatuses[`${msgId}_${f.path}`] === 'saving');
+  const snapshots = message.fileSnapshots || {};
+  const hasAnySnapshots = Object.keys(snapshots).length > 0;
 
   return (
     <div className="space-y-3">
@@ -308,12 +336,29 @@ function AssistantMessageBody({
               {files.length} {files.length === 1 ? 'Projektdatei' : 'Projektdateien'} generiert
             </span>
             <span className="text-[10px] text-gray-400">
-              {allSaved ? '✓ Alle Dateien auf deiner Festplatte gespeichert' : 'Bereit zur Übernahme in deinen lokalen Projektordner'}
+              {message.changesReverted
+                ? '↩️ Änderungen dieses Schritts wurden rückgängig gemacht'
+                : allSaved
+                ? '✓ Alle Dateien auf deiner Festplatte gespeichert'
+                : 'Bereit zur Übernahme in deinen lokalen Projektordner'}
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {hasAnySnapshots && (
+            <button
+              type="button"
+              onClick={() => onUndoAllChanges(msgId)}
+              disabled={anySaving}
+              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-950/50 hover:bg-amber-900/60 text-amber-300 hover:text-amber-200 border border-amber-500/40 text-xs font-medium shadow transition-all cursor-pointer disabled:opacity-50"
+              title="Alle Dateien dieses Schritts auf den vorherigen Stand zurücksetzen"
+            >
+              <Undo2 className="w-3.5 h-3.5 text-amber-400" />
+              <span>↩️ Alle Änderungen rückgängig</span>
+            </button>
+          )}
+
           {!rootHandle ? (
             <button
               type="button"
@@ -362,6 +407,8 @@ function AssistantMessageBody({
         }
         if (seg.type === 'file') {
           const fileKey = `${msgId}_${seg.path}`;
+          const cleanPath = seg.path.replace(/\\/g, '/').replace(/^\/+/, '').trim();
+          const hasSnapshot = Boolean(snapshots[cleanPath]);
           return (
             <AgentFileCard
               key={idx}
@@ -369,8 +416,10 @@ function AssistantMessageBody({
               rootHandle={rootHandle}
               saveStatus={fileSaveStatuses[fileKey]}
               errorMsg={fileErrors[fileKey]}
+              hasSnapshot={hasSnapshot}
               onOpenFolder={onOpenFolder}
-              onSave={() => onSaveSingleFile(seg.path, seg.content, fileKey)}
+              onSave={() => onSaveSingleFile(seg.path, seg.content, fileKey, msgId)}
+              onUndo={() => onUndoSingleFile(msgId, seg.path)}
               onOpen={() => onOpenFile(seg.path)}
             />
           );
@@ -436,6 +485,7 @@ export default function Chat() {
     handleOpenFolder,
     saveFileToProject,
     saveMultipleFilesToProject,
+    revertFileSnapshot,
     openFileByPath
   } = useApp();
 
@@ -577,9 +627,44 @@ export default function Chat() {
     scrollToBottom();
   }, [messages]);
 
-  const handleSaveSingleFile = async (filePath, content, key) => {
+  const captureFileSnapshotBeforeWrite = async (filePath, targetMsgId, customHandle = null) => {
+    const handleToUse = customHandle || rootHandle || pendingStoredHandle;
+    if (!handleToUse) return;
+    const cleanPath = filePath.replace(/\\/g, '/').replace(/^\/+/, '').trim();
+    try {
+      const prevContent = await readFileFromPath(handleToUse, cleanPath);
+      const isNew = prevContent === null;
+      setMessages(prev =>
+        prev.map(m => {
+          if (m.id !== targetMsgId) return m;
+          const currentSnapshots = m.fileSnapshots || {};
+          // Only capture the first state before this message modified it
+          if (currentSnapshots[cleanPath]) return m;
+          return {
+            ...m,
+            fileSnapshots: {
+              ...currentSnapshots,
+              [cleanPath]: {
+                path: cleanPath,
+                previousContent: prevContent,
+                isNew,
+                savedAt: Date.now()
+              }
+            }
+          };
+        })
+      );
+    } catch (sErr) {
+      console.warn('[Snapshot] Could not snapshot file before write:', cleanPath, sErr);
+    }
+  };
+
+  const handleSaveSingleFile = async (filePath, content, key, msgId) => {
     setFileSaveStatuses(prev => ({ ...prev, [key]: 'saving' }));
     try {
+      if (msgId) {
+        await captureFileSnapshotBeforeWrite(filePath, msgId);
+      }
       await saveFileToProject(filePath, content, false);
       setFileSaveStatuses(prev => ({ ...prev, [key]: 'saved' }));
     } catch (err) {
@@ -594,6 +679,9 @@ export default function Chat() {
       setFileSaveStatuses(prev => ({ ...prev, [key]: 'saving' }));
     }
     try {
+      for (const f of filesList) {
+        await captureFileSnapshotBeforeWrite(f.path, msgId);
+      }
       await saveMultipleFilesToProject(filesList);
       setFileSaveStatuses(prev => {
         const next = { ...prev };
@@ -613,6 +701,69 @@ export default function Chat() {
         }
         return next;
       });
+    }
+  };
+
+  const handleUndoSingleFile = async (msgId, filePath) => {
+    const msg = messages.find(m => m.id === msgId);
+    if (!msg || !msg.fileSnapshots) return;
+    const cleanPath = filePath.replace(/\\/g, '/').replace(/^\/+/, '').trim();
+    const snapshot = msg.fileSnapshots[cleanPath];
+    if (!snapshot) {
+      alert(`Kein Vorher-Zustand für "${filePath}" in dieser Nachricht gefunden.`);
+      return;
+    }
+
+    const key = `${msgId}_${cleanPath}`;
+    setFileSaveStatuses(prev => ({ ...prev, [key]: 'saving' }));
+    try {
+      await revertFileSnapshot(snapshot);
+      setFileSaveStatuses(prev => ({ ...prev, [key]: 'reverted' }));
+      setMessages(prev =>
+        prev.map(m => {
+          if (m.id !== msgId) return m;
+          const updatedSnapshots = { ...(m.fileSnapshots || {}) };
+          delete updatedSnapshots[cleanPath];
+          return { ...m, fileSnapshots: updatedSnapshots };
+        })
+      );
+    } catch (uErr) {
+      alert(`Fehler beim Rückgängigmachen: ${uErr.message}`);
+      setFileSaveStatuses(prev => ({ ...prev, [key]: 'error' }));
+      setFileErrors(prev => ({ ...prev, [key]: uErr.message }));
+    }
+  };
+
+  const handleUndoAllMessageChanges = async (msgId) => {
+    const msg = messages.find(m => m.id === msgId);
+    if (!msg || !msg.fileSnapshots || Object.keys(msg.fileSnapshots).length === 0) {
+      alert('Keine Änderungen zum Rückgängigmachen für diese Nachricht vorhanden.');
+      return;
+    }
+
+    const snapshots = Object.values(msg.fileSnapshots);
+    for (const snap of snapshots) {
+      const key = `${msgId}_${snap.path}`;
+      setFileSaveStatuses(prev => ({ ...prev, [key]: 'saving' }));
+    }
+
+    let errorCount = 0;
+    for (const snap of snapshots) {
+      const key = `${msgId}_${snap.path}`;
+      try {
+        await revertFileSnapshot(snap);
+        setFileSaveStatuses(prev => ({ ...prev, [key]: 'reverted' }));
+      } catch (err) {
+        errorCount++;
+        setFileSaveStatuses(prev => ({ ...prev, [key]: 'error' }));
+        setFileErrors(prev => ({ ...prev, [key]: err.message }));
+      }
+    }
+
+    if (errorCount === 0) {
+      setMessages(prev =>
+        prev.map(m => (m.id === msgId ? { ...m, fileSnapshots: {}, changesReverted: true } : m))
+      );
     }
   };
 
@@ -682,6 +833,7 @@ export default function Chat() {
           const statusKey = `${parentId}_${file.path}`;
           setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'saving' }));
           try {
+            await captureFileSnapshotBeforeWrite(file.path, parentId, effectiveHandle);
             await saveFileToProject(file.path, file.content, true, effectiveHandle);
             setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'saved' }));
           } catch (wErr) {
@@ -856,15 +1008,7 @@ export default function Chat() {
     const isSingleMode = codingMode === 'single';
     const isParallelMode = codingMode === 'parallel';
 
-    const role1 = isSingleMode
-      ? {
-          id: 'general',
-          name: epConfig1.name,
-          badge: epConfig1.name,
-          color: 'text-purple-300 border-purple-500/30 bg-purple-500/10',
-          promptPrefix: 'Du bist ein erfahrener KI-Entwickler und autonomer Programmier-Assistent.'
-        }
-      : isParallelMode
+    const role1 = isParallelMode
       ? {
           id: 'parallel_1',
           name: `Simultan 1: ${epConfig1.name}`,
@@ -1014,6 +1158,7 @@ export default function Chat() {
             const statusKey = `${parentMsgId}_${file.path}`;
             setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'saving' }));
             try {
+              await captureFileSnapshotBeforeWrite(file.path, parentMsgId, effectiveHandle);
               await saveFileToProject(file.path, file.content, true, effectiveHandle);
               setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'saved' }));
             } catch (wErr) {
@@ -1198,6 +1343,9 @@ export default function Chat() {
 
         if (filesToAutoSave.length > 0) {
           try {
+            for (const f of filesToAutoSave) {
+              await captureFileSnapshotBeforeWrite(f.path, f.parentMsgId, effectiveHandle);
+            }
             await saveMultipleFilesToProject(filesToAutoSave, effectiveHandle);
             setFileSaveStatuses(prev => {
               const next = { ...prev };
@@ -1509,7 +1657,7 @@ export default function Chat() {
         </div>
 
         {/* Row 2 (and Row 3): Jeder Provider mit Modell pro Zeile */}
-        {/* Mode 1: Single Mode (1 Provider-Zeile) */}
+        {/* Mode 1: Single Mode (1 Provider-Zeile mit Rolle) */}
         {codingMode === 'single' && (
           <div className="flex items-center justify-between gap-2 pt-0.5">
             <div className="flex items-center gap-1.5 bg-ide-card/90 border border-purple-500/30 rounded-lg px-2 py-1 text-[11px] min-w-0">
@@ -1532,13 +1680,27 @@ export default function Chat() {
                 value={primaryModel}
                 onChange={updatePrimaryModel}
                 models={primaryChatModels}
+                recommendedModelIds={CODING_ROLES.find((r) => r.id === primaryRole)?.recommendedKeywords || []}
                 badge="Modell:"
                 badgeColor="text-purple-400"
                 title={`Aktives Modell: ${primaryModel}`}
-                buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[190px]"
+                buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[170px]"
                 showPrice={true}
                 align="left"
               />
+              <span className="text-gray-500">|</span>
+              <select
+                value={primaryRole}
+                onChange={(e) => updatePrimaryRole(e.target.value)}
+                className="bg-transparent text-purple-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[140px] truncate"
+                title="Rolle für das Modell"
+              >
+                {CODING_ROLES.map((r) => (
+                  <option key={r.id} value={r.id} className="bg-ide-panel text-white">
+                    {r.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Auto-Write Toggle aligned right */}
@@ -1925,6 +2087,8 @@ export default function Chat() {
                     onOpenFolder={handleOpenFolder}
                     onSaveSingleFile={handleSaveSingleFile}
                     onSaveAllFiles={handleSaveAllFiles}
+                    onUndoSingleFile={handleUndoSingleFile}
+                    onUndoAllChanges={handleUndoAllMessageChanges}
                     onOpenFile={openFileByPath}
                     fileSaveStatuses={fileSaveStatuses}
                     fileErrors={fileErrors}

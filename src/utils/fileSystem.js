@@ -118,15 +118,43 @@ export async function readFileFromPath(rootHandle, relativePath) {
   const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '').trim();
   const segments = normalized.split('/').filter(Boolean);
   const filename = segments.pop();
+  if (!filename) return null;
+
+  try {
+    let currentDir = rootHandle;
+    for (const seg of segments) {
+      currentDir = await currentDir.getDirectoryHandle(seg, { create: false });
+    }
+
+    const fileHandle = await currentDir.getFileHandle(filename, { create: false });
+    const file = await fileHandle.getFile();
+    return await file.text();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Removes a file at relativePath within rootHandle.
+ */
+export async function removeFileFromPath(rootHandle, relativePath) {
+  if (!rootHandle) {
+    throw new Error('Kein lokaler Projektordner geöffnet.');
+  }
+  const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '').trim();
+  const segments = normalized.split('/').filter(Boolean);
+  const filename = segments.pop();
+  if (!filename) {
+    throw new Error('Ungültiger Dateiname zum Löschen.');
+  }
 
   let currentDir = rootHandle;
   for (const seg of segments) {
     currentDir = await currentDir.getDirectoryHandle(seg, { create: false });
   }
 
-  const fileHandle = await currentDir.getFileHandle(filename, { create: false });
-  const file = await fileHandle.getFile();
-  return await file.text();
+  await currentDir.removeEntry(filename);
+  return { path: normalized, filename };
 }
 
 const BINARY_EXTENSIONS = new Set([

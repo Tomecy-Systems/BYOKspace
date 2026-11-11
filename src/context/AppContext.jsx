@@ -5,6 +5,8 @@ import {
   writeFileContent,
   createNewFileInDirectory,
   saveFileToPath,
+  readFileFromPath,
+  removeFileFromPath,
   openDirectoryPicker
 } from '../utils/fileSystem';
 import {
@@ -1558,6 +1560,56 @@ export function AppProvider({ children }) {
     return results;
   };
 
+  /**
+   * Reverts changes made by a file snapshot or restores a previous file state.
+   * snapshot = { path, previousContent, isNew }
+   */
+  const revertFileSnapshot = async (snapshot, customHandle = null) => {
+    const handleToUse = customHandle || rootHandle || pendingStoredHandle;
+    if (!handleToUse) {
+      throw new Error('Kein Projektordner geöffnet.');
+    }
+    if (permissions === 'ro') {
+      throw new Error('Dateisystem ist schreibgeschützt.');
+    }
+
+    const { path, previousContent, isNew } = snapshot;
+    const normalized = path.replace(/\\/g, '/').replace(/^\/+/, '').trim();
+
+    if (isNew) {
+      // The file didn't exist before — delete it
+      try {
+        await removeFileFromPath(handleToUse, normalized);
+      } catch (err) {
+        console.warn('[SnapshotUndo] File already removed or cannot delete:', normalized, err);
+      }
+
+      // Close file if currently open
+      setOpenFiles(prev => prev.filter(f => f.path !== normalized));
+      setActiveFilePath(prev => (prev === normalized ? null : prev));
+    } else {
+      // Revert content back to previousContent
+      const result = await saveFileToPath(handleToUse, normalized, previousContent ?? '');
+      setOpenFiles(prev => {
+        const idx = prev.findIndex(f => f.path === normalized);
+        if (idx >= 0) {
+          const copy = [...prev];
+          copy[idx] = {
+            ...copy[idx],
+            content: previousContent ?? '',
+            savedContent: previousContent ?? '',
+            dirty: false
+          };
+          return copy;
+        }
+        return prev;
+      });
+      pluginBus.emit('file:save', { path: normalized, content: previousContent ?? '' });
+    }
+
+    await refreshFileTree(handleToUse);
+  };
+
   const openFileByPath = async (relativePath) => {
     if (!rootHandle) return;
     const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '').trim();
@@ -1604,7 +1656,7 @@ export function AppProvider({ children }) {
       activeFile,
       cursorPos, setCursorPos,
       openFile, closeFile, updateFileContent, saveActiveFile, refreshFileTree,
-      handleOpenFolder, saveFileToProject, saveMultipleFilesToProject, openFileByPath,
+      handleOpenFolder, saveFileToProject, saveMultipleFilesToProject, revertFileSnapshot, openFileByPath,
       providers, setProviders,
       endpoints, setEndpoints,
       primaryEndpointId, setPrimaryEndpointId,
