@@ -202,15 +202,19 @@ export default function Header() {
           </span>
         </button>
 
-        {/* API Settings */}
+        {/* Settings Navigation Button */}
         <button
           type="button"
-          onClick={() => setIsSettingsOpen(true)}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-ide-subpanel text-gray-300 border border-ide-border hover:bg-ide-card hover:text-white transition-colors"
-          title="API Configuration & Settings"
+          onClick={() => setAppMode(appMode === 'settings' ? 'code' : 'settings')}
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-all ${
+            appMode === 'settings'
+              ? 'bg-purple-600 text-white border-purple-500 shadow-sm'
+              : 'bg-ide-subpanel text-gray-300 border-ide-border hover:bg-ide-card hover:text-white'
+          }`}
+          title="Settings & API-Konfiguration"
         >
-          <Settings className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">API Config</span>
+          <Settings className={`w-3.5 h-3.5 ${appMode === 'settings' ? 'text-white' : 'text-purple-400'}`} />
+          <span className="hidden sm:inline">Settings</span>
         </button>
       </div>
     </header>

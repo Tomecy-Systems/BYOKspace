@@ -1,6 +1,6 @@
-# 🌌 Mosaicoder (VibeCoding) v2.0
+# 🌌 Mosaicoder (VibeCoding) v2.5
 
-> **Portable Web-based Code Studio & Creative AI Workspace** mit nativem Dateisystem-Zugriff (Chromium File System Access API), integriertem KI-Pair-Programmer und vollwertigem Image Studio (Text-to-Image, Img2Img, Inpainting, Clothes Swap & LoRA/Safetensors Manager).
+> **Portable Web-based Code Studio & Creative AI Workspace** mit nativem Dateisystem-Zugriff (Chromium File System Access API), KI-Pair-Programmer mit nativem **Tool Calling (`write_file`)**, automatischer **Token-Limit-Fortsetzung**, **Snapshot-Undo-System** und vollwertigem **Creative Image Studio**.
 
 [![React](https://img.shields.io/badge/React-18.3-61dafb?logo=react&logoColor=black)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-6.0-646cff?logo=vite&logoColor=white)](https://vitejs.dev/)
@@ -10,14 +10,37 @@
 
 ---
 
+## 🔒 100% Datenschutz & Transparenz: Wo liegen Daten & Keys?
+
+> [!IMPORTANT]
+> **Wichtigste Klarstellung vorab:**
+> **Der Entwickler / Betreiber von Mosaicoder hat zu keinem Zeitpunkt Zugriff auf deine Daten, deinen Quellcode, deine Prompts oder deine API-Keys!**
+> Es existiert **kein externes Nutzerkonto**, **kein zentraler Datenserver** und **keine Telemetrie-Datenbank**. Die App läuft vollständig clientseitig in deinem Browser (bzw. auf deinem Rechner).
+
+### 🔍 Detaillierte Transparenz-Übersicht (Wo wird was gespeichert?)
+
+| Datenart | Speicherort | Zweck & Zugriff |
+| :--- | :--- | :--- |
+| **API-Keys (OpenAI, DeepSeek, Kie, Anthropic etc.)** | **`localStorage` deines Browsers** (z. B. `vibe_key_openai`, `vibe_endpoints_v3`) | Verbleibt exklusiv in deinem Browser. Keys werden ausschließlich direkt an den von dir konfigurierten KI-Endpunkt gesendet (als Authorization-Header). |
+| **Dein Quellcode & Projektordner** | **Ausschließlich auf deiner lokalen Festplatte** | Zugriff erfolgt über die offizielle `Chromium File System Access API`. Es findet **kein Upload** deiner Projektdateien auf fremde Server statt. |
+| **Chat-Verlauf & AI-Konversationen** | **`IndexedDB` deines Browsers** (`vibe_db / chat_sessions`) | Deine Chats liegen lokal in deiner Browser-Datenbank. Du kannst Sessions jederzeit lokal exportieren oder löschen. |
+| **Datei-Snapshots (Undo/Revert-Historie)** | **Lokaler React-State & IndexedDB** | Wenn die KI Dateien ändert, wird der vorherige Stand lokal zwischengespeichert, damit du per Klick auf `↩️ Alle Änderungen rückgängig` zum Originalzustand zurückkehren kannst. |
+| **Generierte Bilder & Masken** | **`IndexedDB` deines Browsers** (`vibe_db / image_generations`) | Generierte Bilder verbleiben lokal. Über den Button `In Projekt speichern` werden sie direkt in deinen lokalen Ordner geschrieben. |
+| **Optionale Relay-Funktion (`/api/chat`)** | **Flüchtige Vercel Edge Function (Stateless)** | Dient rein als CORS-Tunnel zur Umgehung von Browser-CORS-Restriktionen bei bestimmten Cloud-APIs. Es wird **nichts geloggt, gecacht oder persistiert**. Direkte lokale Endpunkte (Ollama, LM Studio) kontaktieren deinen Rechner immer direkt ohne Relay. |
+
+---
+
 ## 📑 Inhaltsverzeichnis
 
+- [Datenschutz & Transparenz (Kein Zugriff auf Keys/Daten)](#-100-datenschutz--transparenz-wo-liegen-daten--keys)
 - [Überblick & Highlights](#-überblick--highlights)
 - [Architektur & Dual-Mode Studio](#-architektur--dual-mode-studio)
   - [1. Code Studio & AI Coding Partner](#1-code-studio--ai-coding-partner)
   - [2. Creative Image Studio](#2-creative-image-studio)
+- [Autonomes AI-Pair-Programming (Tool Calling & Auto-Continue)](#-autonomes-ai-pair-programming-tool-calling--auto-continue)
+- [Coding-Rollen & Multi-Modell-Workflows](#-coding-rollen--multi-modell-workflows)
 - [Smarte Modelfilterung & Schutz](#-smarte-modelfilterung--schutz)
-- [Unterstützte AI-Provider & Modelle (BYOK)](#-unterstützte-ai-provider--modelle-byok)
+- [Unterstützte AI-Provider & Endpunkte (BYOK)](#-unterstützte-ai-provider--endpunkte-byok)
 - [Plugin-Ökosystem](#-plugin-ökosystem)
 - [Projektstruktur](#-projektstruktur)
 - [Installation & Lokale Entwicklung](#-installation--lokale-entwicklung)
@@ -28,18 +51,57 @@
 
 ## 🌟 Überblick & Highlights
 
-Mosaicoder vereint zwei Welten in einer einzigen, performanten Webanwendung:
+Mosaicoder vereint zwei mächtige Werkzeuge in einer einzigen performanten Webanwendung:
 
-1. **Vollwertiger Web-Code-Editor** mit echtem Lese- und Schreibzugriff auf dein lokales Dateisystem ohne Server-Upload.
-2. **Professionelles Creative Image Studio** für moderne Diffusions- und Bildmodelle mit Inpainting-Pinsel, Kleiderwechsel (Clothes Swap), Image-to-Image und LoRA-Steuerung.
-3. **Zentraler AI Pair Programmer** (Google Antigravity-Style), der Code analysiert, Refactorings durchführt, Diffs vorschlägt und Prompts optimiert.
-4. **Zero-Setup & BYOK (Bring Your Own Key):** Keine erzwungenen Abos – nutze deine eigenen API-Keys für OpenAI, Cloudflare Workers AI, Requesty, Anthropic, DeepSeek, Civitai oder lokale Modelle via Ollama / LM Studio.
+1. **Vollwertiger Web-Code-Editor** mit nativem Lese- und Schreibzugriff auf dein lokales Dateisystem ohne Server-Upload.
+2. **KI-Pair-Programmer der nächsten Generation** mit **nativem OpenAI/DeepSeek Tool Calling (`write_file`)**, automatischer **Token-Limit-Fortsetzung** und **Snapshot-Undo**.
+3. **Multi-Modell-Zusammenarbeit (Dual- & Parallel-Mode)**: Lass einen Software-Architekten (z. B. o3-mini oder Claude 3.7) das System planen und den Lead-Coder (z. B. DeepSeek V3 / Coder) die Dateien autonom umsetzen.
+4. **Professionelles Creative Image Studio** für moderne Bildmodelle mit Inpainting-Pinsel, Clothes Swap (Virtual Wardrobe), Image-to-Image und LoRA/Safetensors-Steuerung.
+5. **BYOK (Bring Your Own Key):** Keine erzwungenen Abonnements. Nutze deine eigenen Keys oder komplett kostenfreie lokale Modelle via Ollama / LM Studio.
+
+---
+
+## 🤖 Autonomes AI-Pair-Programming (Tool Calling & Auto-Continue)
+
+Frühere AI-Chat-Oberflächen scheitern oft an großen Programmieraufgaben: Werden mehrere Dateien auf einmal ausgegeben, reißt die Antwort mitten im Code ab, weil das Token-Limit erreicht ist. Mosaicoder löst dies mit einer modernen Agenten-Architektur:
+
+### 1. Natives Tool Calling (`write_file`, `read_file`, `list_files`)
+- Anstelle riesiger unformatierter Codeblöcke im Chat ruft das Modell die Funktion `write_file(path, content)` auf.
+- **Einzelübertragung pro Datei:** Jede Datei wird als eigenständiger strukturierter Schritt übergeben. Selbst 10 oder 20 Dateien in einem Auftrag überfordern das Modell nicht mehr.
+- **Hybrid-Fallback:** Für ältere Modelle oder Server ohne Tool-Unterstützung bleibt der Textblock-Parser (`<<<FILE: pfad>>>...<<<END_FILE>>>`) voll erhalten.
+- **Visuelle Kennzeichnung:** Generierte Dateien werden im Chat mit der Plakette `⚡ Tool-Call` gekennzeichnet.
+
+### 2. Automatische Token-Limit-Fortsetzung (`finish_reason === "length"`)
+- Wenn ein Modell während einer sehr langen Generierung das Ausgabetoken-Limit erreicht, meldet die API `finish_reason: "length"`.
+- Mosaicoder erkennt diesen Statuscode im Stream automatisch und sendet im Hintergrund nahtlos einen Folgeaufruf, um den Code exakt an der Abbruchkante fortzusetzen.
+- Kein manuelles Tippen von *"bist du fertig?"* oder *"weiter"* mehr nötig.
+
+### 3. Snapshot-Undo-System (Änderungshistorie)
+- Bevor eine Datei durch die KI überschrieben oder angelegt wird, erstellt Mosaicoder einen automatischen Speicher-Snapshot des vorherigen Stands.
+- Über den Button **`↩️ Alle Änderungen rückgängig`** (oder dateiweise über den Revert-Button an der Dateikarte) kann jeder Schritt sofort auf den Originalzustand zurückgesetzt werden.
+
+---
+
+## 👥 Coding-Rollen & Multi-Modell-Workflows
+
+Über die Rollenauswahl lässt sich das Verhalten der KI präzise steuern:
+
+* 🏛️ **Architekt & Planer:** Analysiert das Problem gründlich und entwirft eine modulare Architektur. Schreibt keinen Code, sondern übergibt den Plan strukturiert.
+* 💻 **Lead Developer / Coder:** Implementiert den fertigen Code vollständig, sauber und modular über Tool Calling.
+* 🔍 **Code Reviewer & Quality:** Prüft Code kritisch auf Bugs, Grenzfälle und Performance.
+* 🛡️ **Security & Auditor:** Analysiert Sicherheitsrisiken (XSS, Injection, unsichere Abhängigkeiten).
+* 🧪 **QA & Test Engineer:** Erstellt Unit-Tests und Mock-Szenarien.
+
+### Betriebsmodi:
+* **Single Mode:** Ein Modell übernimmt die gewählte Rolle.
+* **Dual Mode (Architekt ➔ Coder Übergabe):** Modell 1 (Architekt) plant. Anschließend erfolgt eine interaktive Übergabe an Modell 2 (Lead Developer), das alle Dateien autonom schreibt.
+* **Parallel Mode (Simultan-Vergleich):** Zwei verschiedene Modelle (z. B. Claude vs. DeepSeek) bearbeiten dieselbe Anfrage gleichzeitig für den direkten Qualitätsvergleich.
 
 ---
 
 ## 🚀 Architektur & Dual-Mode Studio
 
-Im oberen Header kannst du nahtlos zwischen den beiden Hauptmodi wechseln:
+Im oberen Header kann nahtlos zwischen Code Studio und Image Studio gewechselt werden:
 
 ```mermaid
 flowchart LR
@@ -48,13 +110,15 @@ flowchart LR
 
     B --> B1["Chromium File System API"]
     B --> B2["CodeMirror 6 Editor"]
-    B --> B3["AI Chat & Live Streaming"]
+    B --> B3["Tool Calling (write_file)"]
+    B --> B4["Auto-Continue Engine"]
+    B --> B5["Snapshot Revert System"]
 
     C --> C1["Text to Image"]
     C --> C2["Image to Image"]
-    C --> C3["Inpaint & Mask (Zeichnen)"]
-    C --> C4["Clothes Swap (Virtual Wardrobe)"]
-    C --> C5["Safetensors & LoRA Manager"]
+    C --> C3["Inpaint & Mask (Canvas)"]
+    C --> C4["Clothes Swap (Wardrobe)"]
+    C --> C5["LoRA & Safetensors"]
 ```
 
 ---
@@ -90,7 +154,7 @@ Das Image Studio bietet 4 spezialisierte Workflows:
 
 #### B. Image to Image (img2img)
 * Verwandle vorhandene Bilder in neue Kunstwerke.
-* **Denoising Strength Slider:** Bestimme stufenlos, wie stark die KI vom Originalbild abweichen darf (von sanfter Stiländerung bis zur radikalen Neuinterpretation).
+* **Denoising Strength Slider:** Bestimme stufenlos, wie stark die KI vom Originalbild abweichen darf.
 * **Dithered Anchor Matrix:** Spezielle Bayer-Dithering-Maske verankert wichtige Pixelanker, damit Gesichtsausdruck, Komposition und Farben bei Modellen wie DALL-E 2 optimal erhalten bleiben.
 * Drag & Drop, Zwischenablage (`Strg + V`) oder 1-Klick **"Use as Ref"** direkt aus der Historie.
 
@@ -99,7 +163,6 @@ Das Image Studio bietet 4 spezialisierte Workflows:
 * **Pinselwerkzeuge:** Stufenlose Pinselgröße, Maske löschen (Clear), Maske invertieren (Invert).
 * **Canvas-Steuerung:** Fit to Screen, 100%-Originalgröße, Zoom & Pan.
 * **Duale Masken-Architektur:** Erzeugt automatisch sowohl transparente Alpha-PNGs (für die OpenAI DALL-E 2 Edit API) als auch Schwarz-Weiß-Masken (für Stable Diffusion 1.5 Inpainting auf Cloudflare).
-* Unmaskierte Bereiche (Gesicht, Hände, Hintergrund) bleiben **zu 100% pixelgenau erhalten**.
 
 #### D. Clothes Swap (Virtual Wardrobe & Kleiderwechsel)
 * **2-Felder-Setup:** Lade jeweils ein Foto für **Model** (Person/Porträt) und **Clothes** (Referenzkleidung) hoch.
@@ -131,36 +194,19 @@ Um Fehlaufrufe und fehlerhafte Generierungen zu verhindern, besitzt Mosaicoder e
 | **Inpaint & Mask** | SD 1.5 Inpainting (`@cf/runwayml/stable-diffusion-v1-5-inpainting`), DALL-E 2 | SDXL Lightning, Flux Schnell, DALL-E 3 (kein Inpainting-Support) |
 | **Clothes Swap** | SD 1.5 Inpainting, DALL-E 2 | Modelle ohne Masken-Support |
 
-* **Automatisches Feedback:** Bietet deine aktuell verbundene API kein Modell für den gewählten Modus (z. B. Inpainting bei reinem DALL-E 3 API-Account), schaltet das Dropdown auf:  
-  `⚠️ Kein Inpainting-Modell in API`  
-  Der Generate-Button wird sicher deaktiviert und ein Info-Banner erklärt, welcher Provider geeignet ist.
-* **Universelle Byte-Array Serialisierung:** Cloudflare Workers AI erwartet für Inpainting und Img2Img rohe Byte-Arrays (`Array of integers 0-255`). Mosaicoder konvertiert Bild und Maske automatisch via `toByteArray()`, sodass das Bildmaterial auf Pixelebene korrekt an Cloudflare übermittelt wird.
-
 ---
 
-## 🔌 Unterstützte AI-Provider & Modelle (BYOK)
+## 🔌 Unterstützte AI-Provider & Endpunkte (BYOK)
 
-Alle Schlüssel verbleiben lokal in deinem Browser (`localStorage`) und werden niemals auf fremden Servern gespeichert:
+Alle Schlüssel verbleiben lokal in deinem Browser (`localStorage`) und werden niemals an Dritte übermittelt:
 
-* ⚡ **Cloudflare Workers AI (Günstig & Schnell):**
-  * `@cf/runwayml/stable-diffusion-v1-5-inpainting` (Echtes Inpainting & Clothes Swap)
-  * `@cf/stabilityai/stable-diffusion-xl-base-1.0` (Text-to-Image & Image-to-Image)
-  * `@cf/black-forest-labs/flux-1-schnell` (Ultra-schnelles Text-to-Image)
-  * `@cf/bytedance/stable-diffusion-xl-lightning` (High-Speed SDXL)
-  * `@cf/meta/llama-3.3-70b-instruct` / `@cf/qwen/qwen2.5-coder-32b-instruct` (Chat & Coding)
-* 🟢 **OpenAI Direct:**
-  * Chat: `gpt-4o`, `gpt-4o-mini`, `o3-mini`, `o1`
-  * Bild: `dall-e-3` (Txt2Img), `dall-e-2` (Native `/images/edits` für Img2Img & Inpainting)
-* 🌐 **Requesty AI (All-in-One Router):**
-  * Zugriff auf Claude 3.5 Sonnet, GPT-4o, DeepSeek, SDXL und Flux über einen einzigen Key.
-* 🧠 **Anthropic Claude:**
-  * `claude-3-5-sonnet-20241022`, `claude-3-5-haiku` etc.
-* 🐳 **DeepSeek:**
-  * `deepseek-chat` (V3), `deepseek-reasoner` (R1)
-* 🎨 **Civitai & Stability AI:**
-  * Direkte Anbindung an Civitai Checkpoints (SD 1.5 / SDXL) und Stability AI REST API.
-* 💻 **Lokale & Custom Endpoints:**
-  * Voll kompatibel mit jedem OpenAI-kompatiblen Server: **Ollama**, **LM Studio**, **LocalAI**, **vLLM**.
+* 🟢 **OpenAI Direct:** `gpt-4o`, `gpt-4o-mini`, `o1`, `o3-mini`, `dall-e-3`, `dall-e-2`
+* 🐳 **DeepSeek:** `deepseek-chat` (V3), `deepseek-reasoner` (R1) mit voller Tool-Calling-Unterstützung
+* 🧠 **Anthropic Claude:** `claude-3-7-sonnet`, `claude-3-5-sonnet`, `claude-3-5-haiku`
+* ⚡ **Cloudflare Workers AI:** SDXL Base, SDXL Lightning, Flux Schnell, SD 1.5 Inpainting, Llama 3.3, Qwen 2.5 Coder
+* 🌐 **Requesty AI:** Universeller API-Router für alle Top-Modelle
+* 🎨 **Civitai & Stability AI:** Checkpoints (SD 1.5 / SDXL) und REST API
+* 💻 **Lokale & Custom Endpoints (100% Offline-fähig):** Volle Kompatibilität mit **Ollama**, **LM Studio**, **LocalAI**, **vLLM**
 
 ---
 
@@ -174,7 +220,7 @@ Mosaicoder verfügt über ein modulares Plugin-System. Entwickler können eigene
 * Zugriff auf Dateisystem und CodeMirror-Editor.
 * **1-Klick-Installation:** Per URL (GitHub Raw/Gist), lokaler `.js`-Datei oder über das integrierte **Developer Studio**.
 
-Ausführliche Dokumentation, API-Referenz und Beispiel-Plugins findest du in [PLUGINS.md](file:///d:/www/CODE/VibeCoding/PLUGINS.md).
+Ausführliche Dokumentation, API-Referenz und Beispiel-Plugins findest du in [PLUGINS.md](PLUGINS.md).
 
 ---
 
@@ -186,46 +232,31 @@ Mosaicoder/
 │   └── chat.js                   # Vercel Serverless Edge Relay (SSRF-Schutz & CORS Proxy)
 ├── src/
 │   ├── components/
-│   │   ├── ImageStudio/
-│   │   │   ├── CanvasViewport.jsx    # Zeichen-Canvas, Inpaint-Brush, Panning & Model-Dropdown
-│   │   │   ├── Filmstrip.jsx         # Bildhistorie & Schnellzugriff ("Use as Ref")
-│   │   │   ├── ImageStudio.jsx       # Haupt-Layout des Image Studio
-│   │   │   ├── ModeBar.jsx           # Modus-Umschalter (Txt2Img, Img2Img, Inpaint, Clothes)
-│   │   │   ├── ParamsBar.jsx         # Format, Auflösung, Seed & Stärke
-│   │   │   ├── PromptDock.jsx        # Prompt-Eingabe, Styles, Neg-Prompt & Generate-Button
-│   │   │   ├── SafetensorPanel.jsx   # .safetensors / LoRA Manager & Trigger-Words
-│   │   │   └── WardrobePanel.jsx     # Virtual Wardrobe für Clothes Swap (Farbe/Stoff/Schnitt)
-│   │   ├── Modals/
-│   │   │   ├── PluginsModal.jsx      # Plugin-Verwaltung & Developer Studio
-│   │   │   └── SettingsModal.jsx     # Universal API Config (BYOK Wizard & Provider-Karten)
-│   │   ├── Chat.jsx                  # Conversational AI Coding Partner & Streaming UI
-│   │   ├── Editor.jsx                # CodeMirror 6 Editor mit Syntax-Highlighting
-│   │   ├── Header.jsx                # Kopfleiste mit Mode-Switcher & Sicherheitsstatus
-│   │   └── Sidebar.jsx               # Dateibaum (File System Access API) & Plugin-Slots
+│   │   ├── ImageStudio/          # Image Studio Komponenten (Canvas, Filmstrip, Wardrobe etc.)
+│   │   ├── Modals/               # Einstellungs- und Plugin-Dialoge
+│   │   ├── Chat.jsx              # AI Coding Partner mit Tool Calling & Snapshot-Undo
+│   │   ├── Editor.jsx            # CodeMirror 6 Editor mit Syntax-Highlighting
+│   │   ├── Header.jsx            # Kopfleiste mit Mode-Switcher & Sicherheitsstatus
+│   │   ├── PartnerChat.jsx       # Analytischer Partner-Chat
+│   │   └── Sidebar.jsx           # Dateibaum & Navigation
 │   ├── context/
-│   │   ├── AppContext.jsx            # Globaler Zustand (Dateien, Provider, Settings, Image-State)
-│   │   └── PluginContext.jsx         # Plugin-Lebenszyklus, EventBus & UI-Slots
-│   ├── plugins/
-│   │   ├── pluginAPI.js              # Sandbox-API für Plugins
-│   │   ├── pluginBus.js              # Systemweiter EventBus
-│   │   ├── pluginLoader.js           # Dynamischer Loader für externe Plugins
-│   │   ├── pluginManager.js          # Registrierung, Aktivierung & Berechtigungen
-│   │   └── pluginStorage.js          # Isolierter LocalStorage pro Plugin
+│   │   ├── AppContext.jsx        # Globaler Zustand (Dateisystem, Provider, Keys, Settings)
+│   │   └── PluginContext.jsx     # Plugin-Lebenszyklus & EventBus
+│   ├── plugins/                  # Plugin-Architektur & Sandbox
 │   ├── utils/
-│   │   ├── api.js                    # Universeller AI-Client (Chat, Edits, Cloudflare Byte-Arrays)
-│   │   ├── fileSystem.js             # Chromium File System Access API Wrapper
-│   │   ├── maskUtils.js              # Canvas-Masken, Bayer-Dithering & toByteArray-Konverter
-│   │   └── safetensorUtils.js        # Safetensor-Header-Parser & LoRA-Erkennung
-│   ├── App.jsx                       # Haupt-App-Container & View-Manager
-│   ├── index.css                     # Tailwind CSS Basis & Theme-Variablen
-│   └── main.jsx                      # React 18 Entry Point
-├── index.html                        # HTML Root-Template
-├── package.json                      # Projektabhängigkeiten & Scripts
-├── tailwind.config.js                # Tailwind Konfiguration & Farbpalette
-├── vite.config.js                    # Vite Konfiguration
-├── vercel.json                       # Vercel Routing & Edge Function Settings
-├── PLUGINS.md                        # Detailliertes Plugin-Entwicklerhandbuch
-└── README.md                         # Diese Dokumentation
+│   │   ├── aiTools.js            # Workspace Tools (write_file, read_file, list_files)
+│   │   ├── api.js                # AI Client mit Streaming, Tool-Call Parsing & Auto-Continue
+│   │   ├── fileParser.js         # Hybrid-Parser für Tool-Calls & <<<FILE:>>> Blöcke
+│   │   ├── fileSystem.js         # Chromium File System Access API Wrapper
+│   │   ├── localDB.js            # IndexedDB Speicherung (Sessions, Snapshots, Bilder)
+│   │   ├── maskUtils.js          # Canvas-Masken & Bayer-Dithering
+│   │   └── safetensorUtils.js    # Safetensor-Header-Parser & LoRA-Erkennung
+│   ├── App.jsx                   # Haupt-App-Container
+│   ├── index.css                 # Tailwind CSS Basis
+│   └── main.jsx                  # React 18 Entry Point
+├── package.json                  # Projektabhängigkeiten & Scripts
+├── PLUGINS.md                    # Plugin-Entwicklerhandbuch
+└── README.md                     # Diese Dokumentation
 ```
 
 ---
@@ -236,49 +267,34 @@ Mosaicoder/
 * [Node.js](https://nodejs.org/) (Version 18 oder höher empfohlen)
 * Ein Chromium-basierter Browser (Google Chrome, Microsoft Edge, Brave, Opera) für die native `File System Access API`.
 
-### 1. Repository klonen
+### 1. Repository klonen & installieren
 ```bash
 git clone https://github.com/dein-user/mosaicoder.git
 cd mosaicoder
-```
-
-### 2. Abhängigkeiten installieren
-```bash
 npm install
 ```
 
-### 3. Entwicklungsserver starten
+### 2. Entwicklungsserver starten
 ```bash
 npm run dev
 ```
 Öffne [http://localhost:5173](http://localhost:5173) in deinem Chromium-Browser.
 
-### 4. Produktions-Build erstellen
+### 3. Produktions-Build erstellen
 ```bash
 npm run build
 ```
-Der optimierte Build wird im Verzeichnis `dist/` abgelegt. Du kannst ihn lokal mit `npm run preview` testen.
 
 ---
 
 ## 🌐 Deployment (Vercel) & Edge Relay
 
 Mosaicoder kann mit einem Klick auf **Vercel** bereitgestellt werden:
-
-### Option A: Über das Vercel Dashboard (Empfohlen)
-1. Importiere dein Repository auf [vercel.com](https://vercel.com).
+1. Repository auf [vercel.com](https://vercel.com) importieren.
 2. Framework-Preset: **Vite**.
-3. Klicke auf **"Deploy"**.
+3. Auf **Deploy** klicken.
 
-### Option B: Über das Vercel CLI
-```bash
-npx vercel
-```
-
-### Das Vercel Edge Relay (`api/chat.js`)
-Die Serverless Edge Function `api/chat.js` fungiert als transparenter Relay-Proxy:
-* **Löst Browser-CORS:** Leitet Chat- und Bildanfragen serverseitig an OpenAI, Cloudflare oder Requesty weiter, ohne dass Browser-Sicherheitsrichtlinien Anfragen blockieren.
-* **SSRF-Schutz:** Blockiert unzulässige Anfragen an private Netzwerk-Adressen (z. B. `localhost`, `127.0.0.1`, RFC 1918 IPs wie `10.x.x.x` oder `192.168.x.x` sowie Cloud-Metadaten-IPs wie `169.254.169.254`).
+Die Serverless Edge Function `api/chat.js` fungiert als transparenter Relay-Proxy zur Umgehung von Browser-CORS-Restriktionen bei Cloud-APIs mit integriertem SSRF-Schutz.
 
 ---
 
@@ -287,7 +303,7 @@ Die Serverless Edge Function `api/chat.js` fungiert als transparenter Relay-Prox
 Dieses Projekt ist unter einer **Source-Available Non-Commercial Lizenz (mit Plugin-Klausel)** lizenziert:
 * 👁️ **Quellcode einsehbar:** Jeder darf den Code einsehen, prüfen und für Sicherheits-Audits untersuchen.
 * 🆓 **Freie nicht-kommerzielle Nutzung:** Kostenlos für private, pädagogische und Evaluierungszwecke.
-* 🧩 **Plugin-Erweiterungen erlaubt:** Eigene Plugins dürfen über die dokumentierte Schnittstelle (`PLUGINS.md`) geschrieben, genutzt und geteilt werden.
+* 🧩 **Plugin-Erweiterungen erlaubt:** Eigene Plugins dürfen über die dokumentierte Schnittstelle ([PLUGINS.md](PLUGINS.md)) geschrieben, genutzt und geteilt werden.
 * 🚫 **Keine Veränderung des Kerncodes & keine kommerzielle Nutzung:** Der Kernquellcode darf nicht modifiziert, geforkt oder für kommerzielle Zwecke bzw. als Bezahl-SaaS angeboten werden.
 
 Vollständiger Wortlaut siehe [LICENSE](LICENSE).

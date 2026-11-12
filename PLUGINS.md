@@ -1,250 +1,415 @@
 # 🧩 Mosaicoder Plugin Developer Guide & API Reference
 
-Willkommen im Plugin-Entwicklerhandbuch für **Mosaicoder** (VibeCoding)! 
+Willkommen in der offiziellen, ausführlichen Entwicklerdokumentation für das **Mosaicoder (VibeCoding)** Plugin-Ökosystem!
 
-Mit dem Mosaicoder Plugin-System kannst du benutzerdefinierte Erweiterungen schreiben, die nahtlos in die Benutzeroberfläche integriert werden:
-- Eigene **Tabs und interaktive Panels in der Sidebar** (z.B. Markdown-Viewer, Todo-Listen, Git-Status).
-- **Schnellzugriff-Schaltflächen in der Kopfleiste (Header)** für 1-Klick-Aktionen.
-- Eigene **/slash-Befehle im KI-Chat** (z.B. `/refactor`, `/todos`, `/explain`).
-- **Editor-Automatisierungen** (Code einfügen, modifizieren, auslesen).
-- **Dateisystem-Interaktionen** mit dem geöffneten Projektordner.
-- **Isolierter Speicher (LocalStorage)** für Einstellungen pro Plugin.
-- **Systemweite Events** via EventBus.
+Das Plugin-System ermöglicht es Entwicklern, die Weboberfläche, den KI-Chat, den Code-Editor und das lokale Dateisystem um mächtige, maßgeschneiderte Funktionen zu erweitern. Plugins laufen als sichere, sandboxed JavaScript-Module direkt im Browser des Anwenders.
 
 ---
 
-## 🚀 Schnelleinstieg
+## 📑 Inhaltsverzeichnis
 
-Ein Mosaicoder-Plugin ist ein Standard-JavaScript-Modul (`.js`), das ein Konfigurationsobjekt exportiert.
+- [Architektur & Sicherheitskonzept](#-architektur--sicherheitskonzept)
+- [Plugin-Manifest & Lebenszyklus](#-plugin-manifest--lebenszyklus)
+- [Berechtigungssystem (Permissions)](#-berechtigungssystem-permissions)
+- [Ausführliche API-Referenz (`api.*`)](#-ausführliche-api-referenz-api)
+  - [1. `api.ui` – Benutzeroberfläche](#1-apiui--benutzeroberfläche)
+  - [2. `api.editor` – Code-Editor](#2-apieditor--code-editor)
+  - [3. `api.chat` – KI-Chat & Slash-Commands](#3-apichat--ki-chat--slash-commands)
+  - [4. `api.workspace` – Lokales Dateisystem](#4-apiworkspace--lokales-dateisystem)
+  - [5. `api.storage` – Isolierter Speicher](#5-apistorage--isolierter-speicher)
+  - [6. `api.events` – Globaler EventBus](#6-apievents--globaler-eventbus)
+- [Schritt-für-Schritt: Dein erstes Plugin erstellen](#-schritt-für-schritt-dein-erstes-plugin-erstellen)
+- [Praxisbeispiele zum Kopieren & Anpassen](#-praxisbeispiele-zum-kopieren--anpassen)
+  - [Beispiel 1: Markdown-Previewer & Dokument-Statistik](#beispiel-1-markdown-previewer--dokument-statistik)
+  - [Beispiel 2: Entwickler Slash-Command Pack (`/todos`, `/summary`)](#beispiel-2-entwickler-slash-command-pack-todos-summary)
+  - [Beispiel 3: Code-Snippets & Header-Stamp mit Modal](#beispiel-3-code-snippets--header-stamp-mit-modal)
+  - [Beispiel 4: Git / File-Watch Event Logger](#beispiel-4-git--file-watch-event-logger)
+- [Verteilung & Installation für Anwender](#-verteilung--installation-für-anwender)
+- [Best Practices & Troubleshooting](#-best-practices--troubleshooting)
 
-### Das minimale Plugin
+---
+
+## 🛡️ Architektur & Sicherheitskonzept
+
+Mosaicoder legt höchsten Wert auf Nutzertransparenz und Datensicherheit:
+
+1. **Client-Side Sandbox:** Plugins laufen vollständig im Browser des Nutzers. Es existiert kein Backend, das Code kompiliert oder speichert.
+2. **Granulare Permissions:** Jede API-Methode (z. B. Zugriff auf den Editor, das Dateisystem oder Dialoge) setzt voraus, dass das Plugin die entsprechende Berechtigung im Manifest deklariert hat.
+3. **Menschliche Freigabe bei Schreibzugriffen:** Wenn ein Plugin über `api.workspace.writeFile` Dateien auf der Festplatte des Nutzers anlegt oder überschreibt, fordert das System eine explizite Bestätigung des Anwenders an.
+4. **Isolierter Speicherbereich:** Plugins teilen keinen globalen Zustand. Jedes Plugin erhält einen isolierten `localStorage`-Namespace (`vibe_plugin_storage_<id>`).
+5. **Automatischer Lifecycle Cleanup:** Beim Deaktivieren oder Deinstallieren eines Plugins werden alle UI-Elemente, Event-Listener, Slash-Commands und Prompt-Injektoren rückstandslos aus der App entfernt.
+
+---
+
+## 📋 Plugin-Manifest & Lebenszyklus
+
+Ein Mosaicoder-Plugin ist ein Standard-ES-Modul (`.js`), das ein JavaScript-Objekt als `default export` bereitstellt.
+
+### Manifest-Schnittstelle
 
 ```javascript
 export default {
-  id: "com.developer.hello-world",
-  name: "Hello World",
-  version: "1.0.0",
-  author: "Dein Name",
-  description: "Ein erstes einfaches Plugin für Mosaicoder.",
-  icon: "Sparkles",
-  permissions: ["ui:toast"],
+  // Pflichtfelder:
+  id: "com.example.mein-plugin",     // Eindeutige ID (Buchstaben, Zahlen, Punkte, Bindestriche)
+  name: "Mein Plugin Name",          // Anzeigename in der Plugin-Verwaltung
+  version: "1.0.0",                  // Semantische Versionsnummer
+  activate: function(api) { ... },   // Startfunktion beim Laden/Aktivieren
 
-  activate(api) {
-    api.ui.showToast("Hallo aus meinem ersten Plugin!", "success");
-  },
+  // Optionale Metadaten:
+  author: "Dein Name",               // Autor oder GitHub-Handle
+  description: "Kurzbeschreibung",  // Beschreibung der Funktion
+  icon: "Sparkles",                  // Lucide-Icon-Name (z. B. FileText, Terminal, Code, Eye, Zap, Sparkles)
+  permissions: [ ... ],              // Liste erforderlicher Berechtigungen (siehe Tabelle unten)
 
-  deactivate() {
-    console.log("Plugin wurde deaktiviert.");
-  }
+  // Optionale Cleanup-Funktion:
+  deactivate: function() { ... }     // Wird beim Ausschalten/Deinstallieren aufgerufen
 };
 ```
 
----
+### Der Lebenszyklus
 
-## 📦 Wie installieren und deinstallieren Anwender dein Plugin?
-
-1. Klicke im Mosaicoder-Header auf **"Plugins"**.
-2. **Installieren:**
-   - **Von URL:** Gib die direkte HTTPS-URL zu deiner `.js`-Datei an (z.B. GitHub Raw, Gist oder CDN).
-   - **Lokale Datei:** Lade die `.js`-Datei via Drag & Drop oder Datei-Auswahldialog hoch.
-   - **Entwickler-Studio:** Kopiere deinen Code direkt in den integrierten Code-Editor und klicke auf **"Live ausführen & installieren"**.
-3. **Deinstallieren:**
-   - Klicke im Tab **"Installiert"** beim entsprechenden Plugin auf das **Papierkorb-Symbol** (🗑️).
-   - Das Plugin wird sofort gestoppt, alle UI-Slots und Event-Listener werden entfernt und der gespeicherte LocalStorage-Bereich wird restlos bereinigt.
+1. **Installation:** Der Code wird via Blob-URL dynamisch importiert (`import()`) und gegen das Schema validiert.
+2. **Aktivierung (`activate(api)`):** Das Plugin erhält eine zugeschnittene `api`-Instanz. Es registriert Sidebar-Tabs, Header-Buttons, Commands oder Event-Listener.
+3. **Ausführung:** Das Plugin reagiert auf UI-Aktionen, Events oder Chat-Befehle.
+4. **Deaktivierung / Deinstallation (`deactivate()`):** Die App räumt automatisch alle vom Plugin registrierten Listener und UI-Komponenten auf. Die optionale `deactivate()`-Methode kann für eigene Aufräumarbeiten (z. B. `clearInterval`) genutzt werden.
 
 ---
 
 ## 🔒 Berechtigungssystem (Permissions)
 
-Um Sicherheit und Transparenz für Anwender zu gewährleisten, deklarierst du im `permissions`-Array, welche APIs dein Plugin nutzt:
+Trage die benötigten Berechtigungen in das `permissions`-Array deines Manifests ein:
 
-| Berechtigung | Beschreibung |
-| :--- | :--- |
-| `ui:sidebar` | Registriert eigene Tabs in der linken Seitenleiste |
-| `ui:header` | Fügt Schnellzugriff-Schaltflächen in der Kopfleiste hinzu |
-| `ui:toast` | Zeigt Benachrichtigungen (Toasts) an |
-| `ui:modal` | Öffnet benutzerdefinierte Dialogfenster |
-| `editor:read` | Liest die aktuell geöffnete Datei und deren Inhalt |
-| `editor:write` | Fügt Text in den Code-Editor ein oder ersetzt ihn |
-| `chat:commands` | Registriert eigene `/befehl` Slash-Commands im KI-Chat |
-| `chat:context` | Liefert dynamischen Kontext für den KI-Prompt |
-| `workspace:read`| Liest den Verzeichnisbaum und Projektdateien |
-| `workspace:write`| Schreibt/erstellt Dateien (erfordert Bestätigung) |
-| `storage` | Speichert Schlüssel-Wert-Paare im Browser |
-| `events:listen` | Abonniert IDE-Ereignisse (z.B. `file:save`) |
-| `events:emit` | Sendet benutzerdefinierte Ereignisse |
+| Berechtigung | API-Gruppe | Beschreibung & Befugnis |
+| :--- | :--- | :--- |
+| `ui:sidebar` | `api.ui` | Erstellt eigene interaktive Tabs in der linken Seitenleiste |
+| `ui:header` | `api.ui` | Platziert Schnellzugriff-Schaltflächen in der oberen Kopfleiste |
+| `ui:toast` | `api.ui` | Zeigt Benachrichtigungen und Status-Meldungen an |
+| `ui:modal` | `api.ui` | Öffnet benutzerdefinierte Dialogfenster (Modals) |
+| `editor:read` | `api.editor` | Liest Name, Pfad und Inhalt der aktuell im Editor geöffneten Datei |
+| `editor:write` | `api.editor` | Fügt Text an der aktuellen Cursorposition ein oder ersetzt Dateiinhalt |
+| `chat:commands` | `api.chat` | Registriert eigene `/slash`-Befehle im KI-Chat |
+| `chat:context` | `api.chat` | Injiziert dynamische Kontextdaten in jeden KI-Prompt |
+| `workspace:read`| `api.workspace` | Liest Verzeichnisbäume und Inhalte von Projektdateien von der Festplatte |
+| `workspace:write`| `api.workspace`| Erstellt oder überschreibt Dateien im Projektordner (erfordert Nutzerbestätigung) |
+| `storage` | `api.storage` | Speichert persistente Einstellungen im isolierten Browser-Speicher |
+| `events:listen` | `api.events` | Reagiert auf System-Events (z. B. `file:save`, `editor:change`) |
+| `events:emit` | `api.events` | Sendet benutzerdefinierte Ereignisse an andere Plugins oder Core |
+
+> [!NOTE]
+> Ruft ein Plugin eine API auf, für die keine Berechtigung deklariert ist, wird der Aufruf sicher ignoriert und eine Warnung im Konsolen-Log ausgegeben.
 
 ---
 
-## 📚 Vollständige `PluginAPI` Referenz
+## 📚 Ausführliche API-Referenz (`api.*`)
 
-Die `api`-Instanz wird deiner `activate(api)`-Methode übergeben:
-
-### 1. `api.ui` (Benutzeroberfläche)
+### 1. `api.ui` – Benutzeroberfläche
 
 #### `api.ui.registerSidebarTab(config)`
-Erstellt einen eigenen Tab in der linken Seitenleiste.
+*Erfordert:* `ui:sidebar`  
+Erstellt einen neuen Tab in der linken Seitenleiste von Mosaicoder.
+
 ```javascript
 const unregister = api.ui.registerSidebarTab({
-  id: "my-panel",
-  title: "Vorschau",
-  icon: "Eye", // Icon: Eye, FileText, Sparkles, Code, Zap, Wrench, etc.
+  id: "meine-seitenleiste",         // Eindeutige ID innerhalb des Plugins
+  title: "Projekt-Notizen",         // Tooltip / Tab-Titel
+  icon: "FileText",                 // Lucide-Icon: Eye, FileText, Sparkles, Terminal, Code, Wrench, Zap
   render: (container) => {
-    container.innerHTML = `<div class="p-4 text-white">Mein Panel Inhalt</div>`;
-    // Optional: Aufräum-Funktion zurückgeben
+    // container ist ein natives HTML-Element (DOM-Knoten)
+    container.innerHTML = `
+      <div class="p-4 text-white">
+        <h2 class="text-sm font-bold mb-2">Meine Notizen</h2>
+        <textarea id="my-notes" class="w-full h-32 bg-gray-900 border border-gray-700 rounded p-2 text-xs"></textarea>
+      </div>
+    `;
+
+    // Optional: Gib eine Aufräum-Funktion zurück
     return () => {
-      console.log("Panel unmounted");
+      console.log("Tab-Inhalt wurde zerstört.");
     };
   }
 });
 ```
 
 #### `api.ui.registerHeaderAction(config)`
-Platziert einen Button in der oberen Header-Leiste.
+*Erfordert:* `ui:header`  
+Fügt einen Schnellzugriff-Button in die obere Header-Leiste ein.
+
 ```javascript
 const unregister = api.ui.registerHeaderAction({
-  id: "format-code",
-  title: "Formatieren",
-  icon: "Zap",
+  id: "format-action",
+  title: "Code aufräumen",          // Tooltip beim Hovern
+  icon: "Zap",                     // Lucide-Icon-Name
   onClick: () => {
-    api.ui.showToast("Code formatiert!", "success");
+    api.ui.showToast("Code wurde aufgeräumt!", "success");
   }
 });
 ```
 
 #### `api.ui.showToast(message, type = 'info')`
-Zeigt eine Toast-Meldung am unteren rechten Bildschirmrand an (`'info'`, `'success'`, `'warning'`, `'error'`).
+*Erfordert:* keine (oder `ui:toast`)  
+Zeigt eine animierte Benachrichtigung unten rechts im Bildschirm an.
+- `type`: `'info'` | `'success'` | `'warning'` | `'error'`
+
 ```javascript
-api.ui.showToast("Datei erfolgreich exportiert!", "success");
+api.ui.showToast("Datei erfolgreich gespeichert!", "success");
 ```
 
----
+#### `api.ui.openModal(modalConfig)`
+*Erfordert:* `ui:modal`  
+Öffnet ein zentriertes modales Dialogfenster.
 
-### 2. `api.editor` (Code-Editor)
-
-#### `api.editor.getActiveFile()`
-Gibt Informationen über die aktuell geöffnete Datei zurück.
 ```javascript
-const file = api.editor.getActiveFile();
-// { name: "App.jsx", path: "src/App.jsx", content: "..." }
-```
-
-#### `api.editor.insertText(text)`
-Fügt Text an das Ende bzw. in die aktive Datei ein.
-```javascript
-api.editor.insertText("// Generiert durch Plugin\n");
-```
-
-#### `api.editor.replaceSelection(text)`
-Ersetzt den gesamten Dateiinhalt der aktiven Datei.
-```javascript
-api.editor.replaceSelection(newContent);
-```
-
----
-
-### 3. `api.chat` (KI-Chat Erweiterungen)
-
-#### `api.chat.registerSlashCommand(config)`
-Registriert einen Slash-Command für den KI-Chat.
-```javascript
-api.chat.registerSlashCommand({
-  name: "stats",
-  description: "Zeigt Statistiken der offenen Datei",
-  execute: (args, context) => {
-    const file = api.editor.getActiveFile();
-    if (!file) return "Keine Datei geöffnet.";
-    const lines = file.content.split('\n').length;
-    return `📊 **Datei-Statistiken für ${file.name}**\n- Zeilen: ${lines}\n- Zeichen: ${file.content.length}`;
+api.ui.openModal({
+  title: "Einstellungen für mein Plugin",
+  render: (container, closeModal) => {
+    container.innerHTML = `
+      <div class="space-y-4">
+        <p class="text-xs text-gray-300">Hier können Optionen konfiguriert werden:</p>
+        <button id="save-btn" class="px-3 py-1.5 bg-purple-600 rounded text-xs text-white">Speichern</button>
+      </div>
+    `;
+    container.querySelector("#save-btn").onclick = () => {
+      api.ui.showToast("Gespeichert!", "success");
+      closeModal();
+    };
   }
 });
 ```
 
-#### `api.chat.injectPromptContext(fn)`
-Erweitert jeden an die KI gesendeten Prompt um zusätzlichen dynamischen Kontext.
+---
+
+### 2. `api.editor` – Code-Editor
+
+#### `api.editor.getActiveFile()`
+*Erfordert:* `editor:read`  
+Gibt Metadaten und den vollständigen Quellcode der aktuell aktiven Editor-Datei zurück.
+
+```javascript
+const file = api.editor.getActiveFile();
+if (file) {
+  console.log(file.name);    // z. B. "App.jsx"
+  console.log(file.path);    // z. B. "src/App.jsx"
+  console.log(file.content); // Vollständiger Code-String
+}
+```
+
+#### `api.editor.insertText(text)`
+*Erfordert:* `editor:write`  
+Hängt Text an die aktuelle Datei an bzw. fügt ihn ein. Löst automatisch das Event `editor:change` aus.
+
+```javascript
+api.editor.insertText("\n// Automatisch hinzugefügter Kommentar");
+```
+
+#### `api.editor.replaceSelection(newContent)`
+*Erfordert:* `editor:write`  
+Ersetzt den gesamten Inhalt der aktuellen Datei durch den neuen Text.
+
+```javascript
+api.editor.replaceSelection(formattedCode);
+```
+
+---
+
+### 3. `api.chat` – KI-Chat & Slash-Commands
+
+#### `api.chat.registerSlashCommand(config)`
+*Erfordert:* `chat:commands`  
+Fügt einen `/befehl` zum KI-Chat hinzu. Tippt der Nutzer diesen Befehl ein, wird er lokal vom Plugin ausgeführt, anstatt das LLM abzufragen.
+
+```javascript
+api.chat.registerSlashCommand({
+  name: "stats",                    // Aufruf über /stats
+  description: "Berechnet Zeilen und Wörter der aktiven Datei",
+  execute: (args, context) => {
+    const file = api.editor.getActiveFile();
+    if (!file) return "⚠️ Keine Datei geöffnet.";
+    
+    const lines = file.content.split('\n').length;
+    return `📊 **Statistiken für ${file.name}**:\n- **Zeilen:** ${lines}\n- **Zeichen:** ${file.content.length}`;
+  }
+});
+```
+
+#### `api.chat.injectPromptContext(providerFn)`
+*Erfordert:* `chat:context`  
+Erlaubt es dem Plugin, bei jedem Aufruf der KI unsichtbar zusätzlichen Hintergrundkontext in den System-Prompt einzuspeisen.
+
 ```javascript
 api.chat.injectPromptContext(({ activeFile }) => {
-  return `Aktive Programmiersprache: ${activeFile?.name.split('.').pop() || 'Unbekannt'}`;
+  return `[ZUSATZ-KONTEXT]: Beachte das Projekthandbuch Version 2.0.`;
 });
 ```
 
 ---
 
-### 4. `api.workspace` (Projektdateien)
+### 4. `api.workspace` – Lokales Dateisystem
+
+> [!IMPORTANT]
+> Der Workspace-Zugriff operiert direkt auf der Festplatte des Nutzers über die Chromium File System Access API.
 
 #### `api.workspace.getFiles()`
-Gibt den Verzeichnisbaum des geöffneten Projekts zurück.
+*Erfordert:* `workspace:read`  
+Gibt den Verzeichnisbaum des geöffneten Projektordners als hierarchisches Node-Array zurück.
+
+```javascript
+const tree = api.workspace.getFiles();
+// Jeder Node besitzt: { name, kind: 'file'|'directory', path, children: [...] }
+```
 
 #### `api.workspace.readFile(path)`
-Liest den Inhalt einer Datei im Projekt.
+*Erfordert:* `workspace:read`  
+Liest den Inhalt einer Datei aus dem Projektordner.
+
 ```javascript
-const text = await api.workspace.readFile("package.json");
+try {
+  const content = await api.workspace.readFile("package.json");
+  const pkg = JSON.parse(content);
+  console.log("Projekt-Version:", pkg.version);
+} catch (err) {
+  console.error("Datei konnte nicht gelesen werden:", err.message);
+}
 ```
 
 #### `api.workspace.writeFile(path, content)`
-Erstellt oder aktualisiert eine Datei auf der Festplatte (fordert eine Benutzerbestätigung an).
+*Erfordert:* `workspace:write`  
+Erstellt eine neue Datei oder überschreibt eine bestehende Datei auf der Festplatte.  
+*Sicherheitsmerkmal:* Der Anwender erhält ein Browser-Bestätigungsfenster mit Angabe des Plugin-Namens und des Dateipfads.
+
 ```javascript
-await api.workspace.writeFile("CHANGELOG.md", "# Changelog\n- Neues Update");
+const success = await api.workspace.writeFile(
+  "docs/API.md",
+  "# Automatisch generierte Dokumentation\n..."
+);
+if (success) {
+  api.ui.showToast("Dokumentation gespeichert!", "success");
+}
 ```
 
 ---
 
-### 5. `api.storage` (Persistenter Speicher)
+### 5. `api.storage` – Isolierter Speicher
 
-Jedem Plugin steht ein isolierter Bereich im `localStorage` zur Verfügung:
+Jedes Plugin besitzt einen eigenen Key-Value-Speicher, der im `localStorage` des Nutzers abgelegt wird. Daten anderer Plugins können weder eingesehen noch überschrieben werden.
+
 ```javascript
-// Wert speichern
-api.storage.set("theme", "dark");
-api.storage.set("userOptions", { autoSave: true });
+// Speichern (Strings, Zahlen, Arrays, Objekte):
+api.storage.set("autoFormat", true);
+api.storage.set("customRules", ["rule1", "rule2"]);
 
-// Wert lesen
-const theme = api.storage.get("theme", "defaultTheme");
+// Auslesen (mit Fallback-Wert):
+const autoFormat = api.storage.get("autoFormat", false);
+const rules = api.storage.get("customRules", []);
 
-// Schlüssel löschen
-api.storage.remove("theme");
+// Löschen:
+api.storage.remove("customRules");
 ```
-*Hinweis:* Bei Deinstallation des Plugins wird der gesamte Speicherbereich dieses Plugins automatisch gelöscht.
 
 ---
 
-### 6. `api.events` (EventBus)
+### 6. `api.events` – Globaler EventBus
 
-Reagiere auf System-Events oder tausche Daten mit anderen Komponenten aus:
+Der EventBus verbindet Plugins mit Kernereignissen der IDE und ermöglicht pluginübergreifende Kommunikation.
+
+#### Unterstützte System-Events:
+
+| Event | Payload | Wann wird es ausgelöst? |
+| :--- | :--- | :--- |
+| `file:save` | `{ path, content }` | Wenn der Nutzer oder die KI eine Datei auf der Festplatte speichert |
+| `editor:change` | `{ path, content }` | Bei Inhaltsänderungen im aktiven Editor |
+| `file:open` | `{ path }` | Wenn eine Datei im Editor geöffnet wird |
+| `custom:*` | beliebig | Benutzerdefinierte Events zwischen Plugins |
+
 ```javascript
-// Auf Speichern reagieren
-const unregisterEvent = api.events.on("file:save", ({ path, content }) => {
+// Auf Ereignis lauschen:
+const unregisterListener = api.events.on("file:save", ({ path }) => {
   console.log(`Datei gespeichert: ${path}`);
 });
 
-// Eigenes Event senden
-api.events.emit("my-plugin:ping", { timestamp: Date.now() });
+// Eigenes Ereignis aussenden:
+api.events.emit("my-linter:done", { errorsFound: 0 });
 ```
 
 ---
 
-## 💡 Drei Praxisbeispiele zum Kopieren
+## 🛠️ Schritt-für-Schritt: Dein erstes Plugin erstellen
 
-### Beispiel 1: Dokument-Statistik & Markdown-Preview Panel
+Folge diesen Schritten, um innerhalb von 2 Minuten ein Plugin zu schreiben und live zu testen:
+
+1. Öffne Mosaicoder in deinem Chromium-Browser.
+2. Klicke im oberen Header auf **"Plugins"** (Puzzle-Symbol).
+3. Wechsle auf den Tab **"Entwickler-Studio"**.
+4. Füge folgenden Code in den Editor ein:
+
+```javascript
+export default {
+  id: "meine-erste-erweiterung",
+  name: "Notizen & Quick-Alert",
+  version: "1.0.0",
+  author: "Dein Name",
+  description: "Fügt einen Schnellbutton im Header hinzu.",
+  icon: "Sparkles",
+  permissions: ["ui:header", "ui:toast", "editor:read"],
+
+  activate(api) {
+    api.ui.registerHeaderAction({
+      id: "quick-btn",
+      title: "Aktive Datei prüfen",
+      icon: "Sparkles",
+      onClick: () => {
+        const file = api.editor.getActiveFile();
+        if (!file) {
+          api.ui.showToast("Keine Datei im Editor geöffnet!", "warning");
+          return;
+        }
+        api.ui.showToast(`Aktive Datei: ${file.name} (${file.content.length} Zeichen)`, "success");
+      }
+    });
+
+    api.ui.showToast("Plugin erfolgreich aktiviert!", "info");
+  },
+
+  deactivate() {
+    console.log("Plugin deaktiviert.");
+  }
+};
+```
+
+5. Klicke auf den Button **"Live ausführen & installieren"**.
+6. Dein Button erscheint sofort in der oberen Leiste!
+
+---
+
+## 💡 Praxisbeispiele zum Kopieren & Anpassen
+
+### Beispiel 1: Markdown-Previewer & Dokument-Statistik
+
+Dieses Plugin registriert einen Sidebar-Tab mit Echtzeit-Zähler für Zeilen, Wörter und Zeichen der aktiven Datei:
+
 ```javascript
 export default {
   id: "community.doc-stats",
-  name: "Document Stats & Word Counter",
+  name: "Document Statistics & Word Counter",
   version: "1.0.0",
   author: "Community",
-  description: "Echtzeit-Zeichenzähler und Zeilenzähler in der Seitenleiste.",
+  description: "Zeigt Zeilen-, Wort- und Zeichenzähler in der Seitenleiste an.",
   icon: "FileText",
   permissions: ["ui:sidebar", "editor:read", "events:listen"],
 
   activate(api) {
     api.ui.registerSidebarTab({
       id: "stats-panel",
-      title: "Statistiken",
+      title: "Dokument-Statistik",
       icon: "FileText",
       render: (container) => {
-        const renderStats = () => {
+        const updateStats = () => {
           const file = api.editor.getActiveFile();
           if (!file) {
-            container.innerHTML = `<div class="p-4 text-xs text-gray-500">Keine Datei geöffnet.</div>`;
+            container.innerHTML = `
+              <div style="padding: 16px; color: #9ca3af; font-size: 12px; text-align: center;">
+                Keine Datei geöffnet.
+              </div>
+            `;
             return;
           }
 
@@ -258,24 +423,27 @@ export default {
                 📄 ${file.name}
               </h3>
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                <div style="background: #1f2937; padding: 8px; border-radius: 6px; text-align: center;">
-                  <div style="font-size: 18px; font-weight: bold; color: #a855f7;">${lines}</div>
-                  <div style="font-size: 10px; color: #9ca3af;">Zeilen</div>
+                <div style="background: #1f2937; padding: 10px; border-radius: 8px; text-align: center; border: 1px solid #374151;">
+                  <div style="font-size: 20px; font-weight: bold; color: #a855f7;">${lines}</div>
+                  <div style="font-size: 10px; color: #9ca3af; text-transform: uppercase;">Zeilen</div>
                 </div>
-                <div style="background: #1f2937; padding: 8px; border-radius: 6px; text-align: center;">
-                  <div style="font-size: 18px; font-weight: bold; color: #ec4899;">${words}</div>
-                  <div style="font-size: 10px; color: #9ca3af;">Wörter</div>
+                <div style="background: #1f2937; padding: 10px; border-radius: 8px; text-align: center; border: 1px solid #374151;">
+                  <div style="font-size: 20px; font-weight: bold; color: #ec4899;">${words}</div>
+                  <div style="font-size: 10px; color: #9ca3af; text-transform: uppercase;">Wörter</div>
                 </div>
               </div>
-              <div style="margin-top: 10px; font-size: 11px; color: #9ca3af; text-align: center;">
-                Gesamtzeichen: <span style="color: #fff; font-family: monospace;">${chars}</span>
+              <div style="margin-top: 12px; background: #111827; padding: 8px; border-radius: 6px; font-size: 11px; text-align: center; color: #9ca3af;">
+                Zeichen gesamt: <strong style="color: #38bdf8;">${chars}</strong>
               </div>
             </div>
           `;
         };
 
-        renderStats();
-        return api.events.on("editor:change", renderStats);
+        updateStats();
+
+        // Automatisch aktualisieren, sobald sich der Editor ändert
+        const unlisten = api.events.on("editor:change", updateStats);
+        return unlisten;
       }
     });
   }
@@ -284,40 +452,53 @@ export default {
 
 ---
 
-### Beispiel 2: Entwickler KI-Slash-Commands Pack (`/todos`, `/refactor`)
+### Beispiel 2: Entwickler Slash-Command Pack (`/todos`, `/summary`)
+
+Fügt nützliche Chatbefehle hinzu, um Aufgaben im Code aufzuspüren:
+
 ```javascript
 export default {
-  id: "community.dev-slash-commands",
-  name: "Developer Slash Commands Pack",
-  version: "1.0.0",
+  id: "community.dev-commands",
+  name: "Developer Slash Commands",
+  version: "1.1.0",
   author: "Community",
-  description: "Fügt nützliche Chat-Befehle wie /todos und /stats hinzu.",
+  description: "Erweitert den KI-Chat um die Befehle /todos und /path.",
   icon: "Terminal",
   permissions: ["chat:commands", "editor:read"],
 
   activate(api) {
-    // /todos Befehl: Findet alle TODO / FIXME Kommentare in der offenen Datei
+    // 1. Befehl: /todos
     api.chat.registerSlashCommand({
       name: "todos",
-      description: "Sucht alle TODO- und FIXME-Kommentare in der aktuellen Datei",
+      description: "Sucht alle TODO, FIXME und BUG Kommentare in der aktiven Datei",
       execute: () => {
         const file = api.editor.getActiveFile();
-        if (!file || !file.content) return "Keine Datei geöffnet.";
+        if (!file || !file.content) return "⚠️ Öffne zuerst eine Codedatei!";
 
         const lines = file.content.split('\n');
-        const todos = [];
+        const tasks = [];
 
-        lines.forEach((line, index) => {
-          if (line.includes('TODO') || line.includes('FIXME')) {
-            todos.push(`- **Zeile ${index + 1}:** \`${line.trim()}\``);
+        lines.forEach((line, idx) => {
+          if (/TODO|FIXME|BUG|HACK/i.test(line)) {
+            tasks.push(`- **Zeile ${idx + 1}:** \`${line.trim()}\``);
           }
         });
 
-        if (todos.length === 0) {
-          return `Keine TODOs oder FIXMEs in **${file.name}** gefunden! 🎉`;
+        if (tasks.length === 0) {
+          return `🎉 Keine offenen TODOs oder FIXMEs in **${file.name}** gefunden!`;
         }
 
-        return `### 📋 Gefundene Aufgaben in ${file.name}:\n\n${todos.join('\n')}`;
+        return `### 📋 Gefundene Aufgaben in \`${file.name}\`:\n\n${tasks.join('\n')}`;
+      }
+    });
+
+    // 2. Befehl: /path
+    api.chat.registerSlashCommand({
+      name: "path",
+      description: "Gibt den relativen Pfad der aktuellen Datei aus",
+      execute: () => {
+        const file = api.editor.getActiveFile();
+        return file ? `Aktueller Dateipfad: \`${file.path}\`` : "Keine Datei geöffnet.";
       }
     });
   }
@@ -326,35 +507,107 @@ export default {
 
 ---
 
-### Beispiel 3: Quick Code Snippets & Quick Stamp
+### Beispiel 3: Code-Snippets & Header-Stamp mit Modal
+
+Erlaubt das Einfügen von Lizenz- und Dateiheadern über einen Dialog:
+
 ```javascript
 export default {
-  id: "community.snippets",
-  name: "Quick Snippet Stamps",
+  id: "community.header-stamper",
+  name: "File Header Stamper",
   version: "1.0.0",
   author: "Community",
-  description: "Fügt Standard-Header oder Notizen mit 1 Klick ein.",
+  description: "Fügt formatierte Datei-Kopfzeilen mit Autoreninfo ein.",
   icon: "Zap",
-  permissions: ["ui:header", "editor:write", "editor:read"],
+  permissions: ["ui:header", "ui:modal", "ui:toast", "editor:read", "editor:write", "storage"],
 
   activate(api) {
     api.ui.registerHeaderAction({
-      id: "stamp-header",
-      title: "Header Stamp",
+      id: "stamp-action",
+      title: "Header-Stempel einfügen",
       icon: "Zap",
       onClick: () => {
         const file = api.editor.getActiveFile();
         if (!file) {
-          api.ui.showToast("Öffne zuerst eine Datei!", "warning");
+          api.ui.showToast("Bitte zuerst eine Datei öffnen!", "warning");
           return;
         }
 
-        const date = new Date().toISOString().split('T')[0];
-        const stamp = `/**\n * @file ${file.name}\n * @created ${date}\n */\n\n`;
-        api.editor.insertText(stamp);
-        api.ui.showToast("Header-Stempel eingefügt!", "success");
+        api.ui.openModal({
+          title: "Header-Stempel konfigurieren",
+          render: (container, closeModal) => {
+            const savedAuthor = api.storage.get("author_name", "Developer");
+            container.innerHTML = `
+              <div style="font-family: sans-serif; color: #e5e7eb; display: flex; flex-direction: column; gap: 12px;">
+                <label style="font-size: 12px;">Autor-Name:
+                  <input id="author-input" type="text" value="${savedAuthor}" style="width: 100%; margin-top: 4px; padding: 6px; background: #111827; border: 1px solid #374151; color: #fff; border-radius: 4px;" />
+                </label>
+                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
+                  <button id="cancel-btn" style="padding: 6px 12px; background: #374151; color: #fff; border: none; border-radius: 4px; cursor: pointer;">Abbrechen</button>
+                  <button id="apply-btn" style="padding: 6px 12px; background: #10b981; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">Einfügen</button>
+                </div>
+              </div>
+            `;
+
+            container.querySelector("#cancel-btn").onclick = closeModal;
+            container.querySelector("#apply-btn").onclick = () => {
+              const name = container.querySelector("#author-input").value.trim() || "Developer";
+              api.storage.set("author_name", name);
+
+              const date = new Date().toISOString().split('T')[0];
+              const header = `/**\n * @file ${file.name}\n * @author ${name}\n * @created ${date}\n */\n\n`;
+
+              api.editor.insertText(header);
+              api.ui.showToast("Header erfolgreich eingefügt!", "success");
+              closeModal();
+            };
+          }
+        });
       }
     });
   }
 };
 ```
+
+---
+
+### Beispiel 4: Git / File-Watch Event Logger
+
+Lauscht auf Dateispeicherungen und zeigt Toasts mit Dateinamen an:
+
+```javascript
+export default {
+  id: "community.save-notifier",
+  name: "Save Event Notifier",
+  version: "1.0.0",
+  author: "Community",
+  description: "Benachrichtigt bei jedem Speichervorgang.",
+  icon: "Check",
+  permissions: ["events:listen", "ui:toast"],
+
+  activate(api) {
+    api.events.on("file:save", ({ path, content }) => {
+      api.ui.showToast(`💾 "${path}" gespeichert (${content.length} Zeichen).`, "info");
+    });
+  }
+};
+```
+
+---
+
+## 🌐 Verteilung & Installation für Anwender
+
+Du kannst deine Erweiterung auf 3 Arten teilen:
+
+1. **GitHub Raw / CDN:** Lade deine `.js`-Datei in ein öffentliches GitHub-Repository hoch. Nutzer kopieren die "Raw"-URL (z. B. `https://raw.githubusercontent.com/.../plugin.js`) und fügen sie im Dialog **"Plugins ➔ Aus URL installieren"** ein.
+2. **Datei-Weitergabe:** Sende die `.js`-Datei direkt an Kollegen. Sie können die Datei einfach per Drag & Drop in das Plugin-Fenster ziehen.
+3. **Kopieren & Ausführen:** Code in das integrierte Entwickler-Studio einfügen und sofort testen.
+
+---
+
+## 💡 Best Practices & Troubleshooting
+
+- **Eindeutige Plugin-IDs:** Verwende stets ein Format wie `author.plugin-name` (z. B. `dev.git-tools`), um Namenskonflikte zu vermeiden.
+- **Ressourcen aufräumen:** Falls du `setInterval` oder native Event-Listener (`window.addEventListener`) nutzt, räume sie in der `deactivate()`-Methode auf.
+- **Fehlerbehandlung:** Fange asynchrone Fehler bei `api.workspace.readFile` immer mit `try/catch` ab.
+- **Berechtigungen minimal halten:** Deklariere nur jene Berechtigungen, die dein Plugin tatsächlich nutzt, um maximales Nutzervertrauen zu gewährleisten.

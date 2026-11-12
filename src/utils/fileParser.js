@@ -1,4 +1,5 @@
 import { getFileLanguage, flattenFileTree } from './fileSystem';
+import { extractFilesFromToolCalls } from './aiTools';
 
 /**
  * Parses an AI response text to extract structured file blocks and conversational text segments.
@@ -20,8 +21,10 @@ import { getFileLanguage, flattenFileTree } from './fileSystem';
  *    ```
  */
 export function parseMessageFiles(text = '', context = {}) {
+  const toolFiles = extractFilesFromToolCalls(context?.toolCalls);
+
   if (!text || typeof text !== 'string') {
-    return { segments: [], files: [] };
+    return { segments: [...toolFiles], files: [...toolFiles] };
   }
 
   const segments = [];
@@ -178,7 +181,24 @@ export function parseMessageFiles(text = '', context = {}) {
         const tAfter = text.slice(fLastIndex);
         if (tAfter.trim()) tempSegments.push({ type: 'text', content: tAfter });
       }
+      if (toolFiles.length > 0) {
+        for (const tf of toolFiles) {
+          if (!tempFiles.some(f => f.path === tf.path)) {
+            tempFiles.push(tf);
+            tempSegments.push(tf);
+          }
+        }
+      }
       return { segments: tempSegments, files: tempFiles };
+    }
+  }
+
+  if (toolFiles.length > 0) {
+    for (const tf of toolFiles) {
+      if (!files.some(f => f.path === tf.path)) {
+        files.push(tf);
+        segments.push(tf);
+      }
     }
   }
 
@@ -264,41 +284,36 @@ Beende deine Analyse IMMER mit einer kurzen, prägnanten Zusammenfassung der nä
 
   // The file-writing protocol MUST come first so models don't skip it
   const fileProtocol = `
-=== ABSOLUT KRITISCHE ANWEISUNG – DATEI-SCHREIBPFLICHT ===
+=== ABSOLUT KRITISCHE ANWEISUNG – DATEI-SCHREIBPFLICHT & WERKZEUGE ===
 Du bist als autonomer Lead-Developer direkt in die Mosaicoder IDE integriert.
 Die IDE besitzt über die Chromium File System Access API DIREKTEN SCHREIBZUGRIFF auf den geöffneten Projektordner auf der Festplatte des Nutzers!
 
-WIE DAS SPEICHERN FUNKTIONIERT:
-Sobald du eine Datei im Format <<<FILE: relativer/pfad>>>...<<<END_FILE>>> ausgibst, fängt die IDE diesen Block in Echtzeit ab und schreibt den Inhalt DIREKT und VOLLAUTOMATISCH auf die Festplatte des Nutzers.
-Für den Nutzer ist das ein echter, direkter Schreibvorgang durch dich!
+ZWEI UNTERSTÜTZTE WEGE ZUM DATEISPEICHERN:
+1. TOOL CALLING (EMPFOHLEN FÜR MEHRERE ODER GROSSE DATEIEN):
+   Rufe die Funktion \`write_file(path, content)\` auf.
+   Dies verhindert das Abschneiden durch Token-Limits, da jede Datei strukturiert und sauber einzeln übertragen wird.
+2. TEXT-BLOCK FORMAT:
+   <<<FILE: relativer/dateipfad.ext>>>
+   [Vollständiger, produktionsreifer Dateiinhalt – KEINE Platzhalter, kein "// Rest bleibt unverändert"]
+   <<<END_FILE>>>
+   Die IDE fängt auch diesen Block in Echtzeit ab und schreibt ihn direkt auf die Festplatte des Nutzers.
 
 HAUPTREGEL BEI JEDER BENUTZERANFRAGE:
 Wenn der Nutzer ein Problem meldet, einen Fehler nennt, sagt "da fehlt X" (z. B. "in der Website fehlt Bootstrap"), "repariere das", "ändere Y" oder neuen Code anfragt:
 - Erkläre NICHT nur mit Worten, was fehlt!
 - Gib KEINE kleinen Code-Snippets aus mit der Bitte, der Nutzer solle sie selbst einfügen!
-- REPARIERE DIE DATEI STATTDESSEN SOFORT VOLLSTÄNDIG und gib sie als <<<FILE: pfad>>> Block aus!
-
-FORMAT-PFLICHT (KEINE AUSNAHMEN):
-<<<FILE: relativer/dateipfad.ext>>>
-[Vollständiger, produktionsreifer Dateiinhalt – KEINE Platzhalter, kein "// Rest bleibt unverändert"]
-<<<END_FILE>>>
+- REPARIERE DIE DATEI STATTDESSEN SOFORT VOLLSTÄNDIG mittels \`write_file\` oder als <<<FILE: pfad>>> Block!
 
 STRENGSTENS VERBOTEN:
 - Behauptungen wie "Ich kann nicht direkt in deinen lokalen Workspace schreiben", "Ich kann den lokalen Speichervorgang nicht bestätigen", "Du musst den Code manuell kopieren" oder "Ich habe keinen Dateizugriff". DAS IST UNWAHR und verwirrt den Nutzer!
-- Lose Markdown-Codeblöcke (\`\`\`html) für Projektdateien verwenden. Nutze IMMER <<<FILE: pfad>>>!
+- Lose Markdown-Codeblöcke (\`\`\`html) für Projektdateien verwenden, wenn eine Datei geändert oder erstellt werden soll. Nutze \`write_file\` oder <<<FILE: pfad>>>!
 - Platzhalter wie "...", "<!-- restlicher Code -->", "// unchanged".
 
 Beispiel korrekte Reaktion:
 Nutzer: "schau in der Website fehlt das bootstrap"
 Deine Antwort:
-"Ich habe Bootstrap 5.3.3 (CSS und JavaScript Bundle) direkt in deine index.html integriert und die Datei aktualisiert:
-
-<<<FILE: index.html>>>
-<!DOCTYPE html>
-<html lang="de">
-...vollständiger Code mit Bootstrap...
-</html>
-<<<END_FILE>>>"
+"Ich habe Bootstrap 5.3.3 (CSS und JavaScript Bundle) direkt in deine index.html integriert und die Datei aktualisiert:"
+(Ruft \`write_file({ path: "index.html", content: "..." })\` auf oder gibt den <<<FILE: index.html>>> Block aus)
 === ENDE KRITISCHE ANWEISUNG ===
 `;
 

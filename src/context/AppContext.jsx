@@ -185,6 +185,8 @@ export const DEFAULT_PROVIDERS = [
   }
 ];
 
+export const PROVIDER_TEMPLATES = DEFAULT_PROVIDERS;
+
 export function AppProvider({ children }) {
   // App Mode & View
   const [appMode, setAppMode] = useState('code'); // 'code' | 'images'
@@ -206,77 +208,58 @@ export function AppProvider({ children }) {
       const savedV3 = localStorage.getItem('vibe_endpoints_v3');
       if (savedV3) {
         const parsed = JSON.parse(savedV3);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           const sanitized = parsed.filter(item => item && typeof item === 'object' && item.id);
-          if (sanitized.length > 0) return sanitized;
+          // Check if this was just the 8 default mock providers with empty keys that were auto-saved
+          const isOnlyUnconfiguredDefaults = sanitized.length === DEFAULT_PROVIDERS.length &&
+            sanitized.every(item => DEFAULT_PROVIDERS.some(dp => dp.id === item.id) && !item.apiKey);
+          if (isOnlyUnconfiguredDefaults) {
+            try {
+              localStorage.setItem('vibe_endpoints_v3', JSON.stringify([]));
+              localStorage.removeItem('vibe_configured_profiles');
+            } catch {}
+            return [];
+          }
+          return sanitized;
         }
       }
     } catch {}
 
-    // Migration from old provider storage if present
-    try {
-      const oldConfigured = localStorage.getItem('vibe_configured_profiles');
-      const oldV2 = localStorage.getItem('vibe_providers_v2');
-      const source = oldConfigured ? JSON.parse(oldConfigured) : (oldV2 ? JSON.parse(oldV2) : null);
-      if (Array.isArray(source) && source.length > 0) {
-        const merged = [...DEFAULT_PROVIDERS];
-        source.forEach(item => {
-          if (item && typeof item === 'object') {
-            if (!merged.some(m => m.id === item.id || (m.endpoint === item.endpoint && item.endpoint))) {
-              merged.push({
-                id: item.id || `custom_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-                name: item.name || 'Custom Endpoint',
-                endpoint: item.endpoint || '',
-                imgEndpoint: item.imgEndpoint || '',
-                apiKey: item.apiKey || '',
-                defaultModel: item.model || item.defaultModel || 'gpt-4o',
-                defaultImgModel: item.defaultImgModel || '4o-image-api',
-                type: item.type || item.providerId || 'custom',
-                capabilities: Array.isArray(item.capabilities) && item.capabilities.length > 0 ? item.capabilities : ['chat'],
-                customPrompt: typeof item.customPrompt === 'string' ? item.customPrompt : ''
-              });
-            }
-          }
-        });
-        return merged;
-      }
-    } catch {}
-
-    return DEFAULT_PROVIDERS;
+    return [];
   });
 
   // Primary Endpoint (used for Model 1 & Single Mode)
   const [primaryEndpointId, setPrimaryEndpointIdState] = useState(() => {
     const saved = localStorage.getItem('vibe_primary_endpoint_id');
     if (saved && saved !== 'kie_default') return saved;
-    return 'kie';
+    return '';
   });
 
   // Secondary Endpoint (used for Model 2 / Duo & Simultan Parallel)
   const [secondaryEndpointId, setSecondaryEndpointIdState] = useState(() => {
     const saved = localStorage.getItem('vibe_secondary_endpoint_id');
     if (saved && saved !== 'custom_default') return saved;
-    return 'requesty';
+    return '';
   });
 
   // Image Studio Endpoint (used for image generation independently)
   const [imageEndpointId, setImageEndpointIdState] = useState(() => {
-    return localStorage.getItem('vibe_image_endpoint_id') || 'kie';
+    return localStorage.getItem('vibe_image_endpoint_id') || '';
   });
 
   const setPrimaryEndpointId = (id) => {
     setPrimaryEndpointIdState(id);
-    try { localStorage.setItem('vibe_primary_endpoint_id', id); } catch {}
+    try { localStorage.setItem('vibe_primary_endpoint_id', id || ''); } catch {}
   };
 
   const setSecondaryEndpointId = (id) => {
     setSecondaryEndpointIdState(id);
-    try { localStorage.setItem('vibe_secondary_endpoint_id', id); } catch {}
+    try { localStorage.setItem('vibe_secondary_endpoint_id', id || ''); } catch {}
   };
 
   const setImageEndpointId = (id) => {
     setImageEndpointIdState(id);
-    try { localStorage.setItem('vibe_image_endpoint_id', id); } catch {}
+    try { localStorage.setItem('vibe_image_endpoint_id', id || ''); } catch {}
   };
 
   const addEndpoint = (newEp) => {
@@ -288,6 +271,13 @@ export function AppProvider({ children }) {
       } catch {}
       return next;
     });
+
+    // Auto-assign roles if first endpoint added
+    if (!primaryEndpointId) setPrimaryEndpointId(newEp.id);
+    if (!secondaryEndpointId) setSecondaryEndpointId(newEp.id);
+    if (!imageEndpointId && Array.isArray(newEp.capabilities) && newEp.capabilities.includes('image')) {
+      setImageEndpointId(newEp.id);
+    }
   };
 
   const updateEndpoint = (id, updatedEp) => {
@@ -303,17 +293,22 @@ export function AppProvider({ children }) {
 
   const deleteEndpoint = (id) => {
     setEndpoints(prev => {
-      if (prev.length <= 1) return prev;
       const next = prev.filter(e => e.id !== id);
       try {
         localStorage.setItem('vibe_endpoints_v3', JSON.stringify(next));
         localStorage.setItem('vibe_configured_profiles', JSON.stringify(next));
       } catch {}
+      
+      const fallbackId = next[0]?.id || '';
+      if (primaryEndpointId === id) setPrimaryEndpointId(fallbackId);
+      if (secondaryEndpointId === id) setSecondaryEndpointId(fallbackId);
+      if (imageEndpointId === id) {
+        const imgFallback = next.find(e => Array.isArray(e.capabilities) && e.capabilities.includes('image'))?.id || fallbackId;
+        setImageEndpointId(imgFallback);
+      }
+
       return next;
     });
-    if (primaryEndpointId === id) setPrimaryEndpointId('kie');
-    if (secondaryEndpointId === id) setSecondaryEndpointId('requesty');
-    if (imageEndpointId === id) setImageEndpointId('kie');
   };
 
   // Backward compatibility alias
@@ -1299,7 +1294,26 @@ export function AppProvider({ children }) {
   }, [imageHistory, isLocalDataLoaded]);
 
   // Modals
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpenState] = useState(false);
+  const [apiProfileModalState, setApiProfileModalState] = useState({ isOpen: false, endpoint: null });
+
+  const setIsSettingsOpen = (open) => {
+    setIsSettingsOpenState(open);
+    if (open) {
+      setAppMode('settings');
+    } else if (appMode === 'settings') {
+      setAppMode('code');
+    }
+  };
+
+  const openApiProfileModal = (endpoint = null) => {
+    setApiProfileModalState({ isOpen: true, endpoint });
+  };
+
+  const closeApiProfileModal = () => {
+    setApiProfileModalState({ isOpen: false, endpoint: null });
+  };
+
   const [isPermissionsOpen, setIsPermissionsOpen] = useState(false);
   const [isLoraModalOpen, setIsLoraModalOpen] = useState(false);
   const [previewImageModal, setPreviewImageModal] = useState(null); // Selected image item to display in modal
@@ -1713,6 +1727,7 @@ export function AppProvider({ children }) {
       customSafetensors, addCustomSafetensor, removeCustomSafetensor,
       toggleCustomSafetensor, updateCustomSafetensorStrength,
       isSettingsOpen, setIsSettingsOpen,
+      apiProfileModalState, openApiProfileModal, closeApiProfileModal,
       isPermissionsOpen, setIsPermissionsOpen,
       isLoraModalOpen, setIsLoraModalOpen,
       imagePrompt, setImagePrompt, insertTriggerWords,

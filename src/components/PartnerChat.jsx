@@ -235,7 +235,8 @@ export default function PartnerChat() {
     partnerModel,
     setPartnerModel,
     partnerReadAccess,
-    setPartnerReadAccess
+    setPartnerReadAccess,
+    setAppMode
   } = useApp();
 
   const [input, setInput] = useState('');
@@ -344,6 +345,12 @@ export default function PartnerChat() {
   const handleSend = async (forcedText) => {
     const textToSend = typeof forcedText === 'string' ? forcedText.trim() : input.trim();
     if (!textToSend || isGenerating) return;
+
+    if ((endpoints || []).length === 0) {
+      alert('Es ist noch kein API-Provider verbunden. Bitte öffne die Settings oben rechts und klicke auf "Neue API verbinden".');
+      setAppMode('settings');
+      return;
+    }
 
     shouldAutoScrollRef.current = true;
     setInput('');
@@ -521,11 +528,17 @@ export default function PartnerChat() {
                 className="bg-transparent text-blue-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate border-r border-ide-border pr-1.5"
                 title="API-Endpoint für den KI-Partner wählen"
               >
-                {connectedEndpoints.map((ep) => (
-                  <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
-                    {ep.name}
+                {connectedEndpoints.length === 0 ? (
+                  <option value="" className="bg-ide-panel text-gray-400">
+                    Keine API verbunden
                   </option>
-                ))}
+                ) : (
+                  connectedEndpoints.map((ep) => (
+                    <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
+                      {ep.name}
+                    </option>
+                  ))
+                )}
               </select>
 
               <ModelSelect

@@ -3,6 +3,7 @@
  */
 
 import { dataURLtoBlob, createImg2ImgDitherMask, toByteArray } from './maskUtils.js';
+import { openaiToolsToAnthropicTools } from './aiTools.js';
 
 /**
  * Detects the active image provider from endpoint and/or model ID
@@ -565,7 +566,7 @@ export function resolveMaxTokens(model = '') {
   return 8192;
 }
 
-export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, cleanMessages }) {
+export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, cleanMessages, tools, tool_choice }) {
   let cleanModel = (model || 'gpt-5-2').trim();
   // Strip provider prefixes (e.g. "openai/gpt-4o" -> "gpt-4o", "anthropic/claude-3-5-sonnet" -> "claude-3-5-sonnet")
   if (cleanModel.includes('/')) {
@@ -682,6 +683,16 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
     payload.model = targetModel;
   }
 
+  // Attach tools configuration if provided
+  if (Array.isArray(tools) && tools.length > 0) {
+    if (mLower.includes('claude')) {
+      payload.tools = openaiToolsToAnthropicTools(tools);
+    } else {
+      payload.tools = tools;
+      if (tool_choice) payload.tool_choice = tool_choice;
+    }
+  }
+
   return { requestUrl, targetModel, headers, payload };
 }
 
@@ -693,7 +704,10 @@ async function executeStreamFetch({
   isKie,
   corsMode,
   signal,
-  onDelta
+  onDelta,
+  onToolDelta,
+  autoContinueOnLength = true,
+  continuationCount = 0
 }) {
   let response;
   try {
@@ -739,6 +753,30 @@ async function executeStreamFetch({
     } catch {
       if (errText) errMsg = errText;
     }
+
+    // Graceful fallback: If tools parameter is rejected by upstream (e.g. 400 with 'tools' or 'unrecognized field')
+    if (payload?.tools && (response.status === 400 || response.status === 422)) {
+      const lowerErr = errMsg.toLowerCase();
+      if (lowerErr.includes('tool') || lowerErr.includes('function') || lowerErr.includes('unrecognized') || lowerErr.includes('extra_forbidden') || lowerErr.includes('schema')) {
+        console.warn('[executeStreamFetch] Upstream model does not support tools parameter, falling back to text mode:', errMsg);
+        const fallbackPayload = { ...payload };
+        delete fallbackPayload.tools;
+        delete fallbackPayload.tool_choice;
+        return await executeStreamFetch({
+          requestUrl,
+          headers,
+          payload: fallbackPayload,
+          cleanKey,
+          isKie,
+          corsMode,
+          signal,
+          onDelta,
+          onToolDelta,
+          autoContinueOnLength
+        });
+      }
+    }
+
     const err = new Error(errMsg);
     err.code = errCode;
     throw err;
@@ -750,6 +788,8 @@ async function executeStreamFetch({
   let buffer = '';
   let rawBodyText = '';
   let loopTerminated = false;
+  const activeToolCalls = {};
+  let lastFinishReason = null;
 
   // Repetition Loop Protection helper:
   // Detects if the model gets stuck in a genuine runaway repetition loop (generating identical blocks 3+ times consecutively).
@@ -808,6 +848,62 @@ async function executeStreamFetch({
       if (trimmed.startsWith('data: ')) {
         try {
           const json = JSON.parse(trimmed.slice(6));
+
+          // 1. Extract streaming Tool Calls (OpenAI / DeepSeek / Ollama format)
+          const deltaToolCalls = json.choices?.[0]?.delta?.tool_calls;
+          if (Array.isArray(deltaToolCalls)) {
+            for (const tc of deltaToolCalls) {
+              const idx = tc.index ?? 0;
+              if (!activeToolCalls[idx]) {
+                activeToolCalls[idx] = {
+                  id: tc.id || `call_${idx}_${Date.now()}`,
+                  type: 'function',
+                  function: {
+                    name: tc.function?.name || '',
+                    arguments: ''
+                  }
+                };
+              }
+              if (tc.id) activeToolCalls[idx].id = tc.id;
+              if (tc.function?.name) activeToolCalls[idx].function.name += tc.function.name;
+              if (tc.function?.arguments) activeToolCalls[idx].function.arguments += tc.function.arguments;
+            }
+            if (typeof onToolDelta === 'function') {
+              onToolDelta(Object.values(activeToolCalls));
+            }
+          }
+
+          // 2. Anthropic Tool Use SSE events
+          if (json.type === 'content_block_start' && json.content_block?.type === 'tool_use') {
+            const idx = json.index ?? Object.keys(activeToolCalls).length;
+            activeToolCalls[idx] = {
+              id: json.content_block.id || `call_${idx}`,
+              type: 'function',
+              function: {
+                name: json.content_block.name || '',
+                arguments: ''
+              }
+            };
+            if (typeof onToolDelta === 'function') {
+              onToolDelta(Object.values(activeToolCalls));
+            }
+          } else if (json.type === 'content_block_delta' && json.delta?.type === 'input_json_delta') {
+            const idx = json.index ?? (Object.keys(activeToolCalls).length - 1);
+            if (activeToolCalls[idx]) {
+              activeToolCalls[idx].function.arguments += (json.delta.partial_json || '');
+              if (typeof onToolDelta === 'function') {
+                onToolDelta(Object.values(activeToolCalls));
+              }
+            }
+          }
+
+          // 3. Track finish reason
+          const finish = json.choices?.[0]?.finish_reason || json.finish_reason || json.delta?.stop_reason;
+          if (finish) {
+            lastFinishReason = finish === 'max_tokens' ? 'length' : finish;
+          }
+
+          // 4. Extract streaming text content
           const delta = json.choices?.[0]?.delta?.content 
             || json.choices?.[0]?.delta?.reasoning_content 
             || json.choices?.[0]?.text 
@@ -842,7 +938,7 @@ async function executeStreamFetch({
   }
 
   // Fallback: If buffer or rawBodyText had a non-streaming JSON response or non-SSE text
-  if (!accumulated) {
+  if (!accumulated && Object.keys(activeToolCalls).length === 0) {
     const candidateText = (buffer.trim() || rawBodyText.trim());
     if (candidateText) {
       // 1. Check if candidateText is an SSE stream (e.g. buffered or delayed events)
@@ -862,12 +958,29 @@ async function executeStreamFetch({
                 || j.response?.output?.[0]?.content?.[0]?.text
                 || '';
               if (d) accumulated += d;
+
+              const deltaTc = j.choices?.[0]?.delta?.tool_calls;
+              if (Array.isArray(deltaTc)) {
+                for (const tc of deltaTc) {
+                  const idx = tc.index ?? 0;
+                  if (!activeToolCalls[idx]) {
+                    activeToolCalls[idx] = {
+                      id: tc.id || `call_${idx}`,
+                      type: 'function',
+                      function: { name: tc.function?.name || '', arguments: '' }
+                    };
+                  }
+                  if (tc.function?.arguments) activeToolCalls[idx].function.arguments += tc.function.arguments;
+                }
+              }
             } catch {}
           }
         }
-        if (accumulated) {
-          onDelta(accumulated, accumulated);
-          return accumulated;
+        if (accumulated || Object.keys(activeToolCalls).length > 0) {
+          if (accumulated) onDelta(accumulated, accumulated);
+          if (typeof onToolDelta === 'function' && Object.keys(activeToolCalls).length > 0) {
+            onToolDelta(Object.values(activeToolCalls));
+          }
         }
       }
 
@@ -887,6 +1000,17 @@ async function executeStreamFetch({
           err.rawJson = fullJson;
           throw err;
         }
+
+        const msg = fullJson.choices?.[0]?.message;
+        if (msg?.tool_calls && Array.isArray(msg.tool_calls)) {
+          for (let i = 0; i < msg.tool_calls.length; i++) {
+            activeToolCalls[i] = msg.tool_calls[i];
+          }
+          if (typeof onToolDelta === 'function') {
+            onToolDelta(Object.values(activeToolCalls));
+          }
+        }
+
         const reply = fullJson.choices?.[0]?.message?.content 
           || fullJson.choices?.[0]?.text 
           || fullJson.response?.output?.[0]?.content?.[0]?.text
@@ -896,9 +1020,8 @@ async function executeStreamFetch({
         if (reply) {
           accumulated = reply;
           onDelta(accumulated, reply);
-          return accumulated;
-        } else {
-          console.warn('[streamChatCompletion] Received JSON without standard text choices:', fullJson);
+        } else if (Object.keys(activeToolCalls).length === 0) {
+          console.warn('[streamChatCompletion] Received JSON without standard text choices or tool calls:', fullJson);
           const providerLabel = isKie ? 'Kie.ai' : 'Der API-Endpunkt';
           throw new Error(`${providerLabel} meldete: ${JSON.stringify(fullJson)}`);
         }
@@ -911,12 +1034,94 @@ async function executeStreamFetch({
     }
   }
 
-  if (!accumulated || !accumulated.trim()) {
-    const providerLabel = isKie ? 'Kie.ai' : 'dem ausgewählten API-Endpunkt';
-    throw new Error(`Keine Textantwort von ${providerLabel} für dieses Modell erhalten. Eventuell unterstützt dieses Modell kein Chat-Streaming oder der API-Endpunkt erfordert ein anderes Modell.`);
+  let toolCallsList = Object.values(activeToolCalls);
+
+  // Auto-Continue Loop: If the model reached maximum output token limit (finish_reason === 'length')
+  if (lastFinishReason === 'length' && autoContinueOnLength && continuationCount < 2 && !signal?.aborted) {
+    console.warn(`[executeStreamFetch] Output token limit hit (finish_reason: length). Auto-continuing generation (Pass ${continuationCount + 1})...`);
+    try {
+      const continuationMessages = [
+        ...(payload.messages || []),
+        { role: 'assistant', content: accumulated },
+        {
+          role: 'user',
+          content: 'Deine vorherige Antwort wurde aufgrund des Ausgabetoken-Limits abgeschnitten. Fahre EXAKT und NAHTLOS an der Stelle fort, an der du aufgehört hast. Wiederhole keine Zeilen.'
+        }
+      ];
+
+      const continuationPayload = {
+        ...payload,
+        messages: continuationMessages
+      };
+
+      const continuationResult = await executeStreamFetch({
+        requestUrl,
+        headers,
+        payload: continuationPayload,
+        cleanKey,
+        isKie,
+        corsMode,
+        signal,
+        onDelta: (subAccumulated, delta) => {
+          const combined = accumulated + subAccumulated;
+          if (typeof onDelta === 'function') {
+            onDelta(combined, delta);
+          }
+        },
+        onToolDelta: (subTools) => {
+          if (typeof onToolDelta === 'function') {
+            const combinedTools = [...toolCallsList, ...(Array.isArray(subTools) ? subTools : Object.values(subTools))];
+            onToolDelta(combinedTools);
+          }
+        },
+        autoContinueOnLength: true,
+        continuationCount: continuationCount + 1
+      });
+
+      if (continuationResult) {
+        accumulated += (continuationResult.content || String(continuationResult));
+        if (continuationResult.toolCalls && Array.isArray(continuationResult.toolCalls)) {
+          toolCallsList = [...toolCallsList, ...continuationResult.toolCalls];
+        }
+        lastFinishReason = continuationResult.finishReason || 'stop';
+      }
+    } catch (contErr) {
+      console.warn('[executeStreamFetch] Auto-continue attempt encountered an error:', contErr);
+    }
   }
 
-  return accumulated;
+  if (!accumulated && toolCallsList.length === 0) {
+    const providerLabel = isKie ? 'Kie.ai' : 'dem ausgewählten API-Endpunkt';
+    throw new Error(`Keine Text- oder Tool-Antwort von ${providerLabel} für dieses Modell erhalten. Eventuell unterstützt dieses Modell kein Chat-Streaming oder der API-Endpunkt erfordert ein anderes Modell.`);
+  }
+
+  const resultObj = {
+    content: accumulated,
+    toolCalls: toolCallsList,
+    tool_calls: toolCallsList,
+    finishReason: lastFinishReason,
+    finish_reason: lastFinishReason,
+    toString() {
+      return this.content;
+    },
+    valueOf() {
+      return this.content;
+    },
+    trim() {
+      return this.content.trim();
+    },
+    slice(...args) {
+      return this.content.slice(...args);
+    },
+    startsWith(...args) {
+      return this.content.startsWith(...args);
+    },
+    includes(...args) {
+      return this.content.includes(...args);
+    }
+  };
+
+  return resultObj;
 }
 
 export async function streamChatCompletion({
@@ -925,8 +1130,12 @@ export async function streamChatCompletion({
   apiKey,
   model,
   sysPrompt,
+  tools,
+  tool_choice,
   corsMode = 'auto',
   onDelta,
+  onToolDelta,
+  autoContinueOnLength = true,
   signal
 }) {
   const cleanKey = (apiKey || '').trim();
@@ -947,7 +1156,9 @@ export async function streamChatCompletion({
       model,
       apiKey: cleanKey,
       sysPrompt,
-      cleanMessages
+      cleanMessages,
+      tools,
+      tool_choice
     });
 
     try {
@@ -959,7 +1170,9 @@ export async function streamChatCompletion({
         isKie: true,
         corsMode,
         signal,
-        onDelta
+        onDelta,
+        onToolDelta,
+        autoContinueOnLength
       });
     } catch (err) {
       if (signal?.aborted) throw err;
@@ -1001,6 +1214,11 @@ export async function streamChatCompletion({
     messages: messageList
   };
 
+  if (Array.isArray(tools) && tools.length > 0) {
+    payload.tools = tools;
+    if (tool_choice) payload.tool_choice = tool_choice;
+  }
+
   return await executeStreamFetch({
     requestUrl,
     headers,
@@ -1009,7 +1227,9 @@ export async function streamChatCompletion({
     isKie: false,
     corsMode,
     signal,
-    onDelta
+    onDelta,
+    onToolDelta,
+    autoContinueOnLength
   });
 }
 
@@ -1116,7 +1336,7 @@ export async function generateImageRequest({
 
   // Check for unreplaced template placeholders
   if (targetEndpoint.includes('{ACCOUNT_ID}') || targetEndpoint.includes('{GATEWAY_NAME}')) {
-    throw new Error('Your Cloudflare URL still contains the placeholder {ACCOUNT_ID}. Please open "API Config" at the top right and enter your real Cloudflare Account ID.');
+    throw new Error('Your Cloudflare URL still contains the placeholder {ACCOUNT_ID}. Please open "Settings" at the top right and enter your real Cloudflare Account ID.');
   }
 
   const isImg2Img = !!referenceImageDataUrl;

@@ -7,7 +7,8 @@ import Editor from './components/Editor';
 import Chat from './components/Chat';
 import PartnerChat from './components/PartnerChat';
 import ImageStudio from './components/ImageStudio/ImageStudio';
-import SettingsModal from './components/Modals/SettingsModal';
+import SettingsView from './components/Settings/SettingsView';
+import ApiProfileModal from './components/Modals/ApiProfileModal';
 import PermissionModal from './components/Modals/PermissionModal';
 import PluginsModal from './components/Modals/PluginsModal';
 import ImageModal from './components/Modals/ImageModal';
@@ -202,7 +203,7 @@ export class ErrorBoundary extends Component {
 }
 
 function AppContent() {
-  const { appMode, viewMode } = useApp();
+  const { appMode, viewMode, apiProfileModalState, closeApiProfileModal } = useApp();
 
   return (
     <div className="w-screen h-screen flex flex-col bg-ide-bg text-gray-200 overflow-hidden font-sans select-none">
@@ -210,51 +211,59 @@ function AppContent() {
       <Header />
 
       {/* 2. Main Content Layout */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Left: Project File Explorer */}
-        <Sidebar />
+      {appMode === 'settings' ? (
+        <SettingsView />
+      ) : (
+        <div className="flex-1 flex overflow-hidden">
+          {/* Left: Project File Explorer */}
+          <Sidebar />
 
-        {/* Dedicated KI-Partner Chat Mode */}
-        {appMode === 'chat' && (
-          <div className="flex-1 flex overflow-hidden">
-            <PartnerChat />
-          </div>
-        )}
+          {/* Dedicated KI-Partner Chat Mode */}
+          {appMode === 'chat' && (
+            <div className="flex-1 flex overflow-hidden">
+              <PartnerChat />
+            </div>
+          )}
 
-        {/* Center / Right Split View */}
-        {appMode !== 'chat' && viewMode === 'split' && (
-          <div className="flex-1 flex overflow-hidden">
-            {/* Center Stage: Editor OR Image Creation Studio */}
-            <div className="flex-[1.2] flex overflow-hidden">
+          {/* Center / Right Split View */}
+          {appMode !== 'chat' && viewMode === 'split' && (
+            <div className="flex-1 flex overflow-hidden">
+              {/* Center Stage: Editor OR Image Creation Studio */}
+              <div className="flex-[1.2] flex overflow-hidden">
+                {appMode === 'code' ? <Editor /> : <ImageStudio />}
+              </div>
+
+              {/* Right: AI Chat Interface */}
+              <div className="flex-1 flex overflow-hidden">
+                <Chat />
+              </div>
+            </div>
+          )}
+
+          {/* Focused Center Chat View */}
+          {appMode !== 'chat' && viewMode === 'chat' && (
+            <div className="flex-1 flex overflow-hidden justify-center bg-ide-subpanel/40">
+              <div className="w-full max-w-4xl flex overflow-hidden shadow-2xl border-x border-ide-border">
+                <Chat />
+              </div>
+            </div>
+          )}
+
+          {/* Full Stage View (Editor or Studio only) */}
+          {appMode !== 'chat' && viewMode === 'code' && (
+            <div className="flex-1 flex overflow-hidden">
               {appMode === 'code' ? <Editor /> : <ImageStudio />}
             </div>
-
-            {/* Right: AI Chat Interface */}
-            <div className="flex-1 flex overflow-hidden">
-              <Chat />
-            </div>
-          </div>
-        )}
-
-        {/* Focused Center Chat View */}
-        {appMode !== 'chat' && viewMode === 'chat' && (
-          <div className="flex-1 flex overflow-hidden justify-center bg-ide-subpanel/40">
-            <div className="w-full max-w-4xl flex overflow-hidden shadow-2xl border-x border-ide-border">
-              <Chat />
-            </div>
-          </div>
-        )}
-
-        {/* Full Stage View (Editor or Studio only) */}
-        {appMode !== 'chat' && viewMode === 'code' && (
-          <div className="flex-1 flex overflow-hidden">
-            {appMode === 'code' ? <Editor /> : <ImageStudio />}
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {/* 3. Floating Configuration Modals */}
-      <SettingsModal />
+      <ApiProfileModal
+        isOpen={apiProfileModalState?.isOpen}
+        onClose={closeApiProfileModal}
+        endpoint={apiProfileModalState?.endpoint}
+      />
       <PermissionModal />
       <PluginsModal />
       <ImageModal />

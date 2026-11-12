@@ -4,6 +4,7 @@ import { usePlugins } from '../context/PluginContext';
 import { streamChatCompletion } from '../utils/api';
 import { parseMessageFiles, buildAgenticSystemPrompt } from '../utils/fileParser';
 import { readAllProjectFiles, readFileFromPath } from '../utils/fileSystem';
+import { WORKSPACE_TOOLS, extractFilesFromToolCalls, executeWorkspaceToolCall } from '../utils/aiTools';
 import ModelSelect from './ModelSelect';
 import {
   Send,
@@ -312,7 +313,11 @@ function AssistantMessageBody({
   activeFilePath,
   fileTree
 }) {
-  const { segments, files } = parseMessageFiles(message.content || '', { activeFilePath, fileTree });
+  const { segments, files } = parseMessageFiles(message.content || '', {
+    activeFilePath,
+    fileTree,
+    toolCalls: message.toolCalls
+  });
 
   if (files.length === 0) {
     return <FormattedContent text={message.content} />;
@@ -322,6 +327,7 @@ function AssistantMessageBody({
   const anySaving = files.some(f => fileSaveStatuses[`${msgId}_${f.path}`] === 'saving');
   const snapshots = message.fileSnapshots || {};
   const hasAnySnapshots = Object.keys(snapshots).length > 0;
+  const hasToolCalls = Array.isArray(message.toolCalls) && message.toolCalls.length > 0;
 
   return (
     <div className="space-y-3">
@@ -332,9 +338,17 @@ function AssistantMessageBody({
             <FolderPlus className="w-3.5 h-3.5" />
           </div>
           <div>
-            <span className="text-xs font-semibold text-white block">
-              {files.length} {files.length === 1 ? 'Projektdatei' : 'Projektdateien'} generiert
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-white block">
+                {files.length} {files.length === 1 ? 'Projektdatei' : 'Projektdateien'} generiert
+              </span>
+              {hasToolCalls && (
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1" title="Per nativem Tool Calling (write_file) generiert">
+                  <Zap className="w-2.5 h-2.5 text-emerald-400" />
+                  Tool-Call
+                </span>
+              )}
+            </div>
             <span className="text-[10px] text-gray-400">
               {message.changesReverted
                 ? '↩️ Änderungen dieses Schritts wurden rückgängig gemacht'
@@ -538,10 +552,10 @@ export default function Chat() {
       }
     });
 
-    // Fallback: If nothing connected, at least show the first provider
+    // Fallback: If nothing connected, return existing endpoints or empty list
     if (result.length === 0) {
-      const first = list[0] || { id: 'kie', name: 'Kie.ai' };
-      return [first];
+      if (list.length > 0) return [list[0]];
+      return [];
     }
 
     return result;
@@ -823,10 +837,15 @@ export default function Chat() {
     }
 
     let model2Output = '';
+    let model2Tools = [];
     const writtenFilesMap = new Set();
-    const saveParsedFilesStream = async (textChunk, parentId, isFinal = false) => {
+    const saveParsedFilesStream = async (textChunk, parentId, isFinal = false, toolCallsList = null) => {
       if (!autoWrite || !effectiveHandle || permissions !== 'rw') return;
-      const parsed = parseMessageFiles(textChunk, { activeFilePath, fileTree });
+      const parsed = parseMessageFiles(textChunk, {
+        activeFilePath,
+        fileTree,
+        toolCalls: toolCallsList || model2Tools
+      });
       for (const file of parsed.files) {
         if ((file.isClosed || isFinal) && !writtenFilesMap.has(file.path)) {
           writtenFilesMap.add(file.path);
@@ -847,7 +866,7 @@ export default function Chat() {
 
     try {
       const partnerInstruction = (role1.id === 'planner' && role2.id === 'coder')
-        ? `[Anweisung an Lead Developer (${m2}) auf ${epConfig2.name}]: Der Architekt (${m1}) hat oben die Architektur und den Umsetzungsplan ausgearbeitet. Setze diesen Plan nun vollständig in sauberen, modularen und produktionsreifen Code um. Erstelle oder bearbeite alle erforderlichen Dateien im Format <<<FILE: relativer/pfad>>>...<<<END_FILE>>>, damit sie direkt im Workspace gespeichert werden.`
+        ? `[Anweisung an Lead Developer (${m2}) auf ${epConfig2.name}]: Der Architekt (${m1}) hat oben die Architektur und den Umsetzungsplan ausgearbeitet. Setze diesen Plan nun vollständig in sauberen, modularen und produktionsreifen Code um. Verwende bevorzugt den Funktionsaufruf write_file(path, content) für jede Datei, um ein Abreißen durch Token-Limits zu verhindern. Alternativ kannst du auch Blöcke im Format <<<FILE: relativer/pfad>>>...<<<END_FILE>>> ausgeben.`
         : `[Anweisung an Partner-Modell (${m2} - ${role2.name}) auf ${epConfig2.name}]: Analysiere, überprüfe oder setze die Ausarbeitung von Modell 1 (${m1} - ${role1.name}) gemäß deiner Rolle (${role2.name}) fort.`;
 
       const partnerPromptMessages = [
@@ -859,12 +878,14 @@ export default function Chat() {
         }
       ];
 
-      await streamChatCompletion({
+      const res2 = await streamChatCompletion({
         messages: partnerPromptMessages,
         endpoint: epConfig2.endpoint,
         apiKey: epConfig2.apiKey,
         model: m2,
         sysPrompt: effectiveSysPrompt2,
+        tools: role2.id === 'coder' ? WORKSPACE_TOOLS : undefined,
+        tool_choice: role2.id === 'coder' ? 'auto' : undefined,
         corsMode: epConfig2.corsMode,
         signal: abortControllerRef.current.signal,
         onDelta: (accumulated) => {
@@ -872,12 +893,23 @@ export default function Chat() {
           setMessages(prev =>
             prev.map(m => (m.id === activeMsgId2 ? { ...m, content: accumulated } : m))
           );
-          saveParsedFilesStream(accumulated, activeMsgId2, false);
+          saveParsedFilesStream(accumulated, activeMsgId2, false, model2Tools);
+        },
+        onToolDelta: (currentTools) => {
+          model2Tools = currentTools;
+          setMessages(prev =>
+            prev.map(m => (m.id === activeMsgId2 ? { ...m, toolCalls: currentTools } : m))
+          );
+          saveParsedFilesStream(model2Output, activeMsgId2, false, currentTools);
         }
       });
 
-      if (model2Output && activeMsgId2) {
-        await saveParsedFilesStream(model2Output, activeMsgId2, true);
+      if (res2?.toolCalls?.length) {
+        model2Tools = res2.toolCalls;
+      }
+
+      if ((model2Output || model2Tools.length > 0) && activeMsgId2) {
+        await saveParsedFilesStream(model2Output, activeMsgId2, true, model2Tools);
       }
     } catch (m2Err) {
       if (!abortControllerRef.current?.signal?.aborted) {
@@ -893,14 +925,19 @@ export default function Chat() {
       }
     } finally {
       setIsGeneratingChat(false);
-      if (autoWrite && effectiveHandle && permissions === 'rw' && model2Output) {
-        const p2 = parseMessageFiles(model2Output, { activeFilePath, fileTree });
+      if (autoWrite && effectiveHandle && permissions === 'rw' && (model2Output || model2Tools.length > 0)) {
+        const p2 = parseMessageFiles(model2Output, {
+          activeFilePath,
+          fileTree,
+          toolCalls: model2Tools
+        });
         for (const f of p2.files) {
           if (!writtenFilesMap.has(f.path)) {
             writtenFilesMap.add(f.path);
             const statusKey = `${activeMsgId2}_${f.path}`;
             setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'saving' }));
             try {
+              await captureFileSnapshotBeforeWrite(f.path, activeMsgId2, effectiveHandle);
               await saveFileToProject(f.path, f.content, true, effectiveHandle);
               setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'saved' }));
             } catch (err) {
@@ -982,6 +1019,12 @@ export default function Chat() {
       { role: 'user', content: userText, timestamp: new Date().toLocaleTimeString() }
     ];
     setMessages(newMessages);
+
+    if ((endpoints || []).length === 0) {
+      alert('Es ist noch kein API-Provider verbunden. Bitte öffne die Settings oben rechts und klicke auf "Neue API verbinden".');
+      setAppMode('settings');
+      return;
+    }
 
     const epConfig1 = getEffectiveEndpointConfig(primaryEndpointId);
     const isMultiMode = codingMode === 'dual' || codingMode === 'parallel';
@@ -1146,12 +1189,19 @@ export default function Chat() {
         })
         .slice(-10);
 
+      let model1Tools = [];
+      let model2Tools = [];
       const writtenFilesMap = new Set();
-      const saveParsedFilesStream = async (textChunk, parentMsgId, isFinal = false) => {
+      const saveParsedFilesStream = async (textChunk, parentMsgId, isFinal = false, currentTools = null) => {
         if (!autoWrite || !effectiveHandle || permissions !== 'rw') return;
         // Safeguard: Never write files to disk if the output comes from the planner role
         if (parentMsgId === msgId1 && role1.id === 'planner') return;
-        const parsed = parseMessageFiles(textChunk, { activeFilePath, fileTree });
+        const activeTools = currentTools || (parentMsgId === msgId1 ? model1Tools : model2Tools);
+        const parsed = parseMessageFiles(textChunk, {
+          activeFilePath,
+          fileTree,
+          toolCalls: activeTools
+        });
         for (const file of parsed.files) {
           if ((file.isClosed || isFinal) && !writtenFilesMap.has(file.path)) {
             writtenFilesMap.add(file.path);
@@ -1199,6 +1249,8 @@ export default function Chat() {
           apiKey: epConfig1.apiKey,
           model: m1,
           sysPrompt: effectiveSysPrompt1,
+          tools: WORKSPACE_TOOLS,
+          tool_choice: 'auto',
           corsMode: epConfig1.corsMode,
           signal: abortControllerRef.current.signal,
           onDelta: (accumulated) => {
@@ -1206,7 +1258,14 @@ export default function Chat() {
             setMessages(prev =>
               prev.map(m => (m.id === msgId1 ? { ...m, content: accumulated } : m))
             );
-            saveParsedFilesStream(accumulated, msgId1, false);
+            saveParsedFilesStream(accumulated, msgId1, false, model1Tools);
+          },
+          onToolDelta: (currentTools) => {
+            model1Tools = currentTools;
+            setMessages(prev =>
+              prev.map(m => (m.id === msgId1 ? { ...m, toolCalls: currentTools } : m))
+            );
+            saveParsedFilesStream(model1Output, msgId1, false, currentTools);
           }
         });
 
@@ -1216,6 +1275,8 @@ export default function Chat() {
           apiKey: epConfig2.apiKey,
           model: m2,
           sysPrompt: effectiveSysPrompt2,
+          tools: WORKSPACE_TOOLS,
+          tool_choice: 'auto',
           corsMode: epConfig2.corsMode,
           signal: abortControllerRef.current.signal,
           onDelta: (accumulated) => {
@@ -1223,7 +1284,14 @@ export default function Chat() {
             setMessages(prev =>
               prev.map(m => (m.id === activeMsgId2 ? { ...m, content: accumulated } : m))
             );
-            saveParsedFilesStream(accumulated, activeMsgId2, false);
+            saveParsedFilesStream(accumulated, activeMsgId2, false, model2Tools);
+          },
+          onToolDelta: (currentTools) => {
+            model2Tools = currentTools;
+            setMessages(prev =>
+              prev.map(m => (m.id === activeMsgId2 ? { ...m, toolCalls: currentTools } : m))
+            );
+            saveParsedFilesStream(model2Output, activeMsgId2, false, currentTools);
           }
         });
 
@@ -1241,8 +1309,8 @@ export default function Chat() {
               } : m))
             );
           }
-        } else if (model1Output) {
-          await saveParsedFilesStream(model1Output, msgId1, true);
+        } else if (model1Output || model1Tools.length > 0) {
+          await saveParsedFilesStream(model1Output, msgId1, true, model1Tools);
         }
 
         if (parallelResults[1].status === 'rejected') {
@@ -1257,17 +1325,19 @@ export default function Chat() {
               } : m))
             );
           }
-        } else if (model2Output && activeMsgId2) {
-          await saveParsedFilesStream(model2Output, activeMsgId2, true);
+        } else if ((model2Output || model2Tools.length > 0) && activeMsgId2) {
+          await saveParsedFilesStream(model2Output, activeMsgId2, true, model2Tools);
         }
       } else {
         // Single or Duo Mode: Stream Model 1 first
-        await streamChatCompletion({
+        const res1 = await streamChatCompletion({
           messages: chatHistory1,
           endpoint: epConfig1.endpoint,
           apiKey: epConfig1.apiKey,
           model: m1,
           sysPrompt: effectiveSysPrompt1,
+          tools: role1.id !== 'planner' ? WORKSPACE_TOOLS : undefined,
+          tool_choice: role1.id !== 'planner' ? 'auto' : undefined,
           corsMode: epConfig1.corsMode,
           signal: abortControllerRef.current.signal,
           onDelta: (accumulated) => {
@@ -1276,16 +1346,28 @@ export default function Chat() {
               prev.map(m => (m.id === msgId1 ? { ...m, content: accumulated } : m))
             );
             // Directly save closed file blocks as they finish streaming
-            saveParsedFilesStream(accumulated, msgId1, false);
+            saveParsedFilesStream(accumulated, msgId1, false, model1Tools);
+          },
+          onToolDelta: (currentTools) => {
+            model1Tools = currentTools;
+            setMessages(prev =>
+              prev.map(m => (m.id === msgId1 ? { ...m, toolCalls: currentTools } : m))
+            );
+            saveParsedFilesStream(model1Output, msgId1, false, currentTools);
           }
         });
+
+        if (res1?.toolCalls?.length) {
+          model1Tools = res1.toolCalls;
+        }
+
         // Save any final file blocks when stream concludes
-        if (model1Output) {
-          await saveParsedFilesStream(model1Output, msgId1, true);
+        if (model1Output || model1Tools.length > 0) {
+          await saveParsedFilesStream(model1Output, msgId1, true, model1Tools);
         }
 
         // Phase 2: If Dual-Model mode is active, run Model 2 (Partner) on Endpoint 2
-        if (codingMode === 'dual' && !abortControllerRef.current.signal.aborted && model1Output.trim()) {
+        if (codingMode === 'dual' && !abortControllerRef.current.signal.aborted && (model1Output.trim() || model1Tools.length > 0)) {
           const handoverData = {
             parentMsgId: msgId1,
             planContent: model1Output,
@@ -1324,16 +1406,24 @@ export default function Chat() {
       // Final Auto-Write verification: ensure any files not captured during streaming are written
       if (autoWrite && effectiveHandle && permissions === 'rw') {
         const filesToAutoSave = [];
-        if (model1Output) {
-          const p1 = parseMessageFiles(model1Output, { activeFilePath, fileTree });
+        if (model1Output || model1Tools.length > 0) {
+          const p1 = parseMessageFiles(model1Output, {
+            activeFilePath,
+            fileTree,
+            toolCalls: model1Tools
+          });
           for (const f of p1.files) {
             if (!writtenFilesMap.has(f.path)) {
               filesToAutoSave.push({ ...f, parentMsgId: msgId1 });
             }
           }
         }
-        if (model2Output && msgId2) {
-          const p2 = parseMessageFiles(model2Output, { activeFilePath, fileTree });
+        if ((model2Output || model2Tools.length > 0) && msgId2) {
+          const p2 = parseMessageFiles(model2Output, {
+            activeFilePath,
+            fileTree,
+            toolCalls: model2Tools
+          });
           for (const f of p2.files) {
             if (!writtenFilesMap.has(f.path)) {
               filesToAutoSave.push({ ...f, parentMsgId: msgId2 });
@@ -1667,6 +1757,11 @@ export default function Chat() {
                 className="bg-transparent text-purple-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[135px] truncate border-r border-ide-border pr-1.5"
                 title="API-Endpoint wählen (nur verbundene Provider angezeigt)"
               >
+                {connectedEndpoints.length === 0 && (
+                  <option value="" className="bg-ide-panel text-gray-400">
+                    Keine API verbunden
+                  </option>
+                )}
                 {connectedEndpoints.map((ep) => (
                   <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
                     {ep.name}
@@ -1783,6 +1878,11 @@ export default function Chat() {
                   className="bg-transparent text-emerald-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate border-r border-ide-border pr-1.5"
                   title="Endpoint für Modell 2"
                 >
+                  {connectedEndpoints.length === 0 && (
+                    <option value="" className="bg-ide-panel text-gray-400">
+                      Keine API verbunden
+                    </option>
+                  )}
                   {connectedEndpoints.map((ep) => (
                     <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
                       M2: {ep.name}
@@ -1879,6 +1979,11 @@ export default function Chat() {
                 className="bg-transparent text-purple-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate border-r border-ide-border pr-1.5"
                 title="Erster API-Endpoint"
               >
+                {connectedEndpoints.length === 0 && (
+                  <option value="" className="bg-ide-panel text-gray-400">
+                    Keine API verbunden
+                  </option>
+                )}
                 {connectedEndpoints.map((ep) => (
                   <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
                     {ep.name}
@@ -1909,6 +2014,11 @@ export default function Chat() {
                   className="bg-transparent text-teal-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate border-r border-ide-border pr-1.5"
                   title="Zweiter API-Endpoint"
                 >
+                  {connectedEndpoints.length === 0 && (
+                    <option value="" className="bg-ide-panel text-gray-400">
+                      Keine API verbunden
+                    </option>
+                  )}
                   {connectedEndpoints.map((ep) => (
                     <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
                       {ep.name}
