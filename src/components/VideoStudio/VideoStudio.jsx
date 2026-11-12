@@ -1,0 +1,145 @@
+import React, { useState } from 'react';
+import { useApp } from '../../context/AppContext';
+import {
+  Film,
+  Sparkles,
+  Image as ImageIcon,
+  History,
+  Settings,
+  AlertCircle,
+  ExternalLink,
+  Wand2
+} from 'lucide-react';
+import TextToVideoTab from './TextToVideoTab';
+import ImageToVideoTab from './ImageToVideoTab';
+import VideoHistoryTab from './VideoHistoryTab';
+
+export default function VideoStudio() {
+  const {
+    endpoints,
+    videoEndpointId,
+    getEffectiveVideoEndpoint,
+    providerModelsCache,
+    setIsSettingsOpen,
+    imageHistory
+  } = useApp();
+
+  const [activeTab, setActiveTab] = useState('text-to-video'); // 'text-to-video' | 'image-to-video' | 'history'
+
+  const effectiveEndpoint = getEffectiveVideoEndpoint();
+  const hasKey = Boolean(effectiveEndpoint?.apiKey && effectiveEndpoint.apiKey.trim());
+
+  return (
+    <div className="flex-1 flex flex-col h-full bg-ide-bg overflow-y-auto select-none">
+      {/* Top Studio Bar */}
+      <div className="h-14 border-b border-ide-border bg-ide-panel/80 backdrop-blur px-6 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-violet-600 to-indigo-500 flex items-center justify-center shadow-md shadow-violet-900/40">
+            <Film className="w-4 h-4 text-white" />
+          </div>
+          <div>
+            <h1 className="text-sm font-bold text-white flex items-center gap-2">
+              <span>Video Studio</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 font-mono border border-violet-500/30">
+                Kling • Runway • Luma • Wan
+              </span>
+            </h1>
+            <p className="text-[11px] text-gray-400">
+              Generative KI-Videos aus Textbeschreibungen & Bildern erstellen
+            </p>
+          </div>
+        </div>
+
+        {/* Right: Active Endpoint & Settings Pill */}
+        <div className="flex items-center gap-2">
+          {effectiveEndpoint ? (
+            <button
+              type="button"
+              onClick={() => setIsSettingsOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-ide-subpanel hover:bg-ide-card border border-ide-border text-xs text-gray-300 transition-colors"
+              title="Aktiven Video-Endpoint in den Settings konfigurieren"
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="font-medium text-white">{effectiveEndpoint.name || 'Video API'}</span>
+              <Settings className="w-3 h-3 text-gray-400 ml-1" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsSettingsOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs text-amber-300 transition-colors"
+            >
+              <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
+              <span>Kein Video-Endpoint aktiv</span>
+              <Settings className="w-3 h-3 ml-1" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Subtab Navigation Bar */}
+      <div className="px-6 border-b border-ide-border bg-ide-panel/40 flex items-center gap-1 shrink-0 pt-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('text-to-video')}
+          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold border-b-2 transition-all ${
+            activeTab === 'text-to-video'
+              ? 'border-violet-500 text-white'
+              : 'border-transparent text-gray-400 hover:text-gray-200'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+          <span>Text to Video</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('image-to-video')}
+          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold border-b-2 transition-all ${
+            activeTab === 'image-to-video'
+              ? 'border-violet-500 text-white'
+              : 'border-transparent text-gray-400 hover:text-gray-200'
+          }`}
+        >
+          <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
+          <span>Image to Video (Animate)</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('history')}
+          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold border-b-2 transition-all ${
+            activeTab === 'history'
+              ? 'border-violet-500 text-white'
+              : 'border-transparent text-gray-400 hover:text-gray-200'
+          }`}
+        >
+          <History className="w-3.5 h-3.5 text-gray-400" />
+          <span>Video Archiv</span>
+        </button>
+      </div>
+
+      {/* Studio Content Area */}
+      <div className="flex-1 p-6">
+        {activeTab === 'text-to-video' && (
+          <TextToVideoTab
+            effectiveEndpoint={effectiveEndpoint}
+            providerModelsCache={providerModelsCache}
+          />
+        )}
+
+        {activeTab === 'image-to-video' && (
+          <ImageToVideoTab
+            effectiveEndpoint={effectiveEndpoint}
+            providerModelsCache={providerModelsCache}
+            imageHistory={imageHistory}
+          />
+        )}
+
+        {activeTab === 'history' && (
+          <VideoHistoryTab />
+        )}
+      </div>
+    </div>
+  );
+}

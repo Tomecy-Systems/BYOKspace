@@ -2,7 +2,7 @@ import React from 'react';
 import { useApp } from '../context/AppContext';
 import { usePlugins } from '../context/PluginContext';
 import { DynamicIcon } from './Modals/PluginsModal';
-import { Code, Sparkles, Columns, Maximize2, Lock, Unlock, Settings, Puzzle, BrainCircuit, AudioLines } from 'lucide-react';
+import { Code, Sparkles, Columns, Maximize2, Lock, Unlock, Settings, Puzzle, BrainCircuit, AudioLines, Film, Music } from 'lucide-react';
 
 export default function Header() {
   const {
@@ -115,6 +115,40 @@ export default function Header() {
           >
             <AudioLines className="w-3.5 h-3.5 text-cyan-300" />
             <span>Voice</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveStageTabId(null);
+              setAppMode('video');
+              setViewMode('code');
+            }}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all ${
+              appMode === 'video' && !activeStageTabId
+                ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-sm'
+                : 'text-gray-400 hover:text-gray-200'
+            }`}
+            title="Zu Video Studio wechseln (Text-to-Video & Image-to-Video Animation)"
+          >
+            <Film className="w-3.5 h-3.5 text-violet-300" />
+            <span>Video</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveStageTabId(null);
+              setAppMode('music');
+              setViewMode('code');
+            }}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all ${
+              appMode === 'music' && !activeStageTabId
+                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-black shadow-sm font-semibold'
+                : 'text-gray-400 hover:text-gray-200'
+            }`}
+            title="Zu Music Studio wechseln (Text-to-Music, Songs, Sound FX & Stems)"
+          >
+            <Music className="w-3.5 h-3.5 text-amber-300" />
+            <span>Music</span>
           </button>
 
           {stageTabs.map(tab => (

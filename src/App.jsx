@@ -8,6 +8,8 @@ import Editor from './components/Editor';
 import Chat from './components/Chat';
 import PartnerChat from './components/PartnerChat';
 import VoiceStudio from './components/VoiceStudio/VoiceStudio';
+import VideoStudio from './components/VideoStudio/VideoStudio';
+import MusicStudio from './components/MusicStudio/MusicStudio';
 import ImageStudio from './components/ImageStudio/ImageStudio';
 import SettingsView from './components/Settings/SettingsView';
 import ApiProfileModal from './components/Modals/ApiProfileModal';
@@ -253,8 +255,22 @@ function AppContent() {
             </div>
           )}
 
+          {/* Dedicated Video Studio Mode */}
+          {appMode === 'video' && (
+            <div className="flex-1 flex overflow-hidden">
+              <VideoStudio />
+            </div>
+          )}
+
+          {/* Dedicated Music Studio Mode */}
+          {appMode === 'music' && (
+            <div className="flex-1 flex overflow-hidden">
+              <MusicStudio />
+            </div>
+          )}
+
           {/* Center / Right Split View */}
-          {appMode !== 'chat' && appMode !== 'voice' && viewMode === 'split' && (
+          {appMode !== 'chat' && appMode !== 'voice' && appMode !== 'video' && appMode !== 'music' && viewMode === 'split' && (
             <div className="flex-1 flex overflow-hidden">
               {/* Center Stage: Editor OR Image Creation Studio */}
               <div className="flex-[1.2] flex overflow-hidden">
@@ -269,7 +285,7 @@ function AppContent() {
           )}
 
           {/* Focused Center Chat View */}
-          {appMode !== 'chat' && appMode !== 'voice' && viewMode === 'chat' && (
+          {appMode !== 'chat' && appMode !== 'voice' && appMode !== 'video' && appMode !== 'music' && viewMode === 'chat' && (
             <div className="flex-1 flex overflow-hidden justify-center bg-ide-subpanel/40">
               <div className="w-full max-w-4xl flex overflow-hidden shadow-2xl border-x border-ide-border">
                 <Chat />
@@ -278,7 +294,7 @@ function AppContent() {
           )}
 
           {/* Full Stage View (Editor or Studio only) */}
-          {appMode !== 'chat' && appMode !== 'voice' && viewMode === 'code' && (
+          {appMode !== 'chat' && appMode !== 'voice' && appMode !== 'video' && appMode !== 'music' && viewMode === 'code' && (
             <div className="flex-1 flex overflow-hidden">
               {appMode === 'code' ? <Editor /> : <ImageStudio />}
             </div>
