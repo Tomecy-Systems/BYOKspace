@@ -2385,6 +2385,62 @@ export async function fetchRequestyApprovedModels({ apiKey, corsMode = 'auto' })
 }
 
 /**
+ * Universeller Multi-Modal Modell-Klassifikator.
+ * Klassifiziert Modell-IDs heuristisch in:
+ * - 'video': Text-to-Video, Image-to-Video (Kling, Runway, Luma, Sora, Hailuo, Wan, etc.)
+ * - 'music': Text-to-Music, Songs, Stems, Sound-FX (Suno, Udio, MusicGen, etc.)
+ * - 'voice': Text-to-Speech (TTS), Speech-to-Text (STT / Whisper, CosyVoice, F5-TTS, etc.)
+ * - 'image': Text-to-Image, Inpainting, Editing (Flux, DALL-E, SDXL, Midjourney, etc.)
+ * - 'chat': Text & Code LLMs (GPT, Claude, DeepSeek, Llama, Qwen, etc.)
+ */
+export function classifyModelId(modelId = '', metadata = null) {
+  const id = String(modelId || '').toLowerCase().trim();
+  const metaCategory = typeof metadata === 'object' && metadata !== null
+    ? String(metadata.category || metadata.type || metadata.kind || metadata.modality || metadata.group || '').toLowerCase()
+    : '';
+
+  // 1. Direkte Prüfung aus Metadaten
+  if (metaCategory.includes('video')) return 'video';
+  if (metaCategory.includes('music') || metaCategory.includes('song')) return 'music';
+  if (metaCategory.includes('voice') || metaCategory.includes('speech') || metaCategory.includes('tts') || metaCategory.includes('asr') || metaCategory.includes('stt')) {
+    return 'voice';
+  }
+  if (metaCategory.includes('image') || metaCategory.includes('img') || metaCategory.includes('photo') || metaCategory.includes('diffusion')) return 'image';
+  if (metaCategory.includes('chat') || metaCategory.includes('llm') || metaCategory.includes('text') || metaCategory.includes('code')) return 'chat';
+
+  // 2. Video-Modelle (Text-to-Video, Image-to-Video, Motion)
+  if (
+    /kling|runway|luma|sora|pika|hailuo|minimax.*video|svd|stable-video|wan-?2|cogvideo|animatediff|videocrafter|ltx-video|hunyuan.*video|text2video|img2video|\bvideo\b/i.test(id)
+  ) {
+    return 'video';
+  }
+
+  // 3. Voice / Audio (TTS & STT / Whisper, ElevenLabs, CosyVoice, Fish Audio)
+  if (
+    /tts|speech|whisper|eleven|cosyvoice|f5-tts|sensevoice|chatter|bark|voice|parler|styletts|fish-audio|transcription/i.test(id)
+  ) {
+    return 'voice';
+  }
+
+  // 4. Musik & Sound-FX (Text-to-Music, Songs, Instrumentals)
+  if (
+    /suno|\budio\b|udio[-_\/]|musicgen|audiocraft|riffusion|stable-audio|beatoven|songgen|bark.*music|\bmusic\b|\bsfx\b|sound-effects/i.test(id)
+  ) {
+    return 'music';
+  }
+
+  // 5. Bilder (Text-to-Image, Inpainting, Editing)
+  if (
+    /flux|dall-e|sdxl|stable-diffusion|midjourney|ideogram|kolors|aurora|recraft|imagen|banana|seedream|inpaint|text2image|\bimage\b/i.test(id)
+  ) {
+    return 'image';
+  }
+
+  // 6. Standard-Fallback: Chat & Code LLM
+  return 'chat';
+}
+
+/**
  * Universally fetches available/approved models for ANY supported AI provider.
  * Supports OpenAI, Cloudflare, Requesty, Anthropic, DeepSeek, and Custom OpenAI-compatible endpoints.
  */
@@ -2443,6 +2499,29 @@ export async function fetchProviderModels({
       { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', lab: 'kie' }
     ];
 
+    const defaultKieVoice = [
+      { id: 'tts-1', label: 'tts-1 (Kie.ai OpenAI-kompatibel)', lab: 'kie' },
+      { id: 'tts-1-hd', label: 'tts-1-hd (Kie.ai High Definition)', lab: 'kie' },
+      { id: 'elevenlabs/multilingual-v2', label: 'ElevenLabs Multilingual v2 (Kie.ai)', lab: 'kie' },
+      { id: 'cosyvoice-300m', label: 'CosyVoice 300M (Kie.ai)', lab: 'kie' },
+      { id: 'f5-tts', label: 'F5-TTS Voice Clone (Kie.ai)', lab: 'kie' },
+      { id: 'whisper-1', label: 'Whisper-1 STT (Kie.ai)', lab: 'kie' }
+    ];
+
+    const defaultKieVideo = [
+      { id: 'kling-1.5', label: 'Kling 1.5 Video (Kie.ai)', lab: 'kie' },
+      { id: 'runway-gen3', label: 'Runway Gen-3 Alpha (Kie.ai)', lab: 'kie' },
+      { id: 'luma-dream-machine', label: 'Luma Dream Machine (Kie.ai)', lab: 'kie' },
+      { id: 'hailuo-video', label: 'Hailuo MiniMax Video (Kie.ai)', lab: 'kie' },
+      { id: 'wan-2.1-t2v', label: 'Wan 2.1 Video (Kie.ai)', lab: 'kie' }
+    ];
+
+    const defaultKieMusic = [
+      { id: 'suno-v3.5', label: 'Suno v3.5 (Kie.ai Music & Songs)', lab: 'kie' },
+      { id: 'suno-v4', label: 'Suno v4 (Kie.ai Music Pro)', lab: 'kie' },
+      { id: 'musicgen-large', label: 'MusicGen Large (Kie.ai)', lab: 'kie' }
+    ];
+
     try {
       const results = await Promise.allSettled([
         getProxyFetch('https://api.kie.ai/api/v1/models'),
@@ -2493,46 +2572,50 @@ export async function fetchProviderModels({
         const seenIds = new Set();
         const chatModels = [];
         const imageModels = [];
+        const voiceModels = [];
+        const videoModels = [];
+        const musicModels = [];
 
         for (const m of allRaw) {
           const rawId = (typeof m === 'string' ? m : (m.id || m.model || m.model_id || m.name || m.slug || '')).trim();
           if (!rawId || seenIds.has(rawId.toLowerCase())) continue;
           seenIds.add(rawId.toLowerCase());
 
-          const idLower = rawId.toLowerCase();
           const label = typeof m === 'object' ? (m.name || m.label || m.title || rawId) : rawId;
           const cat = typeof m === 'object' ? (m.category || m.type || m.kind || m.group || m.modality || '').toLowerCase() : '';
-
-          const isExplicitChat = cat.includes('chat') || cat.includes('llm') || cat.includes('text') || cat.includes('language') || cat.includes('code');
-          const isExplicitImage = cat.includes('image') || cat.includes('img') || cat.includes('photo') || cat.includes('picture') || cat.includes('diffusion');
-          const isVideoOrAudio = cat.includes('video') || cat.includes('audio') || cat.includes('music') || cat.includes('voice') || cat.includes('speech') || cat.includes('tts');
-
-          // Keywords
-          const isImgKeyword = idLower.includes('image') || idLower.includes('flux') || idLower.includes('diffusion') || idLower.includes('dall-e') || idLower.includes('banana') || idLower.includes('seedream') || idLower.includes('recraft') || idLower.includes('ideogram') || idLower.includes('imagen') || idLower.includes('midjourney') || idLower.includes('photoreal') || idLower.includes('inpaint') || idLower.includes('aurora');
-          const isVidAudKeyword = idLower.includes('video') || idLower.includes('kling') || idLower.includes('veo') || idLower.includes('hailuo') || idLower.includes('wan') || idLower.includes('suno') || idLower.includes('eleven') || idLower.includes('voice') || idLower.includes('speech') || idLower.includes('tts') || idLower.includes('audio') || idLower.includes('music');
+          const modality = classifyModelId(rawId, m);
 
           const pricingInfo = getDetailedPricing(m, rawId, cat);
           const modelEntry = {
             id: rawId,
             label: label !== rawId ? `${label} (${rawId})` : label,
             lab: 'kie',
-            category: cat || (isExplicitImage || isImgKeyword ? 'image' : 'chat'),
+            category: modality,
             capabilities: typeof m === 'object' ? (m.capabilities || m.tasks || m.modes || m.task_types) : null,
             description: typeof m === 'object' ? m.description : null,
             price: pricingInfo?.summary || undefined,
             pricing: pricingInfo || undefined
           };
 
-          if (isExplicitImage || (isImgKeyword && !isVidAudKeyword)) {
+          if (modality === 'video') {
+            videoModels.push(modelEntry);
+          } else if (modality === 'music') {
+            musicModels.push(modelEntry);
+          } else if (modality === 'voice') {
+            voiceModels.push(modelEntry);
+          } else if (modality === 'image') {
             imageModels.push(modelEntry);
-          } else if (isExplicitChat || (!isVideoOrAudio && !isVidAudKeyword)) {
+          } else {
             chatModels.push(modelEntry);
           }
         }
 
         return {
           chatModels: chatModels.length > 0 ? chatModels : defaultKieChat,
-          imageModels: imageModels.length > 0 ? imageModels : defaultKieImage
+          imageModels: imageModels.length > 0 ? imageModels : defaultKieImage,
+          voiceModels: voiceModels.length > 0 ? voiceModels : defaultKieVoice,
+          videoModels: videoModels.length > 0 ? videoModels : defaultKieVideo,
+          musicModels: musicModels.length > 0 ? musicModels : defaultKieMusic
         };
       }
     } catch (err) {
@@ -2541,7 +2624,10 @@ export async function fetchProviderModels({
 
     return {
       chatModels: defaultKieChat,
-      imageModels: defaultKieImage
+      imageModels: defaultKieImage,
+      voiceModels: defaultKieVoice,
+      videoModels: defaultKieVideo,
+      musicModels: defaultKieMusic
     };
   }
 
@@ -2572,6 +2658,17 @@ export async function fetchProviderModels({
         .map(m => ({ id: m.id, label: m.id, lab: 'openai' }))
         .sort((a, b) => b.id.localeCompare(a.id));
 
+      const voiceModels = list
+        .filter(m => {
+          const mid = m.id.toLowerCase();
+          return mid.includes('tts') || mid.includes('whisper');
+        })
+        .map(m => ({ id: m.id, label: m.id, lab: 'openai' }));
+
+      const videoModels = list
+        .filter(m => m.id.toLowerCase().includes('sora'))
+        .map(m => ({ id: m.id, label: m.id, lab: 'openai' }));
+
       return {
         chatModels: chatModels.length > 0 ? chatModels : [
           { id: 'gpt-4o-mini', label: 'gpt-4o-mini (Fast)' },
@@ -2581,7 +2678,14 @@ export async function fetchProviderModels({
         imageModels: imageModels.length > 0 ? imageModels : [
           { id: 'dall-e-3', label: 'dall-e-3' },
           { id: 'dall-e-2', label: 'dall-e-2' }
-        ]
+        ],
+        voiceModels: voiceModels.length > 0 ? voiceModels : [
+          { id: 'tts-1', label: 'tts-1 (OpenAI)' },
+          { id: 'tts-1-hd', label: 'tts-1-hd (OpenAI)' },
+          { id: 'whisper-1', label: 'whisper-1 (OpenAI)' }
+        ],
+        videoModels,
+        musicModels: []
       };
     } catch (err) {
       console.warn('OpenAI models fetch warning:', err);
@@ -2594,7 +2698,14 @@ export async function fetchProviderModels({
         imageModels: [
           { id: 'dall-e-3', label: 'dall-e-3' },
           { id: 'dall-e-2', label: 'dall-e-2' }
-        ]
+        ],
+        voiceModels: [
+          { id: 'tts-1', label: 'tts-1 (OpenAI)' },
+          { id: 'tts-1-hd', label: 'tts-1-hd (OpenAI)' },
+          { id: 'whisper-1', label: 'whisper-1 (OpenAI)' }
+        ],
+        videoModels: [],
+        musicModels: []
       };
     }
   }
@@ -2736,7 +2847,7 @@ export async function fetchProviderModels({
     }
   }
 
-  // 6. Custom OpenAI-compatible / Local Server (Ollama, LM Studio, vLLM, OpenRouter)
+  // 6. Custom OpenAI-compatible / Local Server (Ollama, LM Studio, vLLM, OpenRouter, Together, Fireworks, SiliconFlow, etc.)
   if (endpoint) {
     try {
       let modelsUrl = endpoint.trim();
@@ -2748,14 +2859,41 @@ export async function fetchProviderModels({
 
       const json = await getProxyFetch(modelsUrl);
       const list = Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
-      const models = list.map(m => ({ id: m.id || m.name, label: m.name || m.id }));
+      const models = list.map(m => ({
+        id: m.id || m.name,
+        label: m.name || m.id,
+        category: m.category || m.type || m.kind,
+        description: m.description
+      }));
+
       if (models.length > 0) {
-        return { chatModels: models, imageModels: [] };
+        const chatModels = [];
+        const imageModels = [];
+        const voiceModels = [];
+        const videoModels = [];
+        const musicModels = [];
+
+        for (const m of models) {
+          const modality = classifyModelId(m.id, m);
+          if (modality === 'video') videoModels.push(m);
+          else if (modality === 'music') musicModels.push(m);
+          else if (modality === 'voice') voiceModels.push(m);
+          else if (modality === 'image') imageModels.push(m);
+          else chatModels.push(m);
+        }
+
+        return {
+          chatModels: chatModels.length > 0 ? chatModels : models,
+          imageModels,
+          voiceModels,
+          videoModels,
+          musicModels
+        };
       }
     } catch (err) {
       console.warn('Custom provider models fetch warning:', err);
     }
   }
 
-  return { chatModels: [], imageModels: [] };
+  return { chatModels: [], imageModels: [], voiceModels: [], videoModels: [], musicModels: [] };
 }

@@ -32,7 +32,7 @@ export const PROVIDER_OPTIONS = [
     imgEndpoint: 'https://api.kie.ai/api/v1/jobs/createTask',
     defaultModel: 'gpt-5-2',
     defaultImgModel: '4o-image-api',
-    defaultCapabilities: ['chat', 'image', 'audio'],
+    defaultCapabilities: ['chat', 'image', 'audio', 'video', 'music'],
     docsUrl: 'https://kie.ai/api-key',
     keyHint: 'Deinen persönlichen Kie.ai API-Key findest du auf kie.ai/api-key.'
   },
@@ -171,8 +171,9 @@ export const PROVIDER_OPTIONS = [
 export const CAPABILITY_OPTIONS = [
   { id: 'chat', label: 'Chat & Code', icon: '💬', desc: 'LLM-Textgenerierung & Coding' },
   { id: 'image', label: 'Image (Bilder)', icon: '🎨', desc: 'Bildgenerierung & Inpainting' },
+  { id: 'audio', label: 'Voice (Sprache)', icon: '🎙️', desc: 'Text-to-Speech, Voice Cloning & STT' },
   { id: 'video', label: 'Video', icon: '🎥', desc: 'Generative Videos & Animation' },
-  { id: 'audio', label: 'Musik & Audio', icon: '🎵', desc: 'Sprachsynthese & Soundeffekte' },
+  { id: 'music', label: 'Musik & Songs', icon: '🎵', desc: 'Generative Musik, Instrumentals & SFX' },
   { id: 'embeddings', label: 'Embeddings / Rerank', icon: '🧠', desc: 'Semantische Vektorsuche & RAG' }
 ];
 

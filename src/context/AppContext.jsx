@@ -96,7 +96,7 @@ export const DEFAULT_PROVIDERS = [
     defaultModel: 'gpt-5-2',
     defaultImgModel: '4o-image-api',
     type: 'kie',
-    capabilities: ['chat', 'image', 'audio'],
+    capabilities: ['chat', 'image', 'audio', 'video', 'music'],
     customPrompt: ''
   },
   {
@@ -235,8 +235,13 @@ export function AppProvider({ children }) {
           }
           const upgraded = sanitized.map(item => {
             const isKie = item.id === 'kie' || item.type === 'kie' || (item.endpoint || '').includes('kie.ai');
-            if (isKie && Array.isArray(item.capabilities) && !item.capabilities.includes('audio')) {
-              return { ...item, capabilities: [...item.capabilities, 'audio'] };
+            if (isKie) {
+              const caps = Array.isArray(item.capabilities) ? [...item.capabilities] : ['chat', 'image'];
+              let modified = false;
+              if (!caps.includes('audio')) { caps.push('audio'); modified = true; }
+              if (!caps.includes('video')) { caps.push('video'); modified = true; }
+              if (!caps.includes('music')) { caps.push('music'); modified = true; }
+              if (modified) return { ...item, capabilities: caps };
             }
             return item;
           });
@@ -286,6 +291,42 @@ export function AppProvider({ children }) {
     return '';
   });
 
+  // Video Studio Endpoint (used for Text-to-Video & Image-to-Video independently)
+  const [videoEndpointId, setVideoEndpointIdState] = useState(() => {
+    const saved = localStorage.getItem('vibe_video_endpoint_id');
+    if (saved) return saved;
+    try {
+      const savedV3 = localStorage.getItem('vibe_endpoints_v3');
+      if (savedV3) {
+        const parsed = JSON.parse(savedV3);
+        const match = Array.isArray(parsed) && parsed.find(e => e && e.apiKey && (
+          e.id === 'kie' || e.type === 'kie' || (e.endpoint || '').includes('kie.ai') ||
+          (Array.isArray(e.capabilities) && e.capabilities.includes('video'))
+        ));
+        if (match) return match.id;
+      }
+    } catch {}
+    return '';
+  });
+
+  // Music Studio Endpoint (used for Songs, Tracks & SFX independently)
+  const [musicEndpointId, setMusicEndpointIdState] = useState(() => {
+    const saved = localStorage.getItem('vibe_music_endpoint_id');
+    if (saved) return saved;
+    try {
+      const savedV3 = localStorage.getItem('vibe_endpoints_v3');
+      if (savedV3) {
+        const parsed = JSON.parse(savedV3);
+        const match = Array.isArray(parsed) && parsed.find(e => e && e.apiKey && (
+          e.id === 'kie' || e.type === 'kie' || (e.endpoint || '').includes('kie.ai') ||
+          (Array.isArray(e.capabilities) && e.capabilities.includes('music'))
+        ));
+        if (match) return match.id;
+      }
+    } catch {}
+    return '';
+  });
+
   const setPrimaryEndpointId = (id) => {
     setPrimaryEndpointIdState(id);
     try { localStorage.setItem('vibe_primary_endpoint_id', id || ''); } catch {}
@@ -306,6 +347,16 @@ export function AppProvider({ children }) {
     try { localStorage.setItem('vibe_voice_endpoint_id', id || ''); } catch {}
   };
 
+  const setVideoEndpointId = (id) => {
+    setVideoEndpointIdState(id);
+    try { localStorage.setItem('vibe_video_endpoint_id', id || ''); } catch {}
+  };
+
+  const setMusicEndpointId = (id) => {
+    setMusicEndpointIdState(id);
+    try { localStorage.setItem('vibe_music_endpoint_id', id || ''); } catch {}
+  };
+
   const addEndpoint = (newEp) => {
     setEndpoints(prev => {
       const next = [...prev, newEp];
@@ -324,6 +375,12 @@ export function AppProvider({ children }) {
     }
     if (!voiceEndpointId && (newEp.id === 'elevenlabs' || (Array.isArray(newEp.capabilities) && newEp.capabilities.includes('audio')) || newEp.id === 'openai' || newEp.id === 'groq')) {
       setVoiceEndpointId(newEp.id);
+    }
+    if (!videoEndpointId && (Array.isArray(newEp.capabilities) && newEp.capabilities.includes('video'))) {
+      setVideoEndpointId(newEp.id);
+    }
+    if (!musicEndpointId && (Array.isArray(newEp.capabilities) && newEp.capabilities.includes('music'))) {
+      setMusicEndpointId(newEp.id);
     }
   };
 
@@ -356,6 +413,14 @@ export function AppProvider({ children }) {
       if (voiceEndpointId === id) {
         const voiceFallback = next.find(e => (Array.isArray(e.capabilities) && e.capabilities.includes('audio')) || e.id === 'elevenlabs' || e.id === 'openai' || e.id === 'groq')?.id || fallbackId;
         setVoiceEndpointId(voiceFallback);
+      }
+      if (videoEndpointId === id) {
+        const videoFallback = next.find(e => (Array.isArray(e.capabilities) && e.capabilities.includes('video')) || e.id === 'kie')?.id || fallbackId;
+        setVideoEndpointId(videoFallback);
+      }
+      if (musicEndpointId === id) {
+        const musicFallback = next.find(e => (Array.isArray(e.capabilities) && e.capabilities.includes('music')) || e.id === 'kie')?.id || fallbackId;
+        setMusicEndpointId(musicFallback);
       }
 
       return next;
@@ -570,6 +635,38 @@ export function AppProvider({ children }) {
     return getEffectiveEndpointConfig(voiceEndpointId || primaryEndpointId);
   };
 
+  const getEffectiveVideoEndpoint = () => {
+    const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
+    if (videoEndpointId) {
+      const ep = list.find(e => e.id === videoEndpointId);
+      if (ep && (ep.apiKey || ep.endpoint)) return ep;
+    }
+    const kieEp = list.find(e => e.apiKey && (e.id === 'kie' || e.type === 'kie' || (e.endpoint || '').includes('kie.ai')));
+    if (kieEp) return kieEp;
+    const vidEp = list.find(e => e.apiKey && (Array.isArray(e.capabilities) && e.capabilities.includes('video')));
+    if (vidEp) return vidEp;
+    const openaiEp = list.find(e => e.apiKey && (e.id === 'openai' || (e.endpoint || '').includes('openai.com')));
+    if (openaiEp) return openaiEp;
+    const anyKeyEp = list.find(e => e.apiKey);
+    if (anyKeyEp) return anyKeyEp;
+    return getEffectiveEndpointConfig(videoEndpointId || primaryEndpointId);
+  };
+
+  const getEffectiveMusicEndpoint = () => {
+    const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
+    if (musicEndpointId) {
+      const ep = list.find(e => e.id === musicEndpointId);
+      if (ep && (ep.apiKey || ep.endpoint)) return ep;
+    }
+    const kieEp = list.find(e => e.apiKey && (e.id === 'kie' || e.type === 'kie' || (e.endpoint || '').includes('kie.ai')));
+    if (kieEp) return kieEp;
+    const musEp = list.find(e => e.apiKey && (Array.isArray(e.capabilities) && e.capabilities.includes('music')));
+    if (musEp) return musEp;
+    const anyKeyEp = list.find(e => e.apiKey);
+    if (anyKeyEp) return anyKeyEp;
+    return getEffectiveEndpointConfig(musicEndpointId || primaryEndpointId);
+  };
+
   // Universal Provider Models Cache
   const [providerModelsCache, setProviderModelsCache] = useState(() => {
     try {
@@ -603,6 +700,18 @@ export function AppProvider({ children }) {
           { id: 'cosyvoice-300m', label: 'CosyVoice 300M (Kie.ai)', lab: 'kie' },
           { id: 'f5-tts', label: 'F5-TTS Voice Clone (Kie.ai)', lab: 'kie' },
           { id: 'whisper-1', label: 'Whisper-1 STT (Kie.ai)', lab: 'kie' }
+        ],
+        videoModels: [
+          { id: 'kling-1.5', label: 'Kling 1.5 Video (Kie.ai)', lab: 'kie' },
+          { id: 'runway-gen3', label: 'Runway Gen-3 Alpha (Kie.ai)', lab: 'kie' },
+          { id: 'luma-dream-machine', label: 'Luma Dream Machine (Kie.ai)', lab: 'kie' },
+          { id: 'hailuo-video', label: 'Hailuo MiniMax Video (Kie.ai)', lab: 'kie' },
+          { id: 'wan-2.1-t2v', label: 'Wan 2.1 Video (Kie.ai)', lab: 'kie' }
+        ],
+        musicModels: [
+          { id: 'suno-v3.5', label: 'Suno v3.5 (Kie.ai Music & Songs)', lab: 'kie' },
+          { id: 'suno-v4', label: 'Suno v4 (Kie.ai Music Pro)', lab: 'kie' },
+          { id: 'musicgen-large', label: 'MusicGen Large (Kie.ai)', lab: 'kie' }
         ]
       }
     };
@@ -752,6 +861,40 @@ export function AppProvider({ children }) {
     ];
   }, [imageEndpointId, getEffectiveEndpointConfig, providerModelsCache]);
 
+  const getEndpointVideoModels = useCallback((endpointId) => {
+    const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
+    const ep = list.find(e => e && e.id === endpointId) || list[0] || DEFAULT_PROVIDERS[0];
+    const epType = ep?.type || (ep?.endpoint?.includes('kie.ai') ? 'kie' : 'custom');
+
+    if (epType === 'kie' || ep?.endpoint?.includes('kie.ai')) {
+      return providerModelsCache['kie']?.videoModels || [
+        { id: 'kling-1.5', label: 'Kling 1.5 Video (Kie.ai)' },
+        { id: 'runway-gen3', label: 'Runway Gen-3 Alpha (Kie.ai)' },
+        { id: 'luma-dream-machine', label: 'Luma Dream Machine (Kie.ai)' },
+        { id: 'hailuo-video', label: 'Hailuo MiniMax Video (Kie.ai)' },
+        { id: 'wan-2.1-t2v', label: 'Wan 2.1 Video (Kie.ai)' }
+      ];
+    }
+    const cached = providerModelsCache[ep?.id]?.videoModels || providerModelsCache[epType]?.videoModels || providerModelsCache['custom']?.videoModels;
+    return cached && cached.length > 0 ? cached : [];
+  }, [endpoints, providerModelsCache]);
+
+  const getEndpointMusicModels = useCallback((endpointId) => {
+    const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
+    const ep = list.find(e => e && e.id === endpointId) || list[0] || DEFAULT_PROVIDERS[0];
+    const epType = ep?.type || (ep?.endpoint?.includes('kie.ai') ? 'kie' : 'custom');
+
+    if (epType === 'kie' || ep?.endpoint?.includes('kie.ai')) {
+      return providerModelsCache['kie']?.musicModels || [
+        { id: 'suno-v3.5', label: 'Suno v3.5 (Kie.ai Music & Songs)' },
+        { id: 'suno-v4', label: 'Suno v4 (Kie.ai Music Pro)' },
+        { id: 'musicgen-large', label: 'MusicGen Large (Kie.ai)' }
+      ];
+    }
+    const cached = providerModelsCache[ep?.id]?.musicModels || providerModelsCache[epType]?.musicModels || providerModelsCache['custom']?.musicModels;
+    return cached && cached.length > 0 ? cached : [];
+  }, [endpoints, providerModelsCache]);
+
   const syncProviderModels = async (targetProvider = null, overrides = {}) => {
     const pId = (targetProvider || activeProvider).toLowerCase();
     const ep = overrides.endpoint || settings.endpoint;
@@ -786,7 +929,10 @@ export function AppProvider({ children }) {
           ...prev,
           [pId]: {
             chatModels: res.chatModels || [],
-            imageModels: res.imageModels || []
+            imageModels: res.imageModels || [],
+            voiceModels: res.voiceModels || prev[pId]?.voiceModels || [],
+            videoModels: res.videoModels || prev[pId]?.videoModels || [],
+            musicModels: res.musicModels || prev[pId]?.musicModels || []
           }
         };
         try {
@@ -1767,8 +1913,11 @@ export function AppProvider({ children }) {
       secondaryEndpointId, setSecondaryEndpointId,
       imageEndpointId, setImageEndpointId,
       voiceEndpointId, setVoiceEndpointId,
+      videoEndpointId, setVideoEndpointId,
+      musicEndpointId, setMusicEndpointId,
       addEndpoint, updateEndpoint, deleteEndpoint,
       getEffectiveEndpointConfig, getEndpointChatModels,
+      getEndpointVideoModels, getEndpointMusicModels,
       primaryChatModels, secondaryChatModels,
       activeProviderId, setActiveProviderId,
       settings, updateSettings,
@@ -1783,6 +1932,7 @@ export function AppProvider({ children }) {
       requestyApprovedModels, requestyApprovedImageModels,
       isLoadingRequestyModels, syncRequestyModels,
       getEffectiveApiKey, getEffectiveImageEndpoint, getEffectiveVoiceEndpoint,
+      getEffectiveVideoEndpoint, getEffectiveMusicEndpoint,
       chatSessions, activeChatId, activeChat,
       createNewChat, switchChat, renameChat, deleteChat, clearCurrentChat,
       messages, setMessages,

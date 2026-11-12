@@ -40,6 +40,10 @@ export default function SettingsView() {
     setImageEndpointId,
     voiceEndpointId,
     setVoiceEndpointId,
+    videoEndpointId,
+    setVideoEndpointId,
+    musicEndpointId,
+    setMusicEndpointId,
     deleteEndpoint,
     settings,
     updateSettings,
@@ -423,11 +427,13 @@ export default function SettingsView() {
                   const isM2 = secondaryEndpointId === ep.id;
                   const isImg = imageEndpointId === ep.id;
                   const isVoice = voiceEndpointId === ep.id;
+                  const isVideo = videoEndpointId === ep.id;
+                  const isMusic = musicEndpointId === ep.id;
                   const epProvider = PROVIDER_OPTIONS.find(p => p.id === ep.type) || { icon: '🌐', name: ep.name, tag: 'API' };
                   const epHealth = healthStatusMap[ep.id];
                   const rawCaps = Array.isArray(ep.capabilities) && ep.capabilities.length > 0 ? ep.capabilities : ['chat'];
                   const isKie = ep.id === 'kie' || ep.type === 'kie' || (ep.endpoint || '').includes('kie.ai');
-                  const caps = isKie && !rawCaps.includes('audio') ? [...rawCaps, 'audio'] : rawCaps;
+                  const caps = isKie ? Array.from(new Set([...rawCaps, 'audio', 'video', 'music'])) : rawCaps;
 
                   return (
                     <div
@@ -524,6 +530,16 @@ export default function SettingsView() {
                               🎙️ Voice-Studio
                             </span>
                           )}
+                          {isVideo && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 font-medium border border-violet-500/40">
+                              🎥 Video-Studio
+                            </span>
+                          )}
+                          {isMusic && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-medium border border-amber-500/40">
+                              🎵 Musik-Studio
+                            </span>
+                          )}
                         </div>
 
                         {/* Health Check Status Display */}
@@ -608,6 +624,36 @@ export default function SettingsView() {
                               title="Als Audio-/Sprach-Provider für das Voice Studio festlegen"
                             >
                               Voice
+                            </button>
+                          )}
+
+                          {(caps.includes('video') || isKie || (ep.endpoint || '').includes('kling') || (ep.endpoint || '').includes('runway') || (ep.endpoint || '').includes('luma')) && (
+                            <button
+                              type="button"
+                              onClick={() => setVideoEndpointId(ep.id)}
+                              className={`px-1.5 py-0.5 rounded border transition-colors ${
+                                isVideo
+                                  ? 'bg-violet-600 text-white border-violet-500 font-semibold'
+                                  : 'bg-ide-subpanel hover:bg-ide-card text-gray-400 border-ide-border'
+                              }`}
+                              title="Als Video-Provider für das Video Studio festlegen"
+                            >
+                              Video
+                            </button>
+                          )}
+
+                          {(caps.includes('music') || isKie || (ep.endpoint || '').includes('suno') || (ep.endpoint || '').includes('udio')) && (
+                            <button
+                              type="button"
+                              onClick={() => setMusicEndpointId(ep.id)}
+                              className={`px-1.5 py-0.5 rounded border transition-colors ${
+                                isMusic
+                                  ? 'bg-amber-600 text-white border-amber-500 font-semibold'
+                                  : 'bg-ide-subpanel hover:bg-ide-card text-gray-400 border-ide-border'
+                              }`}
+                              title="Als Musik-Provider für das Music Studio festlegen"
+                            >
+                              Music
                             </button>
                           )}
                         </div>
