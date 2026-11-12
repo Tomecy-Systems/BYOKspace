@@ -5,7 +5,6 @@ import { streamChatCompletion } from '../utils/api';
 import { parseMessageFiles, buildAgenticSystemPrompt } from '../utils/fileParser';
 import { readAllProjectFiles, readFileFromPath } from '../utils/fileSystem';
 import { WORKSPACE_TOOLS, extractFilesFromToolCalls, executeWorkspaceToolCall } from '../utils/aiTools';
-import { buildWebSearchContextPrompt } from '../utils/webSearch';
 import { pluginBus } from '../plugins/pluginBus';
 import ModelSelect from './ModelSelect';
 import {
@@ -36,8 +35,7 @@ import {
   History,
   Edit2,
   Undo2,
-  X,
-  Globe
+  X
 } from 'lucide-react';
 
 function formatRelativeTime(timestamp) {
@@ -119,50 +117,6 @@ function CodeBlock({ code, language }) {
   );
 }
 
-function renderTextWithLinks(text) {
-  if (!text) return null;
-  const linkRegex = /(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>()]+)/g;
-  const tokens = text.split(linkRegex);
-
-  return tokens.map((token, idx) => {
-    const mdMatch = token.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
-    if (mdMatch) {
-      return (
-        <a
-          key={idx}
-          href={mdMatch[2]}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-sky-400 hover:text-sky-300 underline decoration-sky-500/40 underline-offset-2 inline-flex items-center gap-0.5"
-        >
-          <span>{mdMatch[1]}</span>
-          <ExternalLink className="w-2.5 h-2.5 inline opacity-75" />
-        </a>
-      );
-    }
-
-    if (/^https?:\/\/[^\s<>()]+$/.test(token)) {
-      const cleaned = token.replace(/[.,;:!?]+$/, '');
-      const trailing = token.slice(cleaned.length);
-      return (
-        <React.Fragment key={idx}>
-          <a
-            href={cleaned}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-sky-400 hover:text-sky-300 underline decoration-sky-500/40 underline-offset-2 break-all"
-          >
-            {cleaned}
-          </a>
-          {trailing}
-        </React.Fragment>
-      );
-    }
-
-    return <React.Fragment key={idx}>{token}</React.Fragment>;
-  });
-}
-
 function FormattedContent({ text }) {
   if (!text) return null;
   // Simple markdown renderer splitting code blocks
@@ -179,83 +133,10 @@ function FormattedContent({ text }) {
         }
         return (
           <p key={i} className="whitespace-pre-wrap select-text">
-            {renderTextWithLinks(part)}
+            {part}
           </p>
         );
       })}
-    </div>
-  );
-}
-
-function WebSourcesCard({ sources = [], query = '' }) {
-  const [expanded, setExpanded] = useState(false);
-  if (!Array.isArray(sources) || sources.length === 0) return null;
-
-  return (
-    <div className="mt-2.5 rounded-lg bg-sky-950/25 border border-sky-500/30 p-2 select-none">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-[11px] font-medium text-sky-300">
-          <Globe className="w-3.5 h-3.5 text-sky-400 flex-shrink-0" />
-          <span>Websuche-Quellen ({sources.length})</span>
-          {query && (
-            <span className="text-[10px] text-sky-400/70 truncate max-w-[200px] hidden sm:inline" title={query}>
-              · "{query}"
-            </span>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={() => setExpanded(prev => !prev)}
-          className="text-[10px] text-sky-300/80 hover:text-sky-200 flex items-center gap-0.5 px-1.5 py-0.5 rounded hover:bg-sky-500/10 transition-colors cursor-pointer"
-        >
-          <span>{expanded ? 'Kompakt' : 'Details'}</span>
-          {expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-        </button>
-      </div>
-
-      {!expanded ? (
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
-          {sources.map((src, idx) => (
-            <a
-              key={idx}
-              href={src.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={`${src.title}\n${src.url}`}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#0b1324] hover:bg-sky-900/40 border border-sky-500/25 hover:border-sky-400/50 text-[10.5px] text-sky-200 transition-colors max-w-[220px]"
-            >
-              <span className="text-sky-400 font-mono text-[9.5px]">[{idx + 1}]</span>
-              <span className="truncate">{src.domain || src.title}</span>
-              <ExternalLink className="w-2.5 h-2.5 text-sky-400/70 flex-shrink-0" />
-            </a>
-          ))}
-        </div>
-      ) : (
-        <div className="mt-2 space-y-1.5">
-          {sources.map((src, idx) => (
-            <a
-              key={idx}
-              href={src.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block p-2 rounded-md bg-[#0b1324]/90 hover:bg-sky-950/50 border border-sky-500/20 hover:border-sky-400/40 transition-colors"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold text-sky-200 truncate">
-                  [{idx + 1}] {src.title}
-                </span>
-                <ExternalLink className="w-3 h-3 text-sky-400 flex-shrink-0" />
-              </div>
-              <div className="text-[10px] text-sky-400/80 font-mono truncate mt-0.5">{src.url}</div>
-              {src.snippet && (
-                <p className="text-[10.5px] text-gray-300/90 mt-1 line-clamp-2 leading-snug">
-                  {src.snippet}
-                </p>
-              )}
-            </a>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -627,8 +508,6 @@ export default function Chat() {
     slashCommands,
     executeSlashCommand,
     getInjectedPromptContext,
-    webSearchProviders,
-    runWebSearch,
     aiTools,
     executePluginAiTool
   } = usePlugins();
@@ -667,8 +546,6 @@ export default function Chat() {
     }
   };
 
-  const hasWebSearchPlugin = Array.isArray(webSearchProviders) && webSearchProviders.length > 0;
-
   const [input, setInput] = useState('');
   const [copiedMessageIdx, setCopiedMessageIdx] = useState(null);
   const [fileSaveStatuses, setFileSaveStatuses] = useState({});
@@ -691,24 +568,6 @@ export default function Chat() {
     }
   });
   const [pendingCoderHandover, setPendingCoderHandover] = useState(null);
-  const [webSearchEnabled, setWebSearchEnabled] = useState(() => {
-    try {
-      return localStorage.getItem('vibe_chat_websearch') === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const [isSearchingWeb, setIsSearchingWeb] = useState(false);
-
-  const toggleWebSearch = () => {
-    setWebSearchEnabled(prev => {
-      const next = !prev;
-      try {
-        localStorage.setItem('vibe_chat_websearch', String(next));
-      } catch {}
-      return next;
-    });
-  };
   const textareaRef = useRef(null);
 
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -1321,33 +1180,6 @@ export default function Chat() {
     let activeMsgId2 = msgId2;
 
     try {
-      // Optional: Model-agnostic Live Web Search via active Websearch Plugin
-      let webSearchContext = '';
-      if (hasWebSearchPlugin && webSearchEnabled) {
-        setIsSearchingWeb(true);
-        try {
-          const searchRes = await runWebSearch(userText, {
-            maxResults: 5,
-            signal: abortControllerRef.current.signal
-          });
-          if (searchRes?.results?.length > 0) {
-            webSearchContext = buildWebSearchContextPrompt(searchRes.query, searchRes.results);
-            setMessages(prev =>
-              prev.map(m =>
-                m.id === msgId1 || (msgId2 && m.id === msgId2)
-                  ? { ...m, webSources: searchRes.results, webSearchQuery: searchRes.query }
-                  : m
-              )
-            );
-          }
-        } catch (searchErr) {
-          if (searchErr.name === 'AbortError') throw searchErr;
-          console.warn('[WebSearch] Live search failed, proceeding without web context:', searchErr);
-        } finally {
-          setIsSearchingWeb(false);
-        }
-      }
-
       // Dynamic Prompt context injected by active plugins
       const injectedContext = await getInjectedPromptContext();
 
@@ -1398,16 +1230,6 @@ export default function Chat() {
           return { role: m.role, content: cleanContent || m.content };
         })
         .slice(-10);
-
-      if (webSearchContext && chatHistory1.length > 0) {
-        const lastIdx = chatHistory1.length - 1;
-        if (chatHistory1[lastIdx].role === 'user') {
-          chatHistory1[lastIdx] = {
-            ...chatHistory1[lastIdx],
-            content: `${chatHistory1[lastIdx].content}\n\n---\n${webSearchContext}`
-          };
-        }
-      }
 
       let model1Tools = [];
       let model2Tools = [];
@@ -1696,7 +1518,6 @@ export default function Chat() {
         });
       }
     } finally {
-      setIsSearchingWeb(false);
       setIsGeneratingChat(false);
     }
   };
@@ -1704,7 +1525,6 @@ export default function Chat() {
   const handleStop = () => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
-      setIsSearchingWeb(false);
       setIsGeneratingChat(false);
     }
   };
@@ -2406,21 +2226,10 @@ export default function Chat() {
                 {/* Loading state indicator when generating and empty */}
                 {!isUser && !msg.content && isGeneratingChat && (
                   <div className="flex items-center gap-2 py-1 text-purple-300 select-none">
-                    {isSearchingWeb ? (
-                      <>
-                        <Globe className="w-3.5 h-3.5 animate-pulse text-sky-400" />
-                        <span className="text-[11px] font-mono text-sky-300 animate-pulse">
-                          Durchsuche das Web nach aktuellen Quellen...
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-400" />
-                        <span className="text-[11px] font-mono animate-pulse">
-                          {msg.model ? `${msg.model} antwortet...` : 'Antwort wird generiert...'}
-                        </span>
-                      </>
-                    )}
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-400" />
+                    <span className="text-[11px] font-mono animate-pulse">
+                      {msg.model ? `${msg.model} antwortet...` : 'Antwort wird generiert...'}
+                    </span>
                   </div>
                 )}
 
@@ -2435,24 +2244,21 @@ export default function Chat() {
                 {isUser ? (
                   <FormattedContent text={msg.content} />
                 ) : (
-                  <>
-                    <AssistantMessageBody
-                      message={msg}
-                      msgId={msgId}
-                      rootHandle={rootHandle}
-                      onOpenFolder={handleOpenFolder}
-                      onSaveSingleFile={handleSaveSingleFile}
-                      onSaveAllFiles={handleSaveAllFiles}
-                      onUndoSingleFile={handleUndoSingleFile}
-                      onUndoAllChanges={handleUndoAllMessageChanges}
-                      onOpenFile={openFileByPath}
-                      fileSaveStatuses={fileSaveStatuses}
-                      fileErrors={fileErrors}
-                      activeFilePath={activeFilePath}
-                      fileTree={fileTree}
-                    />
-                    <WebSourcesCard sources={msg.webSources} query={msg.webSearchQuery} />
-                  </>
+                  <AssistantMessageBody
+                    message={msg}
+                    msgId={msgId}
+                    rootHandle={rootHandle}
+                    onOpenFolder={handleOpenFolder}
+                    onSaveSingleFile={handleSaveSingleFile}
+                    onSaveAllFiles={handleSaveAllFiles}
+                    onUndoSingleFile={handleUndoSingleFile}
+                    onUndoAllChanges={handleUndoAllMessageChanges}
+                    onOpenFile={openFileByPath}
+                    fileSaveStatuses={fileSaveStatuses}
+                    fileErrors={fileErrors}
+                    activeFilePath={activeFilePath}
+                    fileTree={fileTree}
+                  />
                 )}
 
                 {/* Handover Choice Card for Architect -> Coder */}
@@ -2565,37 +2371,10 @@ export default function Chat() {
             className="w-full bg-transparent p-2 text-xs text-white placeholder-gray-500 resize-none focus:outline-none"
           />
 
-          <div className="flex items-center justify-between px-2 pb-1.5 gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              {hasWebSearchPlugin && (
-                <button
-                  type="button"
-                  onClick={toggleWebSearch}
-                  disabled={isGeneratingChat}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-all cursor-pointer disabled:opacity-50 ${
-                    webSearchEnabled
-                      ? 'bg-sky-500/20 text-sky-300 border-sky-500/50 shadow-sm shadow-sky-950/40'
-                      : 'bg-ide-subpanel/70 text-gray-400 hover:text-gray-200 border-ide-border hover:border-gray-600'
-                  }`}
-                  title={
-                    webSearchEnabled
-                      ? 'Live-Websuche aktiv (durchsucht das Web via DuckDuckGo & liefert Quellen für alle Modelle)'
-                      : 'Websearch aktivieren (ohne extra API-Key, funktioniert für alle Modelle)'
-                  }
-                >
-                  <Globe className={`w-3.5 h-3.5 ${webSearchEnabled ? 'text-sky-400' : ''}`} />
-                  <span>Websearch</span>
-                  {webSearchEnabled && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />
-                  )}
-                </button>
-              )}
-              <span className="text-[10px] text-gray-500 font-mono truncate hidden sm:inline">
-                {hasWebSearchPlugin && webSearchEnabled
-                  ? 'Web-Quellen werden automatisch einbezogen'
-                  : 'Autonome Workspace-Engine & Markdown unterstützt'}
-              </span>
-            </div>
+          <div className="flex items-center justify-between px-2 pb-1.5">
+            <span className="text-[10px] text-gray-500 font-mono">
+              Autonome Workspace-Engine & Markdown unterstützt
+            </span>
 
             {isGeneratingChat ? (
               <button
