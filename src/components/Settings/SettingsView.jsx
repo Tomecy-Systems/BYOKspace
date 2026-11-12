@@ -38,6 +38,8 @@ export default function SettingsView() {
     setSecondaryEndpointId,
     imageEndpointId,
     setImageEndpointId,
+    voiceEndpointId,
+    setVoiceEndpointId,
     deleteEndpoint,
     settings,
     updateSettings,
@@ -100,6 +102,7 @@ export default function SettingsView() {
       primaryEndpointId,
       secondaryEndpointId,
       imageEndpointId,
+      voiceEndpointId,
       settings
     };
     const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
@@ -130,6 +133,7 @@ export default function SettingsView() {
         if (parsed.primaryEndpointId) setPrimaryEndpointId(parsed.primaryEndpointId);
         if (parsed.secondaryEndpointId) setSecondaryEndpointId(parsed.secondaryEndpointId);
         if (parsed.imageEndpointId) setImageEndpointId(parsed.imageEndpointId);
+        if (parsed.voiceEndpointId) setVoiceEndpointId(parsed.voiceEndpointId);
         if (parsed.settings) updateSettings(parsed.settings);
 
         setFeedbackNotice({ success: true, message: 'Einstellungen erfolgreich importiert!' });
@@ -418,6 +422,7 @@ export default function SettingsView() {
                   const isM1 = primaryEndpointId === ep.id;
                   const isM2 = secondaryEndpointId === ep.id;
                   const isImg = imageEndpointId === ep.id;
+                  const isVoice = voiceEndpointId === ep.id;
                   const epProvider = PROVIDER_OPTIONS.find(p => p.id === ep.type) || { icon: '🌐', name: ep.name, tag: 'API' };
                   const epHealth = healthStatusMap[ep.id];
                   const caps = Array.isArray(ep.capabilities) && ep.capabilities.length > 0 ? ep.capabilities : ['chat'];
@@ -512,6 +517,11 @@ export default function SettingsView() {
                               🎨 Bild-Studio
                             </span>
                           )}
+                          {isVoice && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-medium border border-cyan-500/40">
+                              🎙️ Voice-Studio
+                            </span>
+                          )}
                         </div>
 
                         {/* Health Check Status Display */}
@@ -581,6 +591,21 @@ export default function SettingsView() {
                               title="Als Bildgenerierungs-Provider für das Image Studio festlegen"
                             >
                               Image
+                            </button>
+                          )}
+
+                          {(caps.includes('audio') || ep.id === 'elevenlabs' || ep.id === 'openai' || ep.id === 'groq' || ep.endpoint?.includes('openai.com') || ep.endpoint?.includes('groq.com')) && (
+                            <button
+                              type="button"
+                              onClick={() => setVoiceEndpointId(ep.id)}
+                              className={`px-1.5 py-0.5 rounded border transition-colors ${
+                                isVoice
+                                  ? 'bg-cyan-600 text-white border-cyan-500 font-semibold'
+                                  : 'bg-ide-subpanel hover:bg-ide-card text-gray-400 border-ide-border'
+                              }`}
+                              title="Als Audio-/Sprach-Provider für das Voice Studio festlegen"
+                            >
+                              Voice
                             </button>
                           )}
                         </div>

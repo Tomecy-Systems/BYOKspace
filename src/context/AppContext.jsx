@@ -182,6 +182,18 @@ export const DEFAULT_PROVIDERS = [
     type: 'custom',
     capabilities: ['chat'],
     customPrompt: ''
+  },
+  {
+    id: 'elevenlabs',
+    name: 'ElevenLabs',
+    endpoint: 'https://api.elevenlabs.io/v1/text-to-speech',
+    imgEndpoint: '',
+    apiKey: '',
+    defaultModel: 'eleven_multilingual_v2',
+    defaultImgModel: '',
+    type: 'elevenlabs',
+    capabilities: ['audio'],
+    customPrompt: ''
   }
 ];
 
@@ -248,6 +260,11 @@ export function AppProvider({ children }) {
     return localStorage.getItem('vibe_image_endpoint_id') || '';
   });
 
+  // Voice Studio Endpoint (used for TTS, STT & Voice Cloning independently)
+  const [voiceEndpointId, setVoiceEndpointIdState] = useState(() => {
+    return localStorage.getItem('vibe_voice_endpoint_id') || '';
+  });
+
   const setPrimaryEndpointId = (id) => {
     setPrimaryEndpointIdState(id);
     try { localStorage.setItem('vibe_primary_endpoint_id', id || ''); } catch {}
@@ -261,6 +278,11 @@ export function AppProvider({ children }) {
   const setImageEndpointId = (id) => {
     setImageEndpointIdState(id);
     try { localStorage.setItem('vibe_image_endpoint_id', id || ''); } catch {}
+  };
+
+  const setVoiceEndpointId = (id) => {
+    setVoiceEndpointIdState(id);
+    try { localStorage.setItem('vibe_voice_endpoint_id', id || ''); } catch {}
   };
 
   const addEndpoint = (newEp) => {
@@ -278,6 +300,9 @@ export function AppProvider({ children }) {
     if (!secondaryEndpointId) setSecondaryEndpointId(newEp.id);
     if (!imageEndpointId && Array.isArray(newEp.capabilities) && newEp.capabilities.includes('image')) {
       setImageEndpointId(newEp.id);
+    }
+    if (!voiceEndpointId && (newEp.id === 'elevenlabs' || (Array.isArray(newEp.capabilities) && newEp.capabilities.includes('audio')) || newEp.id === 'openai' || newEp.id === 'groq')) {
+      setVoiceEndpointId(newEp.id);
     }
   };
 
@@ -306,6 +331,10 @@ export function AppProvider({ children }) {
       if (imageEndpointId === id) {
         const imgFallback = next.find(e => Array.isArray(e.capabilities) && e.capabilities.includes('image'))?.id || fallbackId;
         setImageEndpointId(imgFallback);
+      }
+      if (voiceEndpointId === id) {
+        const voiceFallback = next.find(e => (Array.isArray(e.capabilities) && e.capabilities.includes('audio')) || e.id === 'elevenlabs' || e.id === 'openai' || e.id === 'groq')?.id || fallbackId;
+        setVoiceEndpointId(voiceFallback);
       }
 
       return next;
@@ -495,6 +524,22 @@ export function AppProvider({ children }) {
       return settings.imgEndpoint.trim();
     }
     return 'https://api.kie.ai/api/v1/jobs/createTask';
+  };
+
+  const getEffectiveVoiceEndpoint = () => {
+    const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
+    if (voiceEndpointId) {
+      const ep = list.find(e => e.id === voiceEndpointId);
+      if (ep && ep.apiKey) return ep;
+    }
+    // Auto-detect audio capable endpoint
+    const audioEp = list.find(e => e.apiKey && (e.id === 'elevenlabs' || (Array.isArray(e.capabilities) && e.capabilities.includes('audio'))));
+    if (audioEp) return audioEp;
+    const openaiEp = list.find(e => e.apiKey && (e.id === 'openai' || (e.endpoint || '').includes('openai.com')));
+    if (openaiEp) return openaiEp;
+    const groqEp = list.find(e => e.apiKey && (e.id === 'groq' || (e.endpoint || '').includes('groq.com')));
+    if (groqEp) return groqEp;
+    return getEffectiveEndpointConfig(voiceEndpointId || primaryEndpointId);
   };
 
   // Universal Provider Models Cache
@@ -1685,6 +1730,7 @@ export function AppProvider({ children }) {
       primaryEndpointId, setPrimaryEndpointId,
       secondaryEndpointId, setSecondaryEndpointId,
       imageEndpointId, setImageEndpointId,
+      voiceEndpointId, setVoiceEndpointId,
       addEndpoint, updateEndpoint, deleteEndpoint,
       getEffectiveEndpointConfig, getEndpointChatModels,
       primaryChatModels, secondaryChatModels,
@@ -1700,7 +1746,7 @@ export function AppProvider({ children }) {
       providerModelsCache, isLoadingModels, syncProviderModels,
       requestyApprovedModels, requestyApprovedImageModels,
       isLoadingRequestyModels, syncRequestyModels,
-      getEffectiveApiKey, getEffectiveImageEndpoint,
+      getEffectiveApiKey, getEffectiveImageEndpoint, getEffectiveVoiceEndpoint,
       chatSessions, activeChatId, activeChat,
       createNewChat, switchChat, renameChat, deleteChat, clearCurrentChat,
       messages, setMessages,

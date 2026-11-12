@@ -141,6 +141,19 @@ export const PROVIDER_OPTIONS = [
     keyHint: 'Kein API-Key erforderlich (Standard: http://localhost:1234).'
   },
   {
+    id: 'elevenlabs',
+    name: 'ElevenLabs',
+    tag: 'KI-Voice & Cloning',
+    icon: '🎙️',
+    endpoint: 'https://api.elevenlabs.io/v1/text-to-speech',
+    imgEndpoint: '',
+    defaultModel: 'eleven_multilingual_v2',
+    defaultImgModel: '',
+    defaultCapabilities: ['audio'],
+    docsUrl: 'https://elevenlabs.io/app/settings/api-keys',
+    keyHint: 'ElevenLabs API-Key (xi-api-key) aus deinem ElevenLabs Dashboard.'
+  },
+  {
     id: 'custom',
     name: 'Custom / Eigener Endpoint',
     tag: 'OpenAI-kompatibel',

@@ -23,12 +23,17 @@ export default function VoiceStudio() {
     updateFileContent,
     saveFileToProject,
     setAppMode,
-    activeFilePath
+    activeFilePath,
+    getEffectiveVoiceEndpoint,
+    voiceEndpointId,
+    providerModelsCache
   } = useApp();
 
   const [activeTab, setActiveTab] = useState('tts'); // 'tts' | 'clone' | 'stt' | 'history'
   const [selectedVoiceForTTS, setSelectedVoiceForTTS] = useState(null);
   const [browserVoicesCount, setBrowserVoicesCount] = useState(0);
+
+  const activeVoiceEndpoint = getEffectiveVoiceEndpoint ? getEffectiveVoiceEndpoint() : null;
 
   useEffect(() => {
     const list = getBrowserVoices();
@@ -141,15 +146,28 @@ export default function VoiceStudio() {
           </div>
         </div>
 
-        {/* Right Info: Capabilities Status */}
-        <div className="hidden lg:flex items-center gap-2 text-[11px] text-gray-400 font-mono">
-          <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-ide-subpanel border border-ide-border">
+        {/* Right Info: Active Provider from Settings & Capabilities Status */}
+        <div className="flex items-center gap-2 text-[11px] text-gray-400 font-mono">
+          <button
+            type="button"
+            onClick={() => setAppMode('settings')}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-sans transition-all ${
+              activeVoiceEndpoint?.apiKey
+                ? 'bg-cyan-950/40 text-cyan-300 border-cyan-800/60 hover:bg-cyan-900/50'
+                : 'bg-amber-950/40 text-amber-300 border-amber-800/60 hover:bg-amber-900/50'
+            }`}
+            title="Klicken, um Audio & KI-Endpunkte in Settings -> API Config anzupassen"
+          >
+            <span className="w-2 h-2 rounded-full bg-cyan-400" />
+            <span className="font-medium">
+              API: {activeVoiceEndpoint?.name || 'Kein Provider zugewiesen'}
+            </span>
+            <span className="text-[10px] text-gray-400">⚙️ Settings</span>
+          </button>
+
+          <span className="hidden xl:flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-ide-subpanel border border-ide-border">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
             Browser-TTS: {browserVoicesCount > 0 ? `${browserVoicesCount} Stimmen` : 'Aktiv'}
-          </span>
-          <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-ide-subpanel border border-ide-border">
-            <span className={`w-1.5 h-1.5 rounded-full ${isSpeechRecognitionSupported() ? 'bg-cyan-400' : 'bg-amber-400'}`} />
-            Live-STT: {isSpeechRecognitionSupported() ? 'Bereit' : 'Whisper API'}
           </span>
         </div>
       </div>
@@ -159,23 +177,30 @@ export default function VoiceStudio() {
         {activeTab === 'tts' && (
           <TextToSpeechTab
             preselectedVoice={selectedVoiceForTTS}
+            activeVoiceEndpoint={activeVoiceEndpoint}
             currentEndpoints={endpoints}
+            providerModelsCache={providerModelsCache}
             activeFileContent={activeFile?.content || ''}
+            onOpenSettings={() => setAppMode('settings')}
           />
         )}
 
         {activeTab === 'clone' && (
           <VoiceCloneTab
             onSelectVoiceForTTS={handleSelectVoiceForTTS}
+            activeVoiceEndpoint={activeVoiceEndpoint}
             currentEndpoints={endpoints}
+            onOpenSettings={() => setAppMode('settings')}
           />
         )}
 
         {activeTab === 'stt' && (
           <SpeechToTextTab
+            activeVoiceEndpoint={activeVoiceEndpoint}
             currentEndpoints={endpoints}
             onInsertIntoEditor={handleInsertIntoEditor}
             onSendToChat={handleSendToChat}
+            onOpenSettings={() => setAppMode('settings')}
           />
         )}
 

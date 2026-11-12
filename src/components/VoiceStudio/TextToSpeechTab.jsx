@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Volume2,
   Play,
@@ -13,7 +13,8 @@ import {
   Sliders,
   Settings,
   Layers,
-  Globe
+  Globe,
+  Cpu
 } from 'lucide-react';
 import {
   getBrowserVoices,
@@ -24,8 +25,7 @@ import {
   generateElevenLabsTTS,
   getStoredClonedVoices,
   saveVoiceHistoryItem,
-  COMPATIBLE_TTS_MODELS,
-  validateAudioModelCompatibility
+  getAvailableTTSModelsForEndpoint
 } from '../../utils/voiceUtils';
 import AudioPlayer from './AudioPlayer';
 
@@ -53,7 +53,14 @@ const OPENAI_VOICES = [
   { id: 'shimmer', name: 'Shimmer (Hell & Ausdrücklich)' }
 ];
 
-export default function TextToSpeechTab({ preselectedVoice = null, currentEndpoints = [], activeFileContent = '' }) {
+export default function TextToSpeechTab({
+  preselectedVoice = null,
+  activeVoiceEndpoint = null,
+  currentEndpoints = [],
+  providerModelsCache = null,
+  activeFileContent = '',
+  onOpenSettings
+}) {
   const [text, setText] = useState('Hallo! Dies ist ein Test der Sprachausgabe in Mosaicoder.');
   const [voiceCategory, setVoiceCategory] = useState(preselectedVoice ? 'cloned' : 'browser'); // 'cloned' | 'cloud' | 'browser'
   
@@ -68,35 +75,46 @@ export default function TextToSpeechTab({ preselectedVoice = null, currentEndpoi
   const [pitch, setPitch] = useState(1.0);
   const [isBrowserSpeaking, setIsBrowserSpeaking] = useState(false);
 
-  // Cloud Voices (OpenAI / ElevenLabs)
-  const [cloudProvider, setCloudProvider] = useState('openai'); // 'openai' | 'elevenlabs'
-  const [cloudApiKey, setCloudApiKey] = useState('');
+  // Effective AI Endpoint resolved from Settings
+  const effectiveEndpoint = useMemo(() => {
+    if (activeVoiceEndpoint && activeVoiceEndpoint.apiKey) return activeVoiceEndpoint;
+    const list = Array.isArray(currentEndpoints) ? currentEndpoints : [];
+    const foundAudio = list.find(e => e.apiKey && (e.id === 'elevenlabs' || (Array.isArray(e.capabilities) && e.capabilities.includes('audio'))));
+    if (foundAudio) return foundAudio;
+    const foundOpenAI = list.find(e => e.apiKey && (e.id === 'openai' || (e.endpoint || '').includes('openai.com')));
+    if (foundOpenAI) return foundOpenAI;
+    return activeVoiceEndpoint;
+  }, [activeVoiceEndpoint, currentEndpoints]);
+
+  // Dynamically resolve models from the active API endpoint (just like ImageStudio)
+  const availableTTSModels = useMemo(() => {
+    return getAvailableTTSModelsForEndpoint(effectiveEndpoint, providerModelsCache);
+  }, [effectiveEndpoint, providerModelsCache]);
+
   const [cloudModel, setCloudModel] = useState('tts-1');
   const [selectedCloudVoice, setSelectedCloudVoice] = useState('alloy');
   const [cloudSpeed, setCloudSpeed] = useState(1.0);
 
-  // Output
+  // Sync cloudModel when availableTTSModels changes
+  useEffect(() => {
+    if (availableTTSModels.length > 0) {
+      if (!availableTTSModels.some(m => m.id === cloudModel)) {
+        setCloudModel(availableTTSModels[0].id);
+      }
+    }
+  }, [availableTTSModels]);
+
+  // Output State
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [generatedAudioUrl, setGeneratedAudioUrl] = useState(null);
   const [generatedBlob, setGeneratedBlob] = useState(null);
-
-  // Auto-detect API key from existing configured endpoints in settings
-  useEffect(() => {
-    if (Array.isArray(currentEndpoints) && currentEndpoints.length > 0) {
-      const openaiEp = currentEndpoints.find(e => (e.endpoint || '').includes('openai.com') && e.apiKey);
-      if (openaiEp && openaiEp.apiKey && !cloudApiKey) {
-        setCloudApiKey(openaiEp.apiKey);
-      }
-    }
-  }, [currentEndpoints]);
 
   // Load browser & cloned voices
   useEffect(() => {
     const unsubscribe = subscribeBrowserVoices((voices) => {
       setBrowserVoices(voices);
       if (voices.length > 0 && !selectedBrowserVoice) {
-        // Prefer German or English voice default
         const deVoice = voices.find(v => v.lang.startsWith('de'));
         setSelectedBrowserVoice(deVoice ? deVoice.name : voices[0].name);
       }
@@ -178,7 +196,7 @@ export default function TextToSpeechTab({ preselectedVoice = null, currentEndpoi
       return;
     }
 
-    // 2. Cloned Voice
+    // 2. Cloned Voice with AI
     if (voiceCategory === 'cloned') {
       const clone = clonedVoices.find(c => c.id === selectedCloneId);
       if (!clone) {
@@ -186,81 +204,90 @@ export default function TextToSpeechTab({ preselectedVoice = null, currentEndpoi
         return;
       }
 
+      if (!effectiveEndpoint?.apiKey) {
+        setError('Kein API-Key für KI-Stimmensynthese konfiguriert. Bitte hinterlege einen Key in Settings → API Config.');
+        return;
+      }
+
       setLoading(true);
       try {
-        if (clone.provider === 'elevenlabs' && clone.remoteVoiceId) {
+        if (clone.remoteVoiceId) {
           const res = await generateElevenLabsTTS({
             text: text.trim(),
             voiceId: clone.remoteVoiceId,
-            apiKey: cloudApiKey
+            apiKey: effectiveEndpoint.apiKey
           });
           setGeneratedAudioUrl(res.audioUrl);
           setGeneratedBlob(res.blob);
           await saveVoiceHistoryItem({
             type: 'tts',
-            title: `TTS (${clone.name}): ${text.slice(0, 30)}...`,
+            title: `TTS KI-Klon (${clone.name}): ${text.slice(0, 30)}...`,
             text: text.trim(),
             audioBlob: res.blob,
             voiceName: clone.name,
             engine: 'elevenlabs_clone'
           });
         } else {
-          // Local clone: speech with best matching browser voice + sample reference note
-          setIsBrowserSpeaking(true);
-          speakWithBrowser({
-            text: text.trim(),
-            rate,
-            pitch,
-            onEnd: () => setIsBrowserSpeaking(false),
-            onError: (err) => {
-              setIsBrowserSpeaking(false);
-              setError(err.message);
-            }
-          });
-          await saveVoiceHistoryItem({
-            type: 'tts',
-            title: `TTS Klon (${clone.name}): ${text.slice(0, 30)}...`,
-            text: text.trim(),
-            voiceName: clone.name,
-            engine: 'local_clone'
-          });
+          throw new Error('Diese geklonte Stimme besitzt keine gültige KI-Voice-ID.');
         }
       } catch (err) {
-        setError(err.message || 'Fehler bei der Synthese mit geklonter Stimme.');
+        setError(err.message || 'Fehler bei der Synthese mit der geklonten KI-Stimme.');
       } finally {
         setLoading(false);
       }
       return;
     }
 
-    // 3. Cloud KI (OpenAI)
+    // 3. Cloud KI (OpenAI / ElevenLabs)
     if (voiceCategory === 'cloud') {
-      if (!cloudApiKey.trim()) {
-        setError('Bitte trage einen API-Schlüssel für die Cloud-Generierung ein.');
+      if (!effectiveEndpoint?.apiKey) {
+        setError('Kein API-Key konfiguriert. Bitte hinterlege deinen Key in Settings → API Config.');
         return;
       }
 
       setLoading(true);
       try {
-        const res = await generateCloudTTS({
-          text: text.trim(),
-          apiKey: cloudApiKey.trim(),
-          model: cloudModel,
-          voice: selectedCloudVoice,
-          speed: cloudSpeed
-        });
+        const isEleven = effectiveEndpoint.type === 'elevenlabs' || (effectiveEndpoint.endpoint || '').includes('elevenlabs.io');
+        
+        if (isEleven) {
+          const res = await generateElevenLabsTTS({
+            text: text.trim(),
+            voiceId: selectedCloudVoice || '21m00Tcm4TlvDq8ikWAM', // Rachel default
+            apiKey: effectiveEndpoint.apiKey,
+            modelId: cloudModel
+          });
+          setGeneratedAudioUrl(res.audioUrl);
+          setGeneratedBlob(res.blob);
+          await saveVoiceHistoryItem({
+            type: 'tts',
+            title: `TTS ElevenLabs (${cloudModel}): ${text.slice(0, 30)}...`,
+            text: text.trim(),
+            audioBlob: res.blob,
+            voiceName: selectedCloudVoice,
+            engine: cloudModel
+          });
+        } else {
+          const res = await generateCloudTTS({
+            text: text.trim(),
+            apiKey: effectiveEndpoint.apiKey,
+            endpoint: effectiveEndpoint.endpoint ? effectiveEndpoint.endpoint.replace('/chat/completions', '/audio/speech') : 'https://api.openai.com/v1/audio/speech',
+            model: cloudModel,
+            voice: selectedCloudVoice,
+            speed: cloudSpeed
+          });
 
-        setGeneratedAudioUrl(res.audioUrl);
-        setGeneratedBlob(res.blob);
+          setGeneratedAudioUrl(res.audioUrl);
+          setGeneratedBlob(res.blob);
 
-        await saveVoiceHistoryItem({
-          type: 'tts',
-          title: `TTS (${selectedCloudVoice}): ${text.slice(0, 30)}...`,
-          text: text.trim(),
-          audioBlob: res.blob,
-          voiceName: selectedCloudVoice,
-          engine: 'openai'
-        });
+          await saveVoiceHistoryItem({
+            type: 'tts',
+            title: `TTS (${selectedCloudVoice}): ${text.slice(0, 30)}...`,
+            text: text.trim(),
+            audioBlob: res.blob,
+            voiceName: selectedCloudVoice,
+            engine: cloudModel
+          });
+        }
       } catch (err) {
         setError(err.message || 'Cloud TTS fehlgeschlagen.');
       } finally {
@@ -359,10 +386,23 @@ export default function TextToSpeechTab({ preselectedVoice = null, currentEndpoi
       {/* Right Column: Engine & Voice Settings */}
       <div className="flex-1 flex flex-col gap-5 max-w-lg">
         <div className="p-5 rounded-2xl bg-ide-card border border-ide-border shadow-xl space-y-4">
-          <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-emerald-400" />
-            <span>Stimme & Engine auswählen</span>
-          </h3>
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+              <Sliders className="w-4 h-4 text-emerald-400" />
+              <span>Stimme & Engine auswählen</span>
+            </h3>
+
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="p-1 rounded-md text-gray-400 hover:text-white hover:bg-ide-subpanel transition-colors"
+                title="API-Konfiguration in den Settings öffnen"
+              >
+                <Settings className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
 
           {/* Voice Category Tabs */}
           <div className="grid grid-cols-3 gap-1.5 p-1 bg-ide-subpanel rounded-xl border border-ide-border text-xs">
@@ -468,13 +508,13 @@ export default function TextToSpeechTab({ preselectedVoice = null, currentEndpoi
                 <div className="p-4 rounded-xl bg-ide-subpanel border border-dashed border-ide-border text-center text-xs text-gray-400">
                   <p className="font-medium text-gray-300 mb-1">Keine geklonten Stimmen vorhanden</p>
                   <p className="text-[11px] text-gray-500">
-                    Wechsle zum Tab <strong className="text-cyan-400">Voice Cloning</strong>, um deine erste eigene Stimme zu klonen.
+                    Wechsle zum Tab <strong className="text-cyan-400">Voice Cloning</strong>, um deine erste eigene Stimme mit KI zu klonen.
                   </p>
                 </div>
               ) : (
                 <div>
                   <label className="block text-xs font-medium text-gray-300 mb-1">
-                    Geklonte Stimme auswählen
+                    Geklonte KI-Stimme auswählen
                   </label>
                   <select
                     value={selectedCloneId}
@@ -483,7 +523,7 @@ export default function TextToSpeechTab({ preselectedVoice = null, currentEndpoi
                   >
                     {clonedVoices.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.name} ({c.provider === 'elevenlabs' ? 'ElevenLabs' : 'Lokal'})
+                        {c.name} (KI-Klon)
                       </option>
                     ))}
                   </select>
@@ -495,33 +535,60 @@ export default function TextToSpeechTab({ preselectedVoice = null, currentEndpoi
           {/* 3. Cloud KI Voices Settings */}
           {voiceCategory === 'cloud' && (
             <div className="space-y-3.5 pt-1">
-              <div>
-                <label className="block text-xs font-medium text-gray-300 mb-1">
-                  Cloud API-Key (OpenAI)
-                </label>
-                <input
-                  type="password"
-                  value={cloudApiKey}
-                  onChange={(e) => setCloudApiKey(e.target.value)}
-                  placeholder="sk-..."
-                  className="w-full px-3 py-2 rounded-lg bg-ide-subpanel border border-ide-border text-xs font-mono text-gray-200 placeholder-gray-500 focus:outline-none focus:border-indigo-500"
-                />
-              </div>
+              {/* Endpoint Status banner (API Key comes from Settings) */}
+              {effectiveEndpoint && effectiveEndpoint.apiKey ? (
+                <div className="p-3 rounded-xl bg-indigo-950/30 border border-indigo-800/50 flex items-start gap-2.5">
+                  <Cpu className="w-4 h-4 text-indigo-400 flex-shrink-0 mt-0.5" />
+                  <div className="text-xs">
+                    <div className="font-semibold text-indigo-200 flex items-center gap-1.5">
+                      <span>Provider: {effectiveEndpoint.name}</span>
+                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 font-mono">
+                        Settings ✓
+                      </span>
+                    </div>
+                    <div className="text-gray-400 text-[11px] mt-0.5">
+                      API-Key aus <strong>Settings → API Config</strong> aktiv.
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-xl bg-amber-950/30 border border-amber-800/60 flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+                    <div className="text-xs">
+                      <span className="font-semibold text-amber-300">Kein API-Key hinterlegt</span>
+                      <p className="text-gray-400 text-[11px] mt-0.5">
+                        Trage deinen API-Key in <strong>Settings → API Config</strong> ein, um Cloud-KI-Stimmen zu nutzen.
+                      </p>
+                    </div>
+                  </div>
+                  {onOpenSettings && (
+                    <button
+                      type="button"
+                      onClick={onOpenSettings}
+                      className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold whitespace-nowrap transition-colors"
+                    >
+                      Zu Settings
+                    </button>
+                  )}
+                </div>
+              )}
 
+              {/* Models automatically mapped from API */}
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[11px] font-medium text-gray-400 mb-1 flex items-center justify-between">
                     <span>TTS-Modell</span>
-                    <span className="text-[10px] text-emerald-400 font-mono">Nur Audio</span>
+                    <span className="text-[10px] text-emerald-400 font-mono">Aus API</span>
                   </label>
                   <select
                     value={cloudModel}
                     onChange={(e) => setCloudModel(e.target.value)}
                     className="w-full px-2.5 py-1.5 rounded-lg bg-ide-subpanel border border-ide-border text-xs text-gray-200 focus:outline-none focus:border-indigo-500"
                   >
-                    {COMPATIBLE_TTS_MODELS.map((m) => (
+                    {availableTTSModels.map((m) => (
                       <option key={m.id} value={m.id}>
-                        {m.name}
+                        {m.name || m.id}
                       </option>
                     ))}
                   </select>
@@ -547,7 +614,7 @@ export default function TextToSpeechTab({ preselectedVoice = null, currentEndpoi
 
               {/* Informative Model Compatibility Hint */}
               <div className="p-2.5 rounded-lg bg-indigo-950/20 border border-indigo-900/40 text-[11px] text-indigo-300/90 leading-tight">
-                💡 <span className="font-semibold text-indigo-200">Modell-Hinweis:</span> Text-to-Speech erfordert dedizierte Audio-Synthese-Modelle (wie <span className="font-mono text-white">tts-1</span>). Reine Chat-Modelle (wie <span className="font-mono text-gray-400">gpt-4o</span> oder <span className="font-mono text-gray-400">Claude</span>) können nicht für Sprachausgabe verwendet werden.
+                💡 <span className="font-semibold text-indigo-200">Modell-Zuordnung:</span> Modelle werden automatisch passend zum in Settings aktiven Endpunkt ({effectiveEndpoint?.name || 'OpenAI'}) bereitgestellt.
               </div>
             </div>
           )}

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Mic,
   Square,
@@ -13,7 +13,9 @@ import {
   RotateCcw,
   Sliders,
   Volume2,
-  FileAudio
+  FileAudio,
+  Settings,
+  Cpu
 } from 'lucide-react';
 import {
   createAudioRecorder,
@@ -21,21 +23,20 @@ import {
   startBrowserSpeechRecognition,
   transcribeAudioCloud,
   saveVoiceHistoryItem,
-  COMPATIBLE_STT_MODELS,
-  validateAudioModelCompatibility
+  getAvailableSTTModelsForEndpoint
 } from '../../utils/voiceUtils';
 import AudioPlayer from './AudioPlayer';
 
 export default function SpeechToTextTab({
+  activeVoiceEndpoint = null,
   currentEndpoints = [],
   onInsertIntoEditor,
-  onSendToChat
+  onSendToChat,
+  onOpenSettings
 }) {
   const [inputMode, setInputMode] = useState('mic'); // 'mic' | 'upload'
   const [engine, setEngine] = useState('browser'); // 'browser' | 'whisper'
-  const [selectedWhisperModel, setSelectedWhisperModel] = useState('whisper-1');
   const [language, setLanguage] = useState('de-DE');
-  const [apiKey, setApiKey] = useState('');
   
   // Microphone State
   const [isRecording, setIsRecording] = useState(false);
@@ -59,15 +60,33 @@ export default function SpeechToTextTab({
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
 
-  // Auto-detect API key from existing configured endpoints in settings
+  // Resolve effective STT endpoint from Settings (OpenAI / Groq)
+  const effectiveEndpoint = useMemo(() => {
+    if (activeVoiceEndpoint && activeVoiceEndpoint.apiKey) return activeVoiceEndpoint;
+    const list = Array.isArray(currentEndpoints) ? currentEndpoints : [];
+    const groqEp = list.find(e => e.apiKey && (e.id === 'groq' || (e.endpoint || '').includes('groq.com')));
+    if (groqEp) return groqEp;
+    const openaiEp = list.find(e => e.apiKey && (e.id === 'openai' || (e.endpoint || '').includes('openai.com')));
+    if (openaiEp) return openaiEp;
+    const audioEp = list.find(e => e.apiKey && Array.isArray(e.capabilities) && e.capabilities.includes('audio'));
+    if (audioEp) return audioEp;
+    return activeVoiceEndpoint;
+  }, [activeVoiceEndpoint, currentEndpoints]);
+
+  // Dynamically resolve STT models from the active API (like ImageStudio)
+  const availableSTTModels = useMemo(() => {
+    return getAvailableSTTModelsForEndpoint(effectiveEndpoint);
+  }, [effectiveEndpoint]);
+
+  const [selectedWhisperModel, setSelectedWhisperModel] = useState('whisper-1');
+
   useEffect(() => {
-    if (Array.isArray(currentEndpoints) && currentEndpoints.length > 0) {
-      const epWithKey = currentEndpoints.find(e => e.apiKey);
-      if (epWithKey && epWithKey.apiKey && !apiKey) {
-        setApiKey(epWithKey.apiKey);
+    if (availableSTTModels.length > 0) {
+      if (!availableSTTModels.some(m => m.id === selectedWhisperModel)) {
+        setSelectedWhisperModel(availableSTTModels[0].id);
       }
     }
-  }, [currentEndpoints]);
+  }, [availableSTTModels]);
 
   // Clean up on unmount
   useEffect(() => {
@@ -108,15 +127,12 @@ export default function SpeechToTextTab({
             if (err.error !== 'no-speech') {
               setError(`Erkennungsfehler: ${err.error || err.message}`);
             }
-          },
-          onEnd: () => {
-            // Re-start if still recording continuously
           }
         });
         recognitionRef.current = recog;
       }
 
-      // Also start MediaRecorder for audio level & blob capture
+      // Start MediaRecorder for audio level & blob capture
       const rec = await createAudioRecorder();
       recorderRef.current = rec;
       rec.start();
@@ -166,7 +182,7 @@ export default function SpeechToTextTab({
           if (transcript) {
             saveVoiceHistoryItem({
               type: 'stt',
-              title: `Transkript (Live): ${transcript.slice(0, 30)}...`,
+              title: `Transkript (Live Browser): ${transcript.slice(0, 30)}...`,
               text: transcript,
               audioBlob: res.blob,
               duration: recordingDuration,
@@ -197,15 +213,15 @@ export default function SpeechToTextTab({
     setError(null);
   };
 
-  // 4. Whisper Cloud Transcription
+  // 4. Whisper Cloud Transcription (using API key from Settings)
   const handleTranscribeWithWhisper = async (blobToTranscribe = null) => {
     const targetBlob = blobToTranscribe || audioBlob;
     if (!targetBlob) {
       setError('Keine Audio-Datei zur Transkription vorhanden.');
       return;
     }
-    if (!apiKey.trim()) {
-      setError('Bitte trage einen API-Schlüssel für die Whisper-Transkription ein.');
+    if (!effectiveEndpoint?.apiKey) {
+      setError('Kein API-Key für Whisper hinterlegt. Bitte trage einen Key in Settings → API Config ein.');
       return;
     }
 
@@ -213,9 +229,13 @@ export default function SpeechToTextTab({
     setError(null);
 
     try {
+      const selectedModelMeta = availableSTTModels.find(m => m.id === selectedWhisperModel);
+      const targetEndpointUrl = selectedModelMeta?.endpoint || (effectiveEndpoint.endpoint ? effectiveEndpoint.endpoint.replace('/chat/completions', '/audio/transcriptions') : 'https://api.openai.com/v1/audio/transcriptions');
+
       const text = await transcribeAudioCloud({
         audioBlob: targetBlob,
-        apiKey: apiKey.trim(),
+        apiKey: effectiveEndpoint.apiKey,
+        endpoint: targetEndpointUrl,
         language: language.slice(0, 2),
         model: selectedWhisperModel || 'whisper-1'
       });
@@ -311,7 +331,7 @@ export default function SpeechToTextTab({
                 className="w-full px-2.5 py-1.5 rounded-lg bg-ide-subpanel border border-ide-border text-xs text-gray-200 focus:outline-none focus:border-cyan-500"
               >
                 <option value="browser">🌐 Web Speech (Live & Kostenlos)</option>
-                <option value="whisper">🤖 Whisper API (Höchste Genauigkeit)</option>
+                <option value="whisper">🤖 Whisper API (KI-Transkription)</option>
               </select>
             </div>
 
@@ -333,44 +353,69 @@ export default function SpeechToTextTab({
             </div>
           </div>
 
+          {/* Whisper API Settings (Key & Model from Settings) */}
           {engine === 'whisper' && (
             <div className="space-y-3 pt-1">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[11px] font-medium text-gray-400 mb-1 flex items-center justify-between">
-                    <span>Whisper-Modell</span>
-                    <span className="text-[10px] text-cyan-400 font-mono">Nur Audio</span>
-                  </label>
-                  <select
-                    value={selectedWhisperModel}
-                    onChange={(e) => setSelectedWhisperModel(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-ide-subpanel border border-ide-border text-xs text-gray-200 focus:outline-none focus:border-cyan-500"
-                  >
-                    {COMPATIBLE_STT_MODELS.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
-                      </option>
-                    ))}
-                  </select>
+              {effectiveEndpoint && effectiveEndpoint.apiKey ? (
+                <div className="p-3 rounded-xl bg-cyan-950/25 border border-cyan-800/50 flex items-start gap-2.5">
+                  <Cpu className="w-4 h-4 text-cyan-400 flex-shrink-0 mt-0.5" />
+                  <div className="text-xs">
+                    <div className="font-semibold text-cyan-200 flex items-center gap-1.5">
+                      <span>KI-Transkription: {effectiveEndpoint.name}</span>
+                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-300 font-mono">
+                        Settings ✓
+                      </span>
+                    </div>
+                    <div className="text-gray-400 text-[11px] mt-0.5">
+                      API-Key aus <strong>Settings → API Config</strong> aktiv.
+                    </div>
+                  </div>
                 </div>
+              ) : (
+                <div className="p-3.5 rounded-xl bg-amber-950/30 border border-amber-800/60 flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+                    <div className="text-xs">
+                      <span className="font-semibold text-amber-300">Kein API-Key hinterlegt</span>
+                      <p className="text-gray-400 text-[11px] mt-0.5">
+                        Trage einen API-Key für OpenAI oder Groq in <strong>Settings → API Config</strong> ein.
+                      </p>
+                    </div>
+                  </div>
+                  {onOpenSettings && (
+                    <button
+                      type="button"
+                      onClick={onOpenSettings}
+                      className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold whitespace-nowrap transition-colors"
+                    >
+                      Zu Settings
+                    </button>
+                  )}
+                </div>
+              )}
 
-                <div>
-                  <label className="block text-[11px] font-medium text-cyan-300 mb-1">
-                    API-Key (OpenAI / Groq)
-                  </label>
-                  <input
-                    type="password"
-                    value={apiKey}
-                    onChange={(e) => setApiKey(e.target.value)}
-                    placeholder="sk-... / gsk_..."
-                    className="w-full px-3 py-1.5 rounded-lg bg-ide-subpanel border border-cyan-800/60 text-xs font-mono text-cyan-200 placeholder-gray-500 focus:outline-none focus:border-cyan-500"
-                  />
-                </div>
+              {/* Model automatically mapped from API */}
+              <div>
+                <label className="block text-[11px] font-medium text-gray-400 mb-1 flex items-center justify-between">
+                  <span>Whisper-Modell</span>
+                  <span className="text-[10px] text-cyan-400 font-mono">Aus API zugeordnet ✓</span>
+                </label>
+                <select
+                  value={selectedWhisperModel}
+                  onChange={(e) => setSelectedWhisperModel(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-ide-subpanel border border-ide-border text-xs text-gray-200 focus:outline-none focus:border-cyan-500"
+                >
+                  {availableSTTModels.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name || m.id}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* Informative Model Compatibility Hint */}
               <div className="p-2.5 rounded-lg bg-cyan-950/20 border border-cyan-900/40 text-[11px] text-cyan-300/90 leading-tight">
-                💡 <span className="font-semibold text-cyan-200">Modell-Hinweis:</span> Audio-Transkription (STT) erfordert spezialisierte ASR-Modelle (wie <span className="font-mono text-white">whisper-1</span> oder <span className="font-mono text-white">whisper-large-v3</span>). Reine Chat-Modelle (wie <span className="font-mono text-gray-400">gpt-4o</span>, <span className="font-mono text-gray-400">DeepSeek</span> oder <span className="font-mono text-gray-400">Claude</span>) können Audiodaten nicht direkt transkribieren.
+                💡 <span className="font-semibold text-cyan-200">Modell-Zuordnung:</span> Whisper-Modelle werden automatisch aus dem in Settings konfigurierten Anbieter ({effectiveEndpoint?.name || 'OpenAI'}) geladen.
               </div>
             </div>
           )}
@@ -400,7 +445,7 @@ export default function SpeechToTextTab({
                     </div>
                     <span className="text-sm font-bold">Aufnahme starten & sprechen</span>
                     <span className="text-[11px] text-gray-400">
-                      {engine === 'browser' ? 'Erkennt Text live beim Sprechen' : 'Nimmt Audio auf und transkribiert per Whisper'}
+                      {engine === 'browser' ? 'Erkennt Text live beim Sprechen' : `Transkribiert per ${selectedWhisperModel}`}
                     </span>
                   </>
                 )}
@@ -450,10 +495,10 @@ export default function SpeechToTextTab({
                   
                   <button
                     type="button"
-                    disabled={loading}
+                    disabled={loading || !effectiveEndpoint?.apiKey}
                     onClick={() => handleTranscribeWithWhisper()}
                     className={`w-full py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
-                      loading
+                      loading || !effectiveEndpoint?.apiKey
                         ? 'bg-ide-subpanel text-gray-500 border border-ide-border cursor-not-allowed'
                         : 'bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white shadow-lg shadow-cyan-950/40'
                     }`}
@@ -466,7 +511,7 @@ export default function SpeechToTextTab({
                     ) : (
                       <>
                         <Sparkles className="w-4 h-4" />
-                        <span>Datei mit Whisper transkribieren</span>
+                        <span>Datei mit {selectedWhisperModel} transkribieren</span>
                       </>
                     )}
                   </button>

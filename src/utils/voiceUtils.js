@@ -77,6 +77,73 @@ export function validateAudioModelCompatibility(modelId, type = 'tts') {
   return { valid: true, reason: null };
 }
 
+/**
+ * Automatische Zuordnung der TTS-Modelle basierend auf dem aktiven API-Endpoint
+ */
+export function getAvailableTTSModelsForEndpoint(endpoint, dynamicModelsCache = null) {
+  if (!endpoint) return [{ id: 'tts-1', name: 'OpenAI tts-1 (Standard)' }];
+  
+  const epType = (endpoint.type || endpoint.id || '').toLowerCase();
+  const epUrl = (endpoint.endpoint || '').toLowerCase();
+
+  if (epType === 'elevenlabs' || epUrl.includes('elevenlabs.io')) {
+    return [
+      { id: 'eleven_multilingual_v2', name: 'ElevenLabs Multilingual v2', desc: 'Höchste Klon- & Sprachqualität' },
+      { id: 'eleven_turbo_v2_5', name: 'ElevenLabs Turbo v2.5', desc: 'Geringe Latenz' },
+      { id: 'eleven_flash_v2_5', name: 'ElevenLabs Flash v2.5', desc: 'Ultraschnell' }
+    ];
+  }
+
+  if (epType === 'openai' || epUrl.includes('openai.com')) {
+    return [
+      { id: 'tts-1', name: 'OpenAI tts-1 (Standard & Schnell)', desc: 'Optimiert für Echtzeit' },
+      { id: 'tts-1-hd', name: 'OpenAI tts-1-hd (High Definition)', desc: 'Höchste Audio-Auflösung' }
+    ];
+  }
+
+  if (dynamicModelsCache) {
+    const list = Array.isArray(dynamicModelsCache) ? dynamicModelsCache : (dynamicModelsCache[epType]?.audioModels || []);
+    if (list.length > 0) return list;
+  }
+
+  return [
+    { id: 'tts-1', name: 'OpenAI tts-1 (Standard)' },
+    { id: 'tts-1-hd', name: 'OpenAI tts-1-hd (HD)' }
+  ];
+}
+
+/**
+ * Automatische Zuordnung der STT (Whisper) Modelle basierend auf dem aktiven API-Endpoint
+ */
+export function getAvailableSTTModelsForEndpoint(endpoint) {
+  if (!endpoint) return [{ id: 'whisper-1', name: 'OpenAI Whisper-1', endpoint: 'https://api.openai.com/v1/audio/transcriptions' }];
+
+  const epType = (endpoint.type || endpoint.id || '').toLowerCase();
+  const epUrl = (endpoint.endpoint || '').toLowerCase();
+
+  if (epType === 'groq' || epUrl.includes('groq.com')) {
+    return [
+      { id: 'whisper-large-v3', name: 'Groq Whisper Large v3 (LPU Ultra-Fast)', endpoint: 'https://api.groq.com/openai/v1/audio/transcriptions' },
+      { id: 'whisper-large-v3-turbo', name: 'Groq Whisper Large v3 Turbo', endpoint: 'https://api.groq.com/openai/v1/audio/transcriptions' },
+      { id: 'distil-whisper-large-v3-en', name: 'Groq Distil-Whisper (Englisch)', endpoint: 'https://api.groq.com/openai/v1/audio/transcriptions' }
+    ];
+  }
+
+  if (epType === 'openai' || epUrl.includes('openai.com')) {
+    return [
+      { id: 'whisper-1', name: 'OpenAI Whisper-1', endpoint: 'https://api.openai.com/v1/audio/transcriptions' }
+    ];
+  }
+
+  return [
+    {
+      id: 'whisper-1',
+      name: 'Whisper-1',
+      endpoint: endpoint.endpoint ? endpoint.endpoint.replace('/chat/completions', '/audio/transcriptions') : 'https://api.openai.com/v1/audio/transcriptions'
+    }
+  ];
+}
+
 let voiceDbPromise = null;
 
 function getVoiceDB() {
