@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { searchWeb } from './api/_searchHelper.js';
 
 export default defineConfig({
   plugins: [
@@ -7,6 +8,48 @@ export default defineConfig({
     {
       name: 'api-chat-dev-middleware',
       configureServer(server) {
+        server.middlewares.use('/api/search', async (req, res) => {
+          try {
+            res.setHeader('Access-Control-Allow-Origin', '*');
+            res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+            res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+            if (req.method === 'OPTIONS') {
+              res.statusCode = 204;
+              return res.end();
+            }
+
+            const reqUrl = new URL(req.url || '/', 'http://localhost');
+            let query = reqUrl.searchParams.get('q') || '';
+            let limit = parseInt(reqUrl.searchParams.get('limit') || '6', 10);
+
+            if (req.method === 'POST' && !query) {
+              const buffers = [];
+              for await (const chunk of req) buffers.push(chunk);
+              const raw = Buffer.concat(buffers).toString('utf8');
+              const parsed = JSON.parse(raw || '{}');
+              query = parsed.q || parsed.query || '';
+              limit = parseInt(parsed.limit || '6', 10);
+            }
+
+            res.setHeader('Content-Type', 'application/json');
+            res.setHeader('Cache-Control', 'no-cache, no-store');
+
+            if (!query || !query.trim()) {
+              res.statusCode = 200;
+              return res.end(JSON.stringify({ query: '', results: [] }));
+            }
+
+            const results = await searchWeb(query, limit);
+            res.statusCode = 200;
+            res.end(JSON.stringify({ query: query.trim(), results }));
+          } catch (err) {
+            res.statusCode = 500;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ error: err.message || 'Search failed', results: [] }));
+          }
+        });
+
         server.middlewares.use('/api/chat', async (req, res) => {
           try {
             const rawEndpoint = req.headers['x-api-endpoint'] || 'https://api.kie.ai/openai/v1/chat/completions';

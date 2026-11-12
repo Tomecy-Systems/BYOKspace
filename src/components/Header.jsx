@@ -21,7 +21,10 @@ export default function Header() {
   const {
     plugins,
     setIsPluginsModalOpen,
-    headerActions
+    headerActions,
+    stageTabs,
+    activeStageTabId,
+    setActiveStageTabId
   } = usePlugins();
 
   return (
@@ -44,9 +47,12 @@ export default function Header() {
         <div className="flex items-center bg-ide-subpanel rounded-lg p-0.5 border border-ide-border">
           <button
             type="button"
-            onClick={() => setAppMode('code')}
+            onClick={() => {
+              setActiveStageTabId(null);
+              setAppMode('code');
+            }}
             className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all ${
-              appMode === 'code'
+              appMode === 'code' && !activeStageTabId
                 ? 'bg-ide-accent text-white shadow-sm'
                 : 'text-gray-400 hover:text-gray-200'
             }`}
@@ -58,11 +64,12 @@ export default function Header() {
           <button
             type="button"
             onClick={() => {
+              setActiveStageTabId(null);
               setAppMode('images');
               setViewMode('code');
             }}
             className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all ${
-              appMode === 'images'
+              appMode === 'images' && !activeStageTabId
                 ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-sm'
                 : 'text-gray-400 hover:text-gray-200'
             }`}
@@ -74,11 +81,12 @@ export default function Header() {
           <button
             type="button"
             onClick={() => {
+              setActiveStageTabId(null);
               setAppMode('chat');
               setViewMode('code');
             }}
             className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all ${
-              appMode === 'chat'
+              appMode === 'chat' && !activeStageTabId
                 ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
                 : 'text-gray-400 hover:text-gray-200'
             }`}
@@ -91,6 +99,26 @@ export default function Header() {
             <BrainCircuit className="w-3.5 h-3.5 text-blue-300" />
             <span>Chat</span>
           </button>
+
+          {stageTabs.map(tab => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                if (appMode === 'settings') setAppMode('code');
+                setActiveStageTabId(tab.id);
+              }}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
+                activeStageTabId === tab.id && appMode !== 'settings'
+                  ? 'bg-purple-600 text-white shadow-sm'
+                  : 'text-gray-400 hover:text-gray-200'
+              }`}
+              title={tab.title}
+            >
+              <DynamicIcon name={tab.icon} className="w-3.5 h-3.5 text-purple-300" />
+              <span className="truncate max-w-[100px]">{tab.title}</span>
+            </button>
+          ))}
 
           {/* Häkchen für Projekt-Leseberechtigung des Chats */}
           <label
@@ -205,7 +233,10 @@ export default function Header() {
         {/* Settings Navigation Button */}
         <button
           type="button"
-          onClick={() => setAppMode(appMode === 'settings' ? 'code' : 'settings')}
+          onClick={() => {
+            setActiveStageTabId(null);
+            setAppMode(appMode === 'settings' ? 'code' : 'settings');
+          }}
           className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-all ${
             appMode === 'settings'
               ? 'bg-purple-600 text-white border-purple-500 shadow-sm'

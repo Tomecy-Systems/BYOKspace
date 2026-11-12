@@ -3,9 +3,9 @@
  * Erzeugt die sichere Schnittstelle (api), die einem Plugin bei activate(api) übergeben wird.
  */
 
-import { PLUGIN_PERMISSIONS } from './pluginTypes';
-import { PluginStorage } from './pluginStorage';
-import { pluginBus } from './pluginBus';
+import { PLUGIN_PERMISSIONS } from './pluginTypes.js';
+import { PluginStorage } from './pluginStorage.js';
+import { pluginBus } from './pluginBus.js';
 
 /**
  * Erstellt das Scoped API-Objekt für ein konkretes Plugin.
@@ -55,6 +55,16 @@ export function createPluginAPI(plugin, bridge) {
       openModal: (modalConfig) => {
         if (!checkPermission(PLUGIN_PERMISSIONS.UI_MODAL, 'openModal')) return;
         bridge.openCustomModal?.(plugin.id, modalConfig);
+      },
+
+      registerStageTab: (tabConfig) => {
+        if (!checkPermission(PLUGIN_PERMISSIONS.UI_STAGE, 'registerStageTab')) return () => {};
+        return bridge.registerStageTab(plugin.id, tabConfig);
+      },
+
+      registerSettingsPanel: (panelConfig) => {
+        if (!checkPermission(PLUGIN_PERMISSIONS.UI_SETTINGS, 'registerSettingsPanel')) return () => {};
+        return bridge.registerSettingsPanel(plugin.id, panelConfig);
       }
     },
 
@@ -65,6 +75,11 @@ export function createPluginAPI(plugin, bridge) {
         return bridge.getActiveFile?.();
       },
 
+      getSelection: () => {
+        if (!checkPermission(PLUGIN_PERMISSIONS.EDITOR_READ, 'getSelection')) return null;
+        return bridge.getEditorSelection?.() ?? null;
+      },
+
       insertText: (text) => {
         if (!checkPermission(PLUGIN_PERMISSIONS.EDITOR_WRITE, 'insertText')) return;
         bridge.insertEditorText?.(text);
@@ -73,6 +88,11 @@ export function createPluginAPI(plugin, bridge) {
       replaceSelection: (text) => {
         if (!checkPermission(PLUGIN_PERMISSIONS.EDITOR_WRITE, 'replaceSelection')) return;
         bridge.replaceEditorSelection?.(text);
+      },
+
+      replaceContent: (text) => {
+        if (!checkPermission(PLUGIN_PERMISSIONS.EDITOR_WRITE, 'replaceContent')) return;
+        bridge.replaceEditorContent?.(text);
       }
     },
 
@@ -86,6 +106,11 @@ export function createPluginAPI(plugin, bridge) {
       injectPromptContext: (providerFn) => {
         if (!checkPermission(PLUGIN_PERMISSIONS.CHAT_CONTEXT, 'injectPromptContext')) return () => {};
         return bridge.registerPromptContext(plugin.id, providerFn);
+      },
+
+      registerWebSearchProvider: (providerConfig) => {
+        if (!checkPermission(PLUGIN_PERMISSIONS.CHAT_WEBSEARCH, 'registerWebSearchProvider')) return () => {};
+        return bridge.registerWebSearchProvider(plugin.id, providerConfig);
       }
     },
 
@@ -109,9 +134,18 @@ export function createPluginAPI(plugin, bridge) {
 
     // 5. Scoped Persistent Storage
     storage: {
-      get: (key, defaultValue) => storage.get(key, defaultValue),
-      set: (key, value) => storage.set(key, value),
-      remove: (key) => storage.remove(key)
+      get: (key, defaultValue) => {
+        if (!checkPermission(PLUGIN_PERMISSIONS.STORAGE, `storage.get(${key})`)) return defaultValue;
+        return storage.get(key, defaultValue);
+      },
+      set: (key, value) => {
+        if (!checkPermission(PLUGIN_PERMISSIONS.STORAGE, `storage.set(${key})`)) return;
+        storage.set(key, value);
+      },
+      remove: (key) => {
+        if (!checkPermission(PLUGIN_PERMISSIONS.STORAGE, `storage.remove(${key})`)) return;
+        storage.remove(key);
+      }
     },
 
     // 6. Event Bus
@@ -124,6 +158,103 @@ export function createPluginAPI(plugin, bridge) {
       emit: (event, data) => {
         if (!checkPermission(PLUGIN_PERMISSIONS.EVENTS_EMIT, `emit(${event})`)) return;
         pluginBus.emit(event, data);
+      }
+    },
+
+    // 7. AI Invocation & Agent Tool Extensions
+    ai: {
+      complete: async (options = {}) => {
+        if (!checkPermission(PLUGIN_PERMISSIONS.AI_INVOKE, 'ai.complete')) {
+          throw new Error(`Fehlende Berechtigung "${PLUGIN_PERMISSIONS.AI_INVOKE}"`);
+        }
+        return await bridge.invokeAiComplete?.(plugin.id, options);
+      },
+
+      stream: async (options = {}) => {
+        if (!checkPermission(PLUGIN_PERMISSIONS.AI_INVOKE, 'ai.stream')) {
+          throw new Error(`Fehlende Berechtigung "${PLUGIN_PERMISSIONS.AI_INVOKE}"`);
+        }
+        return await bridge.invokeAiStream?.(plugin.id, options);
+      },
+
+      registerTool: (toolConfig) => {
+        if (!checkPermission(PLUGIN_PERMISSIONS.AI_TOOLS, 'ai.registerTool')) return () => {};
+        return bridge.registerAiTool(plugin.id, toolConfig);
+      }
+    },
+
+    // 8. Image Studio Extensions
+    image: {
+      getHistory: () => {
+        if (!checkPermission(PLUGIN_PERMISSIONS.IMAGE_READ, 'image.getHistory')) return [];
+        return bridge.getImageHistory?.() || [];
+      },
+
+      getActiveItem: () => {
+        if (!checkPermission(PLUGIN_PERMISSIONS.IMAGE_READ, 'image.getActiveItem')) return null;
+        return bridge.getActiveImageItem?.() || null;
+      },
+
+      getPresets: () => {
+        if (!checkPermission(PLUGIN_PERMISSIONS.IMAGE_READ, 'image.getPresets')) return [];
+        return bridge.getImagePresets?.() || [];
+      },
+
+      registerPresetPack: (packConfig) => {
+        if (!checkPermission(PLUGIN_PERMISSIONS.IMAGE_GENERATE, 'image.registerPresetPack')) return () => {};
+        return bridge.registerImagePresetPack(plugin.id, packConfig);
+      },
+
+      generate: async (options = {}) => {
+        if (!checkPermission(PLUGIN_PERMISSIONS.IMAGE_GENERATE, 'image.generate')) {
+          throw new Error(`Fehlende Berechtigung "${PLUGIN_PERMISSIONS.IMAGE_GENERATE}"`);
+        }
+        return await bridge.invokeImageGenerate?.(plugin.id, options);
+      }
+    },
+
+    // 9. License Verification Helper (for Pro plugins)
+    license: {
+      getStatus: () => {
+        return storage.get('__mosaicoder_license', { valid: false, status: 'unlicensed' });
+      },
+
+      clear: () => {
+        storage.remove('__mosaicoder_license');
+      },
+
+      verify: async ({ licenseKey, provider = 'lemonsqueezy', productId = '', instanceName = 'Mosaicoder Browser' } = {}) => {
+        const cleanKey = String(licenseKey || '').trim();
+        if (!cleanKey) {
+          return { valid: false, status: 'invalid', error: 'Bitte einen Lizenzschlüssel eingeben.' };
+        }
+
+        const res = await fetch('/api/verify-license', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            licenseKey: cleanKey,
+            provider,
+            productId,
+            instanceName
+          })
+        });
+
+        const data = await res.json().catch(() => ({ valid: false, error: 'Ungültige Serverantwort' }));
+        const statusRecord = {
+          valid: Boolean(data?.valid),
+          provider,
+          status: data?.status || (data?.valid ? 'active' : 'invalid'),
+          expiresAt: data?.expiresAt || null,
+          verifiedAt: new Date().toISOString(),
+          keyPreview: cleanKey.length > 8 ? `${cleanKey.slice(0, 4)}...${cleanKey.slice(-4)}` : '****',
+          error: data?.error || null
+        };
+
+        if (statusRecord.valid) {
+          storage.set('__mosaicoder_license', statusRecord);
+        }
+        return statusRecord;
       }
     }
   };

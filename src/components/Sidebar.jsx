@@ -4,6 +4,7 @@ import { usePlugins } from '../context/PluginContext';
 import { DynamicIcon } from './Modals/PluginsModal';
 import { openDirectoryPicker, scanDirectoryTree, createNewFileInDirectory } from '../utils/fileSystem';
 import ChatListTab from './ChatListTab';
+import PluginDomContainer from './PluginDomContainer';
 import {
   FolderOpen,
   FilePlus,
@@ -22,42 +23,12 @@ import {
 } from 'lucide-react';
 
 function PluginTabContainer({ tab }) {
-  const containerRef = useRef(null);
-
-  useEffect(() => {
-    if (!containerRef.current || !tab) return;
-    const container = containerRef.current;
-    container.innerHTML = '';
-    let cleanup = null;
-    try {
-      if (typeof tab.render === 'function') {
-        cleanup = tab.render(container);
-      }
-    } catch (err) {
-      console.error('[PluginSidebarTab] Render-Fehler:', err);
-      container.innerHTML = `<div style="padding: 12px; color: #f87171; font-size: 11px;">Fehler beim Rendern des Plugin-Tabs:<br/><pre style="margin-top: 4px; font-size: 10px;">${err.message}</pre></div>`;
-    }
-
-    return () => {
-      if (typeof cleanup === 'function') {
-        try {
-          cleanup();
-        } catch (e) {
-          console.warn('[PluginSidebarTab] Cleanup-Fehler:', e);
-        }
-      }
-      if (container) {
-        container.innerHTML = '';
-      }
-    };
-  }, [tab]);
-
   if (tab.component) {
     const Component = tab.component;
     return <Component />;
   }
 
-  return <div ref={containerRef} className="h-full overflow-y-auto" />;
+  return <PluginDomContainer renderFn={tab.render} className="h-full overflow-y-auto" label="PluginSidebarTab" />;
 }
 
 function FileIcon({ name }) {

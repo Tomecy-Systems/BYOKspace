@@ -1,6 +1,7 @@
 import React, { Component } from 'react';
 import { useApp } from './context/AppContext';
-import { PluginProvider } from './context/PluginContext';
+import { PluginProvider, usePlugins } from './context/PluginContext';
+import PluginDomContainer from './components/PluginDomContainer';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import Editor from './components/Editor';
@@ -204,6 +205,10 @@ export class ErrorBoundary extends Component {
 
 function AppContent() {
   const { appMode, viewMode, apiProfileModalState, closeApiProfileModal } = useApp();
+  const { stageTabs, activeStageTabId } = usePlugins();
+  const activeStageTab = appMode !== 'settings' && activeStageTabId
+    ? stageTabs.find(t => t.id === activeStageTabId)
+    : null;
 
   return (
     <div className="w-screen h-screen flex flex-col bg-ide-bg text-gray-200 overflow-hidden font-sans select-none">
@@ -213,6 +218,21 @@ function AppContent() {
       {/* 2. Main Content Layout */}
       {appMode === 'settings' ? (
         <SettingsView />
+      ) : activeStageTab ? (
+        <div className="flex-1 flex overflow-hidden">
+          <Sidebar />
+          <div className="flex-1 flex overflow-hidden bg-ide-bg">
+            {activeStageTab.component ? (
+              <activeStageTab.component />
+            ) : (
+              <PluginDomContainer
+                renderFn={activeStageTab.render}
+                className="flex-1 h-full overflow-y-auto"
+                label="PluginStageTab"
+              />
+            )}
+          </div>
+        </div>
       ) : (
         <div className="flex-1 flex overflow-hidden">
           {/* Left: Project File Explorer */}

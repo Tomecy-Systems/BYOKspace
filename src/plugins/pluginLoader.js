@@ -3,7 +3,7 @@
  * Lädt Plugin-Code sicher als dynamisches ES-Modul oder isolierte Funktion.
  */
 
-import { validatePlugin } from './pluginTypes';
+import { validatePlugin } from './pluginTypes.js';
 
 /**
  * Parst und instanziiert ein Plugin aus JavaScript-Quellcode.

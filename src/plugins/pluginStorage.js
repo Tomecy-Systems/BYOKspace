@@ -49,6 +49,25 @@ export class PluginStorage {
   }
 
   /**
+   * Gibt alle gespeicherten Schlüssel-Wert-Paare dieses Plugins zurück.
+   */
+  getAll() {
+    const result = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith(this.prefix)) {
+          const shortKey = key.slice(this.prefix.length);
+          result[shortKey] = this.get(shortKey, null);
+        }
+      }
+    } catch (e) {
+      console.warn(`[PluginStorage:${this.pluginId}] Fehler bei getAll():`, e);
+    }
+    return result;
+  }
+
+  /**
    * Löscht alle Daten dieses Plugins (wird beim Deinstallieren aufgerufen).
    */
   clear() {

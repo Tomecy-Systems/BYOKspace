@@ -7,10 +7,17 @@ export const PLUGIN_PERMISSIONS = {
   UI_HEADER: 'ui:header',
   UI_TOAST: 'ui:toast',
   UI_MODAL: 'ui:modal',
+  UI_STAGE: 'ui:stage',
+  UI_SETTINGS: 'ui:settings',
   EDITOR_READ: 'editor:read',
   EDITOR_WRITE: 'editor:write',
   CHAT_COMMANDS: 'chat:commands',
   CHAT_CONTEXT: 'chat:context',
+  CHAT_WEBSEARCH: 'chat:websearch',
+  AI_INVOKE: 'ai:invoke',
+  AI_TOOLS: 'ai:tools',
+  IMAGE_READ: 'image:read',
+  IMAGE_GENERATE: 'image:generate',
   WORKSPACE_READ: 'workspace:read',
   WORKSPACE_WRITE: 'workspace:write',
   STORAGE: 'storage',
@@ -23,16 +30,32 @@ export const PERMISSION_DESCRIPTIONS = {
   [PLUGIN_PERMISSIONS.UI_HEADER]: 'Fügt Schnellzugriff-Schaltflächen in der Kopfleiste hinzu',
   [PLUGIN_PERMISSIONS.UI_TOAST]: 'Zeigt Benachrichtigungen und Alerts an',
   [PLUGIN_PERMISSIONS.UI_MODAL]: 'Öffnet eigene Dialogfenster',
-  [PLUGIN_PERMISSIONS.EDITOR_READ]: 'Liest den aktuell geöffneten Code und die Cursor-Position',
-  [PLUGIN_PERMISSIONS.EDITOR_WRITE]: 'Fügt Code in den Editor ein oder verändert ihn',
+  [PLUGIN_PERMISSIONS.UI_STAGE]: 'Erstellt eigene Hauptansichten in der Bühne',
+  [PLUGIN_PERMISSIONS.UI_SETTINGS]: 'Fügt eigene Konfigurationsbereiche in den Einstellungen hinzu',
+  [PLUGIN_PERMISSIONS.EDITOR_READ]: 'Liest den aktuell geöffneten Code, Auswahl und Cursor-Position',
+  [PLUGIN_PERMISSIONS.EDITOR_WRITE]: 'Fügt Code an der Cursor-Position ein oder verändert den Dateiinhalt',
   [PLUGIN_PERMISSIONS.CHAT_COMMANDS]: 'Registriert eigene /slash-Befehle im KI-Chat',
   [PLUGIN_PERMISSIONS.CHAT_CONTEXT]: 'Erweitert KI-Prompts um zusätzlichen Kontext',
+  [PLUGIN_PERMISSIONS.CHAT_WEBSEARCH]: 'Aktiviert Live-Websuche mit Quellen im KI-Chat',
+  [PLUGIN_PERMISSIONS.AI_INVOKE]: 'Führt KI-Anfragen über dein konfiguriertes API-Profil aus',
+  [PLUGIN_PERMISSIONS.AI_TOOLS]: 'Registriert eigene Tool-Aufrufe für den KI-Agenten',
+  [PLUGIN_PERMISSIONS.IMAGE_READ]: 'Liest Bild-Historie und aktive Studio-Einstellungen',
+  [PLUGIN_PERMISSIONS.IMAGE_GENERATE]: 'Erzeugt Bilder und registriert Presets im Image Studio',
   [PLUGIN_PERMISSIONS.WORKSPACE_READ]: 'Liest Projektdateien und Verzeichnisstrukturen',
   [PLUGIN_PERMISSIONS.WORKSPACE_WRITE]: 'Erstellt oder modifiziert Dateien auf deiner Festplatte',
   [PLUGIN_PERMISSIONS.STORAGE]: 'Speichert Einstellungen im Browser (LocalStorage)',
   [PLUGIN_PERMISSIONS.EVENTS_LISTEN]: 'Reagiert auf IDE-Ereignisse (z.B. Dateispeicherung)',
   [PLUGIN_PERMISSIONS.EVENTS_EMIT]: 'Sendet benutzerdefinierte Ereignisse'
 };
+
+export const APP_VERSION = '2.5.0';
+
+export const HIGH_RISK_PERMISSIONS = new Set([
+  PLUGIN_PERMISSIONS.WORKSPACE_WRITE,
+  PLUGIN_PERMISSIONS.EDITOR_WRITE,
+  PLUGIN_PERMISSIONS.AI_INVOKE,
+  PLUGIN_PERMISSIONS.IMAGE_GENERATE
+]);
 
 /**
  * Validiert das Manifest eines Plugins.
@@ -66,6 +89,26 @@ export function validatePlugin(plugin) {
 
   if (plugin.permissions && !Array.isArray(plugin.permissions)) {
     errors.push('"permissions" muss ein Array von Berechtigungen sein.');
+  }
+
+  if (plugin.homepage && typeof plugin.homepage !== 'string') {
+    errors.push('"homepage" muss eine URL als String sein.');
+  }
+
+  if (plugin.updateUrl && (typeof plugin.updateUrl !== 'string' || !plugin.updateUrl.startsWith('http'))) {
+    errors.push('"updateUrl" muss eine gültige HTTP(S)-URL sein.');
+  }
+
+  if (plugin.minAppVersion && typeof plugin.minAppVersion !== 'string') {
+    errors.push('"minAppVersion" muss ein Versions-String sein (z.B. "2.5.0").');
+  }
+
+  if (plugin.pricing && !['free', 'pro'].includes(plugin.pricing)) {
+    errors.push('"pricing" darf nur "free" oder "pro" sein.');
+  }
+
+  if (plugin.tags && !Array.isArray(plugin.tags)) {
+    errors.push('"tags" muss ein Array von Strings sein.');
   }
 
   return {

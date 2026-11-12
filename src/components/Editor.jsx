@@ -19,7 +19,8 @@ export default function Editor() {
     updateFileContent,
     saveActiveFile,
     setCursorPos,
-    cursorPos
+    cursorPos,
+    editorViewRef
   } = useApp();
 
   // Language extension based on file type
@@ -67,6 +68,17 @@ export default function Editor() {
       });
     }
   }, [setCursorPos]);
+
+  React.useEffect(() => {
+    if (!activeFile && editorViewRef) {
+      editorViewRef.current = null;
+    }
+    return () => {
+      if (editorViewRef) {
+        editorViewRef.current = null;
+      }
+    };
+  }, [activeFile, editorViewRef]);
 
   // Global Ctrl+S handler
   React.useEffect(() => {
@@ -123,6 +135,11 @@ export default function Editor() {
             height="100%"
             theme={oneDark}
             extensions={extensions}
+            onCreateEditor={(view) => {
+              if (editorViewRef) {
+                editorViewRef.current = view;
+              }
+            }}
             onChange={handleChange}
             onUpdate={handleUpdate}
             basicSetup={{

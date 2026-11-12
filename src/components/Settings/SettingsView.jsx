@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { usePlugins } from '../../context/PluginContext';
+import { DynamicIcon } from '../Modals/PluginsModal';
+import PluginDomContainer from '../PluginDomContainer';
 import { PROVIDER_OPTIONS, CAPABILITY_OPTIONS } from '../Modals/ApiProfileModal';
 import { testProviderConnection } from '../../utils/api';
 import {
@@ -45,9 +48,11 @@ export default function SettingsView() {
     permissions
   } = useApp();
 
-  const [activeMenuTab, setActiveMenuTab] = useState('api'); // 'api' | 'plugins' | 'permissions'
+  const [activeMenuTab, setActiveMenuTab] = useState('api'); // 'api' | 'plugins' | 'permissions' | panelId
   const [healthStatusMap, setHealthStatusMap] = useState({}); // { [epId]: { loading, success, message, latencyMs } }
   const [feedbackNotice, setFeedbackNotice] = useState(null);
+  const { settingsPanels } = usePlugins();
+  const activePluginPanel = settingsPanels.find(p => p.id === activeMenuTab) || null;
 
   // Ping / Health-Check for a specific endpoint card
   const handleTestEndpointCard = async (e, ep) => {
@@ -230,6 +235,29 @@ export default function SettingsView() {
                 {permissions === 'rw' ? 'RW' : 'RO'}
               </span>
             </button>
+
+            {settingsPanels.length > 0 && (
+              <div className="pt-3 mt-3 border-t border-ide-border/60 space-y-1">
+                <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+                  Plugin-Einstellungen
+                </div>
+                {settingsPanels.map(panel => (
+                  <button
+                    key={panel.id}
+                    type="button"
+                    onClick={() => setActiveMenuTab(panel.id)}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
+                      activeMenuTab === panel.id
+                        ? 'bg-purple-600/20 text-white border border-purple-500/40 shadow-sm'
+                        : 'text-gray-400 hover:text-gray-200 hover:bg-ide-card/60'
+                    }`}
+                  >
+                    <DynamicIcon name={panel.icon || 'Puzzle'} className="w-4 h-4 text-purple-400" />
+                    <span className="truncate">{panel.title || 'Plugin'}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </nav>
         </div>
 
@@ -248,6 +276,30 @@ export default function SettingsView() {
 
       {/* 2. RIGHT MAIN CONTENT AREA */}
       <main className="flex-1 flex flex-col overflow-hidden bg-ide-bg">
+        {activePluginPanel ? (
+          <>
+            <div className="px-6 py-4 border-b border-ide-border/80 bg-ide-panel/50 flex-shrink-0">
+              <div className="flex items-center gap-2 text-[11px] text-gray-400 mb-1">
+                <span>Settings</span>
+                <span>›</span>
+                <span className="text-purple-400 font-medium">{activePluginPanel.title}</span>
+              </div>
+              <h1 className="text-lg font-bold text-white flex items-center gap-2.5">
+                <DynamicIcon name={activePluginPanel.icon || 'Puzzle'} className="w-5 h-5 text-purple-400" />
+                <span>{activePluginPanel.title}</span>
+              </h1>
+              {activePluginPanel.description && (
+                <p className="text-xs text-gray-400 mt-0.5">{activePluginPanel.description}</p>
+              )}
+            </div>
+            <PluginDomContainer
+              renderFn={activePluginPanel.render}
+              className="flex-1 overflow-y-auto p-6"
+              label="PluginSettingsPanel"
+            />
+          </>
+        ) : (
+        <>
         {/* Top Header of Main Area */}
         <div className="px-6 py-4 border-b border-ide-border/80 bg-ide-panel/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 flex-shrink-0">
           <div>
@@ -565,6 +617,8 @@ export default function SettingsView() {
             </div>
           )}
         </div>
+        </>
+        )}
       </main>
     </div>
   );

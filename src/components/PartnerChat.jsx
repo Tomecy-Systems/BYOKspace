@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import { usePlugins } from '../context/PluginContext';
 import { streamChatCompletion } from '../utils/api';
+import { pluginBus } from '../plugins/pluginBus';
 import { readAllProjectFiles } from '../utils/fileSystem';
 import ModelSelect from './ModelSelect';
 import {
@@ -239,6 +241,8 @@ export default function PartnerChat() {
     setAppMode
   } = useApp();
 
+  const { getInjectedPromptContext } = usePlugins();
+
   const [input, setInput] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [copiedMessageIdx, setCopiedMessageIdx] = useState(null);
@@ -356,6 +360,7 @@ export default function PartnerChat() {
     setInput('');
     setIsGenerating(true);
     abortControllerRef.current = new AbortController();
+    pluginBus.emit('chat:beforeSend', { text: textToSend, mode: 'partner', role: 'partner' });
 
     let currentHandle = rootHandle;
     if (!currentHandle && pendingStoredHandle) {
@@ -410,9 +415,12 @@ export default function PartnerChat() {
           `- WICHTIG: Du hast KEINEN Lesezugriff auf lokale Projektdateien oder Dateiinhalte. Beantworte Anfragen allgemein ohne Projektkontext.`
         ].join('\n');
 
+    const injectedContext = await getInjectedPromptContext();
+
     const effectiveSysPrompt = [
       PARTNER_MASTER_PROMPT,
       workspaceContext,
+      injectedContext ? `[PLUGIN-KONTEXT]:\n${injectedContext}` : '',
       settings?.sysPrompt ? `[Zusätzliche Benutzer-Instruktion]:\n${settings.sysPrompt}` : ''
     ].filter(Boolean).join('\n\n---\n\n');
 
@@ -462,6 +470,9 @@ export default function PartnerChat() {
           );
         }
       });
+      if (accumulatedOutput) {
+        pluginBus.emit('ai:response', { content: accumulatedOutput, model: m, role: 'partner' });
+      }
     } catch (err) {
       if (!abortControllerRef.current?.signal?.aborted) {
         console.warn('[PartnerChat] Error:', err);

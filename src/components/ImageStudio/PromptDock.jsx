@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
+import { usePlugins } from '../../context/PluginContext';
 import { generateImageRequest, enhancePromptWithAI, checkImageModelImg2ImgSupport, checkImageModelSupport } from '../../utils/api';
 import { exportMasks, createClothesSwapAutoMask } from '../../utils/maskUtils';
+import { pluginBus } from '../../plugins/pluginBus';
 import ModelSelect from '../ModelSelect';
 import {
   Wand2,
@@ -59,6 +61,8 @@ export default function PromptDock() {
     setIsLoraModalOpen
   } = useApp();
 
+  const { imagePresetPacks } = usePlugins();
+
   const activeLoras = (customSafetensors || []).filter(s => s.enabled && s.type === 'LORA');
 
   const prompt = imagePrompt;
@@ -92,6 +96,17 @@ export default function PromptDock() {
     { label: 'Pixel Art', style: 'Retro 16-bit pixel art, nostalgic arcade aesthetic, sharp pixels' },
     { label: 'Gothic', style: 'Dark gothic baroque art, dramatic shadows, moody chiaroscuro' }
   ];
+
+  const allStyleChips = useMemo(() => {
+    const pluginChips = (imagePresetPacks || []).flatMap(pack =>
+      (pack.presets || []).map(p => ({
+        label: p.label,
+        style: p.style,
+        packName: pack.name
+      }))
+    );
+    return [...styleChips, ...pluginChips];
+  }, [imagePresetPacks]);
 
   // Auto-sync prompt when in clothes mode (no manual prompt needed)
   useEffect(() => {
@@ -297,6 +312,18 @@ export default function PromptDock() {
           setBatchResults([]);
           setActiveImageItem(generatedItems[0]);
         }
+
+        pluginBus.emit('image:generated', {
+          mode: studioMode,
+          items: generatedItems.map(({ id, prompt: p, fullPrompt: fp, model, ratio, timestamp }) => ({
+            id,
+            prompt: p,
+            fullPrompt: fp,
+            model,
+            ratio,
+            timestamp
+          }))
+        });
       } catch (err) {
         alert(`Image generation failed: ${err.message}`);
       } finally {
@@ -513,16 +540,19 @@ export default function PromptDock() {
                 </span>
               </button>
               <div className="flex items-center gap-1">
-                {styleChips.map(chip => {
+                {allStyleChips.map((chip, chipIdx) => {
                   const isActive = currentStyle === chip.style;
                   return (
                     <button
-                      key={chip.label}
+                      key={`${chip.label}-${chipIdx}`}
                       type="button"
                       onClick={() => setCurrentStyle(chip.style)}
+                      title={chip.packName ? `Plugin-Preset (${chip.packName})` : chip.label}
                       className={`px-2.5 py-1 rounded-md text-[11px] whitespace-nowrap transition-colors ${
                         isActive
                           ? 'bg-ide-accent text-white font-semibold shadow-sm'
+                          : chip.packName
+                          ? 'bg-purple-950/40 border border-purple-700/60 text-purple-200 hover:text-white hover:bg-purple-900/50'
                           : 'bg-ide-card border border-ide-border text-gray-400 hover:text-white hover:bg-ide-subpanel'
                       }`}
                     >

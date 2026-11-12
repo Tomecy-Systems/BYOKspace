@@ -33,10 +33,10 @@ Das Plugin-System ermöglicht es Entwicklern, die Weboberfläche, den KI-Chat, d
 
 Mosaicoder legt höchsten Wert auf Nutzertransparenz und Datensicherheit:
 
-1. **Client-Side Sandbox:** Plugins laufen vollständig im Browser des Nutzers. Es existiert kein Backend, das Code kompiliert oder speichert.
-2. **Granulare Permissions:** Jede API-Methode (z. B. Zugriff auf den Editor, das Dateisystem oder Dialoge) setzt voraus, dass das Plugin die entsprechende Berechtigung im Manifest deklariert hat.
+1. **Isolierte Iframe-Sandbox für externe Plugins:** Nicht-verifizierte Plugins (per URL, Datei oder Code-Paste) laufen standardmäßig in einem `<iframe sandbox="allow-scripts">` ohne `allow-same-origin` – vollständig getrennt vom Parent-DOM, `localStorage` (API-Keys) und `IndexedDB`. Die Kommunikation erfolgt über eine berechtigungsgeprüfte `postMessage`-RPC-Brücke; UI-Ausgaben werden vor dem Einfügen sanitisiert.
+2. **Granulare Permissions:** Jede API-Methode (z. B. Zugriff auf den Editor, das Dateisystem, KI oder Dialoge) setzt voraus, dass das Plugin die entsprechende Berechtigung im Manifest deklariert hat und der Nutzer diese beim Installieren bestätigt.
 3. **Menschliche Freigabe bei Schreibzugriffen:** Wenn ein Plugin über `api.workspace.writeFile` Dateien auf der Festplatte des Nutzers anlegt oder überschreibt, fordert das System eine explizite Bestätigung des Anwenders an.
-4. **Isolierter Speicherbereich:** Plugins teilen keinen globalen Zustand. Jedes Plugin erhält einen isolierten `localStorage`-Namespace (`vibe_plugin_storage_<id>`).
+4. **Isolierter Speicherbereich:** Plugins teilen keinen globalen Zustand. Jedes Plugin erhält einen isolierten `localStorage`-Namespace (`mosaicoder_plugin_data:<id>:`).
 5. **Automatischer Lifecycle Cleanup:** Beim Deaktivieren oder Deinstallieren eines Plugins werden alle UI-Elemente, Event-Listener, Slash-Commands und Prompt-Injektoren rückstandslos aus der App entfernt.
 
 ---
@@ -60,6 +60,11 @@ export default {
   description: "Kurzbeschreibung",  // Beschreibung der Funktion
   icon: "Sparkles",                  // Lucide-Icon-Name (z. B. FileText, Terminal, Code, Eye, Zap, Sparkles)
   permissions: [ ... ],              // Liste erforderlicher Berechtigungen (siehe Tabelle unten)
+  homepage: "https://...",           // Optional: Projekt- oder Produktseite
+  updateUrl: "https://.../plugin.js",// Optional: Direkte HTTPS-URL für 1-Klick-Updates
+  minAppVersion: "2.5.0",            // Optional: Minimale Mosaicoder-Version
+  pricing: "free",                   // Optional: "free" | "pro"
+  tags: ["Editor", "Workflow"],      // Optional: Such-Tags im Katalog
 
   // Optionale Cleanup-Funktion:
   deactivate: function() { ... }     // Wird beim Ausschalten/Deinstallieren aufgerufen
@@ -85,10 +90,17 @@ Trage die benötigten Berechtigungen in das `permissions`-Array deines Manifests
 | `ui:header` | `api.ui` | Platziert Schnellzugriff-Schaltflächen in der oberen Kopfleiste |
 | `ui:toast` | `api.ui` | Zeigt Benachrichtigungen und Status-Meldungen an |
 | `ui:modal` | `api.ui` | Öffnet benutzerdefinierte Dialogfenster (Modals) |
+| `ui:stage` | `api.ui` | Registriert eigene Vollbild-/Hauptansichten in der Header-Leiste |
+| `ui:settings` | `api.ui` | Fügt einen eigenen Konfigurationsbereich in den Einstellungen hinzu |
 | `editor:read` | `api.editor` | Liest Name, Pfad und Inhalt der aktuell im Editor geöffneten Datei |
 | `editor:write` | `api.editor` | Fügt Text an der aktuellen Cursorposition ein oder ersetzt Dateiinhalt |
 | `chat:commands` | `api.chat` | Registriert eigene `/slash`-Befehle im KI-Chat |
 | `chat:context` | `api.chat` | Injiziert dynamische Kontextdaten in jeden KI-Prompt |
+| `chat:websearch` | `api.chat` | Stellt eine Live-Websuche-Quelle für den KI-Chat bereit |
+| `ai:invoke` | `api.ai` | Führt eigene KI-Anfragen über das konfigurierte API-Profil aus |
+| `ai:tools` | `api.ai` | Registriert eigene Tool-Aufrufe für den KI-Coding-Partner |
+| `image:read` | `api.image` | Liest Bild-Historie, aktives Bild und registrierte Presets |
+| `image:generate` | `api.image` | Erzeugt Bilder über das Image-Profil und registriert Style-Packs |
 | `workspace:read`| `api.workspace` | Liest Verzeichnisbäume und Inhalte von Projektdateien von der Festplatte |
 | `workspace:write`| `api.workspace`| Erstellt oder überschreibt Dateien im Projektordner (erfordert Nutzerbestätigung) |
 | `storage` | `api.storage` | Speichert persistente Einstellungen im isolierten Browser-Speicher |
@@ -176,6 +188,37 @@ api.ui.openModal({
 });
 ```
 
+#### `api.ui.registerStageTab(tabConfig)`
+*Erfordert:* `ui:stage`  
+Fügt einen neuen Modus-Tab in der oberen Header-Leiste hinzu und rendert eine eigene Hauptansicht auf der Bühne.
+
+```javascript
+api.ui.registerStageTab({
+  id: "diff-viewer",
+  title: "Diff Viewer",
+  icon: "Eye",
+  render: (container) => {
+    container.innerHTML = `<div class="p-6 text-white">Vollbild-Ansicht</div>`;
+  }
+});
+```
+
+#### `api.ui.registerSettingsPanel(panelConfig)`
+*Erfordert:* `ui:settings`  
+Fügt unter **Settings → Plugin-Einstellungen** einen eigenen Bereich hinzu (ideal für API-Optionen oder Pro-Lizenzkeys).
+
+```javascript
+api.ui.registerSettingsPanel({
+  id: "pro-license",
+  title: "Mein Pro-Plugin",
+  description: "Lizenzkey & Workflow-Einstellungen",
+  icon: "Sparkles",
+  render: (container) => {
+    container.innerHTML = `<div class="text-xs text-gray-300">Einstellungen...</div>`;
+  }
+});
+```
+
 ---
 
 ### 2. `api.editor` – Code-Editor
@@ -193,20 +236,39 @@ if (file) {
 }
 ```
 
+#### `api.editor.getSelection()`
+*Erfordert:* `editor:read`  
+Gibt den aktuell markierten Text und die Cursor-Position im aktiven Editor zurück (`{ text, from, to, line, col }`).
+
+```javascript
+const sel = api.editor.getSelection();
+if (sel && sel.text) {
+  console.log(`Auswahl (Zeile ${sel.line}):`, sel.text);
+}
+```
+
 #### `api.editor.insertText(text)`
 *Erfordert:* `editor:write`  
-Hängt Text an die aktuelle Datei an bzw. fügt ihn ein. Löst automatisch das Event `editor:change` aus.
+Fügt Text direkt an der aktuellen Cursor-Position ein (oder ersetzt eine bestehende Auswahl). Löst automatisch das Event `editor:change` aus.
 
 ```javascript
 api.editor.insertText("\n// Automatisch hinzugefügter Kommentar");
 ```
 
-#### `api.editor.replaceSelection(newContent)`
+#### `api.editor.replaceSelection(text)`
 *Erfordert:* `editor:write`  
-Ersetzt den gesamten Inhalt der aktuellen Datei durch den neuen Text.
+Ersetzt die aktuell markierte Textauswahl durch `text` (oder den gesamten Dateiinhalt, falls nichts markiert ist).
 
 ```javascript
-api.editor.replaceSelection(formattedCode);
+api.editor.replaceSelection(formattedSnippet);
+```
+
+#### `api.editor.replaceContent(newContent)`
+*Erfordert:* `editor:write`  
+Ersetzt immer den gesamten Inhalt der aktuell geöffneten Datei durch `newContent`.
+
+```javascript
+api.editor.replaceContent(formattedFile);
 ```
 
 ---
@@ -317,7 +379,11 @@ Der EventBus verbindet Plugins mit Kernereignissen der IDE und ermöglicht plugi
 | :--- | :--- | :--- |
 | `file:save` | `{ path, content }` | Wenn der Nutzer oder die KI eine Datei auf der Festplatte speichert |
 | `editor:change` | `{ path, content }` | Bei Inhaltsänderungen im aktiven Editor |
-| `file:open` | `{ path }` | Wenn eine Datei im Editor geöffnet wird |
+| `file:open` | `{ path }` | Wenn eine Datei im Editor geöffnet oder gewechselt wird |
+| `chat:beforeSend` | `{ text, mode, role }` | Unmittelbar bevor eine Chat-Anfrage gesendet wird |
+| `ai:response` | `{ content, model, role }` | Sobald eine KI-Antwort vollständig gestreamt wurde |
+| `ai:toolCall` | `{ name, pluginId, isError, output }` | Wenn ein Plugin-Tool vom KI-Agenten ausgeführt wurde |
+| `image:generated` | `{ mode, items }` | Nach erfolgreicher Bildgenerierung im Image Studio |
 | `custom:*` | beliebig | Benutzerdefinierte Events zwischen Plugins |
 
 ```javascript
@@ -328,6 +394,92 @@ const unregisterListener = api.events.on("file:save", ({ path }) => {
 
 // Eigenes Ereignis aussenden:
 api.events.emit("my-linter:done", { errorsFound: 0 });
+```
+
+---
+
+### 7. `api.ai` – KI-Aufrufe & eigene Agenten-Tools
+
+#### `api.ai.complete(options)` & `api.ai.stream(options)`
+*Erfordert:* `ai:invoke`  
+Führt KI-Anfragen direkt über das vom Nutzer konfigurierte BYOK-Profil aus.
+
+```javascript
+const res = await api.ai.stream({
+  prompt: "Fasse diese Datei in 3 Punkten zusammen.",
+  sysPrompt: "Antworte knapp auf Deutsch.",
+  onDelta: (text) => console.log("Zwischenstand:", text)
+});
+console.log(res.content);
+```
+
+#### `api.ai.registerTool(toolConfig)`
+*Erfordert:* `ai:tools`  
+Registriert ein eigenes Funktions-Tool für den AI Coding Partner.
+
+```javascript
+api.ai.registerTool({
+  name: "count_lines",
+  description: "Zählt die Zeilen der aktuell geöffneten Datei.",
+  parameters: { type: "object", properties: {} },
+  execute: async (args, { activeFile }) => {
+    if (!activeFile) return "Keine Datei geöffnet.";
+    return `${activeFile.name}: ${activeFile.content.split("\\n").length} Zeilen`;
+  }
+});
+```
+
+---
+
+### 8. `api.image` – Image Studio Hooks
+
+#### `api.image.getHistory()` / `getActiveItem()` / `getPresets()`
+*Erfordert:* `image:read`  
+Liest generierte Bilder der aktuellen Session sowie registrierte Preset-Packs aus.
+
+#### `api.image.registerPresetPack(packConfig)`
+*Erfordert:* `image:generate`  
+Fügt eigene Stil-Chips in das Image Studio (`PromptDock`) ein.
+
+```javascript
+api.image.registerPresetPack({
+  id: "ecommerce-pack",
+  name: "E-Commerce Pro",
+  presets: [
+    { label: "Studio White", style: "clean studio product photography, pure white background, softbox lighting" }
+  ]
+});
+```
+
+#### `api.image.generate(options)`
+*Erfordert:* `image:generate`  
+Startet eine Bildgenerierung über das konfigurierte Image-Profil und fügt das Ergebnis direkt in den Studio-Filmstrip ein.
+
+```javascript
+const items = await api.image.generate({
+  prompt: "Minimalist glass perfume bottle, studio lighting",
+  ratio: "1:1"
+});
+```
+
+---
+
+### 9. `api.license` – Lizenzprüfung für Pro-Plugins
+
+Pro-Plugins können Lizenzschlüssel (über **LemonSqueezy** oder **Gumroad**) zustandslos über `/api/verify-license` prüfen und den Status isoliert im eigenen `PluginStorage` ablegen:
+
+```javascript
+const current = api.license.getStatus();
+if (!current.valid) {
+  const res = await api.license.verify({
+    licenseKey: "XXXX-XXXX-XXXX-XXXX",
+    provider: "lemonsqueezy", // oder "gumroad"
+    productId: "123456"       // bei Gumroad erforderlich, bei LemonSqueezy optional zur Produktbindung
+  });
+  if (res.valid) {
+    api.ui.showToast("Pro-Lizenz aktiviert!", "success");
+  }
+}
 ```
 
 ---

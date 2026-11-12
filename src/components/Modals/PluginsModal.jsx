@@ -22,12 +22,19 @@ import {
   Wrench,
   Terminal,
   Settings as SettingsIcon,
-  ShieldAlert
+  ShieldAlert,
+  ShieldCheck,
+  Store,
+  Search,
+  RefreshCw,
+  Lock,
+  Shield
 } from 'lucide-react';
 import CodeMirror from '@uiw/react-codemirror';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { javascript } from '@codemirror/lang-javascript';
-import { PERMISSION_DESCRIPTIONS } from '../../plugins/pluginTypes';
+import { PERMISSION_DESCRIPTIONS, HIGH_RISK_PERMISSIONS } from '../../plugins/pluginTypes';
+import { BUILTIN_PLUGIN_CATALOG } from '../../plugins/builtinCatalog';
 
 // Helper for dynamic Lucide icons
 export function DynamicIcon({ name, className = 'w-4 h-4' }) {
@@ -124,13 +131,21 @@ export default function PluginsModal() {
     isPluginsModalOpen,
     setIsPluginsModalOpen,
     installPluginFromCode,
-    installPluginFromUrl,
-    installPluginFromFile,
+    previewPluginFromCode,
+    previewPluginFromUrl,
+    updatePlugin,
+    setPluginSandboxMode,
     uninstallPlugin,
     togglePlugin
   } = usePlugins();
 
-  const [activeTab, setActiveTab] = useState('installed'); // 'installed' | 'install' | 'sandbox'
+  const [activeTab, setActiveTab] = useState('installed'); // 'installed' | 'catalog' | 'install' | 'sandbox'
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [catalogFilter, setCatalogFilter] = useState('all'); // 'all' | 'free' | 'pro'
+  const [pendingInstall, setPendingInstall] = useState(null); // { plugin, rawCode, source }
+  const [pendingSandboxed, setPendingSandboxed] = useState(true);
+  const [isConfirmingInstall, setIsConfirmingInstall] = useState(false);
+  const [updatingPluginId, setUpdatingPluginId] = useState(null);
   
   // URL Input
   const [urlInput, setUrlInput] = useState('');
@@ -153,10 +168,10 @@ export default function PluginsModal() {
     if (!urlInput.trim()) return;
     setIsDownloading(true);
     try {
-      await installPluginFromUrl(urlInput.trim());
-      setUrlInput('');
-      setActiveTab('installed');
-    } catch (err) {
+      const preview = await previewPluginFromUrl(urlInput.trim());
+      setPendingSandboxed(true);
+      setPendingInstall(preview);
+    } catch {
       // Toast handles display
     } finally {
       setIsDownloading(false);
@@ -167,10 +182,12 @@ export default function PluginsModal() {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      await installPluginFromFile(file);
+      const text = await file.text();
+      const preview = await previewPluginFromCode(text, `file:${file.name}`);
+      setPendingSandboxed(true);
+      setPendingInstall(preview);
       e.target.value = '';
-      setActiveTab('installed');
-    } catch (err) {
+    } catch {
       // Toast handles display
     }
   };
@@ -178,11 +195,29 @@ export default function PluginsModal() {
   const handleInstallFromPaste = async () => {
     if (!pasteCode.trim()) return;
     try {
-      await installPluginFromCode(pasteCode.trim(), 'pasted');
-      setPasteCode('');
-      setActiveTab('installed');
-    } catch (err) {
+      const preview = await previewPluginFromCode(pasteCode.trim(), 'pasted');
+      setPendingSandboxed(true);
+      setPendingInstall(preview);
+    } catch {
       // Toast handles display
+    }
+  };
+
+  const handleConfirmPendingInstall = async () => {
+    if (!pendingInstall) return;
+    setIsConfirmingInstall(true);
+    try {
+      await installPluginFromCode(pendingInstall.rawCode, pendingInstall.source, {
+        sandboxed: pendingSandboxed
+      });
+      if (pendingInstall.source?.startsWith('url:')) setUrlInput('');
+      if (pendingInstall.source === 'pasted') setPasteCode('');
+      setPendingInstall(null);
+      setActiveTab('installed');
+    } catch {
+      // Toast handles display
+    } finally {
+      setIsConfirmingInstall(false);
     }
   };
 
@@ -247,6 +282,18 @@ export default function PluginsModal() {
             </button>
             <button
               type="button"
+              onClick={() => setActiveTab('catalog')}
+              className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-md transition-all ${
+                activeTab === 'catalog'
+                  ? 'bg-ide-accent text-white shadow-sm'
+                  : 'text-gray-400 hover:text-gray-200'
+              }`}
+            >
+              <Store className="w-3.5 h-3.5" />
+              <span>Katalog</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab('install')}
               className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-md transition-all ${
                 activeTab === 'install'
@@ -297,11 +344,19 @@ export default function PluginsModal() {
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
-                      onClick={() => setActiveTab('install')}
+                      onClick={() => setActiveTab('catalog')}
                       className="px-3.5 py-1.5 rounded-lg bg-ide-accent hover:bg-ide-accentHover text-white text-xs font-medium flex items-center gap-1.5 transition-colors"
                     >
+                      <Store className="w-3.5 h-3.5" />
+                      <span>Katalog entdecken</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('install')}
+                      className="px-3.5 py-1.5 rounded-lg bg-ide-subpanel hover:bg-ide-card border border-ide-border text-gray-300 text-xs font-medium flex items-center gap-1.5 transition-colors"
+                    >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>Plugin installieren</span>
+                      <span>Manuell installieren</span>
                     </button>
                     <button
                       type="button"
@@ -355,6 +410,29 @@ export default function PluginsModal() {
                                     von {plugin.author}
                                   </span>
                                 )}
+                                {plugin.verified && (
+                                  <span
+                                    className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30"
+                                    title="Offiziell von Mosaicoder geprüft"
+                                  >
+                                    <ShieldCheck className="w-3 h-3" />
+                                    <span>Verified</span>
+                                  </span>
+                                )}
+                                {plugin.pricing === 'pro' && (
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold">
+                                    PRO
+                                  </span>
+                                )}
+                                {plugin.sandboxed && (
+                                  <span
+                                    className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30"
+                                    title="Läuft isoliert in einer Iframe-Sandbox (kein Zugriff auf API-Keys/localStorage)"
+                                  >
+                                    <Shield className="w-3 h-3" />
+                                    <span>Sandbox</span>
+                                  </span>
+                                )}
 
                                 {/* Status Badge */}
                                 {hasError ? (
@@ -405,6 +483,45 @@ export default function PluginsModal() {
 
                           {/* Action Controls */}
                           <div className="flex items-center gap-2 flex-shrink-0">
+                            {(plugin.updateUrl || plugin.source?.startsWith('url:')) && (
+                              <button
+                                type="button"
+                                disabled={updatingPluginId === plugin.id}
+                                onClick={async () => {
+                                  setUpdatingPluginId(plugin.id);
+                                  try {
+                                    await updatePlugin(plugin.id);
+                                  } finally {
+                                    setUpdatingPluginId(null);
+                                  }
+                                }}
+                                className="p-1.5 rounded-md hover:bg-ide-subpanel text-gray-400 hover:text-sky-300 transition-colors"
+                                title="Nach Update suchen & aktualisieren"
+                              >
+                                <RefreshCw className={`w-4 h-4 ${updatingPluginId === plugin.id ? 'animate-spin text-sky-400' : ''}`} />
+                              </button>
+                            )}
+
+                            {/* Sandbox / Direct Mode Toggle */}
+                            {!plugin.verified && (
+                              <button
+                                type="button"
+                                onClick={() => setPluginSandboxMode(plugin.id, !plugin.sandboxed)}
+                                className={`p-1.5 rounded-md transition-colors ${
+                                  plugin.sandboxed
+                                    ? 'text-indigo-300 hover:bg-indigo-950/40'
+                                    : 'text-amber-400 hover:bg-amber-950/40'
+                                }`}
+                                title={
+                                  plugin.sandboxed
+                                    ? 'Läuft in isolierter Iframe-Sandbox (Klick für Direkt-Modus)'
+                                    : 'Läuft im Direkt-Modus (Klick für Iframe-Sandbox)'
+                                }
+                              >
+                                <Shield className="w-4 h-4" />
+                              </button>
+                            )}
+
                             {/* Source inspector */}
                             <button
                               type="button"
@@ -452,9 +569,186 @@ export default function PluginsModal() {
             </div>
           )}
 
-          {/* TAB 2: INSTALLIEREN */}
+          {/* TAB 2: KATALOG & PRO-STORE */}
+          {activeTab === 'catalog' && (
+            <div className="space-y-4">
+              {/* Filter & Search Header */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-ide-border">
+                <div className="relative flex-1 max-w-sm">
+                  <Search className="w-3.5 h-3.5 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={catalogSearch}
+                    onChange={(e) => setCatalogSearch(e.target.value)}
+                    placeholder="Plugins suchen (Name, Tag, Funktion)..."
+                    className="w-full bg-ide-subpanel border border-ide-border rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-ide-accent"
+                  />
+                </div>
+
+                <div className="flex items-center bg-ide-subpanel rounded-lg p-0.5 border border-ide-border self-start sm:self-auto">
+                  {[
+                    { id: 'all', label: 'Alle' },
+                    { id: 'free', label: 'Kostenlos' },
+                    { id: 'pro', label: 'Pro' }
+                  ].map(chip => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => setCatalogFilter(chip.id)}
+                      className={`px-3 py-1 rounded-md text-xs font-medium transition-all ${
+                        catalogFilter === chip.id
+                          ? 'bg-ide-accent text-white shadow-sm'
+                          : 'text-gray-400 hover:text-gray-200'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Catalog Items */}
+              <div className="grid grid-cols-1 gap-3">
+                {BUILTIN_PLUGIN_CATALOG.filter(item => {
+                  const matchesFilter = catalogFilter === 'all' || (item.pricing || 'free') === catalogFilter;
+                  const q = catalogSearch.trim().toLowerCase();
+                  if (!q) return matchesFilter;
+                  const haystack = `${item.name} ${item.description} ${(item.tags || []).join(' ')}`.toLowerCase();
+                  return matchesFilter && haystack.includes(q);
+                }).map(item => {
+                  const installedRecord = plugins.find(p => p.id === item.id);
+                  const isInstalled = Boolean(installedRecord);
+                  const isPro = item.pricing === 'pro';
+
+                  return (
+                    <div
+                      key={item.id}
+                      className={`p-4 rounded-xl border flex items-start justify-between gap-4 transition-all ${
+                        isPro
+                          ? 'border-amber-500/30 bg-gradient-to-br from-amber-950/15 via-ide-card/80 to-ide-card/60'
+                          : 'border-ide-border bg-ide-card/75 hover:border-sky-500/40'
+                      }`}
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        <div
+                          className={`w-10 h-10 rounded-lg border flex items-center justify-center flex-shrink-0 ${
+                            isPro
+                              ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                              : 'bg-sky-500/15 border-sky-500/30 text-sky-400'
+                          }`}
+                        >
+                          <DynamicIcon name={item.icon} className="w-5 h-5" />
+                        </div>
+
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-sm font-semibold text-white">{item.name}</span>
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-ide-subpanel border border-ide-border text-gray-400">
+                              v{item.version}
+                            </span>
+                            {item.verified && (
+                              <span
+                                className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30"
+                                title="Offiziell von Mosaicoder geprüft"
+                              >
+                                <ShieldCheck className="w-3 h-3" />
+                                <span>Verified</span>
+                              </span>
+                            )}
+                            {isPro ? (
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold">
+                                {item.priceLabel || 'Pro'}
+                              </span>
+                            ) : item.badge ? (
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                {item.badge}
+                              </span>
+                            ) : null}
+                          </div>
+
+                          <p className="text-xs text-gray-400 mt-1 leading-relaxed">
+                            {item.description}
+                          </p>
+
+                          <div className="flex flex-wrap gap-1 mt-2.5">
+                            {item.permissions.map(perm => (
+                              <span
+                                key={perm}
+                                className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-ide-subpanel text-gray-300 border border-ide-border"
+                                title={PERMISSION_DESCRIPTIONS[perm] || perm}
+                              >
+                                {perm}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        {isInstalled ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (confirm(`Möchtest du das Plugin "${item.name}" wirklich restlos deinstallieren?`)) {
+                                uninstallPlugin(item.id, true);
+                              }
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 border border-rose-500/40 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Entfernen</span>
+                          </button>
+                        ) : item.rawCode ? (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await installPluginFromCode(item.rawCode, 'catalog');
+                              setActiveTab('installed');
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Installieren</span>
+                          </button>
+                        ) : item.purchaseUrl ? (
+                          <a
+                            href={item.purchaseUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-medium flex items-center gap-1.5 transition-colors shadow-sm"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>Pro holen</span>
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('install')}
+                            className="px-3 py-1.5 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/40 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                            title="Lade deine gekaufte .js-Datei im Tab 'Installieren' hoch"
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>.js laden</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: INSTALLIEREN */}
           {activeTab === 'install' && (
             <div className="space-y-6 max-w-2xl mx-auto py-2">
+              <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-950/20 flex items-start gap-2.5 text-[11px] text-amber-200">
+                <ShieldAlert className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+                <span>
+                  Vor der Installation externer Plugins werden dir alle angeforderten Berechtigungen noch einmal zur Bestätigung angezeigt.
+                </span>
+              </div>
+
               {/* Method A: Remote URL */}
               <div className="p-4 rounded-xl border border-ide-border bg-ide-card/60 space-y-3">
                 <div className="flex items-center gap-2.5">
@@ -612,6 +906,123 @@ export default function PluginsModal() {
             </div>
           )}
         </div>
+
+        {/* Permission Consent Dialog (Modal in Modal) */}
+        {pendingInstall && (
+          <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/80 backdrop-blur-md p-6">
+            <div className="bg-ide-panel border border-amber-500/40 rounded-xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col">
+              <div className="px-4 py-3 border-b border-ide-border flex items-center justify-between bg-amber-950/20">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-amber-400" />
+                  <span className="text-xs font-semibold text-white">
+                    Berechtigungen bestätigen
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPendingInstall(null)}
+                  className="text-gray-400 hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-4 space-y-3 text-xs">
+                <div className="p-3 rounded-lg bg-ide-subpanel border border-ide-border">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-white text-sm">{pendingInstall.plugin.name}</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-ide-card border border-ide-border text-gray-400">
+                      v{pendingInstall.plugin.version || '1.0.0'}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-gray-400 mt-1">
+                    ID: <span className="font-mono text-gray-300">{pendingInstall.plugin.id}</span>
+                    {pendingInstall.plugin.author ? ` · Autor: ${pendingInstall.plugin.author}` : ''}
+                  </div>
+                  <div className="text-[10px] text-gray-500 mt-1 truncate">
+                    Quelle: {pendingInstall.source}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[11px] font-semibold text-gray-300 mb-1.5">
+                    Angeforderte Berechtigungen ({(pendingInstall.plugin.permissions || []).length}):
+                  </div>
+                  {(pendingInstall.plugin.permissions || []).length === 0 ? (
+                    <div className="text-[11px] text-gray-400 italic">
+                      Dieses Plugin fordert keine besonderen Berechtigungen an.
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                      {pendingInstall.plugin.permissions.map(perm => {
+                        const isHighRisk = HIGH_RISK_PERMISSIONS.has(perm);
+                        return (
+                          <div
+                            key={perm}
+                            className={`p-2 rounded-lg border text-[11px] flex items-start justify-between gap-2 ${
+                              isHighRisk
+                                ? 'bg-rose-950/25 border-rose-500/40 text-rose-200'
+                                : 'bg-ide-subpanel/70 border-ide-border text-gray-300'
+                            }`}
+                          >
+                            <div>
+                              <div className="font-mono font-semibold text-white">{perm}</div>
+                              <div className="text-[10px] text-gray-400">
+                                {PERMISSION_DESCRIPTIONS[perm] || 'Benutzerdefinierte Berechtigung'}
+                              </div>
+                            </div>
+                            {isHighRisk && (
+                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 whitespace-nowrap">
+                                Erhöhtes Recht
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <label className="flex items-start gap-2.5 p-2.5 rounded-lg bg-indigo-950/25 border border-indigo-500/30 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={pendingSandboxed}
+                    onChange={(e) => setPendingSandboxed(e.target.checked)}
+                    className="mt-0.5 accent-indigo-500 cursor-pointer"
+                  />
+                  <div>
+                    <div className="text-[11px] font-semibold text-indigo-200 flex items-center gap-1.5">
+                      <Shield className="w-3.5 h-3.5 text-indigo-400" />
+                      <span>In isolierter Iframe-Sandbox ausführen (Empfohlen)</span>
+                    </div>
+                    <p className="text-[10px] text-gray-400 mt-0.5 leading-relaxed">
+                      Trennt das Plugin vom App-Fenster, sodass es keinen direkten Zugriff auf deine API-Keys im <span className="font-mono">localStorage</span> oder IndexedDB erhält.
+                    </p>
+                  </div>
+                </label>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-ide-border">
+                  <button
+                    type="button"
+                    onClick={() => setPendingInstall(null)}
+                    className="px-3 py-1.5 rounded-lg bg-ide-subpanel hover:bg-ide-card border border-ide-border text-gray-300 text-xs"
+                  >
+                    Abbrechen
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isConfirmingInstall}
+                    onClick={handleConfirmPendingInstall}
+                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center gap-1.5"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>{isConfirmingInstall ? 'Installiere...' : 'Akzeptieren & installieren'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Code Inspector Dialog (Modal in Modal) */}
         {inspectedPlugin && (

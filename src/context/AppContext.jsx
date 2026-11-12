@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   scanDirectoryTree,
   readFileContent,
@@ -201,6 +201,7 @@ export function AppProvider({ children }) {
   const [openFiles, setOpenFiles] = useState([]); // [{ name, path, content, savedContent, handle, dirty }]
   const [activeFilePath, setActiveFilePath] = useState(null);
   const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 });
+  const editorViewRef = useRef(null);
 
   // Multi-Endpoint & Providers Architecture (Kie.ai + Custom Endpoints)
   const [endpoints, setEndpoints] = useState(() => {
@@ -1423,7 +1424,14 @@ export function AppProvider({ children }) {
       }
       return f;
     }));
+    pluginBus.emit('editor:change', { path, content: newContent });
   };
+
+  useEffect(() => {
+    if (activeFilePath) {
+      pluginBus.emit('file:open', { path: activeFilePath });
+    }
+  }, [activeFilePath]);
 
   const saveActiveFile = async () => {
     if (!activeFile) return;
@@ -1669,6 +1677,7 @@ export function AppProvider({ children }) {
       activeFilePath, setActiveFilePath,
       activeFile,
       cursorPos, setCursorPos,
+      editorViewRef,
       openFile, closeFile, updateFileContent, saveActiveFile, refreshFileTree,
       handleOpenFolder, saveFileToProject, saveMultipleFilesToProject, revertFileSnapshot, openFileByPath,
       providers, setProviders,

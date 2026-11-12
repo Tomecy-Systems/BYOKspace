@@ -3,7 +3,7 @@
  * Erlaubt entkoppelte Kommunikation zwischen Core und Plugins mit automatischem Cleanup.
  */
 
-class PluginEventBus {
+export class PluginEventBus {
   constructor() {
     this.listeners = new Map(); // event -> Set of { handler, pluginId }
   }

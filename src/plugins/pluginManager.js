@@ -3,10 +3,11 @@
  * Verwaltet den gesamten Lebenszyklus aller installierten Plugins.
  */
 
-import { loadPluginFromSource, loadPluginFromUrl } from './pluginLoader';
-import { createPluginAPI } from './pluginAPI';
-import { pluginBus } from './pluginBus';
-import { PluginStorage } from './pluginStorage';
+import { loadPluginFromSource, loadPluginFromUrl } from './pluginLoader.js';
+import { createPluginAPI } from './pluginAPI.js';
+import { pluginBus } from './pluginBus.js';
+import { PluginStorage } from './pluginStorage.js';
+import { inspectPluginInSandbox, createSandboxedPluginRuntime } from './pluginSandbox.js';
 
 const PLUGINS_STORAGE_KEY = 'mosaicoder_installed_plugins_v1';
 
@@ -15,6 +16,7 @@ export class PluginManager {
     this.bridge = bridge;
     this.plugins = new Map(); // id -> pluginRecord
     this.cleanupMap = new Map(); // id -> Array of cleanup functions
+    this.sandboxRuntimes = new Map(); // id -> sandbox runtime
     this.onStateChangeCallbacks = new Set();
   }
 
@@ -44,6 +46,39 @@ export class PluginManager {
     });
   }
 
+  _isExternalSource(source = '') {
+    return source.startsWith('url:') || source.startsWith('file:') || source === 'pasted';
+  }
+
+  _buildRecord(instance, rawCode, source = 'custom', enabled = true, options = {}) {
+    const isVerified = source === 'catalog' || String(instance.id || '').startsWith('com.mosaicoder.');
+    const defaultSandboxed = !isVerified && this._isExternalSource(source);
+    const sandboxed = options.sandboxed !== undefined ? Boolean(options.sandboxed) : defaultSandboxed;
+
+    return {
+      id: instance.id,
+      name: instance.name,
+      version: instance.version || '1.0.0',
+      author: instance.author || 'Unbekannt',
+      description: instance.description || '',
+      icon: instance.icon || 'Puzzle',
+      permissions: instance.permissions || [],
+      homepage: instance.homepage || '',
+      updateUrl: instance.updateUrl || '',
+      minAppVersion: instance.minAppVersion || '',
+      pricing: instance.pricing || 'free',
+      tags: Array.isArray(instance.tags) ? instance.tags : [],
+      verified: isVerified,
+      sandboxed,
+      instance: sandboxed ? null : instance,
+      rawCode,
+      source,
+      enabled,
+      status: 'disabled',
+      error: null
+    };
+  }
+
   /**
    * Gibt alle registrierten Plugins als Array zurück.
    */
@@ -56,6 +91,13 @@ export class PluginManager {
       description: p.description || '',
       icon: p.icon || 'Puzzle',
       permissions: p.permissions || [],
+      homepage: p.homepage || '',
+      updateUrl: p.updateUrl || '',
+      minAppVersion: p.minAppVersion || '',
+      pricing: p.pricing || 'free',
+      tags: p.tags || [],
+      verified: Boolean(p.verified || p.source === 'catalog' || String(p.id || '').startsWith('com.mosaicoder.')),
+      sandboxed: Boolean(p.sandboxed),
       enabled: p.enabled,
       status: p.status, // 'active' | 'disabled' | 'error'
       error: p.error || null,
@@ -75,22 +117,17 @@ export class PluginManager {
       const savedList = JSON.parse(savedRaw);
       for (const item of savedList) {
         try {
-          const instance = await loadPluginFromSource(item.rawCode);
-          const record = {
-            id: instance.id,
-            name: instance.name,
-            version: instance.version || '1.0.0',
-            author: instance.author || 'Unbekannt',
-            description: instance.description || '',
-            icon: instance.icon || 'Puzzle',
-            permissions: instance.permissions || [],
+          const useSandbox = Boolean(item.sandboxed) && typeof document !== 'undefined';
+          const instance = useSandbox
+            ? await inspectPluginInSandbox(item.rawCode)
+            : await loadPluginFromSource(item.rawCode);
+          const record = this._buildRecord(
             instance,
-            rawCode: item.rawCode,
-            source: item.source || 'custom',
-            enabled: item.enabled !== false,
-            status: 'disabled',
-            error: null
-          };
+            item.rawCode,
+            item.source || 'custom',
+            item.enabled !== false,
+            { sandboxed: item.sandboxed }
+          );
 
           this.plugins.set(record.id, record);
 
@@ -122,6 +159,13 @@ export class PluginManager {
         description: p.description,
         icon: p.icon,
         permissions: p.permissions,
+        homepage: p.homepage,
+        updateUrl: p.updateUrl,
+        minAppVersion: p.minAppVersion,
+        pricing: p.pricing,
+        tags: p.tags,
+        verified: p.verified,
+        sandboxed: Boolean(p.sandboxed),
         enabled: p.enabled,
         source: p.source,
         rawCode: p.rawCode
@@ -136,31 +180,25 @@ export class PluginManager {
    * Installiert ein Plugin aus Quellcode.
    * @param {string} rawCode 
    * @param {string} [source='custom'] 
+   * @param {object} [options={}]
    * @returns {Promise<object>}
    */
-  async install(rawCode, source = 'custom') {
-    const instance = await loadPluginFromSource(rawCode);
+  async install(rawCode, source = 'custom', options = {}) {
+    const useSandbox =
+      options.sandboxed !== undefined
+        ? Boolean(options.sandboxed)
+        : this._isExternalSource(source);
+
+    const instance = useSandbox && typeof document !== 'undefined'
+      ? await inspectPluginInSandbox(rawCode)
+      : await loadPluginFromSource(rawCode);
 
     // Falls bereits vorhanden: vorher sauber deinstallieren / deaktivieren
     if (this.plugins.has(instance.id)) {
       await this.deactivatePlugin(instance.id);
     }
 
-    const record = {
-      id: instance.id,
-      name: instance.name,
-      version: instance.version || '1.0.0',
-      author: instance.author || 'Unbekannt',
-      description: instance.description || '',
-      icon: instance.icon || 'Puzzle',
-      permissions: instance.permissions || [],
-      instance,
-      rawCode,
-      source,
-      enabled: true,
-      status: 'disabled',
-      error: null
-    };
+    const record = this._buildRecord(instance, rawCode, source, true, { sandboxed: useSandbox });
 
     this.plugins.set(record.id, record);
     this._persist();
@@ -177,8 +215,27 @@ export class PluginManager {
    * @param {string} url 
    */
   async installFromUrl(url) {
-    const { plugin, rawCode } = await loadPluginFromUrl(url);
+    const { rawCode } = await loadPluginFromUrl(url);
     return await this.install(rawCode, `url:${url}`);
+  }
+
+  /**
+   * Aktualisiert ein installiertes Plugin über dessen updateUrl oder source URL.
+   * @param {string} pluginId
+   */
+  async updatePlugin(pluginId) {
+    const record = this.plugins.get(pluginId);
+    if (!record) throw new Error('Plugin nicht gefunden.');
+    const targetUrl = record.updateUrl || (record.source?.startsWith('url:') ? record.source.slice(4) : '');
+    if (!targetUrl) {
+      throw new Error('Dieses Plugin besitzt keine Update-URL.');
+    }
+    const { plugin: nextPlugin, rawCode } = await loadPluginFromUrl(targetUrl);
+    if (nextPlugin.id !== record.id) {
+      throw new Error(`Update-ID (${nextPlugin.id}) stimmt nicht mit "${record.id}" überein.`);
+    }
+    await this.install(rawCode, record.source || `url:${targetUrl}`);
+    return this.plugins.get(record.id);
   }
 
   /**
@@ -193,40 +250,45 @@ export class PluginManager {
     this._runCleanups(pluginId);
 
     try {
-      if (!record.instance) {
-        record.instance = await loadPluginFromSource(record.rawCode);
-      }
-
       const cleanups = [];
-      const bridgeWithCleanup = {
-        ...this.bridge,
-        registerSidebarTab: (id, config) => {
-          const unreg = this.bridge.registerSidebarTab?.(id, config);
-          if (typeof unreg === 'function') cleanups.push(unreg);
-          return unreg;
-        },
-        registerHeaderAction: (id, config) => {
-          const unreg = this.bridge.registerHeaderAction?.(id, config);
-          if (typeof unreg === 'function') cleanups.push(unreg);
-          return unreg;
-        },
-        registerSlashCommand: (id, config) => {
-          const unreg = this.bridge.registerSlashCommand?.(id, config);
-          if (typeof unreg === 'function') cleanups.push(unreg);
-          return unreg;
-        },
-        registerPromptContext: (id, fn) => {
-          const unreg = this.bridge.registerPromptContext?.(id, fn);
-          if (typeof unreg === 'function') cleanups.push(unreg);
-          return unreg;
-        }
+      const trackCleanup = (methodName) => (id, arg) => {
+        const unreg = this.bridge[methodName]?.(id, arg);
+        if (typeof unreg === 'function') cleanups.push(unreg);
+        return unreg;
       };
 
-      const api = createPluginAPI(record.instance, bridgeWithCleanup);
-      const result = await record.instance.activate(api);
+      const bridgeWithCleanup = {
+        ...this.bridge,
+        registerSidebarTab: trackCleanup('registerSidebarTab'),
+        registerStageTab: trackCleanup('registerStageTab'),
+        registerSettingsPanel: trackCleanup('registerSettingsPanel'),
+        registerHeaderAction: trackCleanup('registerHeaderAction'),
+        registerSlashCommand: trackCleanup('registerSlashCommand'),
+        registerPromptContext: trackCleanup('registerPromptContext'),
+        registerWebSearchProvider: trackCleanup('registerWebSearchProvider'),
+        registerAiTool: trackCleanup('registerAiTool'),
+        registerImagePresetPack: trackCleanup('registerImagePresetPack')
+      };
 
-      if (typeof result === 'function') {
-        cleanups.push(result);
+      if (record.sandboxed && typeof document !== 'undefined') {
+        const initialState = this.bridge.getSandboxInitialState?.() || {};
+        const runtime = createSandboxedPluginRuntime(record, bridgeWithCleanup, initialState);
+        this.sandboxRuntimes.set(pluginId, runtime);
+        cleanups.push(() => {
+          runtime.destroy();
+          this.sandboxRuntimes.delete(pluginId);
+        });
+        await runtime.ready;
+      } else {
+        if (!record.instance) {
+          record.instance = await loadPluginFromSource(record.rawCode);
+        }
+        const api = createPluginAPI(record.instance, bridgeWithCleanup);
+        const result = await record.instance.activate(api);
+
+        if (typeof result === 'function') {
+          cleanups.push(result);
+        }
       }
 
       this.cleanupMap.set(pluginId, cleanups);
@@ -237,12 +299,40 @@ export class PluginManager {
       this._notify();
       return true;
     } catch (err) {
+      this._runCleanups(pluginId);
       console.error(`[PluginManager] Fehler beim Aktivieren von ${pluginId}:`, err);
       record.status = 'error';
       record.error = err.message || 'Unbekannter Aktivierungsfehler';
       this._persist();
       this._notify();
       return false;
+    }
+  }
+
+  syncSandboxState(stateSnapshot) {
+    for (const runtime of this.sandboxRuntimes.values()) {
+      try {
+        runtime.syncState(stateSnapshot);
+      } catch (e) {
+        console.warn('[PluginManager] Sandbox syncState Fehler:', e);
+      }
+    }
+  }
+
+  async setSandboxMode(pluginId, sandboxed) {
+    const record = this.plugins.get(pluginId);
+    if (!record) return;
+    const wasActive = record.status === 'active';
+    if (wasActive) {
+      await this.deactivatePlugin(pluginId);
+    }
+    record.sandboxed = Boolean(sandboxed);
+    if (record.sandboxed) record.instance = null;
+    this._persist();
+    if (wasActive) {
+      await this.activatePlugin(pluginId);
+    } else {
+      this._notify();
     }
   }
 
