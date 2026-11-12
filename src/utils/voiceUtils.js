@@ -32,7 +32,7 @@ export function isEndpointCompatibleForTTS(endpoint) {
   const ep = (endpoint.endpoint || endpoint.id || '').toLowerCase();
   const caps = Array.isArray(endpoint.capabilities) ? endpoint.capabilities : [];
   if (caps.includes('audio')) return true;
-  return ep.includes('openai.com') || ep.includes('elevenlabs.io');
+  return ep.includes('openai.com') || ep.includes('elevenlabs.io') || ep.includes('kie.ai') || endpoint.id === 'kie';
 }
 
 export function isEndpointCompatibleForSTT(endpoint) {
@@ -40,7 +40,7 @@ export function isEndpointCompatibleForSTT(endpoint) {
   const ep = (endpoint.endpoint || endpoint.id || '').toLowerCase();
   const caps = Array.isArray(endpoint.capabilities) ? endpoint.capabilities : [];
   if (caps.includes('audio')) return true;
-  return ep.includes('openai.com') || ep.includes('groq.com');
+  return ep.includes('openai.com') || ep.includes('groq.com') || ep.includes('kie.ai') || endpoint.id === 'kie';
 }
 
 export function validateAudioModelCompatibility(modelId, type = 'tts') {
@@ -85,6 +85,17 @@ export function getAvailableTTSModelsForEndpoint(endpoint, dynamicModelsCache = 
   
   const epType = (endpoint.type || endpoint.id || '').toLowerCase();
   const epUrl = (endpoint.endpoint || '').toLowerCase();
+  const isKie = epType === 'kie' || epUrl.includes('kie.ai') || endpoint.id === 'kie';
+
+  if (isKie) {
+    return [
+      { id: 'tts-1', name: 'Kie.ai tts-1 (Standard & Schnell)', desc: 'Schnelle Sprachsynthese via Kie.ai' },
+      { id: 'tts-1-hd', name: 'Kie.ai tts-1-hd (High Definition)', desc: 'Hohe Audioqualität via Kie.ai' },
+      { id: 'elevenlabs/multilingual-v2', name: 'ElevenLabs Multilingual v2 (Kie.ai)', desc: 'Emotionen & Nuancen via Kie.ai' },
+      { id: 'cosyvoice-300m', name: 'CosyVoice 300M (Kie.ai)', desc: 'Natürliche mehrsprachige Sprachausgabe' },
+      { id: 'f5-tts', name: 'F5-TTS Voice Clone (Kie.ai)', desc: 'Schnelle KI-Sprachsynthese' }
+    ];
+  }
 
   if (epType === 'elevenlabs' || epUrl.includes('elevenlabs.io')) {
     return [
@@ -107,8 +118,8 @@ export function getAvailableTTSModelsForEndpoint(endpoint, dynamicModelsCache = 
   }
 
   return [
-    { id: 'tts-1', name: 'OpenAI tts-1 (Standard)' },
-    { id: 'tts-1-hd', name: 'OpenAI tts-1-hd (HD)' }
+    { id: 'tts-1', name: 'tts-1 (OpenAI kompatibel)' },
+    { id: 'tts-1-hd', name: 'tts-1-hd (High Definition)' }
   ];
 }
 
@@ -120,6 +131,13 @@ export function getAvailableSTTModelsForEndpoint(endpoint) {
 
   const epType = (endpoint.type || endpoint.id || '').toLowerCase();
   const epUrl = (endpoint.endpoint || '').toLowerCase();
+  const isKie = epType === 'kie' || epUrl.includes('kie.ai') || endpoint.id === 'kie';
+
+  if (isKie) {
+    return [
+      { id: 'whisper-1', name: 'Kie.ai Whisper-1', endpoint: 'https://api.kie.ai/openai/v1/audio/transcriptions', desc: 'Whisper Spracherkennung via Kie.ai' }
+    ];
+  }
 
   if (epType === 'groq' || epUrl.includes('groq.com')) {
     return [
@@ -572,9 +590,17 @@ export async function generateCloudTTS({
     response_format: responseFormat
   };
 
+  // Intelligente Auflösung der TTS URL (insbesondere für Kie.ai & OpenAI-kompatible Gateways)
+  let resolvedEndpoint = endpoint || 'https://api.openai.com/v1/audio/speech';
+  if (resolvedEndpoint.includes('kie.ai')) {
+    resolvedEndpoint = 'https://api.kie.ai/openai/v1/audio/speech';
+  } else if (resolvedEndpoint.includes('/chat/completions')) {
+    resolvedEndpoint = resolvedEndpoint.replace('/chat/completions', '/audio/speech');
+  }
+
   // Nutzen des Vite Proxys falls lokal, oder direkter Aufruf
   const isLocalDev = typeof window !== 'undefined' && window.location.hostname === 'localhost';
-  const url = isLocalDev ? '/api/chat' : (endpoint || 'https://api.openai.com/v1/audio/speech');
+  const url = isLocalDev ? '/api/chat' : resolvedEndpoint;
 
   const headers = {
     'Content-Type': 'application/json'
@@ -584,7 +610,7 @@ export async function generateCloudTTS({
     headers['Authorization'] = `Bearer ${apiKey.trim()}`;
   }
   if (isLocalDev) {
-    headers['x-api-endpoint'] = endpoint || 'https://api.openai.com/v1/audio/speech';
+    headers['x-api-endpoint'] = resolvedEndpoint;
   }
 
   const res = await fetch(url, {
@@ -636,15 +662,22 @@ export async function transcribeAudioCloud({
     formData.append('prompt', prompt);
   }
 
+  let resolvedEndpoint = endpoint || 'https://api.openai.com/v1/audio/transcriptions';
+  if (resolvedEndpoint.includes('kie.ai')) {
+    resolvedEndpoint = 'https://api.kie.ai/openai/v1/audio/transcriptions';
+  } else if (resolvedEndpoint.includes('/chat/completions')) {
+    resolvedEndpoint = resolvedEndpoint.replace('/chat/completions', '/audio/transcriptions');
+  }
+
   const isLocalDev = typeof window !== 'undefined' && window.location.hostname === 'localhost';
-  const url = isLocalDev ? '/api/chat' : (endpoint || 'https://api.openai.com/v1/audio/transcriptions');
+  const url = isLocalDev ? '/api/chat' : resolvedEndpoint;
 
   const headers = {};
   if (apiKey) {
     headers['Authorization'] = `Bearer ${apiKey.trim()}`;
   }
   if (isLocalDev) {
-    headers['x-api-endpoint'] = endpoint || 'https://api.openai.com/v1/audio/transcriptions';
+    headers['x-api-endpoint'] = resolvedEndpoint;
   }
 
   const res = await fetch(url, {

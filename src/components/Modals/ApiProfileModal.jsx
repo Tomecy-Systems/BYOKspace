@@ -32,7 +32,7 @@ export const PROVIDER_OPTIONS = [
     imgEndpoint: 'https://api.kie.ai/api/v1/jobs/createTask',
     defaultModel: 'gpt-5-2',
     defaultImgModel: '4o-image-api',
-    defaultCapabilities: ['chat', 'image'],
+    defaultCapabilities: ['chat', 'image', 'audio'],
     docsUrl: 'https://kie.ai/api-key',
     keyHint: 'Deinen persönlichen Kie.ai API-Key findest du auf kie.ai/api-key.'
   },
@@ -58,7 +58,7 @@ export const PROVIDER_OPTIONS = [
     imgEndpoint: 'https://router.requesty.ai/v1/images/generations',
     defaultModel: 'openai/gpt-6.1-terra',
     defaultImgModel: '4o-image-api',
-    defaultCapabilities: ['chat', 'image'],
+    defaultCapabilities: ['chat', 'image', 'audio'],
     docsUrl: 'https://requesty.ai',
     keyHint: 'Deinen Requesty API-Key findest du im Requesty Dashboard.'
   },
@@ -71,7 +71,7 @@ export const PROVIDER_OPTIONS = [
     imgEndpoint: 'https://api.openai.com/v1/images/generations',
     defaultModel: 'gpt-4o',
     defaultImgModel: 'dall-e-3',
-    defaultCapabilities: ['chat', 'image'],
+    defaultCapabilities: ['chat', 'image', 'audio'],
     docsUrl: 'https://platform.openai.com/api-keys',
     keyHint: 'OpenAI API-Key (sk-...)'
   },

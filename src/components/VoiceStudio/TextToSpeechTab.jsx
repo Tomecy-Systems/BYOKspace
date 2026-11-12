@@ -79,10 +79,14 @@ export default function TextToSpeechTab({
   const effectiveEndpoint = useMemo(() => {
     if (activeVoiceEndpoint && activeVoiceEndpoint.apiKey) return activeVoiceEndpoint;
     const list = Array.isArray(currentEndpoints) ? currentEndpoints : [];
+    const foundKie = list.find(e => e.apiKey && (e.id === 'kie' || e.type === 'kie' || (e.endpoint || '').includes('kie.ai')));
+    if (foundKie) return foundKie;
     const foundAudio = list.find(e => e.apiKey && (e.id === 'elevenlabs' || (Array.isArray(e.capabilities) && e.capabilities.includes('audio'))));
     if (foundAudio) return foundAudio;
     const foundOpenAI = list.find(e => e.apiKey && (e.id === 'openai' || (e.endpoint || '').includes('openai.com')));
     if (foundOpenAI) return foundOpenAI;
+    const foundGroq = list.find(e => e.apiKey && (e.id === 'groq' || (e.endpoint || '').includes('groq.com')));
+    if (foundGroq) return foundGroq;
     return activeVoiceEndpoint;
   }, [activeVoiceEndpoint, currentEndpoints]);
 

@@ -96,7 +96,7 @@ export const DEFAULT_PROVIDERS = [
     defaultModel: 'gpt-5-2',
     defaultImgModel: '4o-image-api',
     type: 'kie',
-    capabilities: ['chat', 'image'],
+    capabilities: ['chat', 'image', 'audio'],
     customPrompt: ''
   },
   {
@@ -233,7 +233,14 @@ export function AppProvider({ children }) {
             } catch {}
             return [];
           }
-          return sanitized;
+          const upgraded = sanitized.map(item => {
+            const isKie = item.id === 'kie' || item.type === 'kie' || (item.endpoint || '').includes('kie.ai');
+            if (isKie && Array.isArray(item.capabilities) && !item.capabilities.includes('audio')) {
+              return { ...item, capabilities: [...item.capabilities, 'audio'] };
+            }
+            return item;
+          });
+          return upgraded;
         }
       }
     } catch {}
@@ -262,7 +269,21 @@ export function AppProvider({ children }) {
 
   // Voice Studio Endpoint (used for TTS, STT & Voice Cloning independently)
   const [voiceEndpointId, setVoiceEndpointIdState] = useState(() => {
-    return localStorage.getItem('vibe_voice_endpoint_id') || '';
+    const saved = localStorage.getItem('vibe_voice_endpoint_id');
+    if (saved) return saved;
+    try {
+      const savedV3 = localStorage.getItem('vibe_endpoints_v3');
+      if (savedV3) {
+        const parsed = JSON.parse(savedV3);
+        const match = Array.isArray(parsed) && parsed.find(e => e && e.apiKey && (
+          e.id === 'kie' || e.type === 'kie' || (e.endpoint || '').includes('kie.ai') ||
+          e.id === 'elevenlabs' || (Array.isArray(e.capabilities) && e.capabilities.includes('audio')) ||
+          e.id === 'openai' || e.id === 'groq'
+        ));
+        if (match) return match.id;
+      }
+    } catch {}
+    return '';
   });
 
   const setPrimaryEndpointId = (id) => {
@@ -530,15 +551,22 @@ export function AppProvider({ children }) {
     const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
     if (voiceEndpointId) {
       const ep = list.find(e => e.id === voiceEndpointId);
-      if (ep && ep.apiKey) return ep;
+      if (ep && (ep.apiKey || ep.endpoint)) return ep;
     }
-    // Auto-detect audio capable endpoint
-    const audioEp = list.find(e => e.apiKey && (e.id === 'elevenlabs' || (Array.isArray(e.capabilities) && e.capabilities.includes('audio'))));
+    // Auto-detect audio capable endpoint: check Kie.ai first if apiKey exists!
+    const kieEp = list.find(e => e.apiKey && (e.id === 'kie' || e.type === 'kie' || (e.endpoint || '').includes('kie.ai')));
+    if (kieEp) return kieEp;
+    const elevenEp = list.find(e => e.apiKey && (e.id === 'elevenlabs' || (e.endpoint || '').includes('elevenlabs.io')));
+    if (elevenEp) return elevenEp;
+    const audioEp = list.find(e => e.apiKey && (Array.isArray(e.capabilities) && e.capabilities.includes('audio')));
     if (audioEp) return audioEp;
     const openaiEp = list.find(e => e.apiKey && (e.id === 'openai' || (e.endpoint || '').includes('openai.com')));
     if (openaiEp) return openaiEp;
     const groqEp = list.find(e => e.apiKey && (e.id === 'groq' || (e.endpoint || '').includes('groq.com')));
     if (groqEp) return groqEp;
+    // Any endpoint with apiKey as fallback
+    const anyKeyEp = list.find(e => e.apiKey);
+    if (anyKeyEp) return anyKeyEp;
     return getEffectiveEndpointConfig(voiceEndpointId || primaryEndpointId);
   };
 
@@ -567,6 +595,14 @@ export function AppProvider({ children }) {
           { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)', lab: 'kie' },
           { id: 'seedream', label: 'Seedream (Kie.ai)', lab: 'kie' },
           { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', lab: 'kie' }
+        ],
+        voiceModels: [
+          { id: 'tts-1', label: 'tts-1 (Kie.ai OpenAI-kompatibel)', lab: 'kie' },
+          { id: 'tts-1-hd', label: 'tts-1-hd (Kie.ai High Definition)', lab: 'kie' },
+          { id: 'elevenlabs/multilingual-v2', label: 'ElevenLabs Multilingual v2 (Kie.ai)', lab: 'kie' },
+          { id: 'cosyvoice-300m', label: 'CosyVoice 300M (Kie.ai)', lab: 'kie' },
+          { id: 'f5-tts', label: 'F5-TTS Voice Clone (Kie.ai)', lab: 'kie' },
+          { id: 'whisper-1', label: 'Whisper-1 STT (Kie.ai)', lab: 'kie' }
         ]
       }
     };

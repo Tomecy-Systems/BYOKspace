@@ -58,8 +58,11 @@ export default function VoiceCloneTab({
     if (activeVoiceEndpoint && activeVoiceEndpoint.apiKey) {
       return activeVoiceEndpoint;
     }
-    // 2. Look for ElevenLabs or audio-capable endpoint with apiKey
+    // 2. Look for Kie.ai, ElevenLabs or audio-capable endpoint with apiKey
     const list = Array.isArray(currentEndpoints) ? currentEndpoints : [];
+    const kieEp = list.find(e => (e.id === 'kie' || e.type === 'kie' || (e.endpoint || '').includes('kie.ai')) && e.apiKey);
+    if (kieEp) return kieEp;
+
     const elevenEp = list.find(e => (e.id === 'elevenlabs' || (e.endpoint || '').includes('elevenlabs.io')) && e.apiKey);
     if (elevenEp) return elevenEp;
 
@@ -73,6 +76,16 @@ export default function VoiceCloneTab({
   const autoAssignedCloneModel = useMemo(() => {
     if (!aiCloneEndpoint) return null;
     const epType = (aiCloneEndpoint.type || aiCloneEndpoint.id || '').toLowerCase();
+    const isKie = epType === 'kie' || (aiCloneEndpoint.endpoint || '').includes('kie.ai');
+
+    if (isKie) {
+      return {
+        id: 'elevenlabs/multilingual-v2',
+        name: 'Kie.ai ElevenLabs / F5-TTS Voice Cloning',
+        desc: 'KI-Stimmenklonung über Kie.ai Voice Gateway'
+      };
+    }
+
     if (epType === 'elevenlabs' || (aiCloneEndpoint.endpoint || '').includes('elevenlabs.io')) {
       return {
         id: 'eleven_multilingual_v2',

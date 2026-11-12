@@ -425,7 +425,9 @@ export default function SettingsView() {
                   const isVoice = voiceEndpointId === ep.id;
                   const epProvider = PROVIDER_OPTIONS.find(p => p.id === ep.type) || { icon: '🌐', name: ep.name, tag: 'API' };
                   const epHealth = healthStatusMap[ep.id];
-                  const caps = Array.isArray(ep.capabilities) && ep.capabilities.length > 0 ? ep.capabilities : ['chat'];
+                  const rawCaps = Array.isArray(ep.capabilities) && ep.capabilities.length > 0 ? ep.capabilities : ['chat'];
+                  const isKie = ep.id === 'kie' || ep.type === 'kie' || (ep.endpoint || '').includes('kie.ai');
+                  const caps = isKie && !rawCaps.includes('audio') ? [...rawCaps, 'audio'] : rawCaps;
 
                   return (
                     <div
@@ -594,7 +596,7 @@ export default function SettingsView() {
                             </button>
                           )}
 
-                          {(caps.includes('audio') || ep.id === 'elevenlabs' || ep.id === 'openai' || ep.id === 'groq' || ep.endpoint?.includes('openai.com') || ep.endpoint?.includes('groq.com')) && (
+                          {(caps.includes('audio') || isKie || ep.id === 'elevenlabs' || ep.id === 'openai' || ep.id === 'groq' || (ep.endpoint || '').includes('kie.ai') || (ep.endpoint || '').includes('openai.com') || (ep.endpoint || '').includes('groq.com')) && (
                             <button
                               type="button"
                               onClick={() => setVoiceEndpointId(ep.id)}
