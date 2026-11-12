@@ -2396,13 +2396,25 @@ export async function fetchRequestyApprovedModels({ apiKey, corsMode = 'auto' })
 export function classifyModelId(modelId = '', metadata = null) {
   const id = String(modelId || '').toLowerCase().trim();
   const metaCategory = typeof metadata === 'object' && metadata !== null
-    ? String(metadata.category || metadata.type || metadata.kind || metadata.modality || metadata.group || '').toLowerCase()
+    ? String(metadata.category || metadata.type || metadata.kind || metadata.modality || metadata.group || metadata.task || metadata.task_type || '').toLowerCase()
     : '';
 
   // 1. Direkte Prüfung aus Metadaten
   if (metaCategory.includes('video')) return 'video';
   if (metaCategory.includes('music') || metaCategory.includes('song')) return 'music';
-  if (metaCategory.includes('voice') || metaCategory.includes('speech') || metaCategory.includes('tts') || metaCategory.includes('asr') || metaCategory.includes('stt')) {
+  if (
+    metaCategory.includes('voice') ||
+    metaCategory.includes('speech') ||
+    metaCategory.includes('tts') ||
+    metaCategory.includes('asr') ||
+    metaCategory.includes('stt') ||
+    metaCategory.includes('dialogue') ||
+    metaCategory.includes('transcrib')
+  ) {
+    return 'voice';
+  }
+  if (metaCategory.includes('audio')) {
+    if (/suno|music|song|sfx|sound|instrumental|beatoven/i.test(id)) return 'music';
     return 'voice';
   }
   if (metaCategory.includes('image') || metaCategory.includes('img') || metaCategory.includes('photo') || metaCategory.includes('diffusion')) return 'image';
@@ -2415,9 +2427,9 @@ export function classifyModelId(modelId = '', metadata = null) {
     return 'video';
   }
 
-  // 3. Voice / Audio (TTS & STT / Whisper, ElevenLabs, CosyVoice, Fish Audio)
+  // 3. Voice / Audio (TTS & STT / Whisper, ElevenLabs, CosyVoice, Fish Audio, Dialogue, Nemotron Transcribe)
   if (
-    /tts|speech|whisper|eleven|cosyvoice|f5-tts|sensevoice|chatter|bark|voice|parler|styletts|fish-audio|transcription/i.test(id)
+    /tts|speech|whisper|eleven|cosyvoice|f5-tts|sensevoice|chatter|bark|voice|parler|styletts|fish-audio|transcrib|dialogue/i.test(id)
   ) {
     return 'voice';
   }
@@ -2460,21 +2472,38 @@ export async function fetchProviderModels({
   const ep = endpoint ? endpoint.toLowerCase() : '';
 
   const getProxyFetch = async (url, customHeaders = {}) => {
-    let reqUrl = url;
-    const reqHeaders = {
+    const isBrowser = typeof window !== 'undefined';
+    const isLocalHttp = isBrowser && window.location.protocol.startsWith('http');
+    const shouldUseProxy = corsMode === 'proxy' || (corsMode === 'auto' && isLocalHttp);
+
+    const headers = {
       'Authorization': `Bearer ${cleanKey}`,
       ...customHeaders
     };
-    if (!url.includes('kie.ai') && (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')))) {
-      reqUrl = '/api/chat';
-      reqHeaders['x-api-endpoint'] = url;
+
+    if (shouldUseProxy) {
+      try {
+        const proxyRes = await fetch('/api/chat', {
+          method: 'GET',
+          headers: {
+            ...headers,
+            'x-api-endpoint': url
+          }
+        });
+        if (proxyRes.ok) {
+          return await proxyRes.json();
+        }
+      } catch {
+        // Fallback to direct fetch
+      }
     }
-    const res = await fetch(reqUrl, { method: 'GET', headers: reqHeaders });
-    if (!res.ok) {
-      const errTxt = await res.text().catch(() => '');
-      throw new Error(`HTTP ${res.status}: ${errTxt}`);
+
+    const directRes = await fetch(url, { method: 'GET', headers });
+    if (!directRes.ok) {
+      const errTxt = await directRes.text().catch(() => '');
+      throw new Error(`HTTP ${directRes.status}: ${errTxt}`);
     }
-    return res.json();
+    return await directRes.json();
   };
 
   // 0. Kie.ai Universal Platform
@@ -2500,12 +2529,14 @@ export async function fetchProviderModels({
     ];
 
     const defaultKieVoice = [
-      { id: 'tts-1', label: 'tts-1 (Kie.ai OpenAI-kompatibel)', lab: 'kie' },
-      { id: 'tts-1-hd', label: 'tts-1-hd (Kie.ai High Definition)', lab: 'kie' },
-      { id: 'elevenlabs/multilingual-v2', label: 'ElevenLabs Multilingual v2 (Kie.ai)', lab: 'kie' },
-      { id: 'cosyvoice-300m', label: 'CosyVoice 300M (Kie.ai)', lab: 'kie' },
-      { id: 'f5-tts', label: 'F5-TTS Voice Clone (Kie.ai)', lab: 'kie' },
-      { id: 'whisper-1', label: 'Whisper-1 STT (Kie.ai)', lab: 'kie' }
+      { id: 'elevenlabs/text-to-speech-multilingual-v2', label: 'ElevenLabs Multilingual v2 (Kie.ai)', lab: 'elevenlabs', category: 'voice' },
+      { id: 'elevenlabs/text-to-speech-turbo-2-5', label: 'ElevenLabs Turbo 2.5 (Kie.ai)', lab: 'elevenlabs', category: 'voice' },
+      { id: 'elevenlabs/text-to-dialogue-v3', label: 'ElevenLabs Eleven V3 Dialogue (Kie.ai)', lab: 'elevenlabs', category: 'voice' },
+      { id: 'google/gemini-3-1-flash-tts', label: 'Google Gemini 3.1 Flash TTS (Kie.ai)', lab: 'google', category: 'voice' },
+      { id: 'tts-1', label: 'tts-1 (Kie.ai OpenAI-kompatibel)', lab: 'openai', category: 'voice' },
+      { id: 'tts-1-hd', label: 'tts-1-hd (Kie.ai High Definition)', lab: 'openai', category: 'voice' },
+      { id: 'whisper-1', label: 'Whisper-1 STT (Kie.ai)', lab: 'openai', category: 'voice' },
+      { id: 'nvidia/nemotron-3-5-transcribe', label: 'NVIDIA Nemotron 3.5 Transcribe (Kie.ai)', lab: 'nvidia', category: 'voice' }
     ];
 
     const defaultKieVideo = [
@@ -2525,7 +2556,11 @@ export async function fetchProviderModels({
     try {
       const results = await Promise.allSettled([
         getProxyFetch('https://api.kie.ai/api/v1/models'),
-        getProxyFetch('https://api.kie.ai/openai/v1/models')
+        getProxyFetch('https://api.kie.ai/openai/v1/models'),
+        getProxyFetch('https://api.kie.ai/api/v1/market'),
+        getProxyFetch('https://api.kie.ai/api/v1/models?category=audio'),
+        getProxyFetch('https://api.kie.ai/api/v1/models?type=voice'),
+        getProxyFetch('https://api.kie.ai/api/v1/models?type=audio')
       ]);
 
       const allRaw = [];
@@ -2533,20 +2568,16 @@ export async function fetchProviderModels({
       for (const res of results) {
         if (res.status === 'fulfilled' && res.value) {
           const json = res.value;
-          const data = json.data || json.result || json;
+          const data = json.data || json.result || json.items || json.list || json;
 
-          // Grouped by category { chat: [...], image: [...], video: [...] }
+          // Process grouped by category or list
           if (data && typeof data === 'object' && !Array.isArray(data)) {
-            if (Array.isArray(data.chat) || Array.isArray(data.image) || Array.isArray(data.llm) || Array.isArray(data.text)) {
-              if (Array.isArray(data.chat)) allRaw.push(...data.chat.map(m => ({ ...m, category: 'chat' })));
-              if (Array.isArray(data.llm)) allRaw.push(...data.llm.map(m => ({ ...m, category: 'chat' })));
-              if (Array.isArray(data.text)) allRaw.push(...data.text.map(m => ({ ...m, category: 'chat' })));
-              if (Array.isArray(data.image)) allRaw.push(...data.image.map(m => ({ ...m, category: 'image' })));
-              if (Array.isArray(data.images)) allRaw.push(...data.images.map(m => ({ ...m, category: 'image' })));
-              if (Array.isArray(data.img)) allRaw.push(...data.img.map(m => ({ ...m, category: 'image' })));
-              Object.keys(data).forEach(k => {
-                if (!['chat', 'llm', 'text', 'image', 'images', 'img'].includes(k) && Array.isArray(data[k])) {
-                  allRaw.push(...data[k].map(m => ({ ...m, category: k })));
+            const keys = Object.keys(data);
+            const hasCategoryArrays = keys.some(k => Array.isArray(data[k]));
+            if (hasCategoryArrays) {
+              keys.forEach(k => {
+                if (Array.isArray(data[k])) {
+                  allRaw.push(...data[k].map(m => ({ ...m, category: m.category || k })));
                 }
               });
             } else if (Array.isArray(data.models)) {
@@ -2610,10 +2641,19 @@ export async function fetchProviderModels({
           }
         }
 
+        // Ensure all verified Kie.ai TTS models + STT models are guaranteed present
+        const mergedVoiceModels = [...voiceModels];
+        for (const defVoice of defaultKieVoice) {
+          const exists = mergedVoiceModels.some(v => v.id.toLowerCase() === defVoice.id.toLowerCase());
+          if (!exists) {
+            mergedVoiceModels.push(defVoice);
+          }
+        }
+
         return {
           chatModels: chatModels.length > 0 ? chatModels : defaultKieChat,
           imageModels: imageModels.length > 0 ? imageModels : defaultKieImage,
-          voiceModels: voiceModels.length > 0 ? voiceModels : defaultKieVoice,
+          voiceModels: mergedVoiceModels,
           videoModels: videoModels.length > 0 ? videoModels : defaultKieVideo,
           musicModels: musicModels.length > 0 ? musicModels : defaultKieMusic
         };

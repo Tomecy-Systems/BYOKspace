@@ -13,15 +13,20 @@ const STORE_HISTORY = 'voice_history';
 // ==========================================
 
 export const COMPATIBLE_TTS_MODELS = [
+  { id: 'elevenlabs/text-to-speech-multilingual-v2', name: 'ElevenLabs Multilingual v2', provider: 'elevenlabs', desc: 'Exzellentes Voice Cloning & Nuancen' },
+  { id: 'elevenlabs/text-to-speech-turbo-2-5', name: 'ElevenLabs Turbo 2.5', provider: 'elevenlabs', desc: 'Geringe Latenz & 32 Sprachen' },
+  { id: 'elevenlabs/text-to-dialogue-v3', name: 'ElevenLabs Eleven V3 Dialogue', provider: 'elevenlabs', desc: 'Emotionale Dialoge & Mehrpersonen-Szenen' },
+  { id: 'google/gemini-3-1-flash-tts', name: 'Google Gemini 3.1 Flash TTS', provider: 'google', desc: 'Ultraschnelle multimodale Sprachsynthese' },
   { id: 'tts-1', name: 'OpenAI tts-1 (Standard & Schnell)', provider: 'openai', desc: 'Optimiert für geringe Latenz' },
   { id: 'tts-1-hd', name: 'OpenAI tts-1-hd (High Definition)', provider: 'openai', desc: 'Höchste Audioqualität und Klarheit' },
-  { id: 'eleven_multilingual_v2', name: 'ElevenLabs Multilingual v2', provider: 'elevenlabs', desc: 'Exzellentes Voice Cloning & Nuancen' },
-  { id: 'eleven_turbo_v2_5', name: 'ElevenLabs Turbo v2.5', provider: 'elevenlabs', desc: 'Geringe Latenz & 32 Sprachen' },
-  { id: 'eleven_flash_v2_5', name: 'ElevenLabs Flash v2.5', provider: 'elevenlabs', desc: 'Ultraschnelle Generierung' }
+  { id: 'eleven_multilingual_v2', name: 'ElevenLabs Multilingual v2 (Legacy ID)', provider: 'elevenlabs', desc: 'Exzellentes Voice Cloning & Nuancen' },
+  { id: 'eleven_turbo_v2_5', name: 'ElevenLabs Turbo v2.5 (Legacy ID)', provider: 'elevenlabs', desc: 'Geringe Latenz & 32 Sprachen' },
+  { id: 'eleven_flash_v2_5', name: 'ElevenLabs Flash v2.5 (Legacy ID)', provider: 'elevenlabs', desc: 'Ultraschnelle Generierung' }
 ];
 
 export const COMPATIBLE_STT_MODELS = [
   { id: 'whisper-1', name: 'OpenAI Whisper-1', provider: 'openai', endpoint: 'https://api.openai.com/v1/audio/transcriptions', desc: 'Standard Whisper Modell für Mehrsprachigkeit' },
+  { id: 'nvidia/nemotron-3-5-transcribe', name: 'NVIDIA Nemotron 3.5 Transcribe', provider: 'nvidia', endpoint: 'https://api.kie.ai/openai/v1/audio/transcriptions', desc: 'Hochpräzise Speech-to-Text Transkription' },
   { id: 'whisper-large-v3', name: 'Groq Whisper Large v3', provider: 'groq', endpoint: 'https://api.groq.com/openai/v1/audio/transcriptions', desc: 'Extrem schnelle Transkription mit LPU-Beschleunigung' },
   { id: 'whisper-large-v3-turbo', name: 'Groq Whisper Large v3 Turbo', provider: 'groq', endpoint: 'https://api.groq.com/openai/v1/audio/transcriptions', desc: 'Neuestes Turbo-Modell mit optimierter Geschwindigkeit' },
   { id: 'distil-whisper-large-v3-en', name: 'Groq Distil-Whisper (Englisch)', provider: 'groq', endpoint: 'https://api.groq.com/openai/v1/audio/transcriptions', desc: 'Spezialisiert für englische Sprache' }
@@ -59,7 +64,7 @@ export function validateAudioModelCompatibility(modelId, type = 'tts') {
   }
 
   if (type === 'tts') {
-    const isTts = m.includes('tts') || m.includes('eleven') || m.includes('voice') || m.includes('speech');
+    const isTts = m.includes('tts') || m.includes('eleven') || m.includes('voice') || m.includes('speech') || m.includes('dialogue');
     return {
       valid: isTts,
       reason: isTts ? null : `"${modelId}" ist kein verifiziertes Text-to-Speech Modell.`
@@ -67,7 +72,7 @@ export function validateAudioModelCompatibility(modelId, type = 'tts') {
   }
 
   if (type === 'stt') {
-    const isStt = m.includes('whisper') || m.includes('transcribe') || m.includes('stt') || m.includes('asr');
+    const isStt = m.includes('whisper') || m.includes('transcrib') || m.includes('stt') || m.includes('asr');
     return {
       valid: isStt,
       reason: isStt ? null : `"${modelId}" ist kein verifiziertes Speech-to-Text Modell.`
@@ -87,20 +92,48 @@ export function getAvailableTTSModelsForEndpoint(endpoint, dynamicModelsCache = 
   const epUrl = (endpoint.endpoint || '').toLowerCase();
   const isKie = epType === 'kie' || epUrl.includes('kie.ai') || endpoint.id === 'kie';
 
+  // 1. Dynamischer Cache hat Vorrang (direkt aus Kie.ai API ermittelt)
+  if (dynamicModelsCache) {
+    const cachedList = dynamicModelsCache[epType]?.voiceModels 
+      || dynamicModelsCache[endpoint.id]?.voiceModels 
+      || (isKie ? dynamicModelsCache['kie']?.voiceModels : null)
+      || (Array.isArray(dynamicModelsCache) ? dynamicModelsCache : null);
+    
+    if (Array.isArray(cachedList) && cachedList.length > 0) {
+      // Filtere reine STT-Modelle (Whisper, Transcribe) aus dem TTS-Dropdown
+      const ttsOnly = cachedList.filter(m => {
+        const mid = (m.id || '').toLowerCase();
+        return !mid.includes('whisper') && !mid.includes('transcrib') && !mid.includes('stt') && !mid.includes('asr');
+      });
+      if (ttsOnly.length > 0) {
+        return ttsOnly.map(m => ({
+          id: m.id,
+          name: m.label || m.name || m.id,
+          desc: m.desc || m.description || `KI TTS Modell (${m.id})`
+        }));
+      }
+    }
+  }
+
+  // 2. Fallbacks nach Provider
   if (isKie) {
     return [
-      { id: 'tts-1', name: 'Kie.ai tts-1 (Standard & Schnell)', desc: 'Schnelle Sprachsynthese via Kie.ai' },
-      { id: 'tts-1-hd', name: 'Kie.ai tts-1-hd (High Definition)', desc: 'Hohe Audioqualität via Kie.ai' },
-      { id: 'elevenlabs/multilingual-v2', name: 'ElevenLabs Multilingual v2 (Kie.ai)', desc: 'Emotionen & Nuancen via Kie.ai' },
-      { id: 'cosyvoice-300m', name: 'CosyVoice 300M (Kie.ai)', desc: 'Natürliche mehrsprachige Sprachausgabe' },
-      { id: 'f5-tts', name: 'F5-TTS Voice Clone (Kie.ai)', desc: 'Schnelle KI-Sprachsynthese' }
+      { id: 'elevenlabs/text-to-speech-multilingual-v2', name: 'ElevenLabs Multilingual v2 (Kie.ai)', desc: 'Emotionale Nuancen & 32 Sprachen' },
+      { id: 'elevenlabs/text-to-speech-turbo-2-5', name: 'ElevenLabs Turbo 2.5 (Kie.ai)', desc: 'Extrem geringe Latenz & hohe Qualität' },
+      { id: 'elevenlabs/text-to-dialogue-v3', name: 'ElevenLabs Eleven V3 Dialogue (Kie.ai)', desc: 'Spezialisiert auf Dialoge & Mehrpersonen-Szenen' },
+      { id: 'google/gemini-3-1-flash-tts', name: 'Google Gemini 3.1 Flash TTS (Kie.ai)', desc: 'Ultraschnelle multimodale Sprachsynthese von Google' },
+      { id: 'tts-1', name: 'OpenAI tts-1 (Kie.ai Schnell)', desc: 'Optimiert für Echtzeit & geringe Latenz' },
+      { id: 'tts-1-hd', name: 'OpenAI tts-1-hd (Kie.ai High Definition)', desc: 'Höchste Audio-Auflösung und Klarheit' }
     ];
   }
 
   if (epType === 'elevenlabs' || epUrl.includes('elevenlabs.io')) {
     return [
-      { id: 'eleven_multilingual_v2', name: 'ElevenLabs Multilingual v2', desc: 'Höchste Klon- & Sprachqualität' },
-      { id: 'eleven_turbo_v2_5', name: 'ElevenLabs Turbo v2.5', desc: 'Geringe Latenz' },
+      { id: 'elevenlabs/text-to-speech-multilingual-v2', name: 'ElevenLabs Multilingual v2', desc: 'Höchste Klon- & Sprachqualität' },
+      { id: 'elevenlabs/text-to-speech-turbo-2-5', name: 'ElevenLabs Turbo 2.5', desc: 'Geringe Latenz' },
+      { id: 'elevenlabs/text-to-dialogue-v3', name: 'ElevenLabs Eleven V3 Dialogue', desc: 'Emotionale Dialoge' },
+      { id: 'eleven_multilingual_v2', name: 'ElevenLabs Multilingual v2 (Legacy)', desc: 'Legacy ID' },
+      { id: 'eleven_turbo_v2_5', name: 'ElevenLabs Turbo v2.5 (Legacy)', desc: 'Legacy ID' },
       { id: 'eleven_flash_v2_5', name: 'ElevenLabs Flash v2.5', desc: 'Ultraschnell' }
     ];
   }
@@ -112,11 +145,6 @@ export function getAvailableTTSModelsForEndpoint(endpoint, dynamicModelsCache = 
     ];
   }
 
-  if (dynamicModelsCache) {
-    const list = Array.isArray(dynamicModelsCache) ? dynamicModelsCache : (dynamicModelsCache[epType]?.audioModels || []);
-    if (list.length > 0) return list;
-  }
-
   return [
     { id: 'tts-1', name: 'tts-1 (OpenAI kompatibel)' },
     { id: 'tts-1-hd', name: 'tts-1-hd (High Definition)' }
@@ -126,16 +154,38 @@ export function getAvailableTTSModelsForEndpoint(endpoint, dynamicModelsCache = 
 /**
  * Automatische Zuordnung der STT (Whisper) Modelle basierend auf dem aktiven API-Endpoint
  */
-export function getAvailableSTTModelsForEndpoint(endpoint) {
+export function getAvailableSTTModelsForEndpoint(endpoint, dynamicModelsCache = null) {
   if (!endpoint) return [{ id: 'whisper-1', name: 'OpenAI Whisper-1', endpoint: 'https://api.openai.com/v1/audio/transcriptions' }];
 
   const epType = (endpoint.type || endpoint.id || '').toLowerCase();
   const epUrl = (endpoint.endpoint || '').toLowerCase();
   const isKie = epType === 'kie' || epUrl.includes('kie.ai') || endpoint.id === 'kie';
 
+  if (dynamicModelsCache) {
+    const cachedList = dynamicModelsCache[epType]?.voiceModels 
+      || dynamicModelsCache[endpoint.id]?.voiceModels 
+      || (isKie ? dynamicModelsCache['kie']?.voiceModels : null);
+    
+    if (Array.isArray(cachedList) && cachedList.length > 0) {
+      const sttOnly = cachedList.filter(m => {
+        const mid = (m.id || '').toLowerCase();
+        return mid.includes('whisper') || mid.includes('transcrib') || mid.includes('stt') || mid.includes('asr');
+      });
+      if (sttOnly.length > 0) {
+        return sttOnly.map(m => ({
+          id: m.id,
+          name: m.label || m.name || m.id,
+          endpoint: isKie ? 'https://api.kie.ai/openai/v1/audio/transcriptions' : (endpoint.endpoint || 'https://api.openai.com/v1/audio/transcriptions'),
+          desc: m.desc || m.description || `KI STT Modell (${m.id})`
+        }));
+      }
+    }
+  }
+
   if (isKie) {
     return [
-      { id: 'whisper-1', name: 'Kie.ai Whisper-1', endpoint: 'https://api.kie.ai/openai/v1/audio/transcriptions', desc: 'Whisper Spracherkennung via Kie.ai' }
+      { id: 'whisper-1', name: 'Whisper-1 STT (Kie.ai)', endpoint: 'https://api.kie.ai/openai/v1/audio/transcriptions', desc: 'Whisper Spracherkennung via Kie.ai' },
+      { id: 'nvidia/nemotron-3-5-transcribe', name: 'NVIDIA Nemotron 3.5 Transcribe (Kie.ai)', endpoint: 'https://api.kie.ai/openai/v1/audio/transcriptions', desc: 'Hochpräzise Transkription via Kie.ai' }
     ];
   }
 
@@ -628,6 +678,28 @@ export async function generateCloudTTS({
       errText = await res.text();
     }
     throw new Error(`TTS Fehler (${res.status}): ${errText}`);
+  }
+
+  const contentType = res.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    const json = await res.json();
+    const remoteUrl = json.url || json.audio_url || json.audioUrl || json.data?.[0]?.url;
+    if (remoteUrl) {
+      const audioFetch = await fetch(remoteUrl);
+      const blob = await audioFetch.blob();
+      return { blob, audioUrl: URL.createObjectURL(blob) };
+    }
+    const b64 = json.audio || json.data?.[0]?.b64_json || json.b64_json;
+    if (b64) {
+      const byteChars = atob(b64);
+      const byteNumbers = new Array(byteChars.length);
+      for (let i = 0; i < byteChars.length; i++) {
+        byteNumbers[i] = byteChars.charCodeAt(i);
+      }
+      const byteArray = new Uint8Array(byteNumbers);
+      const blob = new Blob([byteArray], { type: `audio/${responseFormat}` });
+      return { blob, audioUrl: URL.createObjectURL(blob) };
+    }
   }
 
   const blob = await res.blob();

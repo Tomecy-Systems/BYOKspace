@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyModelId } from '../src/utils/api.js';
+import { getAvailableTTSModelsForEndpoint, getAvailableSTTModelsForEndpoint } from '../src/utils/voiceUtils.js';
 
 test('classifyModelId - accurately classifies Video models', () => {
   const videoExamples = [
@@ -46,9 +47,17 @@ test('classifyModelId - accurately classifies Music & SFX models', () => {
 
 test('classifyModelId - accurately classifies Voice / TTS / STT models', () => {
   const voiceExamples = [
+    // Alle 6 Kie.ai TTS Modelle
+    'elevenlabs/text-to-speech-multilingual-v2',
+    'elevenlabs/text-to-speech-turbo-2-5',
+    'elevenlabs/text-to-dialogue-v3',
+    'google/gemini-3-1-flash-tts',
     'tts-1',
     'tts-1-hd',
+    // Kie.ai STT Modelle
     'whisper-1',
+    'nvidia/nemotron-3-5-transcribe',
+    // Weitere TTS & STT Provider
     'whisper-large-v3',
     'elevenlabs/multilingual-v2',
     'eleven_turbo_v2',
@@ -110,4 +119,47 @@ test('classifyModelId - honors explicit category in metadata', () => {
   assert.equal(classifyModelId('custom-model-z', { type: 'tts' }), 'voice');
   assert.equal(classifyModelId('custom-model-w', { kind: 'image' }), 'image');
   assert.equal(classifyModelId('custom-model-a', { modality: 'text' }), 'chat');
+});
+
+test('voiceUtils - accurately provides all 6 Kie.ai TTS models', () => {
+  const kieEndpoint = { id: 'kie', name: 'Kie.ai Universal Gateway', endpoint: 'https://api.kie.ai/openai/v1/chat/completions' };
+  const models = getAvailableTTSModelsForEndpoint(kieEndpoint);
+  
+  assert.equal(models.length, 6, 'Kie.ai should provide exactly 6 verified TTS models');
+
+  const modelIds = models.map(m => m.id);
+  assert.ok(modelIds.includes('elevenlabs/text-to-speech-multilingual-v2'));
+  assert.ok(modelIds.includes('elevenlabs/text-to-speech-turbo-2-5'));
+  assert.ok(modelIds.includes('elevenlabs/text-to-dialogue-v3'));
+  assert.ok(modelIds.includes('google/gemini-3-1-flash-tts'));
+  assert.ok(modelIds.includes('tts-1'));
+  assert.ok(modelIds.includes('tts-1-hd'));
+});
+
+test('voiceUtils - dynamicModelsCache takes precedence and filters out STT models from TTS dropdown', () => {
+  const kieEndpoint = { id: 'kie', name: 'Kie.ai Gateway' };
+  const dynamicCache = {
+    kie: {
+      voiceModels: [
+        { id: 'elevenlabs/text-to-speech-multilingual-v2', label: 'ElevenLabs Multilingual v2' },
+        { id: 'elevenlabs/text-to-speech-turbo-2-5', label: 'ElevenLabs Turbo 2.5' },
+        { id: 'elevenlabs/text-to-dialogue-v3', label: 'Eleven V3' },
+        { id: 'google/gemini-3-1-flash-tts', label: 'Gemini Flash TTS' },
+        { id: 'tts-1', label: 'tts-1' },
+        { id: 'tts-1-hd', label: 'tts-1-hd' },
+        { id: 'whisper-1', label: 'Whisper 1 (STT only)' },
+        { id: 'nvidia/nemotron-3-5-transcribe', label: 'Nemotron Transcribe (STT only)' }
+      ]
+    }
+  };
+
+  const ttsModels = getAvailableTTSModelsForEndpoint(kieEndpoint, dynamicCache);
+  assert.equal(ttsModels.length, 6, 'STT models whisper and transcribe should be filtered out from TTS dropdown');
+  assert.ok(!ttsModels.some(m => m.id.includes('whisper')));
+  assert.ok(!ttsModels.some(m => m.id.includes('transcribe')));
+
+  const sttModels = getAvailableSTTModelsForEndpoint(kieEndpoint, dynamicCache);
+  assert.equal(sttModels.length, 2, 'STT dropdown should only contain whisper and transcribe models');
+  assert.ok(sttModels.some(m => m.id === 'whisper-1'));
+  assert.ok(sttModels.some(m => m.id === 'nvidia/nemotron-3-5-transcribe'));
 });

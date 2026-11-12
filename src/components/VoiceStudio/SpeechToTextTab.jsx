@@ -30,6 +30,7 @@ import AudioPlayer from './AudioPlayer';
 export default function SpeechToTextTab({
   activeVoiceEndpoint = null,
   currentEndpoints = [],
+  providerModelsCache = null,
   onInsertIntoEditor,
   onSendToChat,
   onOpenSettings
@@ -77,8 +78,8 @@ export default function SpeechToTextTab({
 
   // Dynamically resolve STT models from the active API (like ImageStudio)
   const availableSTTModels = useMemo(() => {
-    return getAvailableSTTModelsForEndpoint(effectiveEndpoint);
-  }, [effectiveEndpoint]);
+    return getAvailableSTTModelsForEndpoint(effectiveEndpoint, providerModelsCache);
+  }, [effectiveEndpoint, providerModelsCache]);
 
   const [selectedWhisperModel, setSelectedWhisperModel] = useState('whisper-1');
 

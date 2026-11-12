@@ -694,12 +694,14 @@ export function AppProvider({ children }) {
           { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', lab: 'kie' }
         ],
         voiceModels: [
-          { id: 'tts-1', label: 'tts-1 (Kie.ai OpenAI-kompatibel)', lab: 'kie' },
-          { id: 'tts-1-hd', label: 'tts-1-hd (Kie.ai High Definition)', lab: 'kie' },
-          { id: 'elevenlabs/multilingual-v2', label: 'ElevenLabs Multilingual v2 (Kie.ai)', lab: 'kie' },
-          { id: 'cosyvoice-300m', label: 'CosyVoice 300M (Kie.ai)', lab: 'kie' },
-          { id: 'f5-tts', label: 'F5-TTS Voice Clone (Kie.ai)', lab: 'kie' },
-          { id: 'whisper-1', label: 'Whisper-1 STT (Kie.ai)', lab: 'kie' }
+          { id: 'elevenlabs/text-to-speech-multilingual-v2', label: 'ElevenLabs Multilingual v2 (Kie.ai)', lab: 'elevenlabs' },
+          { id: 'elevenlabs/text-to-speech-turbo-2-5', label: 'ElevenLabs Turbo 2.5 (Kie.ai)', lab: 'elevenlabs' },
+          { id: 'elevenlabs/text-to-dialogue-v3', label: 'ElevenLabs Eleven V3 Dialogue (Kie.ai)', lab: 'elevenlabs' },
+          { id: 'google/gemini-3-1-flash-tts', label: 'Google Gemini 3.1 Flash TTS (Kie.ai)', lab: 'google' },
+          { id: 'tts-1', label: 'OpenAI tts-1 (Kie.ai Schnell)', lab: 'openai' },
+          { id: 'tts-1-hd', label: 'OpenAI tts-1-hd (Kie.ai High Definition)', lab: 'openai' },
+          { id: 'whisper-1', label: 'Whisper-1 STT (Kie.ai)', lab: 'openai' },
+          { id: 'nvidia/nemotron-3-5-transcribe', label: 'NVIDIA Nemotron 3.5 Transcribe (Kie.ai)', lab: 'nvidia' }
         ],
         videoModels: [
           { id: 'kling-1.5', label: 'Kling 1.5 Video (Kie.ai)', lab: 'kie' },
@@ -892,6 +894,27 @@ export function AppProvider({ children }) {
       ];
     }
     const cached = providerModelsCache[ep?.id]?.musicModels || providerModelsCache[epType]?.musicModels || providerModelsCache['custom']?.musicModels;
+    return cached && cached.length > 0 ? cached : [];
+  }, [endpoints, providerModelsCache]);
+
+  const getEndpointVoiceModels = useCallback((endpointId) => {
+    const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
+    const ep = list.find(e => e && e.id === endpointId) || list[0] || DEFAULT_PROVIDERS[0];
+    const epType = ep?.type || (ep?.endpoint?.includes('kie.ai') ? 'kie' : 'custom');
+
+    if (epType === 'kie' || ep?.endpoint?.includes('kie.ai')) {
+      return providerModelsCache['kie']?.voiceModels || [
+        { id: 'elevenlabs/text-to-speech-multilingual-v2', label: 'ElevenLabs Multilingual v2 (Kie.ai)' },
+        { id: 'elevenlabs/text-to-speech-turbo-2-5', label: 'ElevenLabs Turbo 2.5 (Kie.ai)' },
+        { id: 'elevenlabs/text-to-dialogue-v3', label: 'ElevenLabs Eleven V3 Dialogue (Kie.ai)' },
+        { id: 'google/gemini-3-1-flash-tts', label: 'Google Gemini 3.1 Flash TTS (Kie.ai)' },
+        { id: 'tts-1', label: 'OpenAI tts-1 (Kie.ai Schnell)' },
+        { id: 'tts-1-hd', label: 'OpenAI tts-1-hd (Kie.ai High Definition)' },
+        { id: 'whisper-1', label: 'Whisper-1 STT (Kie.ai)' },
+        { id: 'nvidia/nemotron-3-5-transcribe', label: 'NVIDIA Nemotron 3.5 Transcribe (Kie.ai)' }
+      ];
+    }
+    const cached = providerModelsCache[ep?.id]?.voiceModels || providerModelsCache[epType]?.voiceModels || providerModelsCache['custom']?.voiceModels;
     return cached && cached.length > 0 ? cached : [];
   }, [endpoints, providerModelsCache]);
 
@@ -1917,7 +1940,7 @@ export function AppProvider({ children }) {
       musicEndpointId, setMusicEndpointId,
       addEndpoint, updateEndpoint, deleteEndpoint,
       getEffectiveEndpointConfig, getEndpointChatModels,
-      getEndpointVideoModels, getEndpointMusicModels,
+      getEndpointVideoModels, getEndpointMusicModels, getEndpointVoiceModels,
       primaryChatModels, secondaryChatModels,
       activeProviderId, setActiveProviderId,
       settings, updateSettings,

@@ -198,6 +198,7 @@ export default function VoiceStudio() {
           <SpeechToTextTab
             activeVoiceEndpoint={activeVoiceEndpoint}
             currentEndpoints={endpoints}
+            providerModelsCache={providerModelsCache}
             onInsertIntoEditor={handleInsertIntoEditor}
             onSendToChat={handleSendToChat}
             onOpenSettings={() => setAppMode('settings')}
