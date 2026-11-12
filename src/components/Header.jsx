@@ -2,7 +2,7 @@ import React from 'react';
 import { useApp } from '../context/AppContext';
 import { usePlugins } from '../context/PluginContext';
 import { DynamicIcon } from './Modals/PluginsModal';
-import { Code, Sparkles, Columns, Maximize2, Lock, Unlock, Settings, Puzzle, BrainCircuit } from 'lucide-react';
+import { Code, Sparkles, Columns, Maximize2, Lock, Unlock, Settings, Puzzle, BrainCircuit, AudioLines } from 'lucide-react';
 
 export default function Header() {
   const {
@@ -98,6 +98,23 @@ export default function Header() {
           >
             <BrainCircuit className="w-3.5 h-3.5 text-blue-300" />
             <span>Chat</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveStageTabId(null);
+              setAppMode('voice');
+              setViewMode('code');
+            }}
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all ${
+              appMode === 'voice' && !activeStageTabId
+                ? 'bg-gradient-to-r from-cyan-600 to-emerald-600 text-white shadow-sm'
+                : 'text-gray-400 hover:text-gray-200'
+            }`}
+            title="Zu Voice Studio wechseln (Text to Speech, Voice Cloning & Speech to Text)"
+          >
+            <AudioLines className="w-3.5 h-3.5 text-cyan-300" />
+            <span>Voice</span>
           </button>
 
           {stageTabs.map(tab => (

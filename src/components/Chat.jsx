@@ -547,6 +547,25 @@ export default function Chat() {
   };
 
   const [input, setInput] = useState('');
+
+  // Check for prefilled text from Voice Studio or other components
+  useEffect(() => {
+    try {
+      const pending = sessionStorage.getItem('vibe_pending_chat_prompt');
+      if (pending) {
+        setInput(pending);
+        sessionStorage.removeItem('vibe_pending_chat_prompt');
+      }
+    } catch {}
+
+    const handleCustomInput = (e) => {
+      if (e.detail) {
+        setInput(e.detail);
+      }
+    };
+    window.addEventListener('mosaicoder:chat-input', handleCustomInput);
+    return () => window.removeEventListener('mosaicoder:chat-input', handleCustomInput);
+  }, []);
   const [copiedMessageIdx, setCopiedMessageIdx] = useState(null);
   const [fileSaveStatuses, setFileSaveStatuses] = useState({});
   const [fileErrors, setFileErrors] = useState({});

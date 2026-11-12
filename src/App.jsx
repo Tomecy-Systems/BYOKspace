@@ -7,6 +7,7 @@ import Sidebar from './components/Sidebar';
 import Editor from './components/Editor';
 import Chat from './components/Chat';
 import PartnerChat from './components/PartnerChat';
+import VoiceStudio from './components/VoiceStudio/VoiceStudio';
 import ImageStudio from './components/ImageStudio/ImageStudio';
 import SettingsView from './components/Settings/SettingsView';
 import ApiProfileModal from './components/Modals/ApiProfileModal';
@@ -245,8 +246,15 @@ function AppContent() {
             </div>
           )}
 
+          {/* Dedicated Voice Studio Mode */}
+          {appMode === 'voice' && (
+            <div className="flex-1 flex overflow-hidden">
+              <VoiceStudio />
+            </div>
+          )}
+
           {/* Center / Right Split View */}
-          {appMode !== 'chat' && viewMode === 'split' && (
+          {appMode !== 'chat' && appMode !== 'voice' && viewMode === 'split' && (
             <div className="flex-1 flex overflow-hidden">
               {/* Center Stage: Editor OR Image Creation Studio */}
               <div className="flex-[1.2] flex overflow-hidden">
@@ -261,7 +269,7 @@ function AppContent() {
           )}
 
           {/* Focused Center Chat View */}
-          {appMode !== 'chat' && viewMode === 'chat' && (
+          {appMode !== 'chat' && appMode !== 'voice' && viewMode === 'chat' && (
             <div className="flex-1 flex overflow-hidden justify-center bg-ide-subpanel/40">
               <div className="w-full max-w-4xl flex overflow-hidden shadow-2xl border-x border-ide-border">
                 <Chat />
@@ -270,7 +278,7 @@ function AppContent() {
           )}
 
           {/* Full Stage View (Editor or Studio only) */}
-          {appMode !== 'chat' && viewMode === 'code' && (
+          {appMode !== 'chat' && appMode !== 'voice' && viewMode === 'code' && (
             <div className="flex-1 flex overflow-hidden">
               {appMode === 'code' ? <Editor /> : <ImageStudio />}
             </div>
