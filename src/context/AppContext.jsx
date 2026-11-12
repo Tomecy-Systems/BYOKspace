@@ -382,6 +382,17 @@ export function AppProvider({ children }) {
     if (!musicEndpointId && (Array.isArray(newEp.capabilities) && newEp.capabilities.includes('music'))) {
       setMusicEndpointId(newEp.id);
     }
+
+    // 1. Vollautomatischer Autoscan im Hintergrund
+    setTimeout(() => {
+      if (typeof syncProviderModels === 'function') {
+        syncProviderModels(newEp.id, {
+          endpoint: newEp.endpoint,
+          apiKey: newEp.apiKey,
+          customModels: newEp.customModels || []
+        });
+      }
+    }, 150);
   };
 
   const updateEndpoint = (id, updatedEp) => {
@@ -393,6 +404,18 @@ export function AppProvider({ children }) {
       } catch {}
       return next;
     });
+
+    // 1. Vollautomatischer Autoscan bei Profiländerungen
+    setTimeout(() => {
+      if (typeof syncProviderModels === 'function') {
+        const fullEp = (endpoints || []).find(e => e.id === id) || updatedEp;
+        syncProviderModels(id, {
+          endpoint: updatedEp.endpoint || fullEp?.endpoint,
+          apiKey: updatedEp.apiKey || fullEp?.apiKey,
+          customModels: updatedEp.customModels || fullEp?.customModels || []
+        });
+      }
+    }, 150);
   };
 
   const deleteEndpoint = (id) => {
@@ -919,18 +942,21 @@ export function AppProvider({ children }) {
   }, [endpoints, providerModelsCache]);
 
   const syncProviderModels = async (targetProvider = null, overrides = {}) => {
-    const pId = (targetProvider || activeProvider).toLowerCase();
-    const ep = overrides.endpoint || settings.endpoint;
-    let key = overrides.apiKey;
+    const list = Array.isArray(endpoints) && endpoints.length > 0 ? endpoints : DEFAULT_PROVIDERS;
+    const foundEp = list.find(e => e.id === targetProvider || e.type === targetProvider) || null;
+    const pId = (foundEp?.id || targetProvider || activeProvider).toLowerCase();
+    const epType = (foundEp?.type || (foundEp?.endpoint?.includes('kie.ai') ? 'kie' : pId)).toLowerCase();
+    const ep = overrides.endpoint || foundEp?.endpoint || settings.endpoint;
+    let key = overrides.apiKey || foundEp?.apiKey;
     if (!key) {
-      if (pId === 'kie') key = settings.keys?.kie || settings.apiKey;
-      else if (pId === 'requesty') key = settings.keys?.requesty || settings.apiKey;
-      else if (pId === 'openai') key = settings.keys?.openai || settings.apiKey;
-      else if (pId === 'cloudflare') key = settings.keys?.cloudflareToken || settings.apiKey;
-      else if (pId === 'anthropic') key = settings.keys?.anthropic || settings.apiKey;
-      else if (pId === 'deepseek') key = settings.keys?.deepseek || settings.apiKey;
-      else if (pId === 'custom') key = settings.keys?.custom || settings.apiKey;
-      else key = settings.keys?.kie || settings.apiKey;
+      if (pId === 'kie' || epType === 'kie') key = settings.keys?.kie || settings.apiKey;
+      else if (pId === 'requesty' || epType === 'requesty') key = settings.keys?.requesty || settings.apiKey;
+      else if (pId === 'openai' || epType === 'openai') key = settings.keys?.openai || settings.apiKey;
+      else if (pId === 'cloudflare' || epType === 'cloudflare') key = settings.keys?.cloudflareToken || settings.apiKey;
+      else if (pId === 'anthropic' || epType === 'anthropic') key = settings.keys?.anthropic || settings.apiKey;
+      else if (pId === 'deepseek' || epType === 'deepseek') key = settings.keys?.deepseek || settings.apiKey;
+      else if (pId === 'custom' || epType === 'custom') key = settings.keys?.custom || settings.apiKey;
+      else key = settings.keys?.[pId] || settings.apiKey;
     }
 
     if (!key || !key.trim()) return { chatModels: [], imageModels: [] };
@@ -939,28 +965,36 @@ export function AppProvider({ children }) {
     setModelsSyncError(null);
 
     try {
+      const customModels = overrides.customModels || foundEp?.customModels || [];
       const res = await fetchProviderModels({
-        providerId: pId,
+        providerId: epType,
         endpoint: ep,
         apiKey: key,
-        accountId: overrides.accountId || settings.keys.cloudflareAccount,
-        corsMode: settings.corsMode
+        accountId: overrides.accountId || settings.keys?.cloudflareAccount,
+        corsMode: settings.corsMode,
+        customModels
       });
 
       setProviderModelsCache(prev => {
+        const entry = {
+          chatModels: res.chatModels || [],
+          imageModels: res.imageModels || [],
+          voiceModels: res.voiceModels || prev[pId]?.voiceModels || [],
+          videoModels: res.videoModels || prev[pId]?.videoModels || [],
+          musicModels: res.musicModels || prev[pId]?.musicModels || [],
+          totalScanned: res.totalScanned || 0,
+          filteredOutCount: res.filteredOutCount || 0,
+          lastScannedAt: new Date().toISOString()
+        };
+
         const next = {
           ...prev,
-          [pId]: {
-            chatModels: res.chatModels || [],
-            imageModels: res.imageModels || [],
-            voiceModels: res.voiceModels || prev[pId]?.voiceModels || [],
-            videoModels: res.videoModels || prev[pId]?.videoModels || [],
-            musicModels: res.musicModels || prev[pId]?.musicModels || []
-          }
+          [pId]: entry,
+          [epType]: entry
         };
         try {
           localStorage.setItem('vibe_provider_models_cache', JSON.stringify(next));
-          if (pId === 'requesty') {
+          if (pId === 'requesty' || epType === 'requesty') {
             localStorage.setItem('vibe_req_approved_chat', JSON.stringify(res.chatModels || []));
             localStorage.setItem('vibe_req_approved_image', JSON.stringify(res.imageModels || []));
           }
@@ -969,7 +1003,7 @@ export function AppProvider({ children }) {
       });
 
       // If active provider matches the synced provider and user has no model selected yet
-      if (pId === activeProvider) {
+      if (pId === activeProvider || epType === activeProvider) {
         if (!settings.model && res.chatModels && res.chatModels.length > 0) {
           const nextModel = res.chatModels[0].id;
           localStorage.setItem('vibe_model', nextModel);
@@ -985,11 +1019,127 @@ export function AppProvider({ children }) {
       return res;
     } catch (err) {
       console.warn(`Sync models error for ${pId}:`, err);
-      setModelsSyncError(err.message);
+      setModelsSyncError(err.message || 'Fehler beim Laden der Modelle');
       return { chatModels: [], imageModels: [] };
     } finally {
       setIsLoadingModels(false);
     }
+  };
+
+  const addCustomModelToEndpoint = (endpointId, customModel) => {
+    if (!endpointId || !customModel?.id) return;
+    const targetModel = {
+      id: customModel.id.trim(),
+      label: customModel.label || customModel.id.trim(),
+      categories: Array.isArray(customModel.categories) ? customModel.categories : [customModel.category || 'chat'],
+      description: customModel.description || 'Benutzerdefiniertes Modell',
+      createdAt: new Date().toISOString()
+    };
+
+    let updatedEndpoints = [];
+    setEndpoints(prev => {
+      const next = prev.map(ep => {
+        if (ep.id === endpointId) {
+          const existing = Array.isArray(ep.customModels) ? ep.customModels : [];
+          const filtered = existing.filter(m => m.id !== targetModel.id);
+          return { ...ep, customModels: [targetModel, ...filtered] };
+        }
+        return ep;
+      });
+      updatedEndpoints = next;
+      try {
+        localStorage.setItem('vibe_endpoints_v3', JSON.stringify(next));
+        localStorage.setItem('vibe_configured_profiles', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+
+    const ep = (updatedEndpoints.length > 0 ? updatedEndpoints : endpoints).find(e => e.id === endpointId);
+    if (ep) {
+      syncProviderModels(endpointId, {
+        endpoint: ep.endpoint,
+        apiKey: ep.apiKey,
+        customModels: ep.customModels || [targetModel]
+      });
+    }
+  };
+
+  const removeCustomModelFromEndpoint = (endpointId, modelId) => {
+    if (!endpointId || !modelId) return;
+    let updatedEndpoints = [];
+    setEndpoints(prev => {
+      const next = prev.map(ep => {
+        if (ep.id === endpointId) {
+          const existing = Array.isArray(ep.customModels) ? ep.customModels : [];
+          return { ...ep, customModels: existing.filter(m => m.id !== modelId) };
+        }
+        return ep;
+      });
+      updatedEndpoints = next;
+      try {
+        localStorage.setItem('vibe_endpoints_v3', JSON.stringify(next));
+        localStorage.setItem('vibe_configured_profiles', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+
+    const ep = (updatedEndpoints.length > 0 ? updatedEndpoints : endpoints).find(e => e.id === endpointId);
+    if (ep) {
+      syncProviderModels(endpointId, {
+        endpoint: ep.endpoint,
+        apiKey: ep.apiKey,
+        customModels: ep.customModels || []
+      });
+    }
+  };
+
+  const reclassifyModel = (endpointId, modelId, newCategory) => {
+    if (!endpointId || !modelId || !newCategory) return;
+    setEndpoints(prev => {
+      const next = prev.map(ep => {
+        if (ep.id === endpointId) {
+          const overrides = ep.modelOverrides || {};
+          return { ...ep, modelOverrides: { ...overrides, [modelId]: newCategory } };
+        }
+        return ep;
+      });
+      try {
+        localStorage.setItem('vibe_endpoints_v3', JSON.stringify(next));
+        localStorage.setItem('vibe_configured_profiles', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+
+    setProviderModelsCache(prev => {
+      const cached = prev[endpointId] || prev['kie'] || null;
+      if (!cached) return prev;
+
+      const catKeys = ['chatModels', 'imageModels', 'voiceModels', 'videoModels', 'musicModels'];
+      let foundModel = null;
+      const nextEntry = { ...cached };
+
+      for (const k of catKeys) {
+        if (Array.isArray(nextEntry[k])) {
+          const found = nextEntry[k].find(m => m.id === modelId);
+          if (found) {
+            foundModel = { ...found, category: newCategory };
+            nextEntry[k] = nextEntry[k].filter(m => m.id !== modelId);
+            break;
+          }
+        }
+      }
+
+      if (foundModel) {
+        const targetListKey = `${newCategory}Models`;
+        if (Array.isArray(nextEntry[targetListKey])) {
+          nextEntry[targetListKey] = [foundModel, ...nextEntry[targetListKey]];
+        }
+      }
+
+      const updated = { ...prev, [endpointId]: nextEntry };
+      try { localStorage.setItem('vibe_provider_models_cache', JSON.stringify(updated)); } catch {}
+      return updated;
+    });
   };
 
   // Sync on startup or when active endpoint / key changes
@@ -1952,6 +2102,7 @@ export function AppProvider({ children }) {
       secondaryRole, updateSecondaryRole,
       CODING_ROLES,
       providerModelsCache, isLoadingModels, syncProviderModels,
+      addCustomModelToEndpoint, removeCustomModelFromEndpoint, reclassifyModel,
       requestyApprovedModels, requestyApprovedImageModels,
       isLoadingRequestyModels, syncRequestyModels,
       getEffectiveApiKey, getEffectiveImageEndpoint, getEffectiveVoiceEndpoint,

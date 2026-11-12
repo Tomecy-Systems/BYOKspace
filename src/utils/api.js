@@ -2453,6 +2453,130 @@ export function classifyModelId(modelId = '', metadata = null) {
 }
 
 /**
+ * Erzeugt eine priorisierte, deduplizierte Liste plausibler Modell-Abfragepfade
+ * für jeden beliebigen Endpunkt (OpenAI, OpenRouter, Ollama, LiteLLM, vLLM, Kie, etc.)
+ */
+export function generateProbeUrls(baseEndpoint) {
+  if (!baseEndpoint || typeof baseEndpoint !== 'string') return [];
+  const trimmed = baseEndpoint.trim();
+  const clean = trimmed
+    .replace(/\/chat\/completions|\/completions|\/messages|\/audio\/.*|\/images\/.*/i, '')
+    .replace(/\/+$/, '');
+
+  if (!clean) return [];
+
+  // Auch Root-Origin ohne /v1, /api/v1 einbeziehen
+  const root = clean.replace(/\/api\/v1$|\/api$|\/v1$|\/v2$/i, '');
+
+  const candidates = [
+    `${clean}/models`,
+    `${clean}/v1/models`,
+    `${clean}/api/v1/models`,
+    `${clean}/openai/v1/models`,
+    `${clean}/api/tags`,                    // Ollama lokale Instanzen
+    `${clean}/api/v1/market`,               // Aggregator Marketplaces (Kie.ai, OpenRouter)
+    `${clean}/model/info`,                  // LiteLLM Proxys
+    `${clean}/api/v1/models?category=audio`,// Audio-spezifische Pfade
+    `${clean}/api/v1/models?category=video`,// Video-spezifische Pfade
+    `${clean}/api/v1/models?type=voice`,
+    `${clean}/api/v1/models?type=audio`
+  ];
+
+  if (root && root !== clean) {
+    candidates.push(
+      `${root}/models`,
+      `${root}/v1/models`,
+      `${root}/api/v1/models`,
+      `${root}/api/tags`,
+      `${root}/api/v1/market`
+    );
+  }
+
+  return Array.from(new Set(candidates));
+}
+
+/**
+ * Relevanz-Filter / Utility-Gatekeeper:
+ * Prüft, ob ein Modell in Mosaicoder operativ genutzt werden kann (Code/Chat, Image, Voice, Video, Music).
+ * Verwirft nicht-generative Hilfsmodelle wie Embeddings, Reranker, Moderationsfilter, Mask-Classifier und Reward-Modelle.
+ */
+export function isGenerativeUtilityModel(modelId, metadata = null) {
+  const id = String(modelId || '').toLowerCase().trim();
+  if (!id) return false;
+
+  const metaStr = typeof metadata === 'object' && metadata !== null
+    ? String(metadata.category || metadata.pipeline_tag || metadata.task || metadata.task_type || metadata.type || '').toLowerCase()
+    : '';
+
+  // 1. Ausschluss von Non-Generative / Hilfsmodellen
+  const nonGenerativeRegex = /embed|embedding|bge-|sentence-transform|text-similarity|gte-|e5-|rerank|reranker|bge-rerank|cohere-rerank|moderation|guardrail|llama-guard|safety-filter|omni-moderation|fill-mask|masked-lm|ner-|token-classification|sentiment-|reward-model|critic-model|judge-reward|\bbert-|\broberta-|\bdeberta-|\balbert-/i;
+
+  if (nonGenerativeRegex.test(id) || nonGenerativeRegex.test(metaStr)) {
+    return false;
+  }
+
+  // HuggingFace / Pipeline Tasks Ausschluss
+  if (
+    metaStr.includes('feature-extraction') ||
+    metaStr.includes('sentence-similarity') ||
+    metaStr.includes('text-classification') ||
+    metaStr.includes('token-classification') ||
+    metaStr.includes('zero-shot-classification') ||
+    metaStr.includes('question-answering')
+  ) {
+    return false;
+  }
+
+  // 2. Muss in eine unserer 5 generativen Modalitäten fallen
+  const modality = classifyModelId(id, metadata);
+  return ['chat', 'image', 'voice', 'video', 'music'].includes(modality);
+}
+
+/**
+ * Universeller Normalisierer für heterogene API-JSON-Strukturen
+ * Verarbeitet Root-Arrays, Wrapped Objects ({ data, models, result, items, list }),
+ * Dictionaries nach Kategorien und Key-Value Modell-Maps.
+ */
+export function normalizeRawApiResponse(json, sourceUrl = '') {
+  if (!json) return [];
+  const rawList = [];
+
+  const data = json.data || json.models || json.result || json.results || json.items || json.list || json;
+
+  if (Array.isArray(data)) {
+    rawList.push(...data);
+  } else if (typeof data === 'object' && data !== null) {
+    const keys = Object.keys(data);
+    const hasCategoryArrays = keys.some(k => Array.isArray(data[k]));
+    if (hasCategoryArrays) {
+      keys.forEach(k => {
+        if (Array.isArray(data[k])) {
+          data[k].forEach(item => {
+            if (typeof item === 'object' && item !== null) {
+              rawList.push({ ...item, category: item.category || k });
+            } else if (typeof item === 'string') {
+              rawList.push({ id: item, category: k });
+            }
+          });
+        }
+      });
+    } else {
+      // Key-Value Dictionary wo Keys Modell-IDs sein können
+      keys.forEach(k => {
+        const val = data[k];
+        if (val && typeof val === 'object' && (val.id || val.name || val.model)) {
+          rawList.push(val);
+        } else if (val && typeof val === 'object') {
+          rawList.push({ id: k, ...val });
+        }
+      });
+    }
+  }
+
+  return rawList;
+}
+
+/**
  * Universally fetches available/approved models for ANY supported AI provider.
  * Supports OpenAI, Cloudflare, Requesty, Anthropic, DeepSeek, and Custom OpenAI-compatible endpoints.
  */
@@ -2461,7 +2585,8 @@ export async function fetchProviderModels({
   endpoint,
   apiKey,
   accountId = '',
-  corsMode = 'auto'
+  corsMode = 'auto',
+  customModels = []
 }) {
   if (!apiKey || !apiKey.trim()) {
     return { chatModels: [], imageModels: [] };
@@ -2612,6 +2737,9 @@ export async function fetchProviderModels({
           if (!rawId || seenIds.has(rawId.toLowerCase())) continue;
           seenIds.add(rawId.toLowerCase());
 
+          // Relevanz-Filter: Discard non-generative models (embeddings, rerankers, moderation)
+          if (!isGenerativeUtilityModel(rawId, m)) continue;
+
           const label = typeof m === 'object' ? (m.name || m.label || m.title || rawId) : rawId;
           const cat = typeof m === 'object' ? (m.category || m.type || m.kind || m.group || m.modality || '').toLowerCase() : '';
           const modality = classifyModelId(rawId, m);
@@ -2647,6 +2775,21 @@ export async function fetchProviderModels({
           const exists = mergedVoiceModels.some(v => v.id.toLowerCase() === defVoice.id.toLowerCase());
           if (!exists) {
             mergedVoiceModels.push(defVoice);
+          }
+        }
+
+        // Merge user custom models if any
+        if (Array.isArray(customModels) && customModels.length > 0) {
+          for (const cm of customModels) {
+            const cmId = (cm.id || '').trim();
+            if (!cmId) continue;
+            const cats = Array.isArray(cm.categories) ? cm.categories : [cm.category || 'chat'];
+            const entry = { id: cmId, label: cm.label || cmId, lab: 'kie', isCustom: true, description: cm.description || 'Benutzerdefiniertes Modell' };
+            if (cats.includes('chat') && !chatModels.some(x => x.id === cmId)) chatModels.unshift(entry);
+            if (cats.includes('image') && !imageModels.some(x => x.id === cmId)) imageModels.unshift(entry);
+            if (cats.includes('voice') && !mergedVoiceModels.some(x => x.id === cmId)) mergedVoiceModels.unshift(entry);
+            if (cats.includes('video') && !videoModels.some(x => x.id === cmId)) videoModels.unshift(entry);
+            if (cats.includes('music') && !musicModels.some(x => x.id === cmId)) musicModels.unshift(entry);
           }
         }
 
@@ -2887,52 +3030,118 @@ export async function fetchProviderModels({
     }
   }
 
-  // 6. Custom OpenAI-compatible / Local Server (Ollama, LM Studio, vLLM, OpenRouter, Together, Fireworks, SiliconFlow, etc.)
-  if (endpoint) {
+  // 6. Universal Multi-Probe Waterfall Crawler für JEDEN Custom Provider & Gateway
+  // (Ollama, LM Studio, vLLM, OpenRouter, Together, Fireworks, SiliconFlow, Azure, etc.)
+  if (endpoint || (Array.isArray(customModels) && customModels.length > 0)) {
     try {
-      let modelsUrl = endpoint.trim();
-      if (modelsUrl.includes('/chat/completions')) {
-        modelsUrl = modelsUrl.replace('/chat/completions', '/models');
-      } else if (!modelsUrl.endsWith('/models')) {
-        modelsUrl = `${modelsUrl.replace(/\/+$/, '')}/models`;
+      const probeUrls = generateProbeUrls(endpoint);
+      const probeResults = await Promise.allSettled(
+        probeUrls.map(url => getProxyFetch(url))
+      );
+
+      const allRaw = [];
+      for (const pr of probeResults) {
+        if (pr.status === 'fulfilled' && pr.value) {
+          const items = normalizeRawApiResponse(pr.value);
+          allRaw.push(...items);
+        }
       }
 
-      const json = await getProxyFetch(modelsUrl);
-      const list = Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
-      const models = list.map(m => ({
-        id: m.id || m.name,
-        label: m.name || m.id,
-        category: m.category || m.type || m.kind,
-        description: m.description
-      }));
+      const seenIds = new Set();
+      const chatModels = [];
+      const imageModels = [];
+      const voiceModels = [];
+      const videoModels = [];
+      const musicModels = [];
+      let totalScanned = 0;
+      let filteredOutCount = 0;
 
-      if (models.length > 0) {
-        const chatModels = [];
-        const imageModels = [];
-        const voiceModels = [];
-        const videoModels = [];
-        const musicModels = [];
+      for (const m of allRaw) {
+        const rawId = (typeof m === 'string' ? m : (m.id || m.model || m.model_id || m.name || m.slug || '')).trim();
+        if (!rawId || seenIds.has(rawId.toLowerCase())) continue;
+        seenIds.add(rawId.toLowerCase());
+        totalScanned++;
 
-        for (const m of models) {
-          const modality = classifyModelId(m.id, m);
-          if (modality === 'video') videoModels.push(m);
-          else if (modality === 'music') musicModels.push(m);
-          else if (modality === 'voice') voiceModels.push(m);
-          else if (modality === 'image') imageModels.push(m);
-          else chatModels.push(m);
+        // Relevanz-Filter: Discard non-generative models (embeddings, rerankers, moderation)
+        if (!isGenerativeUtilityModel(rawId, m)) {
+          filteredOutCount++;
+          continue;
         }
 
+        const label = typeof m === 'object' ? (m.name || m.label || m.title || rawId) : rawId;
+        const modality = classifyModelId(rawId, m);
+        const modelEntry = {
+          id: rawId,
+          label: label !== rawId ? `${label} (${rawId})` : label,
+          lab: id || 'custom',
+          category: modality,
+          capabilities: typeof m === 'object' ? (m.capabilities || m.tasks || m.modes) : null,
+          description: typeof m === 'object' ? m.description : null
+        };
+
+        if (modality === 'video') videoModels.push(modelEntry);
+        else if (modality === 'music') musicModels.push(modelEntry);
+        else if (modality === 'voice') voiceModels.push(modelEntry);
+        else if (modality === 'image') imageModels.push(modelEntry);
+        else chatModels.push(modelEntry);
+      }
+
+      // Merge user custom models if any
+      if (Array.isArray(customModels) && customModels.length > 0) {
+        for (const cm of customModels) {
+          const cmId = (cm.id || '').trim();
+          if (!cmId) continue;
+          const cats = Array.isArray(cm.categories) ? cm.categories : [cm.category || 'chat'];
+          const entry = {
+            id: cmId,
+            label: cm.label || cmId,
+            lab: id || 'custom',
+            isCustom: true,
+            description: cm.description || 'Benutzerdefiniertes Modell'
+          };
+          if (cats.includes('chat') && !chatModels.some(x => x.id === cmId)) chatModels.unshift(entry);
+          if (cats.includes('image') && !imageModels.some(x => x.id === cmId)) imageModels.unshift(entry);
+          if (cats.includes('voice') && !voiceModels.some(x => x.id === cmId)) voiceModels.unshift(entry);
+          if (cats.includes('video') && !videoModels.some(x => x.id === cmId)) videoModels.unshift(entry);
+          if (cats.includes('music') && !musicModels.some(x => x.id === cmId)) musicModels.unshift(entry);
+        }
+      }
+
+      if (chatModels.length > 0 || imageModels.length > 0 || voiceModels.length > 0 || videoModels.length > 0 || musicModels.length > 0) {
         return {
-          chatModels: chatModels.length > 0 ? chatModels : models,
+          chatModels,
           imageModels,
           voiceModels,
           videoModels,
-          musicModels
+          musicModels,
+          totalScanned,
+          filteredOutCount
         };
       }
     } catch (err) {
-      console.warn('Custom provider models fetch warning:', err);
+      console.warn('Universal Multi-Probe crawler warning:', err);
     }
+  }
+
+  // Fallback if only custom models exist
+  if (Array.isArray(customModels) && customModels.length > 0) {
+    const chatModels = [];
+    const imageModels = [];
+    const voiceModels = [];
+    const videoModels = [];
+    const musicModels = [];
+    for (const cm of customModels) {
+      const cmId = (cm.id || '').trim();
+      if (!cmId) continue;
+      const cats = Array.isArray(cm.categories) ? cm.categories : [cm.category || 'chat'];
+      const entry = { id: cmId, label: cm.label || cmId, lab: id || 'custom', isCustom: true, description: cm.description || 'Benutzerdefiniertes Modell' };
+      if (cats.includes('chat')) chatModels.push(entry);
+      if (cats.includes('image')) imageModels.push(entry);
+      if (cats.includes('voice')) voiceModels.push(entry);
+      if (cats.includes('video')) videoModels.push(entry);
+      if (cats.includes('music')) musicModels.push(entry);
+    }
+    return { chatModels, imageModels, voiceModels, videoModels, musicModels, totalScanned: customModels.length, filteredOutCount: 0 };
   }
 
   return { chatModels: [], imageModels: [], voiceModels: [], videoModels: [], musicModels: [] };

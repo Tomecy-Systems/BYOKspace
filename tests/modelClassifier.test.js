@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyModelId } from '../src/utils/api.js';
+import {
+  classifyModelId,
+  generateProbeUrls,
+  isGenerativeUtilityModel,
+  normalizeRawApiResponse
+} from '../src/utils/api.js';
 import { getAvailableTTSModelsForEndpoint, getAvailableSTTModelsForEndpoint } from '../src/utils/voiceUtils.js';
 
 test('classifyModelId - accurately classifies Video models', () => {
@@ -162,4 +167,70 @@ test('voiceUtils - dynamicModelsCache takes precedence and filters out STT model
   assert.equal(sttModels.length, 2, 'STT dropdown should only contain whisper and transcribe models');
   assert.ok(sttModels.some(m => m.id === 'whisper-1'));
   assert.ok(sttModels.some(m => m.id === 'nvidia/nemotron-3-5-transcribe'));
+});
+
+test('generateProbeUrls - derives intelligent probe candidates from any base endpoint', () => {
+  const urls = generateProbeUrls('https://openrouter.ai/api/v1/chat/completions');
+  assert.ok(urls.includes('https://openrouter.ai/api/v1/models'));
+  assert.ok(urls.includes('https://openrouter.ai/models'));
+  assert.ok(urls.includes('https://openrouter.ai/v1/models'));
+  assert.ok(urls.includes('https://openrouter.ai/api/tags'));
+  assert.ok(urls.includes('https://openrouter.ai/api/v1/market'));
+});
+
+test('isGenerativeUtilityModel - filters out embeddings, rerankers, moderation and non-generative models', () => {
+  const rejectedNonGenerative = [
+    'text-embedding-3-small',
+    'text-embedding-3-large',
+    'bge-large-en-v1.5',
+    'sentence-transformers/all-MiniLM-L6-v2',
+    'text-similarity-davinci-001',
+    'bge-reranker-large',
+    'cohere-rerank-v3',
+    'omni-moderation-latest',
+    'text-moderation-007',
+    'llama-guard-3-8b',
+    'bert-base-uncased',
+    'sentiment-analysis-roberta',
+    'reward-model-deberta-v3'
+  ];
+
+  for (const m of rejectedNonGenerative) {
+    assert.equal(isGenerativeUtilityModel(m), false, `Model "${m}" should be discarded as non-generative`);
+  }
+
+  const acceptedGenerative = [
+    'gpt-4o',
+    'claude-3-7-sonnet',
+    'deepseek-r1',
+    'flux-1-schnell',
+    'elevenlabs/text-to-speech-multilingual-v2',
+    'whisper-1',
+    'kling-1.5',
+    'suno-v3.5'
+  ];
+
+  for (const m of acceptedGenerative) {
+    assert.equal(isGenerativeUtilityModel(m), true, `Generative model "${m}" should be retained`);
+  }
+});
+
+test('normalizeRawApiResponse - normalizes heterogeneous JSON structures into clean arrays', () => {
+  // 1. Wrapped in data
+  const res1 = normalizeRawApiResponse({ data: [{ id: 'model-a' }, { id: 'model-b' }] });
+  assert.equal(res1.length, 2);
+
+  // 2. Ollama format (models array)
+  const res2 = normalizeRawApiResponse({ models: [{ name: 'llama3:latest' }] });
+  assert.equal(res2.length, 1);
+  assert.equal(res2[0].name, 'llama3:latest');
+
+  // 3. Category dictionaries
+  const res3 = normalizeRawApiResponse({
+    audio: [{ id: 'tts-1' }],
+    video: [{ id: 'kling-1' }]
+  });
+  assert.equal(res3.length, 2);
+  assert.equal(res3.find(m => m.id === 'tts-1')?.category, 'audio');
+  assert.equal(res3.find(m => m.id === 'kling-1')?.category, 'video');
 });

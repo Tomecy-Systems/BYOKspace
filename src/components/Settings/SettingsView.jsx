@@ -4,6 +4,7 @@ import { usePlugins } from '../../context/PluginContext';
 import { DynamicIcon } from '../Modals/PluginsModal';
 import PluginDomContainer from '../PluginDomContainer';
 import { PROVIDER_OPTIONS, CAPABILITY_OPTIONS } from '../Modals/ApiProfileModal';
+import ModelInspectorModal from '../Modals/ModelInspectorModal';
 import { testProviderConnection } from '../../utils/api';
 import {
   Key,
@@ -25,7 +26,8 @@ import {
   Unlock,
   Settings as SettingsIcon,
   HelpCircle,
-  Check
+  Check,
+  RefreshCw
 } from 'lucide-react';
 
 export default function SettingsView() {
@@ -51,14 +53,33 @@ export default function SettingsView() {
     openApiProfileModal,
     setIsPluginsModalOpen,
     setIsPermissionsOpen,
-    permissions
+    permissions,
+    providerModelsCache,
+    syncProviderModels,
+    isLoadingModels
   } = useApp();
 
   const [activeMenuTab, setActiveMenuTab] = useState('api'); // 'api' | 'plugins' | 'permissions' | panelId
   const [healthStatusMap, setHealthStatusMap] = useState({}); // { [epId]: { loading, success, message, latencyMs } }
   const [feedbackNotice, setFeedbackNotice] = useState(null);
+  const [selectedEndpointForInspector, setSelectedEndpointForInspector] = useState(null);
+  const [scanningEndpointId, setScanningEndpointId] = useState(null);
   const { settingsPanels } = usePlugins();
   const activePluginPanel = settingsPanels.find(p => p.id === activeMenuTab) || null;
+
+  const handleQuickScan = async (e, ep) => {
+    e.stopPropagation();
+    setScanningEndpointId(ep.id);
+    try {
+      await syncProviderModels(ep.id, {
+        endpoint: ep.endpoint,
+        apiKey: ep.apiKey,
+        customModels: ep.customModels || []
+      });
+    } finally {
+      setScanningEndpointId(null);
+    }
+  };
 
   // Ping / Health-Check for a specific endpoint card
   const handleTestEndpointCard = async (e, ep) => {
@@ -566,6 +587,58 @@ export default function SettingsView() {
                             )}
                           </div>
                         )}
+
+                        {/* Models Count & Inspector Button */}
+                        {(() => {
+                          const epTypeKey = (ep.type || (ep.endpoint?.includes('kie.ai') ? 'kie' : ep.id)).toLowerCase();
+                          const cachedEntry = providerModelsCache[ep.id] || providerModelsCache[epTypeKey] || null;
+                          const chatC = cachedEntry?.chatModels?.length || 0;
+                          const imgC = cachedEntry?.imageModels?.length || 0;
+                          const voiceC = cachedEntry?.voiceModels?.length || 0;
+                          const videoC = cachedEntry?.videoModels?.length || 0;
+                          const musicC = cachedEntry?.musicModels?.length || 0;
+                          const totalC = chatC + imgC + voiceC + videoC + musicC;
+                          const isScanning = scanningEndpointId === ep.id;
+
+                          return (
+                            <div className="p-2.5 rounded-xl bg-ide-subpanel/80 border border-ide-border/70 mb-3 text-[11px]">
+                              <div className="flex items-center justify-between mb-1.5">
+                                <div className="flex items-center gap-1.5 text-gray-300 font-medium">
+                                  <Layers className="w-3.5 h-3.5 text-purple-400" />
+                                  <span>{totalC > 0 ? `${totalC} Modelle erkannt` : 'Keine Modelle geladen'}</span>
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => handleQuickScan(e, ep)}
+                                    disabled={isScanning}
+                                    className="p-1 rounded-lg hover:bg-ide-card text-gray-400 hover:text-white transition-colors"
+                                    title="Modelle für diese API tiefenscannen"
+                                  >
+                                    <RefreshCw className={`w-3 h-3 ${isScanning ? 'animate-spin text-purple-400' : ''}`} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedEndpointForInspector(ep);
+                                    }}
+                                    className="px-2 py-0.5 rounded-lg bg-purple-600/20 hover:bg-purple-600/40 text-purple-300 border border-purple-500/30 text-[10px] font-medium transition-colors"
+                                  >
+                                    Inspizieren ↗
+                                  </button>
+                                </div>
+                              </div>
+                              <div className="flex flex-wrap gap-1 text-[10px] font-mono opacity-80">
+                                {chatC > 0 && <span className="text-blue-300">💬 {chatC}</span>}
+                                {imgC > 0 && <span className="text-emerald-300">🎨 {imgC}</span>}
+                                {voiceC > 0 && <span className="text-cyan-300">🎙️ {voiceC}</span>}
+                                {videoC > 0 && <span className="text-amber-300">🎬 {videoC}</span>}
+                                {musicC > 0 && <span className="text-rose-300">🎵 {musicC}</span>}
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       {/* Card Footer: Quick-Assign Roles & Health Ping */}
@@ -693,6 +766,15 @@ export default function SettingsView() {
         </>
         )}
       </main>
+
+      {/* Model Inspector Modal */}
+      {selectedEndpointForInspector && (
+        <ModelInspectorModal
+          endpoint={selectedEndpointForInspector}
+          isOpen={Boolean(selectedEndpointForInspector)}
+          onClose={() => setSelectedEndpointForInspector(null)}
+        />
+      )}
     </div>
   );
 }
