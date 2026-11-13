@@ -651,6 +651,7 @@ export async function generateKieTTS({
     model: model || 'elevenlabs/text-to-speech-multilingual-v2',
     input: {
       text: text.trim(),
+      prompt: text.trim(),
       voice: voice || 'alloy',
       stability: 0.5,
       similarity_boost: 0.75
@@ -692,12 +693,11 @@ export async function generateKieTTS({
     throw new Error('Kie.ai hat keine Task-ID für die Sprachsynthese zurückgegeben.');
   }
 
-  // Poll Task Status (recordInfo) mit Timeout 60s
-  const pollUrl = `https://api.kie.ai/api/v1/jobs/recordInfo?taskId=${taskId}`;
-  const startTime = Date.now();
+  // Poll Task Status (recordInfo) mit Timeout ~90s (60 x 1500ms)
+  const pollUrl = `https://api.kie.ai/api/v1/jobs/recordInfo?taskId=${encodeURIComponent(taskId)}`;
 
-  while (Date.now() - startTime < 60000) {
-    await new Promise(r => setTimeout(r, 2000));
+  for (let i = 0; i < 60; i++) {
+    await new Promise(r => setTimeout(r, 1500));
     try {
       let pollRes;
       try {
@@ -716,16 +716,48 @@ export async function generateKieTTS({
 
       if (pollRes && pollRes.ok) {
         const pollJson = await pollRes.json();
-        const state = (pollJson.data?.state || pollJson.state || '').toLowerCase();
+        const taskData = pollJson.data || pollJson;
+        const successFlag = taskData.successFlag;
+        const state = (taskData.state || taskData.status || '').toLowerCase();
 
-        if (state === 'success' || state === 'completed' || state === 'done') {
-          const resultData = pollJson.data?.result || pollJson.data || {};
-          let remoteAudioUrl = resultData.audio_url || resultData.audioUrl || resultData.url || resultData.audio;
-          if (!remoteAudioUrl && Array.isArray(resultData.audios) && resultData.audios[0]) {
-            remoteAudioUrl = resultData.audios[0].url || resultData.audios[0];
+        // 1. Fehlerzustand abfangen
+        if (successFlag === -1 || state === 'fail' || state === 'failed' || state === 'error') {
+          throw new Error(taskData.errorMessage || taskData.failReason || taskData.errorCode || 'Kie.ai TTS Synthese fehlgeschlagen.');
+        }
+
+        // 2. Erfolgszustand abfangen (successFlag 1 oder state success/completed)
+        if (successFlag === 1 || state === 'success' || state === 'completed' || state === 'done') {
+          let remoteAudioUrl = '';
+
+          // A. Aus resultJson (Kie.ai Standardformat für Medienresultate)
+          if (taskData.resultJson) {
+            try {
+              const parsed = typeof taskData.resultJson === 'string'
+                ? JSON.parse(taskData.resultJson)
+                : taskData.resultJson;
+              remoteAudioUrl = parsed.audio_url || parsed.audioUrl || (Array.isArray(parsed.resultUrls) ? parsed.resultUrls[0] : '') || parsed.url || parsed.audio || '';
+              if (!remoteAudioUrl && Array.isArray(parsed.audios) && parsed.audios[0]) {
+                remoteAudioUrl = parsed.audios[0].url || parsed.audios[0];
+              }
+            } catch {
+              if (typeof taskData.resultJson === 'string' && taskData.resultJson.startsWith('http')) {
+                remoteAudioUrl = taskData.resultJson;
+              }
+            }
           }
-          if (!remoteAudioUrl && typeof resultData === 'string' && resultData.startsWith('http')) {
-            remoteAudioUrl = resultData;
+
+          // B. Fallback auf direkte Felder
+          if (!remoteAudioUrl && Array.isArray(taskData.resultUrls) && taskData.resultUrls[0]) {
+            remoteAudioUrl = taskData.resultUrls[0];
+          }
+          if (!remoteAudioUrl && taskData.audio_url) {
+            remoteAudioUrl = taskData.audio_url;
+          }
+          if (!remoteAudioUrl && taskData.url) {
+            remoteAudioUrl = taskData.url;
+          }
+          if (!remoteAudioUrl && taskData.audio) {
+            remoteAudioUrl = taskData.audio;
           }
 
           if (remoteAudioUrl) {
@@ -733,11 +765,7 @@ export async function generateKieTTS({
             const blob = await audioFetch.blob();
             return { blob, audioUrl: URL.createObjectURL(blob) };
           }
-          throw new Error('Kie.ai lieferte keine Audio-URL im Erfolgs-Ergebnis.');
-        }
-
-        if (state === 'fail' || state === 'failed' || state === 'error') {
-          throw new Error(`Kie.ai TTS Synthese fehlgeschlagen: ${pollJson.data?.failReason || pollJson.data?.error || 'Unbekannter Fehler'}`);
+          throw new Error('Kie.ai meldet Fertigstellung, lieferte jedoch keine gültige Audio-URL.');
         }
       }
     } catch (pollErr) {
@@ -747,7 +775,7 @@ export async function generateKieTTS({
     }
   }
 
-  throw new Error('Kie.ai TTS Zeitüberschreitung: Nach 60s lag noch keine fertige Audiodatei vor.');
+  throw new Error('Kie.ai TTS Zeitüberschreitung: Nach 90s lag noch keine fertige Audiodatei vor.');
 }
 
 export async function generateCloudTTS({
