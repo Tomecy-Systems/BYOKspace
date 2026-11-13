@@ -20,7 +20,8 @@ import {
   MessageSquare,
   Film,
   Music,
-  CheckCircle2
+  CheckCircle2,
+  Power
 } from 'lucide-react';
 
 const CATEGORIES = [
@@ -39,10 +40,13 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
     isLoadingModels,
     addCustomModelToEndpoint,
     removeCustomModelFromEndpoint,
-    reclassifyModel
+    reclassifyModel,
+    toggleModelEnabled,
+    setMultipleModelsEnabled
   } = useApp();
 
   const [activeTab, setActiveTab] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'enabled', 'disabled'
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddingCustom, setIsAddingCustom] = useState(false);
   const [customModelId, setCustomModelId] = useState('');
@@ -54,6 +58,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
 
   const epId = endpoint.id;
   const epType = (endpoint.type || (endpoint.endpoint?.includes('kie.ai') ? 'kie' : epId)).toLowerCase();
+  const disabledModels = Array.isArray(endpoint.disabledModels) ? endpoint.disabledModels : [];
 
   // Cache entry for this endpoint
   const cached = providerModelsCache[epId] || providerModelsCache[epType] || {
@@ -88,10 +93,26 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
     return list;
   }, [cached]);
 
-  // Filtered by Tab & Search
+  // Current tab models for status counts & bulk actions
+  const currentTabModels = useMemo(() => {
+    return allModelsWithCategory.filter(m => activeTab === 'all' || m.resolvedCategory === activeTab);
+  }, [allModelsWithCategory, activeTab]);
+
+  const currentTabModelIds = useMemo(() => {
+    return Array.from(new Set(currentTabModels.map(m => m.id)));
+  }, [currentTabModels]);
+
+  const tabTotalCount = currentTabModelIds.length;
+  const tabDisabledCount = currentTabModelIds.filter(id => disabledModels.includes(id)).length;
+  const tabActiveCount = tabTotalCount - tabDisabledCount;
+
+  // Filtered by Tab, Status & Search
   const displayModels = useMemo(() => {
     return allModelsWithCategory.filter(m => {
       if (activeTab !== 'all' && m.resolvedCategory !== activeTab) return false;
+      const isDisabled = disabledModels.includes(m.id);
+      if (statusFilter === 'enabled' && isDisabled) return false;
+      if (statusFilter === 'disabled' && !isDisabled) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const idMatch = (m.id || '').toLowerCase().includes(q);
@@ -101,7 +122,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
       }
       return true;
     });
-  }, [allModelsWithCategory, activeTab, searchQuery]);
+  }, [allModelsWithCategory, activeTab, statusFilter, searchQuery, disabledModels]);
 
   const handleTriggerDeepScan = async () => {
     await syncProviderModels(endpoint.id, {
@@ -166,6 +187,11 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-ide-subpanel border border-ide-border text-gray-400 font-mono">
                   {endpoint.type || 'Custom'}
                 </span>
+                {disabledModels.length > 0 && (
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-500/10 border border-red-500/30 text-red-300 font-medium">
+                    {disabledModels.length} deaktiviert
+                  </span>
+                )}
               </div>
               <p className="text-xs text-gray-400 font-mono truncate max-w-md mt-0.5" title={endpoint.endpoint}>
                 {endpoint.endpoint || 'Kein Endpunkt'}
@@ -274,6 +300,74 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
           </div>
         </div>
 
+        {/* 3.1 Status Filters & Bulk Toggle Bar */}
+        <div className="px-5 py-2.5 border-b border-ide-border/50 bg-ide-card/30 flex flex-wrap items-center justify-between gap-3 text-xs flex-shrink-0">
+          <div className="flex items-center gap-1.5">
+            <span className="text-gray-400 text-[11px] font-medium mr-1 flex items-center gap-1">
+              <Filter className="w-3 h-3 text-gray-400" />
+              Status:
+            </span>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('all')}
+              className={`px-2.5 py-0.5 rounded-lg text-[11px] font-medium transition-all ${
+                statusFilter === 'all'
+                  ? 'bg-purple-600/30 border border-purple-500/50 text-white'
+                  : 'bg-ide-subpanel/60 border border-ide-border/60 text-gray-400 hover:text-gray-200'
+              }`}
+            >
+              Alle ({tabTotalCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('enabled')}
+              className={`px-2.5 py-0.5 rounded-lg text-[11px] font-medium transition-all flex items-center gap-1 ${
+                statusFilter === 'enabled'
+                  ? 'bg-emerald-500/20 border border-emerald-500/50 text-emerald-300'
+                  : 'bg-ide-subpanel/60 border border-ide-border/60 text-gray-400 hover:text-emerald-300'
+              }`}
+            >
+              <Check className="w-3 h-3 text-emerald-400" />
+              Aktiv ({tabActiveCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('disabled')}
+              className={`px-2.5 py-0.5 rounded-lg text-[11px] font-medium transition-all flex items-center gap-1 ${
+                statusFilter === 'disabled'
+                  ? 'bg-red-500/20 border border-red-500/50 text-red-300'
+                  : 'bg-ide-subpanel/60 border border-ide-border/60 text-gray-400 hover:text-red-300'
+              }`}
+            >
+              <Power className="w-3 h-3 text-red-400" />
+              Deaktiviert ({tabDisabledCount})
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMultipleModelsEnabled(endpoint.id, currentTabModelIds, true)}
+              disabled={currentTabModelIds.length === 0 || tabDisabledCount === 0}
+              className="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-medium transition-all flex items-center gap-1"
+              title="Alle Modelle in diesem Tab aktivieren"
+            >
+              <Check className="w-3 h-3" />
+              <span>Alle im Tab aktivieren</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMultipleModelsEnabled(endpoint.id, currentTabModelIds, false)}
+              disabled={currentTabModelIds.length === 0 || tabActiveCount === 0}
+              className="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300 disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-medium transition-all flex items-center gap-1"
+              title="Alle Modelle in diesem Tab deaktivieren"
+            >
+              <Power className="w-3 h-3" />
+              <span>Alle im Tab deaktivieren</span>
+            </button>
+          </div>
+        </div>
+
         {/* 4. Manual Model Addition Drawer */}
         {isAddingCustom && (
           <form
@@ -373,31 +467,45 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
           {displayModels.length === 0 ? (
             <div className="py-12 text-center text-gray-500 text-xs">
               <Layers className="w-8 h-8 mx-auto mb-2 opacity-40 text-gray-400" />
-              <p className="font-medium text-gray-400">Keine Modelle für diese Ansicht gefunden.</p>
+              <p className="font-medium text-gray-400">Keine Modelle für diese Filterkriterien gefunden.</p>
               <p className="text-[11px] text-gray-500 mt-1">
-                Klicke auf <strong>Tiefenscan wiederholen</strong> oder füge ein Modell manuell hinzu.
+                Passe die Statusfilter an, klicke auf <strong>Tiefenscan wiederholen</strong> oder füge ein Modell manuell hinzu.
               </p>
             </div>
           ) : (
             displayModels.map((m, idx) => {
               const isCustom = m.isCustom || (endpoint.customModels || []).some(cm => cm.id === m.id);
+              const isDisabled = disabledModels.includes(m.id);
               return (
                 <div
                   key={`${m.id}-${m.resolvedCategory}-${idx}`}
-                  className="p-3 rounded-xl bg-ide-card/60 hover:bg-ide-card border border-ide-border hover:border-gray-600 transition-all flex items-center justify-between gap-3 text-xs"
+                  className={`p-3 rounded-xl border transition-all flex items-center justify-between gap-3 text-xs ${
+                    isDisabled
+                      ? 'bg-ide-card/30 border-ide-border/40 opacity-60'
+                      : 'bg-ide-card/60 hover:bg-ide-card border-ide-border hover:border-gray-600'
+                  }`}
                 >
                   <div className="min-w-0 flex items-center gap-3">
-                    <div className="w-7 h-7 rounded-lg bg-ide-subpanel border border-ide-border flex items-center justify-center shrink-0">
-                      {m.resolvedCategory === 'chat' && <MessageSquare className="w-3.5 h-3.5 text-blue-400" />}
-                      {m.resolvedCategory === 'image' && <ImageIcon className="w-3.5 h-3.5 text-emerald-400" />}
-                      {m.resolvedCategory === 'voice' && <Volume2 className="w-3.5 h-3.5 text-cyan-400" />}
-                      {m.resolvedCategory === 'video' && <Film className="w-3.5 h-3.5 text-amber-400" />}
-                      {m.resolvedCategory === 'music' && <Music className="w-3.5 h-3.5 text-rose-400" />}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleModelEnabled(endpoint.id, m.id)}
+                      className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
+                        isDisabled
+                          ? 'bg-gray-800/80 border-gray-700 text-gray-500 hover:text-gray-300'
+                          : 'bg-ide-subpanel border-ide-border text-white'
+                      }`}
+                      title={isDisabled ? "Klicken zum Aktivieren" : "Klicken zum Deaktivieren"}
+                    >
+                      {m.resolvedCategory === 'chat' && <MessageSquare className={`w-3.5 h-3.5 ${isDisabled ? 'text-gray-500' : 'text-blue-400'}`} />}
+                      {m.resolvedCategory === 'image' && <ImageIcon className={`w-3.5 h-3.5 ${isDisabled ? 'text-gray-500' : 'text-emerald-400'}`} />}
+                      {m.resolvedCategory === 'voice' && <Volume2 className={`w-3.5 h-3.5 ${isDisabled ? 'text-gray-500' : 'text-cyan-400'}`} />}
+                      {m.resolvedCategory === 'video' && <Film className={`w-3.5 h-3.5 ${isDisabled ? 'text-gray-500' : 'text-amber-400'}`} />}
+                      {m.resolvedCategory === 'music' && <Music className={`w-3.5 h-3.5 ${isDisabled ? 'text-gray-500' : 'text-rose-400'}`} />}
+                    </button>
 
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-white truncate font-mono text-[11px]">
+                        <span className={`font-semibold truncate font-mono text-[11px] ${isDisabled ? 'text-gray-400 line-through' : 'text-white'}`}>
                           {m.id}
                         </span>
                         {isCustom && (
@@ -412,15 +520,39 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
                         )}
                       </div>
                       {m.label && m.label !== m.id && (
-                        <p className="text-[11px] text-gray-400 truncate mt-0.5">
+                        <p className={`text-[11px] truncate mt-0.5 ${isDisabled ? 'text-gray-500' : 'text-gray-400'}`}>
                           {m.label}
                         </p>
                       )}
                     </div>
                   </div>
 
-                  {/* Actions: Reclassify Category / Delete if Custom */}
+                  {/* Actions: Enable/Disable Toggle + Reclassify Category / Delete if Custom */}
                   <div className="flex items-center gap-2 shrink-0">
+                    {/* Toggle button */}
+                    <button
+                      type="button"
+                      onClick={() => toggleModelEnabled(endpoint.id, m.id)}
+                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all ${
+                        isDisabled
+                          ? 'bg-gray-800/80 border-gray-700 text-gray-400 hover:bg-gray-700 hover:text-gray-200'
+                          : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
+                      }`}
+                      title={isDisabled ? "Modell für Studios aktivieren" : "Modell für Studios deaktivieren"}
+                    >
+                      {isDisabled ? (
+                        <>
+                          <Power className="w-3 h-3 text-gray-500" />
+                          <span>Deaktiviert</span>
+                        </>
+                      ) : (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-400" />
+                          <span>Aktiv</span>
+                        </>
+                      )}
+                    </button>
+
                     <div className="flex items-center gap-1">
                       <span className="text-[10px] text-gray-500 mr-1 hidden sm:inline">Kategorie:</span>
                       <select
@@ -459,7 +591,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
           <div className="flex items-center gap-1.5 text-[11px]">
             <Info className="w-3.5 h-3.5 text-purple-400" />
             <span>
-              Modelle werden vollautomatisch beim Speichern gescannt und stehen in allen Studios bereit.
+              Deaktivierte Modelle werden automatisch in allen Studio-Dropdowns ausgeblendet.
             </span>
           </div>
 

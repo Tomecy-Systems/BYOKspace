@@ -234,3 +234,17 @@ test('normalizeRawApiResponse - normalizes heterogeneous JSON structures into cl
   assert.equal(res3.find(m => m.id === 'tts-1')?.category, 'audio');
   assert.equal(res3.find(m => m.id === 'kling-1')?.category, 'video');
 });
+
+test('voiceUtils - honors disabledModels on endpoint and filters them out', () => {
+  const kieEndpoint = {
+    id: 'kie',
+    name: 'Kie.ai Gateway',
+    disabledModels: ['tts-1', 'elevenlabs/text-to-speech-multilingual-v2']
+  };
+
+  const ttsModels = getAvailableTTSModelsForEndpoint(kieEndpoint);
+  assert.equal(ttsModels.length, 4, 'Should exclude the 2 disabled models');
+  assert.ok(!ttsModels.some(m => m.id === 'tts-1'));
+  assert.ok(!ttsModels.some(m => m.id === 'elevenlabs/text-to-speech-multilingual-v2'));
+  assert.ok(ttsModels.some(m => m.id === 'tts-1-hd'));
+});

@@ -770,7 +770,7 @@ export default function SettingsView() {
       {/* Model Inspector Modal */}
       {selectedEndpointForInspector && (
         <ModelInspectorModal
-          endpoint={selectedEndpointForInspector}
+          endpoint={endpoints.find(e => e.id === selectedEndpointForInspector.id) || selectedEndpointForInspector}
           isOpen={Boolean(selectedEndpointForInspector)}
           onClose={() => setSelectedEndpointForInspector(null)}
         />

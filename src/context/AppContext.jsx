@@ -765,8 +765,9 @@ export function AppProvider({ children }) {
     const ep = list.find(e => e && e.id === endpointId) || list[0] || DEFAULT_PROVIDERS[0];
     const epType = ep?.type || (ep?.endpoint?.includes('kie.ai') ? 'kie' : (ep?.endpoint?.includes('requesty') ? 'requesty' : 'custom'));
 
+    let models = [];
     if (epType === 'kie' || ep?.endpoint?.includes('kie.ai')) {
-      return providerModelsCache['kie']?.chatModels || [
+      models = providerModelsCache['kie']?.chatModels || [
         { id: 'gpt-5-2', label: 'GPT-5.2 (Kie.ai Universal)', lab: 'openai' },
         { id: 'gpt-4o', label: 'GPT-4o (Kie.ai Direct)', lab: 'openai' },
         { id: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Kie.ai)', lab: 'anthropic' },
@@ -776,70 +777,69 @@ export function AppProvider({ children }) {
         { id: 'deepseek-v3', label: 'DeepSeek V3 (Kie.ai Chat)', lab: 'deepseek' },
         { id: 'grok-3', label: 'Grok 3 (Kie.ai xAI)', lab: 'xai' }
       ];
+    } else {
+      const cached = providerModelsCache[ep?.id]?.chatModels || providerModelsCache[epType]?.chatModels || providerModelsCache['custom']?.chatModels;
+      if (cached && cached.length > 0) {
+        models = cached;
+      } else if (epType === 'ollama' || ep?.endpoint?.includes('11434')) {
+        models = [
+          { id: 'llama3.3', label: 'Llama 3.3 (Ollama)' },
+          { id: 'qwen2.5-coder:32b', label: 'Qwen 2.5 Coder 32B (Ollama)' },
+          { id: 'qwen2.5-coder:7b', label: 'Qwen 2.5 Coder 7B (Ollama)' },
+          { id: 'deepseek-r1:14b', label: 'DeepSeek R1 14B (Ollama)' },
+          { id: 'mistral', label: 'Mistral (Ollama)' },
+          { id: 'codellama', label: 'CodeLlama (Ollama)' }
+        ];
+      } else if (epType === 'lmstudio' || ep?.endpoint?.includes('1234')) {
+        models = [
+          { id: 'local-model', label: 'Geladenes Modell (LM Studio)' },
+          { id: 'qwen2.5-coder', label: 'Qwen 2.5 Coder' },
+          { id: 'llama-3.3-70b-instruct', label: 'Llama 3.3 70B' },
+          { id: 'deepseek-r1-distill-qwen-14b', label: 'DeepSeek R1 Distill 14B' }
+        ];
+      } else if (epType === 'openai' || ep?.endpoint?.includes('openai.com')) {
+        models = [
+          { id: 'gpt-4o', label: 'GPT-4o (OpenAI)' },
+          { id: 'gpt-4o-mini', label: 'GPT-4o Mini (OpenAI)' },
+          { id: 'o1', label: 'o1 (OpenAI Reasoner)' },
+          { id: 'o1-mini', label: 'o1-mini (OpenAI)' },
+          { id: 'chatgpt-4o-latest', label: 'ChatGPT 4o Latest' }
+        ];
+      } else if (epType === 'groq' || ep?.endpoint?.includes('groq.com')) {
+        models = [
+          { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B Versatile (Groq)' },
+          { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant (Groq)' },
+          { id: 'mixtral-8x7b-32768', label: 'Mixtral 8x7B (Groq)' },
+          { id: 'gemma2-9b-it', label: 'Gemma 2 9B IT (Groq)' },
+          { id: 'deepseek-r1-distill-llama-70b', label: 'DeepSeek R1 Distill 70B (Groq)' }
+        ];
+      } else if (epType === 'deepseek' || ep?.endpoint?.includes('deepseek.com')) {
+        models = [
+          { id: 'deepseek-chat', label: 'DeepSeek V3 (Chat)' },
+          { id: 'deepseek-reasoner', label: 'DeepSeek R1 (Reasoner)' }
+        ];
+      } else {
+        models = [
+          { id: ep?.defaultModel || 'openai/gpt-6.1-terra', label: ep?.defaultModel || 'Default Model' },
+          { id: 'openai/gpt-6.1-terra', label: 'GPT-6.1 Terra (Requesty / OpenAI)' },
+          { id: 'openai/gpt-4o', label: 'GPT-4o (OpenAI)' },
+          { id: 'openai/gpt-4o-mini', label: 'GPT-4o Mini (OpenAI)' },
+          { id: 'anthropic/claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Anthropic)' },
+          { id: 'anthropic/claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Anthropic)' },
+          { id: 'deepseek/deepseek-r1', label: 'DeepSeek R1 (Reasoner)' },
+          { id: 'deepseek/deepseek-chat', label: 'DeepSeek V3 (Chat)' },
+          { id: 'meta-llama/llama-3.3-70b-instruct', label: 'Llama 3.3 70B (Meta)' },
+          { id: 'mistralai/codestral-2501', label: 'Codestral 2501 (Mistral)' }
+        ];
+      }
     }
 
-    const cached = providerModelsCache[ep?.id]?.chatModels || providerModelsCache[epType]?.chatModels || providerModelsCache['custom']?.chatModels;
-    if (cached && cached.length > 0) return cached;
-
-    if (epType === 'ollama' || ep?.endpoint?.includes('11434')) {
-      return [
-        { id: 'llama3.3', label: 'Llama 3.3 (Ollama)' },
-        { id: 'qwen2.5-coder:32b', label: 'Qwen 2.5 Coder 32B (Ollama)' },
-        { id: 'qwen2.5-coder:7b', label: 'Qwen 2.5 Coder 7B (Ollama)' },
-        { id: 'deepseek-r1:14b', label: 'DeepSeek R1 14B (Ollama)' },
-        { id: 'mistral', label: 'Mistral (Ollama)' },
-        { id: 'codellama', label: 'CodeLlama (Ollama)' }
-      ];
+    const disabled = Array.isArray(ep?.disabledModels) ? ep.disabledModels : [];
+    if (disabled.length > 0) {
+      const enabled = models.filter(m => !disabled.includes(m.id));
+      return enabled.length > 0 ? enabled : models;
     }
-
-    if (epType === 'lmstudio' || ep?.endpoint?.includes('1234')) {
-      return [
-        { id: 'local-model', label: 'Geladenes Modell (LM Studio)' },
-        { id: 'qwen2.5-coder', label: 'Qwen 2.5 Coder' },
-        { id: 'llama-3.3-70b-instruct', label: 'Llama 3.3 70B' },
-        { id: 'deepseek-r1-distill-qwen-14b', label: 'DeepSeek R1 Distill 14B' }
-      ];
-    }
-
-    if (epType === 'openai' || ep?.endpoint?.includes('openai.com')) {
-      return [
-        { id: 'gpt-4o', label: 'GPT-4o (OpenAI)' },
-        { id: 'gpt-4o-mini', label: 'GPT-4o Mini (OpenAI)' },
-        { id: 'o1', label: 'o1 (OpenAI Reasoner)' },
-        { id: 'o1-mini', label: 'o1-mini (OpenAI)' },
-        { id: 'chatgpt-4o-latest', label: 'ChatGPT 4o Latest' }
-      ];
-    }
-
-    if (epType === 'groq' || ep?.endpoint?.includes('groq.com')) {
-      return [
-        { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B Versatile (Groq)' },
-        { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant (Groq)' },
-        { id: 'mixtral-8x7b-32768', label: 'Mixtral 8x7B (Groq)' },
-        { id: 'gemma2-9b-it', label: 'Gemma 2 9B IT (Groq)' },
-        { id: 'deepseek-r1-distill-llama-70b', label: 'DeepSeek R1 Distill 70B (Groq)' }
-      ];
-    }
-
-    if (epType === 'deepseek' || ep?.endpoint?.includes('deepseek.com')) {
-      return [
-        { id: 'deepseek-chat', label: 'DeepSeek V3 (Chat)' },
-        { id: 'deepseek-reasoner', label: 'DeepSeek R1 (Reasoner)' }
-      ];
-    }
-
-    return [
-      { id: ep?.defaultModel || 'openai/gpt-6.1-terra', label: ep?.defaultModel || 'Default Model' },
-      { id: 'openai/gpt-6.1-terra', label: 'GPT-6.1 Terra (Requesty / OpenAI)' },
-      { id: 'openai/gpt-4o', label: 'GPT-4o (OpenAI)' },
-      { id: 'openai/gpt-4o-mini', label: 'GPT-4o Mini (OpenAI)' },
-      { id: 'anthropic/claude-3-7-sonnet', label: 'Claude 3.7 Sonnet (Anthropic)' },
-      { id: 'anthropic/claude-3-5-sonnet', label: 'Claude 3.5 Sonnet (Anthropic)' },
-      { id: 'deepseek/deepseek-r1', label: 'DeepSeek R1 (Reasoner)' },
-      { id: 'deepseek/deepseek-chat', label: 'DeepSeek V3 (Chat)' },
-      { id: 'meta-llama/llama-3.3-70b-instruct', label: 'Llama 3.3 70B (Meta)' },
-      { id: 'mistralai/codestral-2501', label: 'Codestral 2501 (Mistral)' }
-    ];
+    return models;
   }, [endpoints, providerModelsCache]);
 
   // Primary Models (for Model 1 & Single Mode)
@@ -867,8 +867,9 @@ export function AppProvider({ children }) {
     const imgEp = getEffectiveEndpointConfig(imageEndpointId);
     const pType = imgEp?.type || (imgEp?.endpoint?.includes('kie.ai') ? 'kie' : 'custom');
 
+    let models = [];
     if (pType === 'kie' || imgEp?.endpoint?.includes('kie.ai')) {
-      return providerModelsCache?.['kie']?.imageModels || [
+      models = providerModelsCache?.['kie']?.imageModels || [
         { id: '4o-image-api', label: '4o Image API (Kie.ai)', pricing: { input: '-', output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
         { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)', pricing: { input: '-', output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
         { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)', pricing: { input: '-', output: '$0.030', credits: '6 Cr', type: 'image' }, price: '~6 Cr ($0.030)' },
@@ -876,14 +877,22 @@ export function AppProvider({ children }) {
         { id: 'seedream', label: 'Seedream (Kie.ai)', pricing: { input: '-', output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
         { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', pricing: { input: '-', output: '$0.005', credits: '1 Cr', type: 'image' }, price: '~1 Cr ($0.005)' }
       ];
+    } else {
+      const cached = providerModelsCache?.[imgEp?.id]?.imageModels || providerModelsCache?.[pType]?.imageModels || providerModelsCache?.['custom']?.imageModels;
+      models = cached && cached.length > 0 ? cached : [
+        { id: '4o-image-api', label: '4o Image API' },
+        { id: 'dall-e-3', label: 'DALL-E 3 (OpenAI)' },
+        { id: 'azure/openai/gpt-image-1', label: 'GPT Image (Requesty)' },
+        { id: 'flux-1-schnell', label: 'Flux 1 Schnell' }
+      ];
     }
-    const cached = providerModelsCache?.[imgEp?.id]?.imageModels || providerModelsCache?.[pType]?.imageModels || providerModelsCache?.['custom']?.imageModels;
-    return cached && cached.length > 0 ? cached : [
-      { id: '4o-image-api', label: '4o Image API' },
-      { id: 'dall-e-3', label: 'DALL-E 3 (OpenAI)' },
-      { id: 'azure/openai/gpt-image-1', label: 'GPT Image (Requesty)' },
-      { id: 'flux-1-schnell', label: 'Flux 1 Schnell' }
-    ];
+
+    const disabled = Array.isArray(imgEp?.disabledModels) ? imgEp.disabledModels : [];
+    if (disabled.length > 0) {
+      const enabled = models.filter(m => !disabled.includes(m.id));
+      return enabled.length > 0 ? enabled : models;
+    }
+    return models;
   }, [imageEndpointId, getEffectiveEndpointConfig, providerModelsCache]);
 
   const getEndpointVideoModels = useCallback((endpointId) => {
@@ -891,17 +900,26 @@ export function AppProvider({ children }) {
     const ep = list.find(e => e && e.id === endpointId) || list[0] || DEFAULT_PROVIDERS[0];
     const epType = ep?.type || (ep?.endpoint?.includes('kie.ai') ? 'kie' : 'custom');
 
+    let models = [];
     if (epType === 'kie' || ep?.endpoint?.includes('kie.ai')) {
-      return providerModelsCache['kie']?.videoModels || [
+      models = providerModelsCache['kie']?.videoModels || [
         { id: 'kling-1.5', label: 'Kling 1.5 Video (Kie.ai)' },
         { id: 'runway-gen3', label: 'Runway Gen-3 Alpha (Kie.ai)' },
         { id: 'luma-dream-machine', label: 'Luma Dream Machine (Kie.ai)' },
         { id: 'hailuo-video', label: 'Hailuo MiniMax Video (Kie.ai)' },
         { id: 'wan-2.1-t2v', label: 'Wan 2.1 Video (Kie.ai)' }
       ];
+    } else {
+      const cached = providerModelsCache[ep?.id]?.videoModels || providerModelsCache[epType]?.videoModels || providerModelsCache['custom']?.videoModels;
+      models = cached && cached.length > 0 ? cached : [];
     }
-    const cached = providerModelsCache[ep?.id]?.videoModels || providerModelsCache[epType]?.videoModels || providerModelsCache['custom']?.videoModels;
-    return cached && cached.length > 0 ? cached : [];
+
+    const disabled = Array.isArray(ep?.disabledModels) ? ep.disabledModels : [];
+    if (disabled.length > 0) {
+      const enabled = models.filter(m => !disabled.includes(m.id));
+      return enabled.length > 0 ? enabled : models;
+    }
+    return models;
   }, [endpoints, providerModelsCache]);
 
   const getEndpointMusicModels = useCallback((endpointId) => {
@@ -909,15 +927,24 @@ export function AppProvider({ children }) {
     const ep = list.find(e => e && e.id === endpointId) || list[0] || DEFAULT_PROVIDERS[0];
     const epType = ep?.type || (ep?.endpoint?.includes('kie.ai') ? 'kie' : 'custom');
 
+    let models = [];
     if (epType === 'kie' || ep?.endpoint?.includes('kie.ai')) {
-      return providerModelsCache['kie']?.musicModels || [
+      models = providerModelsCache['kie']?.musicModels || [
         { id: 'suno-v3.5', label: 'Suno v3.5 (Kie.ai Music & Songs)' },
         { id: 'suno-v4', label: 'Suno v4 (Kie.ai Music Pro)' },
         { id: 'musicgen-large', label: 'MusicGen Large (Kie.ai)' }
       ];
+    } else {
+      const cached = providerModelsCache[ep?.id]?.musicModels || providerModelsCache[epType]?.musicModels || providerModelsCache['custom']?.musicModels;
+      models = cached && cached.length > 0 ? cached : [];
     }
-    const cached = providerModelsCache[ep?.id]?.musicModels || providerModelsCache[epType]?.musicModels || providerModelsCache['custom']?.musicModels;
-    return cached && cached.length > 0 ? cached : [];
+
+    const disabled = Array.isArray(ep?.disabledModels) ? ep.disabledModels : [];
+    if (disabled.length > 0) {
+      const enabled = models.filter(m => !disabled.includes(m.id));
+      return enabled.length > 0 ? enabled : models;
+    }
+    return models;
   }, [endpoints, providerModelsCache]);
 
   const getEndpointVoiceModels = useCallback((endpointId) => {
@@ -925,8 +952,9 @@ export function AppProvider({ children }) {
     const ep = list.find(e => e && e.id === endpointId) || list[0] || DEFAULT_PROVIDERS[0];
     const epType = ep?.type || (ep?.endpoint?.includes('kie.ai') ? 'kie' : 'custom');
 
+    let models = [];
     if (epType === 'kie' || ep?.endpoint?.includes('kie.ai')) {
-      return providerModelsCache['kie']?.voiceModels || [
+      models = providerModelsCache['kie']?.voiceModels || [
         { id: 'elevenlabs/text-to-speech-multilingual-v2', label: 'ElevenLabs Multilingual v2 (Kie.ai)' },
         { id: 'elevenlabs/text-to-speech-turbo-2-5', label: 'ElevenLabs Turbo 2.5 (Kie.ai)' },
         { id: 'elevenlabs/text-to-dialogue-v3', label: 'ElevenLabs Eleven V3 Dialogue (Kie.ai)' },
@@ -936,9 +964,17 @@ export function AppProvider({ children }) {
         { id: 'whisper-1', label: 'Whisper-1 STT (Kie.ai)' },
         { id: 'nvidia/nemotron-3-5-transcribe', label: 'NVIDIA Nemotron 3.5 Transcribe (Kie.ai)' }
       ];
+    } else {
+      const cached = providerModelsCache[ep?.id]?.voiceModels || providerModelsCache[epType]?.voiceModels || providerModelsCache['custom']?.voiceModels;
+      models = cached && cached.length > 0 ? cached : [];
     }
-    const cached = providerModelsCache[ep?.id]?.voiceModels || providerModelsCache[epType]?.voiceModels || providerModelsCache['custom']?.voiceModels;
-    return cached && cached.length > 0 ? cached : [];
+
+    const disabled = Array.isArray(ep?.disabledModels) ? ep.disabledModels : [];
+    if (disabled.length > 0) {
+      const enabled = models.filter(m => !disabled.includes(m.id));
+      return enabled.length > 0 ? enabled : models;
+    }
+    return models;
   }, [endpoints, providerModelsCache]);
 
   const syncProviderModels = async (targetProvider = null, overrides = {}) => {
@@ -1139,6 +1175,54 @@ export function AppProvider({ children }) {
       const updated = { ...prev, [endpointId]: nextEntry };
       try { localStorage.setItem('vibe_provider_models_cache', JSON.stringify(updated)); } catch {}
       return updated;
+    });
+  };
+
+  const toggleModelEnabled = (endpointId, modelId) => {
+    if (!endpointId || !modelId) return;
+    setEndpoints(prev => {
+      const next = prev.map(ep => {
+        if (ep.id === endpointId) {
+          const currentDisabled = Array.isArray(ep.disabledModels) ? ep.disabledModels : [];
+          const isCurrentlyDisabled = currentDisabled.includes(modelId);
+          const nextDisabled = isCurrentlyDisabled
+            ? currentDisabled.filter(id => id !== modelId)
+            : [...currentDisabled, modelId];
+          return { ...ep, disabledModels: nextDisabled };
+        }
+        return ep;
+      });
+      try {
+        localStorage.setItem('vibe_endpoints_v3', JSON.stringify(next));
+        localStorage.setItem('vibe_configured_profiles', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const setMultipleModelsEnabled = (endpointId, modelIds, enable = true) => {
+    if (!endpointId || !Array.isArray(modelIds) || modelIds.length === 0) return;
+    setEndpoints(prev => {
+      const next = prev.map(ep => {
+        if (ep.id === endpointId) {
+          const currentDisabled = Array.isArray(ep.disabledModels) ? ep.disabledModels : [];
+          let nextDisabled;
+          if (enable) {
+            const idsSet = new Set(modelIds);
+            nextDisabled = currentDisabled.filter(id => !idsSet.has(id));
+          } else {
+            const combined = new Set([...currentDisabled, ...modelIds]);
+            nextDisabled = Array.from(combined);
+          }
+          return { ...ep, disabledModels: nextDisabled };
+        }
+        return ep;
+      });
+      try {
+        localStorage.setItem('vibe_endpoints_v3', JSON.stringify(next));
+        localStorage.setItem('vibe_configured_profiles', JSON.stringify(next));
+      } catch {}
+      return next;
     });
   };
 
@@ -2103,6 +2187,7 @@ export function AppProvider({ children }) {
       CODING_ROLES,
       providerModelsCache, isLoadingModels, syncProviderModels,
       addCustomModelToEndpoint, removeCustomModelFromEndpoint, reclassifyModel,
+      toggleModelEnabled, setMultipleModelsEnabled,
       requestyApprovedModels, requestyApprovedImageModels,
       isLoadingRequestyModels, syncRequestyModels,
       getEffectiveApiKey, getEffectiveImageEndpoint, getEffectiveVoiceEndpoint,

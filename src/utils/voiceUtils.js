@@ -91,6 +91,12 @@ export function getAvailableTTSModelsForEndpoint(endpoint, dynamicModelsCache = 
   const epType = (endpoint.type || endpoint.id || '').toLowerCase();
   const epUrl = (endpoint.endpoint || '').toLowerCase();
   const isKie = epType === 'kie' || epUrl.includes('kie.ai') || endpoint.id === 'kie';
+  const disabled = Array.isArray(endpoint?.disabledModels) ? endpoint.disabledModels : [];
+  const filterDisabled = (list) => {
+    if (!disabled.length) return list;
+    const filtered = list.filter(m => !disabled.includes(m.id));
+    return filtered.length > 0 ? filtered : list;
+  };
 
   // 1. Dynamischer Cache hat Vorrang (direkt aus Kie.ai API ermittelt)
   if (dynamicModelsCache) {
@@ -106,49 +112,49 @@ export function getAvailableTTSModelsForEndpoint(endpoint, dynamicModelsCache = 
         return !mid.includes('whisper') && !mid.includes('transcrib') && !mid.includes('stt') && !mid.includes('asr');
       });
       if (ttsOnly.length > 0) {
-        return ttsOnly.map(m => ({
+        return filterDisabled(ttsOnly.map(m => ({
           id: m.id,
           name: m.label || m.name || m.id,
           desc: m.desc || m.description || `KI TTS Modell (${m.id})`
-        }));
+        })));
       }
     }
   }
 
   // 2. Fallbacks nach Provider
   if (isKie) {
-    return [
+    return filterDisabled([
       { id: 'elevenlabs/text-to-speech-multilingual-v2', name: 'ElevenLabs Multilingual v2 (Kie.ai)', desc: 'Emotionale Nuancen & 32 Sprachen' },
       { id: 'elevenlabs/text-to-speech-turbo-2-5', name: 'ElevenLabs Turbo 2.5 (Kie.ai)', desc: 'Extrem geringe Latenz & hohe Qualität' },
       { id: 'elevenlabs/text-to-dialogue-v3', name: 'ElevenLabs Eleven V3 Dialogue (Kie.ai)', desc: 'Spezialisiert auf Dialoge & Mehrpersonen-Szenen' },
       { id: 'google/gemini-3-1-flash-tts', name: 'Google Gemini 3.1 Flash TTS (Kie.ai)', desc: 'Ultraschnelle multimodale Sprachsynthese von Google' },
       { id: 'tts-1', name: 'OpenAI tts-1 (Kie.ai Schnell)', desc: 'Optimiert für Echtzeit & geringe Latenz' },
       { id: 'tts-1-hd', name: 'OpenAI tts-1-hd (Kie.ai High Definition)', desc: 'Höchste Audio-Auflösung und Klarheit' }
-    ];
+    ]);
   }
 
   if (epType === 'elevenlabs' || epUrl.includes('elevenlabs.io')) {
-    return [
+    return filterDisabled([
       { id: 'elevenlabs/text-to-speech-multilingual-v2', name: 'ElevenLabs Multilingual v2', desc: 'Höchste Klon- & Sprachqualität' },
       { id: 'elevenlabs/text-to-speech-turbo-2-5', name: 'ElevenLabs Turbo 2.5', desc: 'Geringe Latenz' },
       { id: 'elevenlabs/text-to-dialogue-v3', name: 'ElevenLabs Eleven V3 Dialogue', desc: 'Emotionale Dialoge' },
       { id: 'eleven_multilingual_v2', name: 'ElevenLabs Multilingual v2 (Legacy)', desc: 'Legacy ID' },
       { id: 'eleven_turbo_v2_5', name: 'ElevenLabs Turbo v2.5 (Legacy)', desc: 'Legacy ID' },
       { id: 'eleven_flash_v2_5', name: 'ElevenLabs Flash v2.5', desc: 'Ultraschnell' }
-    ];
+    ]);
   }
 
   if (epType === 'openai' || epUrl.includes('openai.com')) {
-    return [
+    return filterDisabled([
       { id: 'tts-1', name: 'OpenAI tts-1 (Standard & Schnell)', desc: 'Optimiert für Echtzeit' },
       { id: 'tts-1-hd', name: 'OpenAI tts-1-hd (High Definition)', desc: 'Höchste Audio-Auflösung' }
-    ];
+    ]);
   }
 
-  return [
+  return filterDisabled([
     { id: 'tts-1', name: 'tts-1 (OpenAI kompatibel)' },
     { id: 'tts-1-hd', name: 'tts-1-hd (High Definition)' }
-  ];
+  ]);
 }
 
 /**
@@ -160,6 +166,12 @@ export function getAvailableSTTModelsForEndpoint(endpoint, dynamicModelsCache = 
   const epType = (endpoint.type || endpoint.id || '').toLowerCase();
   const epUrl = (endpoint.endpoint || '').toLowerCase();
   const isKie = epType === 'kie' || epUrl.includes('kie.ai') || endpoint.id === 'kie';
+  const disabled = Array.isArray(endpoint?.disabledModels) ? endpoint.disabledModels : [];
+  const filterDisabled = (list) => {
+    if (!disabled.length) return list;
+    const filtered = list.filter(m => !disabled.includes(m.id));
+    return filtered.length > 0 ? filtered : list;
+  };
 
   if (dynamicModelsCache) {
     const cachedList = dynamicModelsCache[epType]?.voiceModels 
@@ -172,44 +184,44 @@ export function getAvailableSTTModelsForEndpoint(endpoint, dynamicModelsCache = 
         return mid.includes('whisper') || mid.includes('transcrib') || mid.includes('stt') || mid.includes('asr');
       });
       if (sttOnly.length > 0) {
-        return sttOnly.map(m => ({
+        return filterDisabled(sttOnly.map(m => ({
           id: m.id,
           name: m.label || m.name || m.id,
           endpoint: isKie ? 'https://api.kie.ai/openai/v1/audio/transcriptions' : (endpoint.endpoint || 'https://api.openai.com/v1/audio/transcriptions'),
           desc: m.desc || m.description || `KI STT Modell (${m.id})`
-        }));
+        })));
       }
     }
   }
 
   if (isKie) {
-    return [
+    return filterDisabled([
       { id: 'whisper-1', name: 'Whisper-1 STT (Kie.ai)', endpoint: 'https://api.kie.ai/openai/v1/audio/transcriptions', desc: 'Whisper Spracherkennung via Kie.ai' },
       { id: 'nvidia/nemotron-3-5-transcribe', name: 'NVIDIA Nemotron 3.5 Transcribe (Kie.ai)', endpoint: 'https://api.kie.ai/openai/v1/audio/transcriptions', desc: 'Hochpräzise Transkription via Kie.ai' }
-    ];
+    ]);
   }
 
   if (epType === 'groq' || epUrl.includes('groq.com')) {
-    return [
+    return filterDisabled([
       { id: 'whisper-large-v3', name: 'Groq Whisper Large v3 (LPU Ultra-Fast)', endpoint: 'https://api.groq.com/openai/v1/audio/transcriptions' },
       { id: 'whisper-large-v3-turbo', name: 'Groq Whisper Large v3 Turbo', endpoint: 'https://api.groq.com/openai/v1/audio/transcriptions' },
       { id: 'distil-whisper-large-v3-en', name: 'Groq Distil-Whisper (Englisch)', endpoint: 'https://api.groq.com/openai/v1/audio/transcriptions' }
-    ];
+    ]);
   }
 
   if (epType === 'openai' || epUrl.includes('openai.com')) {
-    return [
+    return filterDisabled([
       { id: 'whisper-1', name: 'OpenAI Whisper-1', endpoint: 'https://api.openai.com/v1/audio/transcriptions' }
-    ];
+    ]);
   }
 
-  return [
+  return filterDisabled([
     {
       id: 'whisper-1',
       name: 'Whisper-1',
       endpoint: endpoint.endpoint ? endpoint.endpoint.replace('/chat/completions', '/audio/transcriptions') : 'https://api.openai.com/v1/audio/transcriptions'
     }
-  ];
+  ]);
 }
 
 let voiceDbPromise = null;
