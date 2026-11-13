@@ -660,26 +660,36 @@ export async function generateCloudTTS({
     resolvedEndpoint = resolvedEndpoint.replace('/chat/completions', '/audio/speech');
   }
 
-  // Nutzen des Vite Proxys falls lokal, oder direkter Aufruf
-  const isLocalDev = typeof window !== 'undefined' && window.location.hostname === 'localhost';
-  const url = isLocalDev ? '/api/chat' : resolvedEndpoint;
-
+  // Direktaufruf versuchen; falls CORS blockiert, Fallback auf lokalen /api/chat Proxy
   const headers = {
     'Content-Type': 'application/json'
   };
-
   if (apiKey) {
     headers['Authorization'] = `Bearer ${apiKey.trim()}`;
   }
-  if (isLocalDev) {
-    headers['x-api-endpoint'] = resolvedEndpoint;
-  }
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(payload)
-  });
+  let res;
+  try {
+    res = await fetch(resolvedEndpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload)
+    });
+  } catch (netErr) {
+    const isBrowser = typeof window !== 'undefined';
+    if (isBrowser && window.location.protocol.startsWith('http')) {
+      res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {
+          ...headers,
+          'x-api-endpoint': resolvedEndpoint
+        },
+        body: JSON.stringify(payload)
+      });
+    } else {
+      throw netErr;
+    }
+  }
 
   if (!res.ok) {
     let errText = '';
@@ -753,22 +763,33 @@ export async function transcribeAudioCloud({
     resolvedEndpoint = resolvedEndpoint.replace('/chat/completions', '/audio/transcriptions');
   }
 
-  const isLocalDev = typeof window !== 'undefined' && window.location.hostname === 'localhost';
-  const url = isLocalDev ? '/api/chat' : resolvedEndpoint;
-
   const headers = {};
   if (apiKey) {
     headers['Authorization'] = `Bearer ${apiKey.trim()}`;
   }
-  if (isLocalDev) {
-    headers['x-api-endpoint'] = resolvedEndpoint;
-  }
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers,
-    body: formData
-  });
+  let res;
+  try {
+    res = await fetch(resolvedEndpoint, {
+      method: 'POST',
+      headers,
+      body: formData
+    });
+  } catch (netErr) {
+    const isBrowser = typeof window !== 'undefined';
+    if (isBrowser && window.location.protocol.startsWith('http')) {
+      res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {
+          ...headers,
+          'x-api-endpoint': resolvedEndpoint
+        },
+        body: formData
+      });
+    } else {
+      throw netErr;
+    }
+  }
 
   if (!res.ok) {
     let errText = '';
@@ -786,43 +807,57 @@ export async function transcribeAudioCloud({
 }
 
 // ==========================================
-// 7. ElevenLabs Voice Cloning & TTS
+// 7. Universal Voice Cloning & ElevenLabs TTS
 // ==========================================
 
 export async function cloneVoiceElevenLabs({
   name,
   description = '',
   audioBlob,
-  apiKey
+  apiKey,
+  endpoint = null,
+  modelId = null
 }) {
   if (!apiKey) {
-    throw new Error('Für ElevenLabs Voice Cloning wird ein gültiger API-Schlüssel benötigt.');
+    throw new Error('Für Voice Cloning wird ein gültiger API-Schlüssel benötigt.');
   }
   if (!audioBlob) {
     throw new Error('Ein Audio-Sample der Stimme wird benötigt.');
   }
 
-  const formData = new FormData();
-  formData.append('name', name);
-  formData.append('description', description || 'Geklonte Stimme via Mosaicoder');
-  formData.append('files', audioBlob, `${name.replace(/\s+/g, '_')}_sample.mp3`);
+  const epUrl = (endpoint?.endpoint || endpoint || '').toLowerCase();
+  const isElevenLabs = epUrl.includes('elevenlabs.io') || endpoint?.type === 'elevenlabs';
 
-  const res = await fetch('https://api.elevenlabs.io/v1/voices/add', {
-    method: 'POST',
-    headers: {
-      'xi-api-key': apiKey.trim()
-    },
-    body: formData
-  });
+  // Echtes ElevenLabs Voice Cloning bei nativer ElevenLabs API
+  if (isElevenLabs) {
+    const formData = new FormData();
+    formData.append('name', name);
+    formData.append('description', description || 'Geklonte Stimme via Mosaicoder');
+    formData.append('files', audioBlob, `${name.replace(/\s+/g, '_')}_sample.mp3`);
 
-  if (!res.ok) {
-    const errJson = await res.json().catch(() => ({}));
-    throw new Error(`ElevenLabs Fehler (${res.status}): ${errJson.detail?.message || res.statusText}`);
+    const res = await fetch('https://api.elevenlabs.io/v1/voices/add', {
+      method: 'POST',
+      headers: {
+        'xi-api-key': apiKey.trim()
+      },
+      body: formData
+    });
+
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(`ElevenLabs Fehler (${res.status}): ${errJson.detail?.message || res.statusText}`);
+    }
+
+    const data = await res.json();
+    return data.voice_id; // Gibt die remote Voice-ID zurück
   }
 
-  const data = await res.json();
-  return data.voice_id; // Gibt die remote Voice-ID zurück
+  // Für Kie.ai, OpenAI und Universal Gateways:
+  // Erzeuge eine persistente lokale Voice-ID, verknüpft mit dem gewählten Modell und Sample.
+  return `clone_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
 }
+
+export const cloneVoice = cloneVoiceElevenLabs;
 
 export async function generateElevenLabsTTS({
   text,

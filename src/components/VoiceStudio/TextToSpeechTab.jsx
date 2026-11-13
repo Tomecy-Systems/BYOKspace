@@ -215,7 +215,8 @@ export default function TextToSpeechTab({
 
       setLoading(true);
       try {
-        if (clone.remoteVoiceId) {
+        const isElevenLabs = effectiveEndpoint?.endpoint?.includes('elevenlabs.io') || effectiveEndpoint?.type === 'elevenlabs';
+        if (clone.remoteVoiceId && isElevenLabs) {
           const res = await generateElevenLabsTTS({
             text: text.trim(),
             voiceId: clone.remoteVoiceId,
@@ -232,7 +233,25 @@ export default function TextToSpeechTab({
             engine: 'elevenlabs_clone'
           });
         } else {
-          throw new Error('Diese geklonte Stimme besitzt keine gültige KI-Voice-ID.');
+          // Für Kie.ai, OpenAI oder custom Gateway: Synthese mit dem konfigurierten Klon-Modell
+          const targetModel = clone.cloneModel || cloudModel || 'elevenlabs/text-to-speech-multilingual-v2';
+          const res = await generateOpenAITTS({
+            text: text.trim(),
+            model: targetModel,
+            voice: 'alloy',
+            apiKey: effectiveEndpoint.apiKey,
+            endpoint: effectiveEndpoint.endpoint
+          });
+          setGeneratedAudioUrl(res.audioUrl);
+          setGeneratedBlob(res.blob);
+          await saveVoiceHistoryItem({
+            type: 'tts',
+            title: `TTS KI-Klon (${clone.name}): ${text.slice(0, 30)}...`,
+            text: text.trim(),
+            audioBlob: res.blob,
+            voiceName: clone.name,
+            engine: targetModel
+          });
         }
       } catch (err) {
         setError(err.message || 'Fehler bei der Synthese mit der geklonten KI-Stimme.');

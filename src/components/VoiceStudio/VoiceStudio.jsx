@@ -190,6 +190,7 @@ export default function VoiceStudio() {
             onSelectVoiceForTTS={handleSelectVoiceForTTS}
             activeVoiceEndpoint={activeVoiceEndpoint}
             currentEndpoints={endpoints}
+            providerModelsCache={providerModelsCache}
             onOpenSettings={() => setAppMode('settings')}
           />
         )}
