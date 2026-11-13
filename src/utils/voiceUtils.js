@@ -1088,3 +1088,5 @@ export async function generateElevenLabsTTS({
   const audioUrl = URL.createObjectURL(blob);
   return { blob, audioUrl };
 }
+
+export const generateOpenAITTS = generateCloudTTS;

@@ -22,6 +22,7 @@ import {
   speakWithBrowser,
   stopBrowserSpeech,
   generateCloudTTS,
+  generateOpenAITTS,
   generateElevenLabsTTS,
   getStoredClonedVoices,
   saveVoiceHistoryItem,
