@@ -53,6 +53,14 @@ const OPENAI_VOICES = [
   { id: 'shimmer', name: 'Shimmer (Hell & Ausdrücklich)' }
 ];
 
+const GEMINI_VOICES = [
+  { id: 'Puck', name: 'Puck (Ausgewogen & Natürlich)' },
+  { id: 'Charon', name: 'Charon (Tief & Ruhig)' },
+  { id: 'Kore', name: 'Kore (Klar & Freundlich)' },
+  { id: 'Fenrir', name: 'Fenrir (Markant & Kräftig)' },
+  { id: 'Aoede', name: 'Aoede (Sanft & Melodisch)' }
+];
+
 export default function TextToSpeechTab({
   preselectedVoice = null,
   activeVoiceEndpoint = null,
@@ -626,7 +634,7 @@ export default function TextToSpeechTab({
                     onChange={(e) => setSelectedCloudVoice(e.target.value)}
                     className="w-full px-2.5 py-1.5 rounded-lg bg-ide-subpanel border border-ide-border text-xs text-gray-200 focus:outline-none focus:border-indigo-500"
                   >
-                    {OPENAI_VOICES.map((v) => (
+                    {((cloudModel || '').toLowerCase().includes('gemini') ? GEMINI_VOICES : OPENAI_VOICES).map((v) => (
                       <option key={v.id} value={v.id}>
                         {v.name}
                       </option>

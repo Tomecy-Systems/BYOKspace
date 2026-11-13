@@ -647,15 +647,53 @@ export async function generateKieTTS({
     'Authorization': `Bearer ${apiKey.trim()}`
   };
 
-  const payload = {
-    model: model || 'elevenlabs/text-to-speech-multilingual-v2',
-    input: {
+  const isGemini = (model || '').toLowerCase().includes('gemini');
+  let inputPayload;
+
+  if (isGemini) {
+    const geminiVoiceMap = {
+      alloy: 'Puck',
+      echo: 'Charon',
+      fable: 'Kore',
+      onyx: 'Fenrir',
+      nova: 'Aoede',
+      shimmer: 'Aoede'
+    };
+    const voiceName = geminiVoiceMap[(voice || '').toLowerCase()] || voice || 'Puck';
+
+    inputPayload = {
+      speakers: [
+        {
+          speaker_id: 'Speaker 1',
+          voice_name: voiceName,
+          audio_profile: 'Natural speaker',
+          accent: 'Natural',
+          style: 'Natural',
+          pace: 'Natural'
+        }
+      ],
+      dialogue_turns: [
+        {
+          speaker_id: 'Speaker 1',
+          text: text.trim()
+        }
+      ],
+      text: text.trim(),
+      prompt: text.trim()
+    };
+  } else {
+    inputPayload = {
       text: text.trim(),
       prompt: text.trim(),
       voice: voice || 'alloy',
       stability: 0.5,
       similarity_boost: 0.75
-    }
+    };
+  }
+
+  const payload = {
+    model: model || 'elevenlabs/text-to-speech-multilingual-v2',
+    input: inputPayload
   };
 
   let createRes;
