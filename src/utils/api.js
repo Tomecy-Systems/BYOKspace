@@ -2474,7 +2474,6 @@ export function generateProbeUrls(baseEndpoint) {
     `${clean}/api/v1/models`,
     `${clean}/openai/v1/models`,
     `${clean}/api/tags`,                    // Ollama lokale Instanzen
-    `${clean}/api/v1/market`,               // Aggregator Marketplaces (Kie.ai, OpenRouter)
     `${clean}/model/info`,                  // LiteLLM Proxys
     `${clean}/api/v1/models?category=audio`,// Audio-spezifische Pfade
     `${clean}/api/v1/models?category=video`,// Video-spezifische Pfade
@@ -2487,8 +2486,8 @@ export function generateProbeUrls(baseEndpoint) {
       `${root}/models`,
       `${root}/v1/models`,
       `${root}/api/v1/models`,
-      `${root}/api/tags`,
-      `${root}/api/v1/market`
+      `${root}/openai/v1/models`,
+      `${root}/api/tags`
     );
   }
 
@@ -2598,37 +2597,35 @@ export async function fetchProviderModels({
 
   const getProxyFetch = async (url, customHeaders = {}) => {
     const isBrowser = typeof window !== 'undefined';
-    const isLocalHttp = isBrowser && window.location.protocol.startsWith('http');
-    const shouldUseProxy = corsMode === 'proxy' || (corsMode === 'auto' && isLocalHttp);
-
     const headers = {
       'Authorization': `Bearer ${cleanKey}`,
       ...customHeaders
     };
 
-    if (shouldUseProxy) {
-      try {
-        const proxyRes = await fetch('/api/chat', {
-          method: 'GET',
-          headers: {
-            ...headers,
-            'x-api-endpoint': url
+    // 1. Immer zuerst direkten Aufruf versuchen
+    try {
+      const directRes = await fetch(url, { method: 'GET', headers });
+      if (directRes.ok) {
+        return await directRes.json();
+      }
+    } catch (directErr) {
+      // 2. Nur bei Netzwerk-/CORS-Fehler Fallback auf den lokalen Proxy
+      if (isBrowser && window.location.protocol.startsWith('http') && corsMode !== 'direct') {
+        try {
+          const proxyRes = await fetch('/api/chat', {
+            method: 'GET',
+            headers: {
+              ...headers,
+              'x-api-endpoint': url
+            }
+          });
+          if (proxyRes.ok) {
+            return await proxyRes.json();
           }
-        });
-        if (proxyRes.ok) {
-          return await proxyRes.json();
-        }
-      } catch {
-        // Fallback to direct fetch
+        } catch {}
       }
     }
-
-    const directRes = await fetch(url, { method: 'GET', headers });
-    if (!directRes.ok) {
-      const errTxt = await directRes.text().catch(() => '');
-      throw new Error(`HTTP ${directRes.status}: ${errTxt}`);
-    }
-    return await directRes.json();
+    return null;
   };
 
   // 0. Kie.ai Universal Platform
@@ -2682,7 +2679,6 @@ export async function fetchProviderModels({
       const results = await Promise.allSettled([
         getProxyFetch('https://api.kie.ai/api/v1/models'),
         getProxyFetch('https://api.kie.ai/openai/v1/models'),
-        getProxyFetch('https://api.kie.ai/api/v1/market'),
         getProxyFetch('https://api.kie.ai/api/v1/models?category=audio'),
         getProxyFetch('https://api.kie.ai/api/v1/models?type=voice'),
         getProxyFetch('https://api.kie.ai/api/v1/models?type=audio')

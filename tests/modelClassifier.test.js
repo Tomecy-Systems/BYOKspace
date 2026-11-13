@@ -175,7 +175,7 @@ test('generateProbeUrls - derives intelligent probe candidates from any base end
   assert.ok(urls.includes('https://openrouter.ai/models'));
   assert.ok(urls.includes('https://openrouter.ai/v1/models'));
   assert.ok(urls.includes('https://openrouter.ai/api/tags'));
-  assert.ok(urls.includes('https://openrouter.ai/api/v1/market'));
+  assert.ok(urls.includes('https://openrouter.ai/openai/v1/models'));
 });
 
 test('isGenerativeUtilityModel - filters out embeddings, rerankers, moderation and non-generative models', () => {

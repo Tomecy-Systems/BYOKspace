@@ -628,8 +628,127 @@ export function startBrowserSpeechRecognition({
 }
 
 // ==========================================
-// 5. Cloud KI Text to Speech (OpenAI / ElevenLabs)
+// 5. Cloud KI Text to Speech (Kie.ai / OpenAI / ElevenLabs)
 // ==========================================
+
+export async function generateKieTTS({
+  text,
+  apiKey,
+  model = 'elevenlabs/text-to-speech-multilingual-v2',
+  voice = 'alloy'
+}) {
+  if (!apiKey) {
+    throw new Error('Kie.ai API-Key fehlt.');
+  }
+
+  const taskUrl = 'https://api.kie.ai/api/v1/jobs/createTask';
+  const headers = {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${apiKey.trim()}`
+  };
+
+  const payload = {
+    model: model || 'elevenlabs/text-to-speech-multilingual-v2',
+    input: {
+      text: text.trim(),
+      voice: voice || 'alloy',
+      stability: 0.5,
+      similarity_boost: 0.75
+    }
+  };
+
+  let createRes;
+  try {
+    createRes = await fetch(taskUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload)
+    });
+  } catch (netErr) {
+    const isBrowser = typeof window !== 'undefined';
+    if (isBrowser && window.location.protocol.startsWith('http')) {
+      createRes = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { ...headers, 'x-api-endpoint': taskUrl },
+        body: JSON.stringify(payload)
+      });
+    } else {
+      throw netErr;
+    }
+  }
+
+  if (!createRes.ok) {
+    const errText = await createRes.text().catch(() => '');
+    throw new Error(`Kie.ai TTS Fehler (${createRes.status}): ${errText}`);
+  }
+
+  const createJson = await createRes.json();
+  if (createJson.code && createJson.code !== 200 && createJson.code !== '200') {
+    throw new Error(`Kie.ai Fehler: ${createJson.msg || createJson.message || 'Task konnte nicht erstellt werden'}`);
+  }
+
+  const taskId = createJson.data?.taskId || createJson.taskId || createJson.data?.id || createJson.id;
+  if (!taskId) {
+    throw new Error('Kie.ai hat keine Task-ID für die Sprachsynthese zurückgegeben.');
+  }
+
+  // Poll Task Status (recordInfo) mit Timeout 60s
+  const pollUrl = `https://api.kie.ai/api/v1/jobs/recordInfo?taskId=${taskId}`;
+  const startTime = Date.now();
+
+  while (Date.now() - startTime < 60000) {
+    await new Promise(r => setTimeout(r, 2000));
+    try {
+      let pollRes;
+      try {
+        pollRes = await fetch(pollUrl, { method: 'GET', headers });
+      } catch (pollNetErr) {
+        const isBrowser = typeof window !== 'undefined';
+        if (isBrowser && window.location.protocol.startsWith('http')) {
+          pollRes = await fetch('/api/chat', {
+            method: 'GET',
+            headers: { ...headers, 'x-api-endpoint': pollUrl }
+          });
+        } else {
+          throw pollNetErr;
+        }
+      }
+
+      if (pollRes && pollRes.ok) {
+        const pollJson = await pollRes.json();
+        const state = (pollJson.data?.state || pollJson.state || '').toLowerCase();
+
+        if (state === 'success' || state === 'completed' || state === 'done') {
+          const resultData = pollJson.data?.result || pollJson.data || {};
+          let remoteAudioUrl = resultData.audio_url || resultData.audioUrl || resultData.url || resultData.audio;
+          if (!remoteAudioUrl && Array.isArray(resultData.audios) && resultData.audios[0]) {
+            remoteAudioUrl = resultData.audios[0].url || resultData.audios[0];
+          }
+          if (!remoteAudioUrl && typeof resultData === 'string' && resultData.startsWith('http')) {
+            remoteAudioUrl = resultData;
+          }
+
+          if (remoteAudioUrl) {
+            const audioFetch = await fetch(remoteAudioUrl);
+            const blob = await audioFetch.blob();
+            return { blob, audioUrl: URL.createObjectURL(blob) };
+          }
+          throw new Error('Kie.ai lieferte keine Audio-URL im Erfolgs-Ergebnis.');
+        }
+
+        if (state === 'fail' || state === 'failed' || state === 'error') {
+          throw new Error(`Kie.ai TTS Synthese fehlgeschlagen: ${pollJson.data?.failReason || pollJson.data?.error || 'Unbekannter Fehler'}`);
+        }
+      }
+    } catch (pollErr) {
+      if (pollErr.message.includes('fehlgeschlagen') || pollErr.message.includes('Audio-URL')) {
+        throw pollErr;
+      }
+    }
+  }
+
+  throw new Error('Kie.ai TTS Zeitüberschreitung: Nach 60s lag noch keine fertige Audiodatei vor.');
+}
 
 export async function generateCloudTTS({
   text,
@@ -644,6 +763,12 @@ export async function generateCloudTTS({
     throw new Error('Bitte gib einen Text für die Sprachgenerierung ein.');
   }
 
+  // Kie.ai Gateway: Task-basierte Synthese (ElevenLabs, Google Flash TTS, etc.)
+  const isKie = (endpoint && endpoint.includes('kie.ai')) || (model && (model.startsWith('elevenlabs/') || model.startsWith('google/gemini')));
+  if (isKie) {
+    return await generateKieTTS({ text, apiKey, model, voice });
+  }
+
   const payload = {
     model: model || 'tts-1',
     input: text.trim(),
@@ -652,11 +777,9 @@ export async function generateCloudTTS({
     response_format: responseFormat
   };
 
-  // Intelligente Auflösung der TTS URL (insbesondere für Kie.ai & OpenAI-kompatible Gateways)
+  // Intelligente Auflösung der TTS URL für OpenAI-kompatible Gateways
   let resolvedEndpoint = endpoint || 'https://api.openai.com/v1/audio/speech';
-  if (resolvedEndpoint.includes('kie.ai')) {
-    resolvedEndpoint = 'https://api.kie.ai/openai/v1/audio/speech';
-  } else if (resolvedEndpoint.includes('/chat/completions')) {
+  if (resolvedEndpoint.includes('/chat/completions')) {
     resolvedEndpoint = resolvedEndpoint.replace('/chat/completions', '/audio/speech');
   }
 
