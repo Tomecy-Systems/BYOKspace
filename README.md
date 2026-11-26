@@ -36,8 +36,8 @@
 - [Privacy & Transparency (Zero Third-Party Access)](#-100-privacy--transparency-where-are-your-keys--data-stored)
 - [Overview & Highlights](#-overview--highlights)
 - [Architecture & Studios](#-architecture--studios)
-  - [1. Code Studio](#1-code-studio)
-  - [2. AI Coding Partner & Chat](#2-ai-coding-partner--chat)
+  - [1. Code Studio (Standalone Module)](#1-code-studio-standalone-module)
+  - [2. Chat & AI Coding Partner (Standalone Core Plugin)](#2-chat--ai-coding-partner-standalone-core-plugin)
   - [3. Creative Image Studio](#3-creative-image-studio)
   - [4. Voice Studio (Speech-to-Text & Cloud TTS)](#4-voice-studio)
   - [5. Video Studio (Text-to-Video & Image-to-Video)](#5-video-studio)
@@ -80,20 +80,20 @@ Switch seamlessly between all studios and workspaces using the top navigation he
 flowchart TD
     Nav["🌌 Byokspace Header & Navigation"]
 
-    subgraph CodeArea["💻 1. Code Studio"]
+    subgraph CodeArea["💻 1. Code Studio (Standalone Module)"]
         direction TB
         B["Code Studio"] --> B1["Chromium File System API"]
         B --> B2["CodeMirror 6 Multi-Tab Editor"]
-        B --> B3["Tool Calling (write_file)"]
-        B --> B4["Snapshot Undo System"]
+        B --> B3["Direct Local Read/Write Engine"]
+        B --> B4["Multi-File Tab Management"]
     end
 
-    subgraph ChatArea["💬 2. AI Partner & Chat"]
+    subgraph ChatArea["💬 2. Chat & AI Coding Partner (Standalone Core Plugin)"]
         direction TB
-        H["AI Partner & Chat"] --> H1["Multi-Model Dialogue & Role Personas"]
-        H --> H2["Architecture Planning & Code Reviews"]
-        H --> H3["Streaming & Active File Context"]
-        H --> H4["Dual & Parallel Comparison Modes"]
+        H["Chat / AI Partner Plugin"] --> H1["Autonomous Tool Calling (write_file)"]
+        H --> H2["Snapshot Undo & Revert History"]
+        H --> H3["Multi-Model Roles & Handover (Dual/Parallel)"]
+        H --> H4["Active File Context & Streaming"]
     end
 
     subgraph ImageArea["🎨 3. Image Studio"]
@@ -143,31 +143,40 @@ flowchart TD
 
 ---
 
-### 1. Code Studio
+### 1. Code Studio (Standalone Module)
 
-* **Real Local File System Access:** Built upon the modern Chromium `File System Access API`. Open any project directory on your machine — files are read, edited, and saved straight to your local drive.
+> [!NOTE]
+> **Independent Code Workspace:** The Code Studio is an independent core development module. It focuses purely on local filesystem access, file browsing, and multi-tab editing — completely functional on its own without requiring the AI Chat.
+
+* **Real Local File System Access:** Built upon the modern Chromium `File System Access API`. Open any project directory on your machine — files are read, edited, and saved straight to your local drive without uploading anything to a remote server.
 * **Granular Permission States:**
   * 🟢 **Full Access (Read/Write):** Code changes write directly to your disk.
   * 🔒 **Protected (Read-Only):** Safely inspect untrusted repositories without overwrite risks.
 * **CodeMirror 6 Multi-Tab Editor:**
   * Syntax highlighting for **JavaScript, HTML, CSS, JSON, and Python**.
-  * Dark OneDark theme, line numbers, indentation guides, dirty indicators (unsaved changes).
-  * Standard shortcuts (e.g. `Ctrl + S` to save immediately).
-* **Flexible View Modes:** Seamlessly switch between **Split View** (Editor & Chat side-by-side) and **Full Stage** (distraction-free, maximized code viewport).
+  * Dark OneDark theme, line numbers, indentation guides, and dirty indicators (unsaved changes).
+  * Standard keyboard shortcuts (e.g. `Ctrl + S` to save immediately).
+* **Flexible Layout Options:** Run in **Full Stage** mode for a maximized, distraction-free code editor, or combine with the Chat in **Split View** side-by-side.
 
 ---
 
-### 2. AI Coding Partner & Chat
+### 2. Chat & AI Coding Partner (Standalone Core Plugin)
 
-* **Central AI Pair Programmer:**
-  * Real-time streaming responses with structured code blocks.
-  * Automatic active-file context attachment at the click of a button.
-  * Autonomous tool calling (`write_file`, `read_file`, `list_files`) running directly inside the chat interface.
-  * Snapshot undo button (`↩️ Revert All Changes`) to undo generated files on the fly.
+> [!NOTE]
+> **Independent Core Plugin (`com.byokspace.chat`):** The Chat & AI Coding Partner is an autonomous plugin that can be enabled, disabled, or configured independently in the Plugin Manager. It connects into the Code Studio via permissions and APIs, providing intelligent pair-programming, automated tool execution, and strategic advice.
+
+* **Autonomous AI Pair Programmer & Tool Calling:**
+  * Native execution of file operations directly on the workspace via tool calling (`write_file`, `read_file`, `list_files`).
+  * Automatic **Snapshot Undo System** (`↩️ Revert All Changes`): Takes instant memory snapshots before any file modification so you can undo changes with a single click.
+  * **Automatic Token Limit Continuation** (`finish_reason: "length"`): Resumes code generation automatically when models reach output limits.
 * **Analytical Partner Chat & Multi-Model Collaboration:**
-  * Role persona steering (Architect, Lead Developer, Code Reviewer, Security Auditor, QA Engineer).
-  * Smooth handover from architectural plan to lead developer (Dual Mode) or side-by-side model comparison (Parallel Mode).
-* **Modular Core Plugin:** Implemented as a toggleable core plugin (`com.byokspace.chat`) that can be activated or deactivated in the Plugin Manager.
+  * Dedicated role personas: Architect & Planner, Lead Developer / Coder, Code Reviewer, Security Auditor, QA Engineer.
+  * **Dual Mode (Handoff):** Architect plans the solution and hands it over to the Lead Developer to code.
+  * **Parallel Mode:** Compare responses from two different models simultaneously side-by-side.
+* **Context Awareness & Flexibility:**
+  * One-click active-file context attachment from the Code Studio into the conversation.
+  * Real-time streaming output with formatted syntax-highlighted code fences and one-click copy.
+  * Usable in **Split View** alongside the editor, as a dedicated **Center Chat** tab, or turned off entirely via the Plugin Manager if you just want a pure code editor.
 
 ---
 
