@@ -8,6 +8,7 @@
 [![CodeMirror](https://img.shields.io/badge/CodeMirror-6-d33a2c?logo=codemirror&logoColor=white)](https://codemirror.net/)
 [![i18n](https://img.shields.io/badge/i18n-EN%20%7C%20DE%20%7C%20PL%20%7C%20ES-success)](#-multilingual-support-i18n)
 [![License: Source-Available](https://img.shields.io/badge/License-Source--Available%20(Non--Commercial)-blue.svg)](LICENSE)
+[![Security Policy](https://img.shields.io/badge/Security-Policy%20%26%20Architecture-emerald.svg)](SECURITY.md)
 
 ---
 
@@ -28,6 +29,9 @@
 | **File Snapshots (Undo / Revert History)** | **Local React State & IndexedDB** | Before AI modifies files, previous file versions are snapshotted in local memory so you can click `↩️ Revert All Changes` to return to the original state. |
 | **Generated Media (Images, Audio, Video)** | **Browser `IndexedDB`** (`Byokspace_*DB_v1`) | Generated assets remain local. Using the `Save to Project` button writes them straight into your local directory. |
 | **Optional Relay Function (`/api/chat`)** | **Stateless Vercel Edge Function** | Acts solely as a transparent CORS tunnel to bypass browser CORS restrictions on certain third-party cloud APIs. **Nothing is logged, cached, or persisted**. Local endpoints (Ollama, LM Studio) connect straight to your machine without any relay. |
+
+> [!NOTE]
+> Detailed documentation on our multi-layer security architecture, sandboxing, SSRF defense, and responsible vulnerability disclosure policy can be found in [SECURITY.md](SECURITY.md).
 
 ---
 

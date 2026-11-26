@@ -29,7 +29,7 @@ export default function ModelSelect({
   disabled = false
 }) {
   const { t, localeBcp47 } = useTranslation();
-  const effectivePlaceholder = placeholder ?? t('common.modelSelect.placeholder');
+  const effectivePlaceholder = placeholder ?? (models.length === 0 ? t('common.modelSelect.noApiConnected') : t('common.modelSelect.placeholder'));
   const [isOpen, setIsOpen] = useState(false);
   const [openUpward, setOpenUpward] = useState(false);
   const [search, setSearch] = useState('');
@@ -186,6 +186,9 @@ export default function ModelSelect({
   }, [sortedModels, search]);
 
   const selectedModel = useMemo(() => {
+    if (!models || models.length === 0) {
+      return { id: '', label: '' };
+    }
     return models.find(m => m.id === value) || { id: value, label: value };
   }, [models, value]);
 
@@ -375,7 +378,9 @@ export default function ModelSelect({
 
             {filteredModels.length === 0 ? (
               <div className="py-5 px-3 text-center space-y-2.5">
-                <div className="text-xs text-gray-400">{t('common.modelSelect.noModelFoundFor', { query: search })}</div>
+                <div className="text-xs text-gray-400">
+                  {models.length === 0 ? t('common.modelSelect.noApiConnected') : t('common.modelSelect.noModelFoundFor', { query: search })}
+                </div>
                 {search.trim() && (
                   <button
                     type="button"

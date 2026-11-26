@@ -29,12 +29,14 @@ export default function ModeBar() {
       <div className="flex items-center gap-1.5 overflow-x-auto">
         {modes.map(({ id, label, icon: Icon }) => {
           const isActive = (studioMode || currentMode) === id;
-          const modelsForMode = getAvailableImageModelsForMode({
-            providerId: activeImageProvider,
-            endpoint: getEffectiveImageEndpoint(),
-            dynamicModels: activeImageProvider === 'requesty' ? requestyApprovedImageModels : activeImageModels,
-            mode: id
-          });
+          const modelsForMode = (activeImageModels.length === 0 && (!requestyApprovedImageModels || requestyApprovedImageModels.length === 0))
+            ? []
+            : getAvailableImageModelsForMode({
+                providerId: activeImageProvider,
+                endpoint: getEffectiveImageEndpoint(),
+                dynamicModels: activeImageProvider === 'requesty' ? requestyApprovedImageModels : activeImageModels,
+                mode: id
+              });
           const hasZeroModels = modelsForMode.length === 0;
 
           return (

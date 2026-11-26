@@ -13,7 +13,8 @@ import {
   fetchProviderModels,
   fetchRequestyApprovedModels,
   getImageProviderFromEndpoint,
-  getAvailableImageModelsForMode
+  getAvailableImageModelsForMode,
+  isEndpointConnected
 } from '../utils/api';
 import {
   saveChatMessages,
@@ -821,6 +822,12 @@ export function AppProvider({ children }) {
   const getEndpointChatModels = useCallback((endpointId) => {
     const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
     const ep = list.find(e => e && e.id === endpointId) || list[0] || DEFAULT_PROVIDERS[0];
+    
+    // If endpoint is not connected, do not display models
+    if (!isEndpointConnected(ep, settings)) {
+      return [];
+    }
+
     const epType = ep?.type || (ep?.endpoint?.includes('kie.ai') ? 'kie' : (ep?.endpoint?.includes('requesty') ? 'requesty' : 'custom'));
 
     let models = [];
@@ -898,11 +905,12 @@ export function AppProvider({ children }) {
       return enabled.length > 0 ? enabled : models;
     }
     return models;
-  }, [endpoints, providerModelsCache]);
+  }, [endpoints, providerModelsCache, settings]);
 
   // Primary Models (for Model 1 & Single Mode)
   const primaryChatModels = useMemo(() => {
     let list = getEndpointChatModels(primaryEndpointId);
+    if (list.length === 0) return [];
     if (primaryModel && !list.some(m => m.id === primaryModel)) {
       list = [{ id: primaryModel, label: primaryModel }, ...list];
     }
@@ -912,6 +920,7 @@ export function AppProvider({ children }) {
   // Secondary Models (for Model 2 in Duo & Simultan Parallel Mode)
   const secondaryChatModels = useMemo(() => {
     let list = getEndpointChatModels(secondaryEndpointId);
+    if (list.length === 0) return [];
     if (secondaryModel && !list.some(m => m.id === secondaryModel)) {
       list = [{ id: secondaryModel, label: secondaryModel }, ...list];
     }
@@ -923,6 +932,9 @@ export function AppProvider({ children }) {
 
   const activeImageModels = useMemo(() => {
     const imgEp = getEffectiveEndpointConfig(imageEndpointId);
+    if (!isEndpointConnected(imgEp, settings)) {
+      return [];
+    }
     const pType = imgEp?.type || (imgEp?.endpoint?.includes('kie.ai') ? 'kie' : 'custom');
 
     let models = [];
@@ -957,6 +969,11 @@ export function AppProvider({ children }) {
     const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
     const targetId = endpointId || imageEndpointId || primaryEndpointId;
     const ep = list.find(e => e && e.id === targetId) || list.find(e => e && Array.isArray(e.capabilities) && e.capabilities.includes('image')) || list[0] || DEFAULT_PROVIDERS[0];
+    
+    if (!isEndpointConnected(ep, settings)) {
+      return [];
+    }
+
     const epType = ep?.type || (ep?.endpoint?.includes('kie.ai') ? 'kie' : 'custom');
 
     let models = [];
@@ -990,6 +1007,11 @@ export function AppProvider({ children }) {
   const getEndpointVideoModels = useCallback((endpointId) => {
     const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
     const ep = list.find(e => e && e.id === endpointId) || list[0] || DEFAULT_PROVIDERS[0];
+    
+    if (!isEndpointConnected(ep, settings)) {
+      return [];
+    }
+
     const epType = ep?.type || (ep?.endpoint?.includes('kie.ai') ? 'kie' : 'custom');
 
     let models = [];
@@ -1012,11 +1034,16 @@ export function AppProvider({ children }) {
       return enabled.length > 0 ? enabled : models;
     }
     return models;
-  }, [endpoints, providerModelsCache]);
+  }, [endpoints, providerModelsCache, settings]);
 
   const getEndpointMusicModels = useCallback((endpointId) => {
     const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
     const ep = list.find(e => e && e.id === endpointId) || list[0] || DEFAULT_PROVIDERS[0];
+    
+    if (!isEndpointConnected(ep, settings)) {
+      return [];
+    }
+
     const epType = ep?.type || (ep?.endpoint?.includes('kie.ai') ? 'kie' : 'custom');
 
     let models = [];
@@ -1037,11 +1064,16 @@ export function AppProvider({ children }) {
       return enabled.length > 0 ? enabled : models;
     }
     return models;
-  }, [endpoints, providerModelsCache]);
+  }, [endpoints, providerModelsCache, settings]);
 
   const getEndpointVoiceModels = useCallback((endpointId) => {
     const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
     const ep = list.find(e => e && e.id === endpointId) || list[0] || DEFAULT_PROVIDERS[0];
+    
+    if (!isEndpointConnected(ep, settings)) {
+      return [];
+    }
+
     const epType = ep?.type || (ep?.endpoint?.includes('kie.ai') ? 'kie' : 'custom');
 
     let models = [];
@@ -1067,7 +1099,7 @@ export function AppProvider({ children }) {
       return enabled.length > 0 ? enabled : models;
     }
     return models;
-  }, [endpoints, providerModelsCache]);
+  }, [endpoints, providerModelsCache, settings]);
 
   const syncProviderModels = async (targetProvider = null, overrides = {}) => {
     const list = Array.isArray(endpoints) && endpoints.length > 0 ? endpoints : DEFAULT_PROVIDERS;
@@ -1679,6 +1711,9 @@ export function AppProvider({ children }) {
 
   // Compute available models for the current studio mode, active API provider, and active LoRAs
   const availableImageModelsForCurrentMode = useMemo(() => {
+    if (activeImageModels.length === 0 && (!requestyApprovedImageModels || requestyApprovedImageModels.length === 0)) {
+      return [];
+    }
     return getAvailableImageModelsForMode({
       providerId: activeImageProvider,
       endpoint: getEffectiveImageEndpoint(),
@@ -1686,7 +1721,7 @@ export function AppProvider({ children }) {
       mode: studioMode,
       activeLoras
     });
-  }, [activeImageProvider, settings.imgEndpoint, settings.endpoint, currentImageModels, requestyApprovedImageModels, studioMode, activeLoras]);
+  }, [activeImageProvider, settings.imgEndpoint, settings.endpoint, currentImageModels, requestyApprovedImageModels, studioMode, activeLoras, activeImageModels.length]);
 
   const updateImageModel = (newModelId) => {
     setSettings(prev => ({ ...prev, defaultImgModel: newModelId }));

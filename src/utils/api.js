@@ -6,6 +6,23 @@ import { t as i18nT } from '../i18n/index.js';
 import { dataURLtoBlob, createImg2ImgDitherMask, toByteArray } from './maskUtils.js';
 import { openaiToolsToAnthropicTools } from './aiTools.js';
 
+export function isEndpointConnected(ep, settings = {}) {
+  if (!ep) return false;
+  if (ep.connected === true || ep.isConfigured === true) return true;
+  if (typeof ep.apiKey === 'string' && ep.apiKey.trim().length > 0) return true;
+  const keys = settings?.keys || {};
+  const epType = ep.type || ep.id;
+  if (keys[epType] && typeof keys[epType] === 'string' && keys[epType].trim().length > 0) return true;
+  if (keys[ep.id] && typeof keys[ep.id] === 'string' && keys[ep.id].trim().length > 0) return true;
+  if ((epType === 'kie' || ep.id === 'kie' || (ep.endpoint && ep.endpoint.includes('kie.ai'))) && (settings?.apiKey?.trim() || keys.kie?.trim())) {
+    return true;
+  }
+  if (ep.id?.startsWith('custom_') && ep.endpoint?.trim() && (ep.apiKey?.trim() || keys.custom?.trim() || settings?.apiKey?.trim())) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Detects the active image provider from endpoint and/or model ID
  */

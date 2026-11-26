@@ -219,6 +219,7 @@ export default {
     recommendedTop3: 'Recommended Models (Top 3)',
     noModelFoundFor: 'No predefined model found for "{{query}}".',
     useAsModel: 'Use "{{query}}" as model',
-    useAsCustomModel: 'Select "{{query}}" as custom model'
+    useAsCustomModel: 'Select "{{query}}" as custom model',
+    noApiConnected: 'No API connected (configure key in Settings)'
   }
 };

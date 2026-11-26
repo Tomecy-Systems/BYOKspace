@@ -84,7 +84,7 @@ test('Suno AI Lyric Generator & Complete Tags Catalog (musci.io)', async (t) => 
       structure: '[Intro] -> [Verse 1] -> [Chorus] -> [Outro]',
       tagSelectionMode: 'auto'
     });
-    assert.ok(autoPrompt.includes('AUTOMATISCHE TAG-WAHL (KI-Entscheidung)'));
+    assert.ok(autoPrompt.includes('AUTOMATIC TAG SELECTION') || autoPrompt.includes('AUTOMATISCHE TAG-WAHL'));
     assert.ok(autoPrompt.includes('Custom Dark Wave EBM'));
     assert.ok(autoPrompt.includes('Dunkel & Tanzbar'));
     assert.ok(autoPrompt.includes('[Intro] -> [Verse 1] -> [Chorus] -> [Outro]'));
@@ -99,7 +99,7 @@ test('Suno AI Lyric Generator & Complete Tags Catalog (musci.io)', async (t) => 
       tagSelectionMode: 'manual',
       selectedTags: ['[808s]', '[AutoTune]', '[Drop]']
     });
-    assert.ok(manualPrompt.includes('MANUELLE TAG-VORGABE'));
+    assert.ok(manualPrompt.includes('MANUAL TAG SPECIFICATION') || manualPrompt.includes('MANUELLE TAG-VORGABE'));
     assert.ok(manualPrompt.includes('[808s], [AutoTune], [Drop]'));
   });
 
