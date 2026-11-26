@@ -1,4 +1,4 @@
-# 🌌 Byokspace v2.5
+# 🌌 Byokspace v0.25 (Beta)
 
 > **Portable Web-based AI Operating Environment & Creative Studio** featuring native local file system access (Chromium File System Access API), an AI Pair Programmer with native **Tool Calling (`write_file`)**, automatic **Token Limit Continuation**, **Snapshot Undo System**, visual **Workflow Hub (Node DAG Engine / n8n Adapter)**, and a complete creative suite for **Image, Voice, Video & Music Studio**.
 
@@ -36,22 +36,22 @@
 - [Privacy & Transparency (Zero Third-Party Access)](#-100-privacy--transparency-where-are-your-keys--data-stored)
 - [Overview & Highlights](#-overview--highlights)
 - [Architecture & Studios](#-architecture--studios)
-  - [1. Code Studio & AI Coding Partner](#1-code-studio--ai-coding-partner)
-  - [2. Creative Image Studio](#2-creative-image-studio)
-  - [3. Voice Studio (Speech-to-Text & Cloud TTS)](#3-voice-studio)
-  - [4. Video Studio (Text-to-Video & Image-to-Video)](#4-video-studio)
-  - [5. Music Studio & Sound FX (Suno AI, Stems & Audio Analysis)](#5-music-studio--sound-fx)
-  - [6. Workflow Hub (Node DAG Engine & n8n Adapter)](#6-workflow-hub)
+  - [1. Code Studio](#1-code-studio)
+  - [2. AI Coding Partner & Chat](#2-ai-coding-partner--chat)
+  - [3. Creative Image Studio](#3-creative-image-studio)
+  - [4. Voice Studio (Speech-to-Text & Cloud TTS)](#4-voice-studio)
+  - [5. Video Studio (Text-to-Video & Image-to-Video)](#5-video-studio)
+  - [6. Music Studio & Sound FX (Suno AI, Stems & Audio Analysis)](#6-music-studio--sound-fx)
+  - [7. Workflow Hub (Node DAG Engine & n8n Adapter)](#7-workflow-hub)
 - [Autonomous AI Pair Programming (Tool Calling & Auto-Continue)](#-autonomous-ai-pair-programming-tool-calling--auto-continue)
 - [Coding Roles & Multi-Model Workflows](#-coding-roles--multi-model-workflows)
 - [Multilingual Support (i18n)](#-multilingual-support-i18n)
-- [Smart Model Capability Engine](#-smart-model-capability-engine)
 - [Supported AI Providers & Endpoints (BYOK)](#-supported-ai-providers--endpoints-byok)
-- [Modular Plugin Ecosystem & Core Architecture](#-modular-plugin-ecosystem--core-architecture)
+- [Modular Plugin Ecosystem & Core Architecture (Complete Guide in PLUGINS.md)](#-modular-plugin-ecosystem--core-architecture)
   - [Modules as Toggable Plugins](#-modules-as-toggable-plugins)
   - [Authoring Custom Plugins](#-authoring-custom-plugins)
 - [Project Structure](#-project-structure)
-- [Installation & Local Development](#-installation--local-development)
+- [Installation & Local Development](#-installation--lokale-entwicklung)
 - [Deployment (Vercel) & Edge Relay](#-deployment-vercel--edge-relay)
 - [License](#-license)
 
@@ -88,7 +88,15 @@ flowchart TD
         B --> B4["Snapshot Undo System"]
     end
 
-    subgraph ImageArea["🎨 2. Image Studio"]
+    subgraph ChatArea["💬 2. AI Partner & Chat"]
+        direction TB
+        H["AI Partner & Chat"] --> H1["Multi-Model Dialogue & Role Personas"]
+        H --> H2["Architecture Planning & Code Reviews"]
+        H --> H3["Streaming & Active File Context"]
+        H --> H4["Dual & Parallel Comparison Modes"]
+    end
+
+    subgraph ImageArea["🎨 3. Image Studio"]
         direction TB
         C["Image Studio"] --> C1["txt2img & img2img"]
         C --> C2["Inpainting & Auto-Masking"]
@@ -96,28 +104,28 @@ flowchart TD
         C --> C4["LoRA & Safetensors"]
     end
 
-    subgraph VoiceArea["🎙️ 3. Voice Studio"]
+    subgraph VoiceArea["🎙️ 4. Voice Studio"]
         direction TB
         D["Voice Studio"] --> D1["Whisper Speech-to-Text"]
         D --> D2["ElevenLabs & Cloud TTS"]
         D --> D3["Voice Archive & History"]
     end
 
-    subgraph VideoArea["🎬 4. Video Studio"]
+    subgraph VideoArea["🎬 5. Video Studio"]
         direction TB
         E["Video Studio"] --> E1["Text-to-Video & Image-to-Video"]
         E --> E2["Kling / Runway / Luma / MiniMax"]
         E --> E3["Task Polling & Cinema Player"]
     end
 
-    subgraph MusicArea["🎵 5. Music & SFX Studio"]
+    subgraph MusicArea["🎵 6. Music & SFX Studio"]
         direction TB
         F["Music Studio"] --> F1["Suno AI Text-to-Song (v3.5 / v4)"]
         F --> F2["AI Lyrics Generator & Suno Tags"]
         F --> F3["Stem Splitter & Audio Analysis"]
     end
 
-    subgraph FlowArea["⚡ 6. Workflow Hub"]
+    subgraph FlowArea["⚡ 7. Workflow Hub"]
         direction TB
         G["Workflow Hub"] --> G1["React Flow Canvas"]
         G --> G2["n8n Workflow Adapter (Import/Export)"]
@@ -125,7 +133,8 @@ flowchart TD
     end
 
     Nav --> CodeArea
-    CodeArea --> ImageArea
+    CodeArea --> ChatArea
+    ChatArea --> ImageArea
     ImageArea --> VoiceArea
     VoiceArea --> VideoArea
     VideoArea --> MusicArea
@@ -134,7 +143,7 @@ flowchart TD
 
 ---
 
-### 1. Code Studio & AI Coding Partner
+### 1. Code Studio
 
 * **Real Local File System Access:** Built upon the modern Chromium `File System Access API`. Open any project directory on your machine — files are read, edited, and saved straight to your local drive.
 * **Granular Permission States:**
@@ -144,15 +153,25 @@ flowchart TD
   * Syntax highlighting for **JavaScript, HTML, CSS, JSON, and Python**.
   * Dark OneDark theme, line numbers, indentation guides, dirty indicators (unsaved changes).
   * Standard shortcuts (e.g. `Ctrl + S` to save immediately).
-* **Central AI Chat (Conversational Partner):**
-  * Real-time streaming responses.
-  * Automatic active-file context attachment at the click of a button.
-  * Formatted code blocks with one-click copy and diff inspection.
-  * Flexible view layouts: **Split View** (Chat & Code side-by-side), **Center Chat** (focused dialogue), or **Full Stage** (maximized code viewport).
+* **Flexible View Modes:** Seamlessly switch between **Split View** (Editor & Chat side-by-side) and **Full Stage** (distraction-free, maximized code viewport).
 
 ---
 
-### 2. Creative Image Studio
+### 2. AI Coding Partner & Chat
+
+* **Central AI Pair Programmer:**
+  * Real-time streaming responses with structured code blocks.
+  * Automatic active-file context attachment at the click of a button.
+  * Autonomous tool calling (`write_file`, `read_file`, `list_files`) running directly inside the chat interface.
+  * Snapshot undo button (`↩️ Revert All Changes`) to undo generated files on the fly.
+* **Analytical Partner Chat & Multi-Model Collaboration:**
+  * Role persona steering (Architect, Lead Developer, Code Reviewer, Security Auditor, QA Engineer).
+  * Smooth handover from architectural plan to lead developer (Dual Mode) or side-by-side model comparison (Parallel Mode).
+* **Modular Core Plugin:** Implemented as a toggleable core plugin (`com.byokspace.chat`) that can be activated or deactivated in the Plugin Manager.
+
+---
+
+### 3. Creative Image Studio
 
 The Image Studio offers specialized workflows for generative artwork:
 
@@ -194,7 +213,7 @@ The Image Studio offers specialized workflows for generative artwork:
 
 ---
 
-### 3. Voice Studio
+### 4. Voice Studio
 Modern speech processing and vocal synthesis tools:
 
 * **Speech-to-Text (Transcription):**
@@ -211,7 +230,11 @@ Modern speech processing and vocal synthesis tools:
 
 ---
 
-### 4. Video Studio
+### 5. Video Studio
+
+> [!NOTE]
+> **Status Notice:** The Video Studio is currently under active development, experimental, and not yet completely functional.
+
 Generate dynamic cinematics from text descriptions or still images:
 
 * **Text-to-Video & Image-to-Video:**
@@ -225,7 +248,7 @@ Generate dynamic cinematics from text descriptions or still images:
 
 ---
 
-### 5. Music Studio & Sound FX
+### 6. Music Studio & Sound FX
 A dedicated environment for song composition and audio engineering:
 
 * **Text-to-Song (Suno AI Integration):**
@@ -243,7 +266,7 @@ A dedicated environment for song composition and audio engineering:
 
 ---
 
-### 6. Workflow Hub
+### 7. Workflow Hub
 Visual node-based orchestration stage:
 
 * **React Flow Canvas:**
@@ -310,19 +333,6 @@ Switch languages on the fly using the globe icon in the navigation header. Plura
 
 ---
 
-## 🎯 Smart Model Capability Engine
-
-To prevent invalid API requests and model misuse, Byokspace features an automatic **Capability Engine**:
-
-| Mode | Allowed Models | Excluded Models |
-| :--- | :--- | :--- |
-| **Text to Image** | SDXL Base 1.0, SDXL Lightning, Flux 1 Schnell, DALL-E 3, DALL-E 2 | Inpaint-only models (require image mask) |
-| **Image to Image** | SDXL Base 1.0 (CF), DALL-E 2 (OpenAI), civitai/stability SDXL | DALL-E 3, SDXL Lightning (CF), Flux Schnell, pure inpainting models |
-| **Inpaint & Mask** | SD 1.5 Inpainting (`@cf/runwayml/stable-diffusion-v1-5-inpainting`), DALL-E 2 | SDXL Lightning, Flux Schnell, DALL-E 3 (no inpainting endpoint) |
-| **Clothes Swap** | SD 1.5 Inpainting, DALL-E 2 | Models lacking mask support |
-
----
-
 ## 🔌 Supported AI Providers & Endpoints (BYOK)
 
 All credentials remain stored strictly on your local browser (`localStorage`) and are never sent to third-party tracking servers:
@@ -338,6 +348,9 @@ All credentials remain stored strictly on your local browser (`localStorage`) an
 ---
 
 ## 🧩 Modular Plugin Ecosystem & Core Architecture
+
+> [!TIP]
+> **Complete Plugin Guide & API Reference:** For a comprehensive guide covering custom plugin development, architecture, sandboxing, permissions, lifecycle, and starter templates, see [PLUGINS.md](PLUGINS.md).
 
 Byokspace is built upon a **modular micro-plugin architecture**. Most major studios and interface features are implemented as independent Core Plugins — giving users complete control over their workspace environment!
 
