@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { usePlugins } from '../../context/PluginContext';
+import { useTranslation } from '../../context/I18nContext';
 import { generateImageRequest, enhancePromptWithAI, checkImageModelImg2ImgSupport, checkImageModelSupport } from '../../utils/api';
 import { exportMasks, createClothesSwapAutoMask } from '../../utils/maskUtils';
 import { pluginBus } from '../../plugins/pluginBus';
@@ -17,10 +18,15 @@ import {
   AlertTriangle,
   Settings,
   Shirt,
-  RefreshCw
+  RefreshCw,
+  Shield,
+  ShieldOff,
+  Workflow,
+  Zap
 } from 'lucide-react';
 
 export default function PromptDock() {
+  const { t } = useTranslation();
   const {
     studioMode,
     currentStyle,
@@ -58,10 +64,27 @@ export default function PromptDock() {
     isLoadingModels,
     imagePrompt,
     setImagePrompt,
-    setIsLoraModalOpen
+    setIsLoraModalOpen,
+    censorshipEnabled,
+    updateCensorshipEnabled
   } = useApp();
 
-  const { imagePresetPacks } = usePlugins();
+  const { imagePresetPacks, stageTabs, setActiveStageTabId } = usePlugins();
+
+  const handleOpenInWorkflow = () => {
+    const currentPrompt = prompt.trim() || 'Cinematic Cyberpunk Neon Scene';
+    const wfTab = stageTabs?.find(tab => tab.rawId === 'workflows' || tab.id === 'com.byokspace.workflow-hub:workflows' || tab.id === 'com.mosaicoder.workflow-hub:workflows' || tab.id?.includes('workflow'));
+    if (wfTab) {
+      setActiveStageTabId(wfTab.id);
+    } else {
+      setActiveStageTabId('com.byokspace.workflow-hub:workflows');
+    }
+    setTimeout(() => {
+      pluginBus.emit('workflow:openCreator', {
+        prompt: t('studios.image.promptDock.workflowPrompt', { prompt: currentPrompt })
+      });
+    }, 150);
+  };
 
   const activeLoras = (customSafetensors || []).filter(s => s.enabled && s.type === 'LORA');
 
@@ -83,18 +106,18 @@ export default function PromptDock() {
   };
 
   const styleChips = [
-    { label: 'None', style: '' },
-    { label: 'Photoreal', style: 'Photorealistic, ultra-detailed 8k, cinematic lighting' },
-    { label: 'Cinematic', style: 'Cinematic movie still, dramatic lighting, 35mm photograph' },
-    { label: '3D Render', style: '3D isometric render, smooth blender clay, studio lighting' },
-    { label: 'Cyberpunk', style: 'Cyberpunk aesthetic, neon glow, intricate high-tech details' },
-    { label: 'Anime', style: 'Anime visual novel style, vibrant colors, clean linework by Makoto Shinkai' },
-    { label: 'Oil Painting', style: 'Oil painting masterpiece, visible brushstrokes, textured canvas, classical art' },
-    { label: 'Watercolor', style: 'Watercolor dreamscape, soft color bleeding, textured paper' },
-    { label: 'Vector / Icon', style: 'Minimalist vector illustration, clean lines, flat design, icon badge' },
-    { label: 'Fantasy', style: 'Fantasy concept art, digital painting, dramatic atmosphere, ArtStation trending' },
-    { label: 'Pixel Art', style: 'Retro 16-bit pixel art, nostalgic arcade aesthetic, sharp pixels' },
-    { label: 'Gothic', style: 'Dark gothic baroque art, dramatic shadows, moody chiaroscuro' }
+    { label: t('studios.image.promptDock.styleLabels.none'), style: '' },
+    { label: t('studios.image.promptDock.styleLabels.photoreal'), style: 'Photorealistic, ultra-detailed 8k, cinematic lighting' },
+    { label: t('studios.image.promptDock.styleLabels.cinematic'), style: 'Cinematic movie still, dramatic lighting, 35mm photograph' },
+    { label: t('studios.image.promptDock.styleLabels.render3d'), style: '3D isometric render, smooth blender clay, studio lighting' },
+    { label: t('studios.image.promptDock.styleLabels.cyberpunk'), style: 'Cyberpunk aesthetic, neon glow, intricate high-tech details' },
+    { label: t('studios.image.promptDock.styleLabels.anime'), style: 'Anime visual novel style, vibrant colors, clean linework by Makoto Shinkai' },
+    { label: t('studios.image.promptDock.styleLabels.oil'), style: 'Oil painting masterpiece, visible brushstrokes, textured canvas, classical art' },
+    { label: t('studios.image.promptDock.styleLabels.watercolor'), style: 'Watercolor dreamscape, soft color bleeding, textured paper' },
+    { label: t('studios.image.promptDock.styleLabels.vector'), style: 'Minimalist vector illustration, clean lines, flat design, icon badge' },
+    { label: t('studios.image.promptDock.styleLabels.fantasy'), style: 'Fantasy concept art, digital painting, dramatic atmosphere, ArtStation trending' },
+    { label: t('studios.image.promptDock.styleLabels.pixel'), style: 'Retro 16-bit pixel art, nostalgic arcade aesthetic, sharp pixels' },
+    { label: t('studios.image.promptDock.styleLabels.gothic'), style: 'Dark gothic baroque art, dramatic shadows, moody chiaroscuro' }
   ];
 
   const allStyleChips = useMemo(() => {
@@ -124,7 +147,7 @@ export default function PromptDock() {
     if (!prompt.trim() || isEnhancing) return;
     const apiKey = getEffectiveApiKey('chat');
     if (!apiKey) {
-      alert('Please set your API key in Settings first.');
+      alert(t('studios.image.promptDock.setApiKeyFirst'));
       return;
     }
     setIsEnhancing(true);
@@ -138,13 +161,13 @@ export default function PromptDock() {
       });
       setPrompt(enhanced);
     } catch (err) {
-      alert(`Prompt enhancement failed: ${err.message}`);
+      alert(t('studios.image.promptDock.enhanceFailed', { error: err.message }));
     } finally {
       setIsEnhancing(false);
     }
   };
 
-  const isImg2ImgMode = studioMode === 'img2img' || studioMode === 'inpaint' || studioMode === 'clothes';
+  const isImg2ImgMode = studioMode === 'img2img' || studioMode === 'clothes';
   const modelsList = availableImageModelsForCurrentMode || [];
   const hasCompatibleModel = modelsList.length > 0;
   const img2imgCheck = checkImageModelSupport(settings.defaultImgModel, settings.imgEndpoint, studioMode);
@@ -152,22 +175,20 @@ export default function PromptDock() {
 
   const handleGenerate = async () => {
     if (!prompt.trim() && studioMode !== 'clothes') {
-      alert('Please enter a description for the image in the prompt field.');
+      alert(t('studios.image.promptDock.enterPromptError'));
       return;
     }
 
     if (isImg2ImgMode && !referenceImage && !activeImageItem) {
-      alert(studioMode === 'clothes' ? 'Bitte lade zuerst ein Model-Bild hoch.' : 'Bitte lade zuerst in der Mitte ein Ausgangsbild hoch.');
-      return;
-    }
-
-    if (studioMode === 'inpaint' && !hasDrawnMask) {
-      alert('Bitte markiere zuerst mit dem Pinsel auf dem Bild den Bereich, der neu generiert werden soll (Inpaint-Maske).');
+      alert(studioMode === 'clothes' ? t('studios.image.promptDock.uploadModelFirst') : t('studios.image.promptDock.uploadRefFirst'));
       return;
     }
 
     if (isImg2ImgMode && !hasCompatibleModel) {
-      alert(`In der aktuellen API (${activeImageProvider}) ist kein Modell für ${studioMode === 'inpaint' ? 'Inpainting' : studioMode === 'clothes' ? 'Clothes Swap' : 'Image-to-Image'} vorhanden. Bitte wechsle in den Einstellungen die API.`);
+      const modeLabel = studioMode === 'clothes'
+        ? t('studios.image.promptDock.modeClothesLabel')
+        : t('studios.image.promptDock.modeImg2ImgLabel');
+      alert(t('studios.image.promptDock.noModelInApiError', { provider: activeImageProvider, mode: modeLabel }));
       setIsSettingsOpen(true);
       return;
     }
@@ -180,7 +201,7 @@ export default function PromptDock() {
 
     const apiKey = getEffectiveApiKey('image');
     if (!apiKey) {
-      alert('Please set your API key in Settings first.');
+      alert(t('studios.image.promptDock.setApiKeyFirst'));
       return;
     }
 
@@ -217,7 +238,11 @@ export default function PromptDock() {
     }
 
     setIsGeneratingImage(true);
-    setImageLoadingMsg(`Generating ${batchCount > 1 ? batchCount + ' images' : 'image'} with ${settings.defaultImgModel}...`);
+    setImageLoadingMsg(
+      batchCount > 1
+        ? t('studios.image.promptDock.generatingBatch', { count: batchCount, model: settings.defaultImgModel })
+        : t('studios.image.promptDock.generatingSingle', { model: settings.defaultImgModel })
+    );
 
     const endpoint = getEffectiveImageEndpoint();
     const canvas = document.querySelector('canvas.cursor-crosshair');
@@ -250,7 +275,8 @@ export default function PromptDock() {
             strength: img2imgStrength,
             endpoint,
             apiKey,
-            corsMode: settings.corsMode
+            corsMode: settings.corsMode,
+            censorshipEnabled
           }));
         }
 
@@ -280,8 +306,7 @@ export default function PromptDock() {
 
             if (imageUrl) {
               let modeLabel = '';
-              if (maskedFlag) modeLabel = studioMode === 'clothes' ? ' (Clothes Swap)' : ' (Inpaint)';
-              else if (studioMode === 'clothes') modeLabel = ' (Clothes Swap)';
+              if (maskedFlag || studioMode === 'clothes') modeLabel = ' (Clothes Swap)';
               else if (referenceImage) modeLabel = ' (Img2Img)';
 
               const newItem = {
@@ -302,7 +327,7 @@ export default function PromptDock() {
         }
 
         if (generatedItems.length === 0) {
-          throw new Error('No image data received from provider.');
+          throw new Error(t('studios.image.promptDock.noImageDataError'));
         }
 
         if (generatedItems.length > 1) {
@@ -325,7 +350,7 @@ export default function PromptDock() {
           }))
         });
       } catch (err) {
-        alert(`Image generation failed: ${err.message}`);
+        alert(t('studios.image.promptDock.generationFailed', { error: err.message }));
       } finally {
         setIsGeneratingImage(false);
       }
@@ -335,11 +360,12 @@ export default function PromptDock() {
       // In Clothes Swap without manual mask: auto-mask clothing/torso area, protecting head/face/hair
       const { maskBlob, maskDataUrl } = await createClothesSwapAutoMask(1024, 1024);
       executeGeneration(maskBlob, maskDataUrl, true);
-    } else {
-      const isMasked = (studioMode === 'inpaint' || (studioMode === 'clothes' && hasDrawnMask)) && hasDrawnMask;
-      exportMasks(isMasked ? canvas : null, maskTarget, (maskBlob, maskDataUrl) => {
-        executeGeneration(maskBlob, maskDataUrl, isMasked);
+    } else if (studioMode === 'clothes' && hasDrawnMask) {
+      exportMasks(canvas, maskTarget, (maskBlob, maskDataUrl) => {
+        executeGeneration(maskBlob, maskDataUrl, true);
       });
+    } else {
+      executeGeneration(null, null, false);
     }
   };
 
@@ -357,15 +383,20 @@ export default function PromptDock() {
   }, []);
 
   const getButtonLabel = () => {
-    if (isGeneratingImage) return 'Generating images...';
+    if (isGeneratingImage) return t('studios.image.promptDock.generatingBtn');
     if (isImg2ImgMode && !hasCompatibleModel) {
-      return `Kein ${studioMode === 'inpaint' ? 'Inpainting' : studioMode === 'clothes' ? 'Clothes Swap' : 'Img2Img'}-Modell`;
+      return t('studios.image.promptDock.noModeModelBtn', {
+        mode: studioMode === 'clothes' ? 'Clothes Swap' : 'Img2Img'
+      });
     }
-    if (studioMode === 'inpaint') return 'Inpaint Mask (Regenerate area)';
-    if (studioMode === 'clothes') return 'Swap Outfit';
-    if (referenceImage) return 'Transform Image (Img2Img)';
-    return 'Generate Text to Image';
+    if (studioMode === 'clothes') return t('studios.image.promptDock.swapOutfitBtn');
+    if (referenceImage) return t('studios.image.promptDock.transformBtn');
+    return t('studios.image.promptDock.generateBtn');
   };
+
+  const modeDisplayLabel = studioMode === 'clothes'
+    ? t('studios.image.promptDock.modeClothesLabel')
+    : t('studios.image.promptDock.modeImg2ImgLabel');
 
   return (
     <div className="bg-ide-panel border-t border-ide-border p-3 space-y-2 select-none flex-shrink-0">
@@ -377,12 +408,12 @@ export default function PromptDock() {
             <div>
               <span className="font-semibold">
                 {!hasCompatibleModel
-                  ? `Kein Modell für ${studioMode === 'inpaint' ? 'Inpainting' : studioMode === 'clothes' ? 'Clothes Swap' : 'Image-to-Image'} in API:`
-                  : 'Modell nicht kompatibel:'}
+                  ? t('studios.image.promptDock.noModelForModePrefix', { mode: modeDisplayLabel })
+                  : t('studios.image.promptDock.incompatibleModelPrefix')}
               </span>{' '}
               <span className="text-gray-300">
                 {!hasCompatibleModel
-                  ? `Die aktuelle API (${activeImageProvider}) bietet kein Modell für ${studioMode === 'inpaint' ? 'Inpainting' : studioMode === 'clothes' ? 'Clothes Swap' : 'Image-to-Image'}. Bitte wechsle die API (z. B. zu Cloudflare mit SD 1.5 Inpainting oder OpenAI mit DALL-E 2).`
+                  ? t('studios.image.promptDock.noModelForModeDesc', { provider: activeImageProvider, mode: modeDisplayLabel })
                   : img2imgCheck.reason}
               </span>
             </div>
@@ -393,7 +424,7 @@ export default function PromptDock() {
             className="flex items-center gap-1 px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-[11px] font-medium transition-colors shrink-0 ml-2"
           >
             <Settings className="w-3 h-3" />
-            <span>API Config anpassen</span>
+            <span>{t('studios.image.promptDock.adjustApiConfigBtn')}</span>
           </button>
         </div>
       )}
@@ -414,7 +445,7 @@ export default function PromptDock() {
                       setActiveImageItem(null);
                     }}
                     className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-black/70 text-white hover:bg-red-600 transition-colors"
-                    title="Remove Reference"
+                    title={t('studios.image.promptDock.removeReferenceTooltip')}
                   >
                     <X className="w-2.5 h-2.5" />
                   </button>
@@ -422,7 +453,7 @@ export default function PromptDock() {
                 <div>
                   <div className="flex items-center gap-1 text-[11px] font-semibold text-purple-400">
                     <Repeat className="w-3 h-3" />
-                    <span>{studioMode === 'clothes' ? 'Model Active' : 'Reference Active'}</span>
+                    <span>{studioMode === 'clothes' ? t('studios.image.promptDock.modelActive') : t('studios.image.promptDock.referenceActive')}</span>
                   </div>
                   <p className="text-[10px] text-gray-400 truncate max-w-[130px] font-mono">
                     {referenceImage?.name || activeImageItem?.name || 'reference.png'}
@@ -440,7 +471,7 @@ export default function PromptDock() {
                     type="button"
                     onClick={() => setClothesImage(null)}
                     className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-black/70 text-white hover:bg-red-600 transition-colors"
-                    title="Remove Clothes"
+                    title={t('studios.image.promptDock.removeClothesTooltip')}
                   >
                     <X className="w-2.5 h-2.5" />
                   </button>
@@ -448,7 +479,7 @@ export default function PromptDock() {
                 <div>
                   <div className="flex items-center gap-1 text-[11px] font-semibold text-pink-400">
                     <Shirt className="w-3 h-3" />
-                    <span>Clothes Active</span>
+                    <span>{t('studios.image.promptDock.clothesActive')}</span>
                   </div>
                   <p className="text-[10px] text-gray-400 truncate max-w-[130px] font-mono">
                     {clothesImage.name || 'clothes.png'}
@@ -462,7 +493,7 @@ export default function PromptDock() {
           <div className="flex items-center gap-2 ml-auto">
             <span className="text-[11px] text-gray-400 flex items-center gap-1">
               <Sliders className="w-3 h-3 text-pink-400" />
-              <span className="hidden sm:inline">Strength:</span>
+              <span className="hidden sm:inline">{t('studios.image.promptDock.strengthLabel')}</span>
             </span>
             <span className="text-[11px] font-mono text-purple-300 font-semibold w-8 text-center">
               {img2imgStrength.toFixed(2)}
@@ -490,11 +521,13 @@ export default function PromptDock() {
               onChange={updateImageModel}
               models={modelsList}
               recommendedModelIds={['4o-image-api', 'flux-kontext', 'gpt-image/1.5-text-to-image', 'flux-1-schnell']}
-              badge={activeLoras.length > 0 ? `LoRA (${activeLoras[0]?.baseModel || 'Kompatibel'}):` : 'Modell:'}
+              badge={activeLoras.length > 0
+                ? t('studios.image.promptDock.loraBadge', { base: activeLoras[0]?.baseModel || t('studios.image.promptDock.loraCompatibleDefault') })
+                : t('studios.image.promptDock.modelBadge')}
               badgeColor={activeLoras.length > 0 ? 'text-indigo-400 font-semibold' : 'text-purple-400'}
               title={activeLoras.length > 0
-                ? `Gefiltert nach aktivem LoRA (${activeLoras[0]?.baseModel || 'Basis'}): Nur kompatible Modelle werden angezeigt (${modelsList.length})`
-                : `${modelsList.length} Modelle verfügbar für Modus "${studioMode}": ${settings.defaultImgModel}`}
+                ? t('studios.image.promptDock.loraFilteredTooltip', { base: activeLoras[0]?.baseModel || 'Base', count: modelsList.length })
+                : t('studios.image.promptDock.modelsAvailableTooltip', { count: modelsList.length, mode: studioMode, model: settings.defaultImgModel })}
               buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1 py-0.5 rounded max-w-[200px]"
               showPrice={true}
               align="left"
@@ -502,14 +535,14 @@ export default function PromptDock() {
             />
           ) : (
             <span className="text-amber-400 text-[11px] font-mono px-1">
-              {activeLoras.length > 0 ? 'Kein passendes LoRA-Modell' : 'Kein Modell'}
+              {activeLoras.length > 0 ? t('studios.image.promptDock.noMatchingLoraModel') : t('studios.image.promptDock.noModel')}
             </span>
           )}
           <button
             type="button"
             onClick={() => syncProviderModels('kie')}
             className="p-1 rounded text-purple-400 hover:text-purple-200 hover:bg-purple-500/20 transition-colors shrink-0"
-            title="Kie.ai Modelle neu abrufen"
+            title={t('studios.image.promptDock.refreshModelsTooltip')}
           >
             <RefreshCw className={`w-3 h-3 ${isLoadingModels ? 'animate-spin text-purple-300' : ''}`} />
           </button>
@@ -520,7 +553,7 @@ export default function PromptDock() {
             <div className="h-4 w-px bg-ide-border/60 flex-shrink-0" />
 
             <div className="flex items-center gap-2 overflow-x-auto py-0.5 flex-1 min-w-0">
-              <span className="text-gray-400 font-medium text-[11px] flex-shrink-0">Style:</span>
+              <span className="text-gray-400 font-medium text-[11px] flex-shrink-0">{t('studios.image.promptDock.styleLabel')}</span>
               {/* LoRA Manager Trigger Button */}
               <button
                 type="button"
@@ -530,13 +563,13 @@ export default function PromptDock() {
                     ? 'bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/30'
                     : 'bg-ide-card border border-ide-border text-gray-400 hover:text-white hover:bg-ide-subpanel'
                 }`}
-                title="LoRAs verwalten, einbinden oder entfernen"
+                title={t('studios.image.promptDock.manageLorasTooltip')}
               >
                 <span>💾</span>
                 <span>
                   {activeLoras.length > 0
-                    ? `${activeLoras.length} ${activeLoras.length === 1 ? 'LoRA' : 'LoRAs'} aktiv`
-                    : 'LoRA einbinden'}
+                    ? t('studios.image.promptDock.lorasActiveCount', { count: activeLoras.length })
+                    : t('studios.image.promptDock.includeLoraBtn')}
                 </span>
               </button>
               <div className="flex items-center gap-1">
@@ -547,7 +580,7 @@ export default function PromptDock() {
                       key={`${chip.label}-${chipIdx}`}
                       type="button"
                       onClick={() => setCurrentStyle(chip.style)}
-                      title={chip.packName ? `Plugin-Preset (${chip.packName})` : chip.label}
+                      title={chip.packName ? t('studios.image.promptDock.pluginPresetTooltip', { pack: chip.packName }) : chip.label}
                       className={`px-2.5 py-1 rounded-md text-[11px] whitespace-nowrap transition-colors ${
                         isActive
                           ? 'bg-ide-accent text-white font-semibold shadow-sm'
@@ -573,8 +606,8 @@ export default function PromptDock() {
             <Shirt className="w-4 h-4 text-pink-400 shrink-0" />
             <span>
               {clothesImage
-                ? `Bereit zum Tausch: Model wird mit "${clothesImage.name || 'Clothes'}" ausgestattet.`
-                : 'Lade ein Model-Bild und ein Clothes-Bild hoch, um den Kleidungstausch zu starten.'}
+                ? t('studios.image.promptDock.clothesReadyHint', { name: clothesImage.name || 'Clothes' })
+                : t('studios.image.promptDock.clothesUploadHint')}
             </span>
           </div>
 
@@ -593,7 +626,7 @@ export default function PromptDock() {
             ) : (
               <Wand2 className="w-4 h-4" />
             )}
-            <span>{isGeneratingImage ? 'Swapping clothes...' : 'Swap Clothes'}</span>
+            <span>{isGeneratingImage ? t('studios.image.promptDock.swappingClothesBtn') : t('studios.image.promptDock.swapClothesBtn')}</span>
           </button>
         </div>
       ) : (
@@ -608,7 +641,7 @@ export default function PromptDock() {
                   handleGenerate();
                 }
               }}
-              placeholder="Describe what you want to create or transform... (Ctrl + Enter to generate)"
+              placeholder={t('studios.image.promptDock.promptPlaceholder')}
               rows={2}
               className="w-full bg-transparent text-xs text-white placeholder-gray-500 resize-none focus:outline-none"
             />
@@ -622,7 +655,7 @@ export default function PromptDock() {
                   className="px-2 py-0.5 rounded text-[11px] text-purple-400 hover:text-white hover:bg-ide-subpanel flex items-center gap-1 transition-colors disabled:opacity-40"
                 >
                   {isEnhancing ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
-                  <span>Enhance Prompt</span>
+                  <span>{t('studios.image.promptDock.enhancePromptBtn')}</span>
                 </button>
                 <button
                   type="button"
@@ -630,7 +663,25 @@ export default function PromptDock() {
                   className="px-2 py-0.5 rounded text-[11px] text-gray-400 hover:text-white hover:bg-ide-subpanel flex items-center gap-1 transition-colors"
                 >
                   <Ban className="w-3 h-3" />
-                  <span>Negative Prompt</span>
+                  <span>{t('studios.image.promptDock.negativePromptBtn')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => updateCensorshipEnabled(!censorshipEnabled)}
+                  className={`px-2 py-0.5 rounded text-[11px] flex items-center gap-1 transition-all ${
+                    censorshipEnabled
+                      ? 'text-amber-300 bg-amber-950/40 border border-amber-800/60 hover:bg-amber-900/50'
+                      : 'text-emerald-300 bg-emerald-950/40 border border-emerald-800/60 hover:bg-emerald-900/50'
+                  }`}
+                  title={
+                    censorshipEnabled
+                      ? t('studios.image.promptDock.censorshipOnTooltip')
+                      : t('studios.image.promptDock.censorshipOffTooltip')
+                  }
+                >
+                  {censorshipEnabled ? <Shield className="w-3 h-3 text-amber-400" /> : <ShieldOff className="w-3 h-3 text-emerald-400" />}
+                  <span>{t('studios.image.promptDock.censorshipLabel')} {censorshipEnabled ? t('studios.image.promptDock.censorshipOn') : t('studios.image.promptDock.censorshipOff')}</span>
                 </button>
 
                 <div className="h-3 w-px bg-ide-border mx-0.5 hidden sm:block" />
@@ -638,10 +689,10 @@ export default function PromptDock() {
                 {/* Style Adherence (CFG Scale) */}
                 <div
                   className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-ide-subpanel/60 border border-ide-border/60"
-                  title="Style Adherence (CFG Scale): Determines how strictly the AI adheres to the prompt and style"
+                  title={t('studios.image.promptDock.styleAdherenceTooltip')}
                 >
                   <Sliders className="w-3 h-3 text-cyan-400 flex-shrink-0" />
-                  <span className="text-[11px] text-gray-400 font-medium whitespace-nowrap">Style Adherence:</span>
+                  <span className="text-[11px] text-gray-400 font-medium whitespace-nowrap">{t('studios.image.promptDock.styleAdherenceLabel')}</span>
                   <span className="text-[11px] font-mono text-cyan-300 font-semibold min-w-[24px] text-center">
                     {cfgScale.toFixed(1)}
                   </span>
@@ -668,33 +719,45 @@ export default function PromptDock() {
                   type="text"
                   value={negPrompt}
                   onChange={(e) => setNegPrompt(e.target.value)}
-                  placeholder="Negative prompt (e.g. blurry, bad anatomy, text, low quality, artifacts)"
+                  placeholder={t('studios.image.promptDock.negPromptPlaceholder')}
                   className="w-full bg-ide-subpanel border border-ide-border rounded px-2 py-1 text-xs text-white placeholder-gray-500 focus:outline-none"
                 />
               </div>
             )}
           </div>
 
-          {/* Big Generate Button */}
-          <button
-            type="button"
-            onClick={handleGenerate}
-            disabled={isGeneratingImage || (isImg2ImgMode && !hasCompatibleModel)}
-            className={`px-5 rounded-xl font-semibold text-xs shadow-lg flex flex-col items-center justify-center gap-1 min-w-[130px] transition-all ${
-              isGeneratingImage || (isImg2ImgMode && !hasCompatibleModel)
-                ? 'opacity-50 cursor-not-allowed bg-ide-panel text-gray-500 border border-ide-border'
-                : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-purple-900/40'
-            }`}
-          >
-            {isGeneratingImage ? (
-              <Loader2 className="w-5 h-5 animate-spin" />
-            ) : (
-              <Wand2 className="w-5 h-5" />
-            )}
-            <span className="text-center leading-tight">
-              {getButtonLabel()}
-            </span>
-          </button>
+          {/* Action Buttons: Generate & Workflow Pipeline */}
+          <div className="flex flex-col gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleGenerate}
+              disabled={isGeneratingImage || (isImg2ImgMode && !hasCompatibleModel)}
+              className={`px-5 py-2.5 rounded-xl font-semibold text-xs shadow-lg flex flex-col items-center justify-center gap-1 min-w-[130px] transition-all ${
+                isGeneratingImage || (isImg2ImgMode && !hasCompatibleModel)
+                  ? 'opacity-50 cursor-not-allowed bg-ide-panel text-gray-500 border border-ide-border'
+                  : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-purple-900/40 cursor-pointer'
+              }`}
+            >
+              {isGeneratingImage ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <Wand2 className="w-5 h-5" />
+              )}
+              <span className="text-center leading-tight">
+                {getButtonLabel()}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenInWorkflow}
+              className="px-2 py-1 rounded-lg bg-[#141522] hover:bg-[#1d1f30] text-purple-300 hover:text-white border border-purple-500/30 text-[10.5px] font-medium flex items-center justify-center gap-1.5 transition-all shadow-sm cursor-pointer"
+              title={t('studios.image.promptDock.workflowTooltip')}
+            >
+              <Zap className="w-3 h-3 text-amber-400" />
+              <span>{t('studios.image.promptDock.workflowBtn')}</span>
+            </button>
+          </div>
         </div>
       )}
     </div>

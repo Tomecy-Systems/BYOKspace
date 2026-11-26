@@ -1,14 +1,16 @@
 /**
- * Mosaicoder Plugin Scoped Storage
+ * Byokspace Plugin Scoped Storage
  * Stellt jedem Plugin einen isolierten Speicherbereich im LocalStorage bereit.
  */
 
-const STORAGE_PREFIX = 'mosaicoder_plugin_data:';
+const STORAGE_PREFIX = 'byokspace_plugin_data:';
+const LEGACY_STORAGE_PREFIX = 'mosaicoder_plugin_data:';
 
 export class PluginStorage {
   constructor(pluginId) {
     this.pluginId = pluginId;
     this.prefix = `${STORAGE_PREFIX}${pluginId}:`;
+    this.legacyPrefix = `${LEGACY_STORAGE_PREFIX}${pluginId}:`;
   }
 
   /**
@@ -18,7 +20,10 @@ export class PluginStorage {
    */
   get(key, defaultValue = null) {
     try {
-      const raw = localStorage.getItem(`${this.prefix}${key}`);
+      let raw = localStorage.getItem(`${this.prefix}${key}`);
+      if (raw === null) {
+        raw = localStorage.getItem(`${this.legacyPrefix}${key}`);
+      }
       if (raw === null) return defaultValue;
       return JSON.parse(raw);
     } catch (e) {

@@ -1,11 +1,12 @@
 /**
- * Mosaicoder Plugin API Facade
+ * Byokspace Plugin API Facade
  * Erzeugt die sichere Schnittstelle (api), die einem Plugin bei activate(api) übergeben wird.
  */
 
 import { PLUGIN_PERMISSIONS } from './pluginTypes.js';
 import { PluginStorage } from './pluginStorage.js';
 import { pluginBus } from './pluginBus.js';
+import { t as i18nT } from '../i18n/index.js';
 
 /**
  * Erstellt das Scoped API-Objekt für ein konkretes Plugin.
@@ -20,7 +21,7 @@ export function createPluginAPI(plugin, bridge) {
   const checkPermission = (perm, actionDesc) => {
     if (!permissions.has(perm)) {
       console.warn(`[Plugin:${plugin.id}] Fehlende Berechtigung "${perm}" für Aktion: ${actionDesc}`);
-      bridge.showToast?.(`Plugin "${plugin.name}" benötigt die Berechtigung "${perm}".`, 'warning');
+      bridge.showToast?.(i18nT('plugins.runtime.api.missingPermissionToast', { name: plugin.name, perm }), 'warning');
       return false;
     }
     return true;
@@ -165,14 +166,14 @@ export function createPluginAPI(plugin, bridge) {
     ai: {
       complete: async (options = {}) => {
         if (!checkPermission(PLUGIN_PERMISSIONS.AI_INVOKE, 'ai.complete')) {
-          throw new Error(`Fehlende Berechtigung "${PLUGIN_PERMISSIONS.AI_INVOKE}"`);
+          throw new Error(i18nT('plugins.runtime.api.missingPermissionError', { perm: PLUGIN_PERMISSIONS.AI_INVOKE }));
         }
         return await bridge.invokeAiComplete?.(plugin.id, options);
       },
 
       stream: async (options = {}) => {
         if (!checkPermission(PLUGIN_PERMISSIONS.AI_INVOKE, 'ai.stream')) {
-          throw new Error(`Fehlende Berechtigung "${PLUGIN_PERMISSIONS.AI_INVOKE}"`);
+          throw new Error(i18nT('plugins.runtime.api.missingPermissionError', { perm: PLUGIN_PERMISSIONS.AI_INVOKE }));
         }
         return await bridge.invokeAiStream?.(plugin.id, options);
       },
@@ -207,7 +208,7 @@ export function createPluginAPI(plugin, bridge) {
 
       generate: async (options = {}) => {
         if (!checkPermission(PLUGIN_PERMISSIONS.IMAGE_GENERATE, 'image.generate')) {
-          throw new Error(`Fehlende Berechtigung "${PLUGIN_PERMISSIONS.IMAGE_GENERATE}"`);
+          throw new Error(i18nT('plugins.runtime.api.missingPermissionError', { perm: PLUGIN_PERMISSIONS.IMAGE_GENERATE }));
         }
         return await bridge.invokeImageGenerate?.(plugin.id, options);
       }
@@ -216,17 +217,18 @@ export function createPluginAPI(plugin, bridge) {
     // 9. License Verification Helper (for Pro plugins)
     license: {
       getStatus: () => {
-        return storage.get('__mosaicoder_license', { valid: false, status: 'unlicensed' });
+        return storage.get('__byokspace_license') || storage.get('__mosaicoder_license', { valid: false, status: 'unlicensed' });
       },
 
       clear: () => {
+        storage.remove('__byokspace_license');
         storage.remove('__mosaicoder_license');
       },
 
-      verify: async ({ licenseKey, provider = 'lemonsqueezy', productId = '', instanceName = 'Mosaicoder Browser' } = {}) => {
+      verify: async ({ licenseKey, provider = 'lemonsqueezy', productId = '', instanceName = 'Byokspace Browser' } = {}) => {
         const cleanKey = String(licenseKey || '').trim();
         if (!cleanKey) {
-          return { valid: false, status: 'invalid', error: 'Bitte einen Lizenzschlüssel eingeben.' };
+          return { valid: false, status: 'invalid', error: i18nT('plugins.runtime.api.missingLicenseKey') };
         }
 
         const res = await fetch('/api/verify-license', {
@@ -240,7 +242,7 @@ export function createPluginAPI(plugin, bridge) {
           })
         });
 
-        const data = await res.json().catch(() => ({ valid: false, error: 'Ungültige Serverantwort' }));
+        const data = await res.json().catch(() => ({ valid: false, error: i18nT('plugins.runtime.api.invalidServerResponse') }));
         const statusRecord = {
           valid: Boolean(data?.valid),
           provider,
@@ -252,6 +254,7 @@ export function createPluginAPI(plugin, bridge) {
         };
 
         if (statusRecord.valid) {
+          storage.set('__byokspace_license', statusRecord);
           storage.set('__mosaicoder_license', statusRecord);
         }
         return statusRecord;

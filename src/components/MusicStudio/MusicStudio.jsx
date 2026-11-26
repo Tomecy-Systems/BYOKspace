@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { useAreaTab } from '../../context/NavigationContext';
 import {
   Music,
   Sparkles,
@@ -7,14 +8,20 @@ import {
   Layers,
   History,
   Settings,
-  AlertCircle
+  AlertCircle,
+  Wand2,
+  FileText
 } from 'lucide-react';
 import TextToMusicTab from './TextToMusicTab';
+import LyricsGeneratorTab from './LyricsGeneratorTab';
+import AudioToPromptTab from './AudioToPromptTab';
 import SoundFXTab from './SoundFXTab';
 import StemSplitterTab from './StemSplitterTab';
 import MusicHistoryTab from './MusicHistoryTab';
+import { useTranslation } from '../../context/I18nContext';
 
 export default function MusicStudio() {
+  const { t } = useTranslation();
   const {
     endpoints,
     musicEndpointId,
@@ -23,9 +30,15 @@ export default function MusicStudio() {
     setIsSettingsOpen
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState('text-to-music'); // 'text-to-music' | 'sfx' | 'stems' | 'history'
+  const [activeTab, setActiveTab] = useAreaTab('music', 'text-to-music'); // 'text-to-music' | 'lyrics' | 'audio-to-prompt' | 'sfx' | 'stems' | 'history'
+  const [transferredPromptData, setTransferredPromptData] = useState(null);
 
   const effectiveEndpoint = getEffectiveMusicEndpoint();
+
+  const handleApplyPromptToGenerator = (promptData) => {
+    setTransferredPromptData(promptData);
+    setActiveTab('text-to-music');
+  };
 
   return (
     <div className="flex-1 flex flex-col h-full bg-ide-bg overflow-y-auto select-none">
@@ -37,13 +50,13 @@ export default function MusicStudio() {
           </div>
           <div>
             <h1 className="text-sm font-bold text-white flex items-center gap-2">
-              <span>Music Studio</span>
+              <span>{t('studios.music.studio.title')}</span>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono border border-amber-500/30">
-                Suno • MusicGen • Sound FX
+                Suno • MusicGen • Audio Analyse • Sound FX
               </span>
             </h1>
             <p className="text-[11px] text-gray-400">
-              Vollwertige Songs mit Texten, orchestrale Soundtracks & Soundeffekte komponieren
+              {t('studios.music.studio.subtitle')}
             </p>
           </div>
         </div>
@@ -55,10 +68,10 @@ export default function MusicStudio() {
               type="button"
               onClick={() => setIsSettingsOpen(true)}
               className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-ide-subpanel hover:bg-ide-card border border-ide-border text-xs text-gray-300 transition-colors"
-              title="Aktiven Musik-Endpoint in den Settings konfigurieren"
+              title={t('studios.music.studio.configureEndpointTooltip')}
             >
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="font-medium text-white">{effectiveEndpoint.name || 'Music API'}</span>
+              <span className="font-medium text-white">{effectiveEndpoint.name || t('studios.music.studio.apiFallbackName')}</span>
               <Settings className="w-3 h-3 text-gray-400 ml-1" />
             </button>
           ) : (
@@ -68,7 +81,7 @@ export default function MusicStudio() {
               className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs text-amber-300 transition-colors"
             >
               <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
-              <span>Kein Musik-Endpoint aktiv</span>
+              <span>{t('studios.music.studio.noEndpointActive')}</span>
               <Settings className="w-3 h-3 ml-1" />
             </button>
           )}
@@ -87,7 +100,33 @@ export default function MusicStudio() {
           }`}
         >
           <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-          <span>Text to Music (Songs & Beats)</span>
+          <span>{t('studios.music.studio.tabTextToMusic')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('lyrics')}
+          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold border-b-2 transition-all ${
+            activeTab === 'lyrics'
+              ? 'border-amber-500 text-white'
+              : 'border-transparent text-gray-400 hover:text-gray-200'
+          }`}
+        >
+          <FileText className="w-3.5 h-3.5 text-amber-400" />
+          <span>{t('studios.music.studio.tabLyrics')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('audio-to-prompt')}
+          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold border-b-2 transition-all ${
+            activeTab === 'audio-to-prompt'
+              ? 'border-amber-500 text-white'
+              : 'border-transparent text-gray-400 hover:text-gray-200'
+          }`}
+        >
+          <Wand2 className="w-3.5 h-3.5 text-pink-400" />
+          <span>{t('studios.music.studio.tabAudioToPrompt')}</span>
         </button>
 
         <button
@@ -100,7 +139,7 @@ export default function MusicStudio() {
           }`}
         >
           <Zap className="w-3.5 h-3.5 text-yellow-400" />
-          <span>Sound FX & Jingles</span>
+          <span>{t('studios.music.studio.tabSfx')}</span>
         </button>
 
         <button
@@ -113,7 +152,7 @@ export default function MusicStudio() {
           }`}
         >
           <Layers className="w-3.5 h-3.5 text-blue-400" />
-          <span>Stems & Remix</span>
+          <span>{t('studios.music.studio.tabStems')}</span>
         </button>
 
         <button
@@ -126,7 +165,7 @@ export default function MusicStudio() {
           }`}
         >
           <History className="w-3.5 h-3.5 text-gray-400" />
-          <span>Musik Archiv</span>
+          <span>{t('studios.music.studio.tabHistory')}</span>
         </button>
       </div>
 
@@ -136,6 +175,21 @@ export default function MusicStudio() {
           <TextToMusicTab
             effectiveEndpoint={effectiveEndpoint}
             providerModelsCache={providerModelsCache}
+            initialPromptData={transferredPromptData}
+          />
+        )}
+
+        {activeTab === 'lyrics' && (
+          <LyricsGeneratorTab
+            onApplyPromptToGenerator={handleApplyPromptToGenerator}
+            providerModelsCache={providerModelsCache}
+          />
+        )}
+
+        {activeTab === 'audio-to-prompt' && (
+          <AudioToPromptTab
+            providerModelsCache={providerModelsCache}
+            onApplyPromptToGenerator={handleApplyPromptToGenerator}
           />
         )}
 
@@ -146,7 +200,10 @@ export default function MusicStudio() {
         )}
 
         {activeTab === 'stems' && (
-          <StemSplitterTab />
+          <StemSplitterTab
+            effectiveEndpoint={effectiveEndpoint}
+            providerModelsCache={providerModelsCache}
+          />
         )}
 
         {activeTab === 'history' && (

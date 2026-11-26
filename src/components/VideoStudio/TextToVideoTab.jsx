@@ -12,6 +12,7 @@ import {
   Wand2
 } from 'lucide-react';
 import VideoPlayer from './VideoPlayer';
+import SearchableSelect from '../SearchableSelect';
 import {
   generateVideoRequest,
   saveVideoToDB,
@@ -19,14 +20,16 @@ import {
   VIDEO_ASPECT_RATIOS,
   getAvailableVideoModelsForEndpoint
 } from '../../utils/videoService';
+import { useTranslation } from '../../context/I18nContext';
 
 export default function TextToVideoTab({
   effectiveEndpoint = null,
   providerModelsCache = null,
   onVideoGenerated = null
 }) {
-  const [prompt, setPrompt] = useState('A sleek futuristic hovercraft gliding through a cyberpunk city with neon reflections in rain puddles');
-  const [negativePrompt, setNegativePrompt] = useState('blurry, low quality, distorted, jitter, bad anatomy');
+  const { t } = useTranslation();
+  const [prompt, setPrompt] = useState(() => t('studios.video.textToVideo.defaultPrompt'));
+  const [negativePrompt, setNegativePrompt] = useState(() => t('studios.video.textToVideo.defaultNegativePrompt'));
   const [aspectRatio, setAspectRatio] = useState('16:9');
   const [duration, setDuration] = useState(5);
   const [motion, setMotion] = useState(5);
@@ -63,13 +66,13 @@ export default function TextToVideoTab({
 
   const handleGenerate = async () => {
     if (!prompt.trim()) {
-      setErrorMsg('Bitte gib einen Prompt ein.');
+      setErrorMsg(t('studios.video.textToVideo.errorEmptyPrompt'));
       return;
     }
 
     setIsGenerating(true);
     setErrorMsg(null);
-    setProgressState({ percent: 10, message: 'Starte Video-Render-Task...', state: 'queued' });
+    setProgressState({ percent: 10, message: t('studios.video.textToVideo.progressStarting'), state: 'queued' });
 
     try {
       const apiKey = effectiveEndpoint?.apiKey || '';
@@ -103,7 +106,7 @@ export default function TextToVideoTab({
       if (onVideoGenerated) onVideoGenerated(res);
     } catch (err) {
       console.error('Video generation error:', err);
-      setErrorMsg(err.message || 'Fehler beim Erzeugen des Videos.');
+      setErrorMsg(err.message || t('studios.video.textToVideo.errorFallback'));
     } finally {
       setIsGenerating(false);
     }
@@ -118,22 +121,22 @@ export default function TextToVideoTab({
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold text-white flex items-center gap-1.5">
               <Film className="w-3.5 h-3.5 text-violet-400" />
-              <span>Video Prompt (Szene & Bewegung)</span>
+              <span>{t('studios.video.textToVideo.promptLabel')}</span>
             </label>
-            <span className="text-[10px] text-gray-500 font-mono">{prompt.length} Zeichen</span>
+            <span className="text-[10px] text-gray-500 font-mono">{t('studios.video.textToVideo.charsCount', { count: prompt.length })}</span>
           </div>
 
           <textarea
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             rows={4}
-            placeholder="Beschreibe deine Szene, Lichtstimmung, Kamerafahrt und Bewegungen..."
+            placeholder={t('studios.video.textToVideo.promptPlaceholder')}
             className="w-full p-3 rounded-lg bg-ide-panel border border-ide-border text-xs text-white placeholder-gray-500 focus:outline-none focus:border-violet-500 resize-none font-sans"
           />
 
           {/* Quick Style Chips */}
           <div>
-            <span className="text-[10px] text-gray-400 font-medium block mb-1.5">Stil-Vorgabe (Preset):</span>
+            <span className="text-[10px] text-gray-400 font-medium block mb-1.5">{t('studios.video.textToVideo.stylePresetLabel')}</span>
             <div className="flex flex-wrap gap-1.5">
               {VIDEO_STYLES.map(style => (
                 <button
@@ -147,7 +150,7 @@ export default function TextToVideoTab({
                   }`}
                 >
                   <span>{style.icon}</span>
-                  <span>{style.label}</span>
+                  <span>{t(`studios.video.styles.${style.id}`) || style.label}</span>
                 </button>
               ))}
             </div>
@@ -156,13 +159,13 @@ export default function TextToVideoTab({
           {/* Negative Prompt (Collapsible / Compact) */}
           <div className="pt-2 border-t border-ide-border/60">
             <label className="text-[10px] text-gray-400 font-medium block mb-1">
-              Negativer Prompt (Ausschließen):
+              {t('studios.video.textToVideo.negativePromptLabel')}
             </label>
             <input
               type="text"
               value={negativePrompt}
               onChange={(e) => setNegativePrompt(e.target.value)}
-              placeholder="z.B. unscharf, verwaschen, schlechte Proportionen"
+              placeholder={t('studios.video.textToVideo.negativePromptPlaceholder')}
               className="w-full px-2.5 py-1.5 rounded-lg bg-ide-panel border border-ide-border text-xs text-gray-300 focus:outline-none focus:border-violet-500"
             />
           </div>
@@ -172,35 +175,36 @@ export default function TextToVideoTab({
         <div className="p-4 rounded-xl bg-ide-card border border-ide-border shadow-sm flex flex-col gap-4">
           <div className="flex items-center gap-1.5 pb-2 border-b border-ide-border text-xs font-semibold text-white">
             <Sliders className="w-3.5 h-3.5 text-violet-400" />
-            <span>Format & Video-Parameter</span>
+            <span>{t('studios.video.textToVideo.paramsHeader')}</span>
           </div>
 
           {/* Model Selection */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs text-gray-300 font-medium">Video-KI Modell:</label>
+              <label className="text-xs text-gray-300 font-medium">{t('studios.video.textToVideo.modelLabel')}</label>
               <span className="text-[10px] text-violet-400 font-mono">
-                {availableModels.length} KI-Modelle verfügbar
+                {t('studios.video.textToVideo.modelsAvailable', { count: availableModels.length })}
               </span>
             </div>
-            <select
+            <SearchableSelect
               value={selectedModel}
-              onChange={(e) => setSelectedModel(e.target.value)}
-              className="w-full p-2 rounded-lg bg-ide-panel border border-ide-border text-xs text-white focus:outline-none focus:border-violet-500 font-mono"
-            >
-              {availableModels.map(m => (
-                <option key={m.id} value={m.id}>
-                  {m.label || m.name || m.id} {m.desc ? `– ${m.desc}` : ''}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedModel}
+              options={availableModels.map(m => ({
+                value: m.id,
+                label: m.label || m.name || m.id,
+                sublabel: m.desc || ''
+              }))}
+              colorTheme="violet"
+              searchPlaceholder={t('studios.video.textToVideo.searchModelPlaceholder')}
+              placeholder={t('studios.video.textToVideo.selectModelPlaceholder')}
+            />
           </div>
 
           {/* Aspect Ratio & Duration Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Aspect Ratio */}
             <div>
-              <label className="text-xs text-gray-300 font-medium block mb-1.5">Seitenverhältnis:</label>
+              <label className="text-xs text-gray-300 font-medium block mb-1.5">{t('studios.video.textToVideo.aspectRatioLabel')}</label>
               <div className="grid grid-cols-3 gap-1.5">
                 {VIDEO_ASPECT_RATIOS.map(ratio => (
                   <button
@@ -212,6 +216,7 @@ export default function TextToVideoTab({
                         ? 'bg-violet-600/20 border-violet-500 text-violet-300'
                         : 'bg-ide-panel border-ide-border text-gray-400 hover:text-white'
                     }`}
+                    title={t(`studios.video.aspectRatios.${ratio.id}.desc`) || ratio.desc}
                   >
                     {ratio.id}
                   </button>
@@ -221,7 +226,7 @@ export default function TextToVideoTab({
 
             {/* Duration */}
             <div>
-              <label className="text-xs text-gray-300 font-medium block mb-1.5">Dauer:</label>
+              <label className="text-xs text-gray-300 font-medium block mb-1.5">{t('studios.video.textToVideo.durationLabel')}</label>
               <div className="grid grid-cols-2 gap-1.5">
                 {[5, 10].map(secs => (
                   <button
@@ -234,7 +239,7 @@ export default function TextToVideoTab({
                         : 'bg-ide-panel border-ide-border text-gray-400 hover:text-white'
                     }`}
                   >
-                    {secs} Sekunden
+                    {t('studios.video.textToVideo.durationSeconds', { seconds: secs })}
                   </button>
                 ))}
               </div>
@@ -244,7 +249,7 @@ export default function TextToVideoTab({
           {/* Motion Intensity Slider */}
           <div>
             <div className="flex items-center justify-between text-xs text-gray-300 mb-1">
-              <span>Bewegungs-Intensität (Motion Scale):</span>
+              <span>{t('studios.video.textToVideo.motionLabel')}</span>
               <span className="font-mono text-violet-400 font-semibold">{motion} / 10</span>
             </div>
             <input
@@ -257,8 +262,8 @@ export default function TextToVideoTab({
               className="w-full h-1.5 bg-ide-panel rounded-lg appearance-none cursor-pointer accent-violet-500"
             />
             <div className="flex justify-between text-[10px] text-gray-500 mt-1">
-              <span>Subtile Bewegung</span>
-              <span>Dynamisch & Schnell</span>
+              <span>{t('studios.video.textToVideo.motionSubtle')}</span>
+              <span>{t('studios.video.textToVideo.motionDynamic')}</span>
             </div>
           </div>
 
@@ -272,12 +277,12 @@ export default function TextToVideoTab({
             {isGenerating ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Video wird generiert...</span>
+                <span>{t('studios.video.textToVideo.generatingBtn')}</span>
               </>
             ) : (
               <>
                 <Sparkles className="w-4 h-4 text-violet-200" />
-                <span>Video jetzt generieren ({duration}s, {aspectRatio})</span>
+                <span>{t('studios.video.textToVideo.generateBtn', { duration, aspectRatio })}</span>
               </>
             )}
           </button>
@@ -299,7 +304,7 @@ export default function TextToVideoTab({
             <div className="flex items-center justify-between text-xs">
               <span className="font-medium text-white flex items-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin text-violet-400" />
-                <span>{progressState.message || 'Verarbeite Video...'}</span>
+                <span>{progressState.message || t('studios.video.textToVideo.progressProcessing')}</span>
               </span>
               <span className="font-mono text-violet-400 font-bold">{progressState.percent}%</span>
             </div>
@@ -310,7 +315,7 @@ export default function TextToVideoTab({
               />
             </div>
             <p className="text-[11px] text-gray-400">
-              Video-KI berechnet 24 Bilder pro Sekunde mit konsistenter Beleuchtung und Bewegung. Dies dauert typischerweise ca. 30–60 Sekunden.
+              {t('studios.video.textToVideo.renderInfoHint')}
             </p>
           </div>
         )}
@@ -320,12 +325,12 @@ export default function TextToVideoTab({
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-semibold text-white flex items-center gap-1.5">
               <Play className="w-3.5 h-3.5 text-violet-400" />
-              <span>Vorschau & Playback</span>
+              <span>{t('studios.video.textToVideo.previewHeader')}</span>
             </h3>
             {generatedVideo && (
               <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                <span>Fertig gerendert</span>
+                <span>{t('studios.video.textToVideo.renderedBadge')}</span>
               </span>
             )}
           </div>

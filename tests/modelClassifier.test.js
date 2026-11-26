@@ -4,7 +4,8 @@ import {
   classifyModelId,
   generateProbeUrls,
   isGenerativeUtilityModel,
-  normalizeRawApiResponse
+  normalizeRawApiResponse,
+  testProviderConnection
 } from '../src/utils/api.js';
 import { getAvailableTTSModelsForEndpoint, getAvailableSTTModelsForEndpoint } from '../src/utils/voiceUtils.js';
 
@@ -110,7 +111,8 @@ test('classifyModelId - defaults and classifies LLM & Code models as Chat', () =
     'qwen/qwen2.5-coder-32b-instruct',
     'mistralai/codestral-2501',
     'gemini-2.0-flash',
-    'o3-mini'
+    'o3-mini',
+    'inkling-2-small:cloud'
   ];
 
   for (const m of chatExamples) {
@@ -176,6 +178,11 @@ test('generateProbeUrls - derives intelligent probe candidates from any base end
   assert.ok(urls.includes('https://openrouter.ai/v1/models'));
   assert.ok(urls.includes('https://openrouter.ai/api/tags'));
   assert.ok(urls.includes('https://openrouter.ai/openai/v1/models'));
+
+  const ollamaUrls = generateProbeUrls('https://ollama.com/api/chat');
+  assert.ok(ollamaUrls.includes('https://ollama.com/api/tags'), 'Should derive https://ollama.com/api/tags');
+  assert.ok(ollamaUrls.includes('https://ollama.com/v1/models'), 'Should derive https://ollama.com/v1/models');
+  assert.ok(!ollamaUrls.some(u => u.includes('/api/chat/')), 'Should not append directly to /api/chat');
 });
 
 test('isGenerativeUtilityModel - filters out embeddings, rerankers, moderation and non-generative models', () => {
@@ -247,4 +254,156 @@ test('voiceUtils - honors disabledModels on endpoint and filters them out', () =
   assert.ok(!ttsModels.some(m => m.id === 'tts-1'));
   assert.ok(!ttsModels.some(m => m.id === 'elevenlabs/text-to-speech-multilingual-v2'));
   assert.ok(ttsModels.some(m => m.id === 'tts-1-hd'));
+});
+
+test('voiceUtils - validates Gemini TTS style enum and does not pass invalid style="Natural"', async () => {
+  let capturedBody = null;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    if (options?.method === 'POST') {
+      capturedBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ code: 200, data: { taskId: 'mock_task_123' } })
+      };
+    }
+    // GET poll response: immediate success
+    if (url.includes('recordInfo')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: {
+            successFlag: 1,
+            state: 'success',
+            resultUrls: ['https://example.com/audio.mp3']
+          }
+        })
+      };
+    }
+    // blob download
+    return {
+      ok: true,
+      blob: async () => new Blob(['audio'], { type: 'audio/mpeg' })
+    };
+  };
+
+  try {
+    const { generateKieTTS } = await import('../src/utils/voiceUtils.js');
+    // Call with invalid style 'Natural'
+    await generateKieTTS({
+      text: 'Test',
+      apiKey: 'mock_key',
+      model: 'google/gemini-3-1-flash-tts',
+      voice: 'alloy',
+      style: 'Natural'
+    });
+
+    assert.ok(capturedBody, 'createTask payload should have been sent');
+    assert.equal(capturedBody.model, 'google/gemini-3-1-flash-tts');
+    const speaker = capturedBody.input.speakers[0];
+    assert.equal(speaker.voice_name, 'Puck');
+    assert.equal(speaker.style, undefined, 'style="Natural" must be omitted to prevent Kie.ai 400 error');
+
+    // Call with valid style 'Deadpan'
+    await generateKieTTS({
+      text: 'Test',
+      apiKey: 'mock_key',
+      model: 'google/gemini-3-1-flash-tts',
+      voice: 'Fenrir',
+      style: 'Deadpan'
+    });
+
+    assert.equal(capturedBody.input.speakers[0].style, 'Deadpan', 'Valid enum style "Deadpan" should be passed');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('voiceUtils - speakWithBrowser sets pitch, rate, and voice in proper sequence', async () => {
+  const { speakWithBrowser } = await import('../src/utils/voiceUtils.js');
+
+  let spokeUtterance = null;
+  const mockVoices = [
+    { name: 'Microsoft Hedda Desktop - German', lang: 'de-DE', localService: true },
+    { name: 'Google Deutsch', lang: 'de-DE', localService: false }
+  ];
+
+  class MockSpeechSynthesisUtterance {
+    constructor(text) {
+      this.text = text;
+      this.voice = null;
+      this.rate = 1;
+      this.pitch = 1;
+      this.volume = 1;
+    }
+  }
+
+  const originalWindow = globalThis.window;
+  const originalSpeechSynthesisUtterance = globalThis.SpeechSynthesisUtterance;
+
+  globalThis.SpeechSynthesisUtterance = MockSpeechSynthesisUtterance;
+  globalThis.window = {
+    speechSynthesis: {
+      paused: false,
+      cancel: () => {},
+      resume: () => {},
+      getVoices: () => mockVoices,
+      speak: (u) => {
+        spokeUtterance = u;
+      }
+    }
+  };
+
+  try {
+    const utterance = speakWithBrowser({
+      text: 'Guten Tag',
+      voiceName: 'Microsoft Hedda Desktop - German',
+      rate: 1.2,
+      pitch: 0.5
+    });
+
+    assert.ok(utterance, 'Utterance should be created');
+    assert.equal(utterance.text, 'Guten Tag');
+    assert.equal(utterance.voice?.name, 'Microsoft Hedda Desktop - German');
+    assert.equal(utterance.pitch, 0.5, 'Pitch should be set to 0.5');
+    assert.equal(utterance.rate, 1.2, 'Rate should be set to 1.2');
+  } finally {
+    globalThis.window = originalWindow;
+    globalThis.SpeechSynthesisUtterance = originalSpeechSynthesisUtterance;
+  }
+});
+
+test('testProviderConnection - uses defaultModel when model parameter is omitted', async () => {
+  const originalFetch = globalThis.fetch;
+  let sentBody = null;
+  globalThis.fetch = async (url, options) => {
+    if (options?.method === 'GET') {
+      return { ok: false, status: 404 };
+    }
+    if (options?.body) {
+      sentBody = JSON.parse(options.body);
+    }
+    return {
+      ok: true,
+      status: 200,
+      clone() { return this; },
+      json: async () => ({ choices: [{ message: { content: 'pong' } }] })
+    };
+  };
+
+  try {
+    const res = await testProviderConnection({
+      endpoint: 'https://ollama.com/api/chat',
+      apiKey: 'test-key',
+      defaultModel: 'deepseek-v4.1-flash:cloud'
+    });
+
+    assert.equal(res.success, true);
+    assert.ok(sentBody, 'Request body should have been sent');
+    assert.equal(sentBody.model, 'deepseek-v4.1-flash:cloud', 'Payload should carry defaultModel instead of falling back to gpt-4o-mini');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

@@ -39,7 +39,7 @@ const { sanitizePluginHtml } = await import('../src/plugins/pluginSandbox.js');
 describe('validatePlugin', () => {
   it('accepts a valid manifest with optional Phase 3 fields', () => {
     const res = validatePlugin({
-      id: 'com.mosaicoder.sample',
+      id: 'com.byokspace.sample',
       name: 'Sample Plugin',
       version: '1.2.0',
       pricing: 'pro',
@@ -215,12 +215,69 @@ describe('loadPluginFromSource & PluginManager lifecycle', () => {
     assert.equal(new PluginStorage('com.test.demo').get('booted', null), null);
   });
 
-  it('marks external non-mosaicoder plugins as sandboxed by default', async () => {
+  it('marks external non-byokspace plugins as sandboxed by default', async () => {
     const manager = new PluginManager({ showToast: () => {}, clearPluginRegistrations: () => {} });
     const extCode = `({ id: "thirdparty.tool", name: "3P", activate() {} })`;
     const record = await manager.install(extCode, 'url:https://example.com/tool.js');
     assert.equal(record.verified, false);
     assert.equal(record.sandboxed, true);
+  });
+
+  it('initializes core plugins, supports toggling and protects them from deletion', async () => {
+    const stageRegistrations = [];
+    const cleared = [];
+    const bridge = {
+      showToast: () => {},
+      registerStageTab: (pluginId, cfg) => {
+        stageRegistrations.push(`${pluginId}:${cfg.id}`);
+        return () => {
+          const idx = stageRegistrations.indexOf(`${pluginId}:${cfg.id}`);
+          if (idx !== -1) stageRegistrations.splice(idx, 1);
+        };
+      },
+      clearPluginRegistrations: (pluginId) => cleared.push(`clear:${pluginId}`)
+    };
+
+    const mockVideoPlugin = {
+      id: 'com.byokspace.video-studio',
+      name: 'Video Studio',
+      version: '1.0.0',
+      isCore: true,
+      permissions: ['ui:stage', 'storage'],
+      activate(api) {
+        return api.ui.registerStageTab({
+          id: 'video',
+          title: 'Video',
+          icon: 'Film'
+        });
+      }
+    };
+
+    const manager = new PluginManager(bridge);
+    await manager.init([mockVideoPlugin]);
+
+    const all = manager.getAll();
+    const video = all.find(p => p.id === 'com.byokspace.video-studio');
+    assert.ok(video);
+    assert.equal(video.isCore, true);
+    assert.equal(video.status, 'active');
+    assert.equal(video.enabled, true);
+    assert.deepEqual(stageRegistrations, ['com.byokspace.video-studio:video']);
+
+    // Deaktivieren
+    await manager.toggle('com.byokspace.video-studio');
+    assert.equal(manager.plugins.get('com.byokspace.video-studio').status, 'disabled');
+    assert.equal(manager.plugins.get('com.byokspace.video-studio').enabled, false);
+
+    // Uninstall Versuch schützt Core-Plugin vor Löschung
+    await manager.uninstall('com.byokspace.video-studio');
+    assert.ok(manager.plugins.has('com.byokspace.video-studio'));
+    assert.equal(manager.plugins.get('com.byokspace.video-studio').status, 'disabled');
+
+    // Erneute Re-Aktivierung
+    await manager.activatePlugin('com.byokspace.video-studio');
+    assert.equal(manager.plugins.get('com.byokspace.video-studio').status, 'active');
+    assert.equal(manager.plugins.get('com.byokspace.video-studio').enabled, true);
   });
 });
 

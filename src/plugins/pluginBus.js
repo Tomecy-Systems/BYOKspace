@@ -1,5 +1,5 @@
 /**
- * Mosaicoder Plugin Event Bus
+ * Byokspace Plugin Event Bus
  * Erlaubt entkoppelte Kommunikation zwischen Core und Plugins mit automatischem Cleanup.
  */
 

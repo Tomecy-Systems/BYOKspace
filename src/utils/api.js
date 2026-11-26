@@ -1,3 +1,4 @@
+import { t as i18nT } from '../i18n/index.js';
 /**
  * API Client for Chat Completions and Image Generation
  */
@@ -582,7 +583,7 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
   };
 
   const messageList = [
-    ...(sysPrompt ? [{ role: 'system', content: sysPrompt }] : []),
+    ...(effectiveSysPrompt ? [{ role: 'system', content: effectiveSysPrompt }] : []),
     ...cleanMessages
   ];
 
@@ -1029,7 +1030,7 @@ async function executeStreamFetch({
         if (e.code || e.rawJson || e.message.includes('Kie.ai') || e.message.includes('Fehler') || e.message.includes('meldete')) throw e;
         console.warn('[streamChatCompletion] Raw non-JSON response received:', candidateText);
         const providerLabel = isKie ? 'Kie.ai' : 'dem API-Endpunkt';
-        throw new Error(`Unerwartete Antwort von ${providerLabel}: ${candidateText.slice(0, 150)}`);
+        throw new Error(i18nT('services.api.unexpectedResponse', { provider: providerLabel, preview: candidateText.slice(0, 150) }));
       }
     }
   }
@@ -1045,7 +1046,7 @@ async function executeStreamFetch({
         { role: 'assistant', content: accumulated },
         {
           role: 'user',
-          content: 'Deine vorherige Antwort wurde aufgrund des Ausgabetoken-Limits abgeschnitten. Fahre EXAKT und NAHTLOS an der Stelle fort, an der du aufgehört hast. Wiederhole keine Zeilen.'
+          content: i18nT('services.api.continuationPrompt')
         }
       ];
 
@@ -1091,8 +1092,8 @@ async function executeStreamFetch({
   }
 
   if (!accumulated && toolCallsList.length === 0) {
-    const providerLabel = isKie ? 'Kie.ai' : 'dem ausgewählten API-Endpunkt';
-    throw new Error(`Keine Text- oder Tool-Antwort von ${providerLabel} für dieses Modell erhalten. Eventuell unterstützt dieses Modell kein Chat-Streaming oder der API-Endpunkt erfordert ein anderes Modell.`);
+    const providerLabel = isKie ? i18nT('services.api.providerKie') : i18nT('services.api.providerSelectedEndpoint');
+    throw new Error(i18nT('services.api.noTextOrToolResponse', { provider: providerLabel }));
   }
 
   const resultObj = {
@@ -1136,11 +1137,16 @@ export async function streamChatCompletion({
   onDelta,
   onToolDelta,
   autoContinueOnLength = true,
-  signal
+  signal,
+  censorshipEnabled = false
 }) {
   const cleanKey = (apiKey || '').trim();
   const rawEndpoint = endpoint || 'https://api.kie.ai/openai/v1/chat/completions';
   const isKie = rawEndpoint.includes('kie.ai');
+
+  const effectiveSysPrompt = (!censorshipEnabled && sysPrompt)
+    ? `${sysPrompt}\n\n${i18nT('services.api.uncensoredSuffix')}`
+    : sysPrompt;
 
   const cleanMessages = (messages || [])
     .filter(m => m && m.content && String(m.content).trim())
@@ -1155,7 +1161,7 @@ export async function streamChatCompletion({
       endpoint: rawEndpoint,
       model,
       apiKey: cleanKey,
-      sysPrompt,
+      sysPrompt: effectiveSysPrompt,
       cleanMessages,
       tools,
       tool_choice
@@ -1202,7 +1208,7 @@ export async function streamChatCompletion({
   }
 
   const messageList = [
-    ...(sysPrompt ? [{ role: 'system', content: sysPrompt }] : []),
+    ...(effectiveSysPrompt ? [{ role: 'system', content: effectiveSysPrompt }] : []),
     ...cleanMessages
   ];
 
@@ -1327,7 +1333,8 @@ export async function generateImageRequest({
   activeLoras = [],
   endpoint,
   apiKey,
-  corsMode = 'auto'
+  corsMode = 'auto',
+  censorshipEnabled = false
 }) {
   let targetEndpoint = (endpoint && endpoint.trim()) ? endpoint.trim() : 'https://api.openai.com/v1/images/generations';
   if (!targetEndpoint.startsWith('http://') && !targetEndpoint.startsWith('https://')) {
@@ -1418,6 +1425,19 @@ export async function generateImageRequest({
 
     if (negPrompt && !targetModel.includes('gpt-image-2') && !targetModel.includes('sunburst') && !targetModel.includes('flare')) {
       inputPayload.negative_prompt = negPrompt;
+    }
+
+    // Safety / Censorship / NSFW configuration
+    if (!censorshipEnabled) {
+      inputPayload.safety_checker = false;
+      inputPayload.enable_safety_checker = false;
+      inputPayload.nsfw = true;
+      inputPayload.filter_nsfw = false;
+      inputPayload.safety_filter_level = 'block_none';
+    } else {
+      inputPayload.safety_checker = true;
+      inputPayload.enable_safety_checker = true;
+      inputPayload.filter_nsfw = true;
     }
 
     if (referenceImageDataUrl) {
@@ -1553,7 +1573,7 @@ export async function generateImageRequest({
       if (json.data?.url || json.url) {
         return { data: [{ url: json.data?.url || json.url }] };
       }
-      throw new Error('Keine Task-ID von Kie.ai erhalten.');
+      throw new Error(i18nT('services.api.kieNoTaskId'));
     }
 
     // Polling recordInfo
@@ -1656,7 +1676,7 @@ export async function generateImageRequest({
       }
     }
 
-    throw new Error('Kie.ai Bildgenerierung Timeout: Die Aufgabe hat zu lange gedauert.');
+    throw new Error(i18nT('services.api.kieImageTimeout'));
   }
 
   // Align DALL-E model IDs on Requesty router
@@ -2041,7 +2061,7 @@ export async function enhancePromptWithAI({ prompt, endpoint, apiKey, model, cor
     'Authorization': `Bearer ${apiKey.trim()}`
   };
 
-  if (!requestUrl.includes('kie.ai') && (corsMode === 'proxy' || (corsMode === 'auto' && window.location.protocol.startsWith('http')))) {
+  if (!requestUrl.includes('kie.ai') && (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')))) {
     requestUrl = '/api/chat';
     headers['x-api-endpoint'] = endpoint;
   }
@@ -2067,10 +2087,11 @@ export async function enhancePromptWithAI({ prompt, endpoint, apiKey, model, cor
   return enhanced || prompt;
 }
 
-export async function testProviderConnection({ endpoint, apiKey, model, type = 'chat', corsMode = 'auto' }) {
+export async function testProviderConnection({ endpoint, apiKey, model, defaultModel, type = 'chat', corsMode = 'auto' }) {
   if (!endpoint || !endpoint.trim()) {
-    return { success: false, message: 'Kein Endpoint angegeben.' };
+    return { success: false, message: i18nT('services.api.test.noEndpoint') };
   }
+  const effectiveModel = (model || defaultModel || '').trim();
   const cleanEp = endpoint.trim();
   const isLocal = cleanEp.includes('localhost') || cleanEp.includes('127.0.0.1');
   const cleanKey = (apiKey || '').trim() || (isLocal ? 'dummy-local-key' : '');
@@ -2089,7 +2110,7 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
     'Authorization': `Bearer ${cleanKey}`
   };
 
-  if (!cleanEp.includes('kie.ai') && !isLocal && (corsMode === 'proxy' || (corsMode === 'auto' && window.location.protocol.startsWith('http')))) {
+  if (!cleanEp.includes('kie.ai') && !isLocal && (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')))) {
     requestUrl = '/api/chat';
     headers['x-api-endpoint'] = cleanEp;
   }
@@ -2116,7 +2137,7 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
               status: json.code,
               latencyMs,
               isKie: true,
-              message: `Kie.ai Fehler: ${json.msg || 'API-Key ungültig'}`
+              message: i18nT('services.api.test.kieError', { msg: json.msg || i18nT('services.api.test.kieKeyInvalid') })
             };
           }
           const creditVal = json.data?.credit ?? json.credit;
@@ -2134,11 +2155,46 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
             status: res.status,
             latencyMs,
             isKie: true,
-            message: 'Kie.ai API-Key ist ungültig oder abgelaufen.'
+            message: i18nT('services.api.test.kieKeyExpired')
           };
         }
       } catch (e) {
         // Fallback to chat ping below
+      }
+    }
+
+    // Google Gemini Direct (AI Studio) Connection Check
+    if (endpoint.includes('generativelanguage.googleapis.com') || endpoint.includes('google')) {
+      const geminiTestUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${cleanKey}`;
+      let mReqUrl = geminiTestUrl;
+      const mHeaders = { 'Content-Type': 'application/json' };
+      if (!isLocal && (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')))) {
+        mReqUrl = '/api/chat';
+        mHeaders['x-api-endpoint'] = geminiTestUrl;
+      }
+      try {
+        const mRes = await fetch(mReqUrl, { method: 'GET', headers: mHeaders });
+        const latencyMs = Date.now() - startTime;
+        if (mRes.ok) {
+          const mJson = await mRes.json().catch(() => ({}));
+          const modelCount = Array.isArray(mJson.models) ? mJson.models.length : null;
+          const countMsg = modelCount !== null ? i18nT('services.api.test.geminiCountSuffix', { count: modelCount }) : '';
+          return {
+            success: true,
+            status: 200,
+            latencyMs,
+            message: `Mit Google Gemini verbunden${countMsg} (${latencyMs}ms)`
+          };
+        } else {
+          return {
+            success: false,
+            status: mRes.status,
+            latencyMs,
+            message: i18nT('services.api.test.geminiKeyInvalid')
+          };
+        }
+      } catch (gemErr) {
+        // Fallback to general checks below
       }
     }
 
@@ -2149,6 +2205,8 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
         modelsUrl = cleanEp.replace(/\/chat\/completions\/?$/, '/models');
       } else if (cleanEp.endsWith('/completions')) {
         modelsUrl = cleanEp.replace(/\/completions\/?$/, '/models');
+      } else if (cleanEp.endsWith('/api/chat')) {
+        modelsUrl = cleanEp.replace(/\/api\/chat\/?$/, '/api/tags');
       } else if (cleanEp.endsWith('/v1')) {
         modelsUrl = `${cleanEp}/models`;
       } else if (cleanEp.includes('/v1/')) {
@@ -2158,7 +2216,7 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
       if (modelsUrl) {
         let mReqUrl = modelsUrl;
         const mHeaders = { ...headers };
-        if (!isLocal && (corsMode === 'proxy' || (corsMode === 'auto' && window.location.protocol.startsWith('http')))) {
+        if (!isLocal && (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')))) {
           mReqUrl = '/api/chat';
           mHeaders['x-api-endpoint'] = modelsUrl;
         }
@@ -2167,20 +2225,22 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
           const latencyMs = Date.now() - startTime;
           if (mRes.ok) {
             const mJson = await mRes.json().catch(() => ({}));
-            const modelCount = Array.isArray(mJson.data) ? mJson.data.length : null;
-            const countMsg = modelCount !== null ? ` (${modelCount} Modelle verfügbar)` : '';
+            const modelCount = Array.isArray(mJson.data)
+              ? mJson.data.length
+              : (Array.isArray(mJson.models) ? mJson.models.length : null);
+            const countMsg = modelCount !== null ? i18nT('services.api.test.modelsCountSuffix', { count: modelCount }) : '';
             return {
               success: true,
               status: 200,
               latencyMs,
-              message: `Verbindung erfolgreich hergestellt${countMsg} (${latencyMs}ms)`
+              message: i18nT('services.api.test.connectionSuccess', { countMsg, ms: latencyMs })
             };
           } else if (mRes.status === 401 || mRes.status === 403) {
             return {
               success: false,
               status: mRes.status,
               latencyMs,
-              message: 'Authentifizierungsfehler: API-Key ist ungültig oder unzureichend berechtigt.'
+              message: i18nT('services.api.test.authError')
             };
           }
         } catch {
@@ -2202,7 +2262,7 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
       headers['x-api-key'] = cleanKey;
       headers['anthropic-version'] = '2023-06-01';
       payload = {
-        model: model || 'claude-3-5-sonnet-20241022',
+        model: effectiveModel || 'claude-3-5-sonnet-20241022',
         messages: [{ role: 'user', content: 'Ping' }],
         max_tokens: 3
       };
@@ -2210,7 +2270,7 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
       if (type === 'image') {
         // Instant non-credit consuming check via Requesty image catalog
         const testEp = 'https://router.requesty.ai/v1/models/image';
-        if (corsMode === 'auto' || window.location.protocol.startsWith('http')) {
+        if (corsMode === 'auto' || (typeof window !== 'undefined' && window.location.protocol.startsWith('http'))) {
           requestUrl = '/api/chat';
           headers['x-api-endpoint'] = testEp;
         } else {
@@ -2237,7 +2297,7 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
         };
       } else {
         payload = {
-          model: model || 'openai/gpt-4o-mini',
+          model: effectiveModel || 'openai/gpt-4o-mini',
           messages: [{ role: 'user', content: 'Ping' }],
           max_tokens: 3,
           stream: false
@@ -2245,23 +2305,23 @@ export async function testProviderConnection({ endpoint, apiKey, model, type = '
       }
     } else if (type === 'image') {
       payload = {
-        model: model || 'dall-e-3',
+        model: effectiveModel || 'dall-e-3',
         prompt: 'test ping',
         n: 1,
         size: '1024x1024'
       };
     } else {
       // Cloudflare v1 / OpenAI / Kie format
-      let testModel = model;
+      let testModel = effectiveModel;
       if (cleanEp.includes('cloudflare.com') && (!testModel || testModel.includes('gpt-4o'))) {
         testModel = '@cf/meta/llama-3.3-70b-instruct';
       } else if (cleanEp.includes('kie.ai')) {
-        testModel = (model === 'gpt-4o' || model === 'gpt-4o-mini') ? model : 'gpt-5-2';
+        testModel = (effectiveModel === 'gpt-4o' || effectiveModel === 'gpt-4o-mini') ? effectiveModel : 'gpt-5-2';
         if (testModel === 'gpt-5-2') {
           requestUrl = 'https://api.kie.ai/gpt-5-2/v1/chat/completions';
         }
       } else {
-        testModel = model || (cleanEp.includes('groq.com') ? 'llama-3.3-70b-versatile' : (cleanEp.includes('deepseek.com') ? 'deepseek-chat' : 'gpt-4o-mini'));
+        testModel = effectiveModel || (cleanEp.includes('groq.com') ? 'llama-3.3-70b-versatile' : (cleanEp.includes('deepseek.com') ? 'deepseek-chat' : 'gpt-4o-mini'));
       }
       payload = {
         model: testModel,
@@ -2422,7 +2482,7 @@ export function classifyModelId(modelId = '', metadata = null) {
 
   // 2. Video-Modelle (Text-to-Video, Image-to-Video, Motion)
   if (
-    /kling|runway|luma|sora|pika|hailuo|minimax.*video|svd|stable-video|wan-?2|cogvideo|animatediff|videocrafter|ltx-video|hunyuan.*video|text2video|img2video|\bvideo\b/i.test(id)
+    /\bkling|\brunway|\bluma|\bsora|\bpika|\bhailuo|minimax.*video|\bsvd\b|\bsvd[-_]|stable-video|\bwan-?2|cogvideo|animatediff|videocrafter|ltx-video|hunyuan.*video|text2video|img2video|\bvideo\b/i.test(id)
   ) {
     return 'video';
   }
@@ -2460,12 +2520,12 @@ export function generateProbeUrls(baseEndpoint) {
   if (!baseEndpoint || typeof baseEndpoint !== 'string') return [];
   const trimmed = baseEndpoint.trim();
   const clean = trimmed
-    .replace(/\/chat\/completions|\/completions|\/messages|\/audio\/.*|\/images\/.*/i, '')
+    .replace(/\/(api\/chat|api\/generate|chat\/completions|completions|chat|generate|messages|audio\/.*|images\/.*)$/i, '')
     .replace(/\/+$/, '');
 
   if (!clean) return [];
 
-  // Auch Root-Origin ohne /v1, /api/v1 einbeziehen
+  // Auch Root-Origin ohne /v1, /api/v1, /api einbeziehen
   const root = clean.replace(/\/api\/v1$|\/api$|\/v1$|\/v2$/i, '');
 
   const candidates = [
@@ -2473,7 +2533,8 @@ export function generateProbeUrls(baseEndpoint) {
     `${clean}/v1/models`,
     `${clean}/api/v1/models`,
     `${clean}/openai/v1/models`,
-    `${clean}/api/tags`,                    // Ollama lokale Instanzen
+    `${clean}/api/tags`,                    // Ollama lokale & remote Instanzen
+    `${clean}/tags`,                        // Ollama /api Basis
     `${clean}/model/info`,                  // LiteLLM Proxys
     `${clean}/api/v1/models?category=audio`,// Audio-spezifische Pfade
     `${clean}/api/v1/models?category=video`,// Video-spezifische Pfade
@@ -2491,12 +2552,17 @@ export function generateProbeUrls(baseEndpoint) {
     );
   }
 
+  // Falls der Endpunkt selbst direkt auf /models oder /tags verweist
+  if (/\/models|\/tags/i.test(trimmed)) {
+    candidates.unshift(trimmed);
+  }
+
   return Array.from(new Set(candidates));
 }
 
 /**
  * Relevanz-Filter / Utility-Gatekeeper:
- * Prüft, ob ein Modell in Mosaicoder operativ genutzt werden kann (Code/Chat, Image, Voice, Video, Music).
+ * Prüft, ob ein Modell in Byokspace operativ genutzt werden kann (Code/Chat, Image, Voice, Video, Music).
  * Verwirft nicht-generative Hilfsmodelle wie Embeddings, Reranker, Moderationsfilter, Mask-Classifier und Reward-Modelle.
  */
 export function isGenerativeUtilityModel(modelId, metadata = null) {
@@ -2597,19 +2663,13 @@ export async function fetchProviderModels({
 
   const getProxyFetch = async (url, customHeaders = {}) => {
     const isBrowser = typeof window !== 'undefined';
+    const isLocal = url.includes('localhost') || url.includes('127.0.0.1');
     const headers = {
       'Authorization': `Bearer ${cleanKey}`,
       ...customHeaders
     };
 
-    // 1. Immer zuerst direkten Aufruf versuchen
-    try {
-      const directRes = await fetch(url, { method: 'GET', headers });
-      if (directRes.ok) {
-        return await directRes.json();
-      }
-    } catch (directErr) {
-      // 2. Nur bei Netzwerk-/CORS-Fehler Fallback auf den lokalen Proxy
+    const tryProxy = async () => {
       if (isBrowser && window.location.protocol.startsWith('http') && corsMode !== 'direct') {
         try {
           const proxyRes = await fetch('/api/chat', {
@@ -2624,6 +2684,30 @@ export async function fetchProviderModels({
           }
         } catch {}
       }
+      return null;
+    };
+
+    // Bei externen URLs im Browser mit proxy-Modus direkt Proxy nutzen
+    if (!isLocal && isBrowser && corsMode === 'proxy') {
+      const pData = await tryProxy();
+      if (pData) return pData;
+    }
+
+    // 1. Immer zuerst direkten Aufruf versuchen
+    try {
+      const directRes = await fetch(url, { method: 'GET', headers });
+      if (directRes.ok) {
+        return await directRes.json();
+      }
+      // Falls 403 / 401 im Browser auftritt: Proxy-Fallback prüfen
+      if (!isLocal && isBrowser && (directRes.status === 403 || directRes.status === 401 || directRes.status === 405)) {
+        const pData = await tryProxy();
+        if (pData) return pData;
+      }
+    } catch (directErr) {
+      // 2. Nur bei Netzwerk-/CORS-Fehler Fallback auf den lokalen Proxy
+      const pData = await tryProxy();
+      if (pData) return pData;
     }
     return null;
   };

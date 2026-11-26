@@ -1,9 +1,12 @@
-/**
- * voiceUtils.js - Modulares Audio- & Voice-Toolkit für Mosaicoder
+﻿/**
+ * voiceUtils.js - Modulares Audio- & Voice-Toolkit für Byokspace
  * Bietet Web Speech API, MediaRecorder, Voice Cloning, Whisper STT und Cloud TTS
  */
 
-const VOICE_DB_NAME = 'Mosaicoder_VoiceDB_v1';
+import { t as i18nT } from '../i18n/index.js';
+
+const VOICE_DB_NAME = 'Byokspace_VoiceDB_v1';
+const LEGACY_VOICE_DB_NAME = 'Mosaicoder_VoiceDB_v1';
 const VOICE_DB_VERSION = 1;
 const STORE_CLONES = 'cloned_voices';
 const STORE_HISTORY = 'voice_history';
@@ -13,23 +16,152 @@ const STORE_HISTORY = 'voice_history';
 // ==========================================
 
 export const COMPATIBLE_TTS_MODELS = [
-  { id: 'elevenlabs/text-to-speech-multilingual-v2', name: 'ElevenLabs Multilingual v2', provider: 'elevenlabs', desc: 'Exzellentes Voice Cloning & Nuancen' },
-  { id: 'elevenlabs/text-to-speech-turbo-2-5', name: 'ElevenLabs Turbo 2.5', provider: 'elevenlabs', desc: 'Geringe Latenz & 32 Sprachen' },
-  { id: 'elevenlabs/text-to-dialogue-v3', name: 'ElevenLabs Eleven V3 Dialogue', provider: 'elevenlabs', desc: 'Emotionale Dialoge & Mehrpersonen-Szenen' },
-  { id: 'google/gemini-3-1-flash-tts', name: 'Google Gemini 3.1 Flash TTS', provider: 'google', desc: 'Ultraschnelle multimodale Sprachsynthese' },
-  { id: 'tts-1', name: 'OpenAI tts-1 (Standard & Schnell)', provider: 'openai', desc: 'Optimiert für geringe Latenz' },
-  { id: 'tts-1-hd', name: 'OpenAI tts-1-hd (High Definition)', provider: 'openai', desc: 'Höchste Audioqualität und Klarheit' },
-  { id: 'eleven_multilingual_v2', name: 'ElevenLabs Multilingual v2 (Legacy ID)', provider: 'elevenlabs', desc: 'Exzellentes Voice Cloning & Nuancen' },
-  { id: 'eleven_turbo_v2_5', name: 'ElevenLabs Turbo v2.5 (Legacy ID)', provider: 'elevenlabs', desc: 'Geringe Latenz & 32 Sprachen' },
-  { id: 'eleven_flash_v2_5', name: 'ElevenLabs Flash v2.5 (Legacy ID)', provider: 'elevenlabs', desc: 'Ultraschnelle Generierung' }
+  { id: 'elevenlabs/text-to-speech-multilingual-v2', name: 'ElevenLabs Multilingual v2', provider: 'elevenlabs', get desc() { return i18nT('services.voice.ttsModels.elevenMultilingualDesc'); } },
+  { id: 'elevenlabs/text-to-speech-turbo-2-5', name: 'ElevenLabs Turbo 2.5', provider: 'elevenlabs', get desc() { return i18nT('services.voice.ttsModels.elevenTurboDesc'); } },
+  { id: 'elevenlabs/text-to-dialogue-v3', name: 'ElevenLabs Eleven V3 Dialogue', provider: 'elevenlabs', get desc() { return i18nT('services.voice.ttsModels.elevenDialogueDesc'); } },
+  { id: 'google/gemini-3-1-flash-tts', name: 'Google Gemini 3.1 Flash TTS', provider: 'google', get desc() { return i18nT('services.voice.ttsModels.geminiTtsDesc'); } },
+  { id: 'tts-1', name: 'OpenAI tts-1 (Standard & Schnell)', provider: 'openai', get desc() { return i18nT('services.voice.ttsModels.openaiTts1Desc'); } },
+  { id: 'tts-1-hd', name: 'OpenAI tts-1-hd (High Definition)', provider: 'openai', get desc() { return i18nT('services.voice.ttsModels.openaiTts1HdDesc'); } },
+  { id: 'eleven_multilingual_v2', name: 'ElevenLabs Multilingual v2 (Legacy ID)', provider: 'elevenlabs', get desc() { return i18nT('services.voice.ttsModels.elevenMultilingualDesc'); } },
+  { id: 'eleven_turbo_v2_5', name: 'ElevenLabs Turbo v2.5 (Legacy ID)', provider: 'elevenlabs', get desc() { return i18nT('services.voice.ttsModels.elevenTurboDesc'); } },
+  { id: 'eleven_flash_v2_5', name: 'ElevenLabs Flash v2.5 (Legacy ID)', provider: 'elevenlabs', get desc() { return i18nT('services.voice.ttsModels.elevenFlashDesc'); } }
 ];
 
 export const COMPATIBLE_STT_MODELS = [
-  { id: 'whisper-1', name: 'OpenAI Whisper-1', provider: 'openai', endpoint: 'https://api.openai.com/v1/audio/transcriptions', desc: 'Standard Whisper Modell für Mehrsprachigkeit' },
-  { id: 'nvidia/nemotron-3-5-transcribe', name: 'NVIDIA Nemotron 3.5 Transcribe', provider: 'nvidia', endpoint: 'https://api.kie.ai/openai/v1/audio/transcriptions', desc: 'Hochpräzise Speech-to-Text Transkription' },
-  { id: 'whisper-large-v3', name: 'Groq Whisper Large v3', provider: 'groq', endpoint: 'https://api.groq.com/openai/v1/audio/transcriptions', desc: 'Extrem schnelle Transkription mit LPU-Beschleunigung' },
-  { id: 'whisper-large-v3-turbo', name: 'Groq Whisper Large v3 Turbo', provider: 'groq', endpoint: 'https://api.groq.com/openai/v1/audio/transcriptions', desc: 'Neuestes Turbo-Modell mit optimierter Geschwindigkeit' },
-  { id: 'distil-whisper-large-v3-en', name: 'Groq Distil-Whisper (Englisch)', provider: 'groq', endpoint: 'https://api.groq.com/openai/v1/audio/transcriptions', desc: 'Spezialisiert für englische Sprache' }
+  { id: 'whisper-1', name: 'OpenAI Whisper-1', provider: 'openai', endpoint: 'https://api.openai.com/v1/audio/transcriptions', get desc() { return i18nT('services.voice.sttModels.whisper1Desc'); } },
+  { id: 'nvidia/nemotron-3-5-transcribe', name: 'NVIDIA Nemotron 3.5 Transcribe', provider: 'nvidia', endpoint: 'https://api.kie.ai/openai/v1/audio/transcriptions', get desc() { return i18nT('services.voice.sttModels.nemotronDesc'); } },
+  { id: 'whisper-large-v3', name: 'Groq Whisper Large v3', provider: 'groq', endpoint: 'https://api.groq.com/openai/v1/audio/transcriptions', get desc() { return i18nT('services.voice.sttModels.groqWhisperDesc'); } },
+  { id: 'whisper-large-v3-turbo', name: 'Groq Whisper Large v3 Turbo', provider: 'groq', endpoint: 'https://api.groq.com/openai/v1/audio/transcriptions', get desc() { return i18nT('services.voice.sttModels.groqWhisperTurboDesc'); } },
+  { id: 'distil-whisper-large-v3-en', name: 'Groq Distil-Whisper (Englisch)', provider: 'groq', endpoint: 'https://api.groq.com/openai/v1/audio/transcriptions', get desc() { return i18nT('services.voice.sttModels.distilWhisperEnDesc'); } }
+];
+
+export const SUPPORTED_STT_LANGUAGES = [
+  // Deutschsprachig & Mitteleuropa
+  { value: 'de-DE', get label() { return i18nT('services.voice.sttLanguages.de-DE'); }, sublabel: 'de-DE' },
+  { value: 'de-AT', get label() { return i18nT('services.voice.sttLanguages.de-AT'); }, sublabel: 'de-AT' },
+  { value: 'de-CH', get label() { return i18nT('services.voice.sttLanguages.de-CH'); }, sublabel: 'de-CH' },
+  { value: 'de-LU', get label() { return i18nT('services.voice.sttLanguages.de-LU'); }, sublabel: 'de-LU' },
+  { value: 'de-BE', get label() { return i18nT('services.voice.sttLanguages.de-BE'); }, sublabel: 'de-BE' },
+  { value: 'de-LI', get label() { return i18nT('services.voice.sttLanguages.de-LI'); }, sublabel: 'de-LI' },
+
+  // Englischsprachig
+  { value: 'en-US', get label() { return i18nT('services.voice.sttLanguages.en-US'); }, sublabel: 'en-US' },
+  { value: 'en-GB', get label() { return i18nT('services.voice.sttLanguages.en-GB'); }, sublabel: 'en-GB' },
+  { value: 'en-AU', get label() { return i18nT('services.voice.sttLanguages.en-AU'); }, sublabel: 'en-AU' },
+  { value: 'en-CA', get label() { return i18nT('services.voice.sttLanguages.en-CA'); }, sublabel: 'en-CA' },
+  { value: 'en-IE', get label() { return i18nT('services.voice.sttLanguages.en-IE'); }, sublabel: 'en-IE' },
+  { value: 'en-NZ', get label() { return i18nT('services.voice.sttLanguages.en-NZ'); }, sublabel: 'en-NZ' },
+  { value: 'en-ZA', get label() { return i18nT('services.voice.sttLanguages.en-ZA'); }, sublabel: 'en-ZA' },
+  { value: 'en-IN', get label() { return i18nT('services.voice.sttLanguages.en-IN'); }, sublabel: 'en-IN' },
+  { value: 'en-SG', get label() { return i18nT('services.voice.sttLanguages.en-SG'); }, sublabel: 'en-SG' },
+  { value: 'en-PH', get label() { return i18nT('services.voice.sttLanguages.en-PH'); }, sublabel: 'en-PH' },
+
+  // Spanischsprachig
+  { value: 'es-ES', get label() { return i18nT('services.voice.sttLanguages.es-ES'); }, sublabel: 'es-ES' },
+  { value: 'es-MX', get label() { return i18nT('services.voice.sttLanguages.es-MX'); }, sublabel: 'es-MX' },
+  { value: 'es-US', get label() { return i18nT('services.voice.sttLanguages.es-US'); }, sublabel: 'es-US' },
+  { value: 'es-AR', get label() { return i18nT('services.voice.sttLanguages.es-AR'); }, sublabel: 'es-AR' },
+  { value: 'es-CO', get label() { return i18nT('services.voice.sttLanguages.es-CO'); }, sublabel: 'es-CO' },
+  { value: 'es-CL', get label() { return i18nT('services.voice.sttLanguages.es-CL'); }, sublabel: 'es-CL' },
+  { value: 'es-PE', get label() { return i18nT('services.voice.sttLanguages.es-PE'); }, sublabel: 'es-PE' },
+
+  // Französischsprachig
+  { value: 'fr-FR', get label() { return i18nT('services.voice.sttLanguages.fr-FR'); }, sublabel: 'fr-FR' },
+  { value: 'fr-CA', get label() { return i18nT('services.voice.sttLanguages.fr-CA'); }, sublabel: 'fr-CA' },
+  { value: 'fr-CH', get label() { return i18nT('services.voice.sttLanguages.fr-CH'); }, sublabel: 'fr-CH' },
+  { value: 'fr-BE', get label() { return i18nT('services.voice.sttLanguages.fr-BE'); }, sublabel: 'fr-BE' },
+
+  // Italienisch & Iberisch
+  { value: 'it-IT', get label() { return i18nT('services.voice.sttLanguages.it-IT'); }, sublabel: 'it-IT' },
+  { value: 'it-CH', get label() { return i18nT('services.voice.sttLanguages.it-CH'); }, sublabel: 'it-CH' },
+  { value: 'pt-PT', get label() { return i18nT('services.voice.sttLanguages.pt-PT'); }, sublabel: 'pt-PT' },
+  { value: 'pt-BR', get label() { return i18nT('services.voice.sttLanguages.pt-BR'); }, sublabel: 'pt-BR' },
+  { value: 'ca-ES', get label() { return i18nT('services.voice.sttLanguages.ca-ES'); }, sublabel: 'ca-ES' },
+  { value: 'gl-ES', get label() { return i18nT('services.voice.sttLanguages.gl-ES'); }, sublabel: 'gl-ES' },
+  { value: 'eu-ES', get label() { return i18nT('services.voice.sttLanguages.eu-ES'); }, sublabel: 'eu-ES' },
+
+  // Benelux & Skandinavien
+  { value: 'nl-NL', get label() { return i18nT('services.voice.sttLanguages.nl-NL'); }, sublabel: 'nl-NL' },
+  { value: 'nl-BE', get label() { return i18nT('services.voice.sttLanguages.nl-BE'); }, sublabel: 'nl-BE' },
+  { value: 'sv-SE', get label() { return i18nT('services.voice.sttLanguages.sv-SE'); }, sublabel: 'sv-SE' },
+  { value: 'da-DK', get label() { return i18nT('services.voice.sttLanguages.da-DK'); }, sublabel: 'da-DK' },
+  { value: 'no-NO', get label() { return i18nT('services.voice.sttLanguages.no-NO'); }, sublabel: 'no-NO' },
+  { value: 'fi-FI', get label() { return i18nT('services.voice.sttLanguages.fi-FI'); }, sublabel: 'fi-FI' },
+  { value: 'is-IS', get label() { return i18nT('services.voice.sttLanguages.is-IS'); }, sublabel: 'is-IS' },
+
+  // Ost- & Südosteuropa
+  { value: 'pl-PL', get label() { return i18nT('services.voice.sttLanguages.pl-PL'); }, sublabel: 'pl-PL' },
+  { value: 'uk-UA', get label() { return i18nT('services.voice.sttLanguages.uk-UA'); }, sublabel: 'uk-UA' },
+  { value: 'ru-RU', get label() { return i18nT('services.voice.sttLanguages.ru-RU'); }, sublabel: 'ru-RU' },
+  { value: 'tr-TR', get label() { return i18nT('services.voice.sttLanguages.tr-TR'); }, sublabel: 'tr-TR' },
+  { value: 'cs-CZ', get label() { return i18nT('services.voice.sttLanguages.cs-CZ'); }, sublabel: 'cs-CZ' },
+  { value: 'sk-SK', get label() { return i18nT('services.voice.sttLanguages.sk-SK'); }, sublabel: 'sk-SK' },
+  { value: 'hu-HU', get label() { return i18nT('services.voice.sttLanguages.hu-HU'); }, sublabel: 'hu-HU' },
+  { value: 'ro-RO', get label() { return i18nT('services.voice.sttLanguages.ro-RO'); }, sublabel: 'ro-RO' },
+  { value: 'bg-BG', get label() { return i18nT('services.voice.sttLanguages.bg-BG'); }, sublabel: 'bg-BG' },
+  { value: 'el-GR', get label() { return i18nT('services.voice.sttLanguages.el-GR'); }, sublabel: 'el-GR' },
+  { value: 'hr-HR', get label() { return i18nT('services.voice.sttLanguages.hr-HR'); }, sublabel: 'hr-HR' },
+  { value: 'sr-RS', get label() { return i18nT('services.voice.sttLanguages.sr-RS'); }, sublabel: 'sr-RS' },
+  { value: 'sl-SI', get label() { return i18nT('services.voice.sttLanguages.sl-SI'); }, sublabel: 'sl-SI' },
+  { value: 'bs-BA', get label() { return i18nT('services.voice.sttLanguages.bs-BA'); }, sublabel: 'bs-BA' },
+  { value: 'mk-MK', get label() { return i18nT('services.voice.sttLanguages.mk-MK'); }, sublabel: 'mk-MK' },
+  { value: 'sq-AL', get label() { return i18nT('services.voice.sttLanguages.sq-AL'); }, sublabel: 'sq-AL' },
+
+  // Baltikum
+  { value: 'et-EE', get label() { return i18nT('services.voice.sttLanguages.et-EE'); }, sublabel: 'et-EE' },
+  { value: 'lv-LV', get label() { return i18nT('services.voice.sttLanguages.lv-LV'); }, sublabel: 'lv-LV' },
+  { value: 'lt-LT', get label() { return i18nT('services.voice.sttLanguages.lt-LT'); }, sublabel: 'lt-LT' },
+
+  // Kaukasus & Zentralasien
+  { value: 'ka-GE', get label() { return i18nT('services.voice.sttLanguages.ka-GE'); }, sublabel: 'ka-GE' },
+  { value: 'hy-AM', get label() { return i18nT('services.voice.sttLanguages.hy-AM'); }, sublabel: 'hy-AM' },
+  { value: 'az-AZ', get label() { return i18nT('services.voice.sttLanguages.az-AZ'); }, sublabel: 'az-AZ' },
+  { value: 'kk-KZ', get label() { return i18nT('services.voice.sttLanguages.kk-KZ'); }, sublabel: 'kk-KZ' },
+  { value: 'uz-UZ', get label() { return i18nT('services.voice.sttLanguages.uz-UZ'); }, sublabel: 'uz-UZ' },
+  { value: 'mn-MN', get label() { return i18nT('services.voice.sttLanguages.mn-MN'); }, sublabel: 'mn-MN' },
+
+  // Naher Osten & Nordafrika
+  { value: 'ar-SA', get label() { return i18nT('services.voice.sttLanguages.ar-SA'); }, sublabel: 'ar-SA' },
+  { value: 'ar-AE', get label() { return i18nT('services.voice.sttLanguages.ar-AE'); }, sublabel: 'ar-AE' },
+  { value: 'ar-EG', get label() { return i18nT('services.voice.sttLanguages.ar-EG'); }, sublabel: 'ar-EG' },
+  { value: 'he-IL', get label() { return i18nT('services.voice.sttLanguages.he-IL'); }, sublabel: 'he-IL' },
+  { value: 'fa-IR', get label() { return i18nT('services.voice.sttLanguages.fa-IR'); }, sublabel: 'fa-IR' },
+
+  // Südasien
+  { value: 'hi-IN', get label() { return i18nT('services.voice.sttLanguages.hi-IN'); }, sublabel: 'hi-IN' },
+  { value: 'bn-BD', get label() { return i18nT('services.voice.sttLanguages.bn-BD'); }, sublabel: 'bn-BD' },
+  { value: 'bn-IN', get label() { return i18nT('services.voice.sttLanguages.bn-IN'); }, sublabel: 'bn-IN' },
+  { value: 'ur-PK', get label() { return i18nT('services.voice.sttLanguages.ur-PK'); }, sublabel: 'ur-PK' },
+  { value: 'ta-IN', get label() { return i18nT('services.voice.sttLanguages.ta-IN'); }, sublabel: 'ta-IN' },
+  { value: 'te-IN', get label() { return i18nT('services.voice.sttLanguages.te-IN'); }, sublabel: 'te-IN' },
+  { value: 'mr-IN', get label() { return i18nT('services.voice.sttLanguages.mr-IN'); }, sublabel: 'mr-IN' },
+  { value: 'gu-IN', get label() { return i18nT('services.voice.sttLanguages.gu-IN'); }, sublabel: 'gu-IN' },
+  { value: 'kn-IN', get label() { return i18nT('services.voice.sttLanguages.kn-IN'); }, sublabel: 'kn-IN' },
+  { value: 'ml-IN', get label() { return i18nT('services.voice.sttLanguages.ml-IN'); }, sublabel: 'ml-IN' },
+  { value: 'pa-IN', get label() { return i18nT('services.voice.sttLanguages.pa-IN'); }, sublabel: 'pa-IN' },
+  { value: 'ne-NP', get label() { return i18nT('services.voice.sttLanguages.ne-NP'); }, sublabel: 'ne-NP' },
+  { value: 'si-LK', get label() { return i18nT('services.voice.sttLanguages.si-LK'); }, sublabel: 'si-LK' },
+
+  // Ostasien & Südostasien
+  { value: 'ja-JP', get label() { return i18nT('services.voice.sttLanguages.ja-JP'); }, sublabel: 'ja-JP' },
+  { value: 'zh-CN', get label() { return i18nT('services.voice.sttLanguages.zh-CN'); }, sublabel: 'zh-CN' },
+  { value: 'zh-TW', get label() { return i18nT('services.voice.sttLanguages.zh-TW'); }, sublabel: 'zh-TW' },
+  { value: 'zh-HK', get label() { return i18nT('services.voice.sttLanguages.zh-HK'); }, sublabel: 'zh-HK' },
+  { value: 'ko-KR', get label() { return i18nT('services.voice.sttLanguages.ko-KR'); }, sublabel: 'ko-KR' },
+  { value: 'vi-VN', get label() { return i18nT('services.voice.sttLanguages.vi-VN'); }, sublabel: 'vi-VN' },
+  { value: 'th-TH', get label() { return i18nT('services.voice.sttLanguages.th-TH'); }, sublabel: 'th-TH' },
+  { value: 'id-ID', get label() { return i18nT('services.voice.sttLanguages.id-ID'); }, sublabel: 'id-ID' },
+  { value: 'ms-MY', get label() { return i18nT('services.voice.sttLanguages.ms-MY'); }, sublabel: 'ms-MY' },
+  { value: 'fil-PH', get label() { return i18nT('services.voice.sttLanguages.fil-PH'); }, sublabel: 'fil-PH' },
+
+  // Afrika
+  { value: 'sw-KE', get label() { return i18nT('services.voice.sttLanguages.sw-KE'); }, sublabel: 'sw-KE' },
+  { value: 'sw-TZ', get label() { return i18nT('services.voice.sttLanguages.sw-TZ'); }, sublabel: 'sw-TZ' },
+  { value: 'af-ZA', get label() { return i18nT('services.voice.sttLanguages.af-ZA'); }, sublabel: 'af-ZA' },
+  { value: 'am-ET', get label() { return i18nT('services.voice.sttLanguages.am-ET'); }, sublabel: 'am-ET' },
+
+  // Benutzerdefiniert
+  { value: 'custom', get label() { return i18nT('services.voice.sttLanguages.custom'); }, get sublabel() { return i18nT('services.voice.sttLanguages.customSublabel'); } }
 ];
 
 export function isEndpointCompatibleForTTS(endpoint) {
@@ -50,7 +182,7 @@ export function isEndpointCompatibleForSTT(endpoint) {
 
 export function validateAudioModelCompatibility(modelId, type = 'tts') {
   const m = (modelId || '').toLowerCase().trim();
-  if (!m) return { valid: false, reason: 'Kein Modell angegeben.' };
+  if (!m) return { valid: false, reason: i18nT('services.voice.noModelSpecified') };
 
   // Explicit check against chat models
   const isChatModel = m.startsWith('gpt-4') || m.startsWith('gpt-3') || m.startsWith('o1') || m.startsWith('o3') ||
@@ -59,7 +191,7 @@ export function validateAudioModelCompatibility(modelId, type = 'tts') {
   if (isChatModel) {
     return {
       valid: false,
-      reason: `"${modelId}" ist ein reines Text/Chat-Modell und unterstützt keine direkte ${type === 'tts' ? 'Sprachsynthese (TTS)' : 'Audio-Transkription (STT)'}.`
+      reason: i18nT('services.voice.textOnlyReason', { model: modelId, typeLabel: type === 'tts' ? i18nT('services.voice.typeTts') : i18nT('services.voice.typeStt') })
     };
   }
 
@@ -67,7 +199,7 @@ export function validateAudioModelCompatibility(modelId, type = 'tts') {
     const isTts = m.includes('tts') || m.includes('eleven') || m.includes('voice') || m.includes('speech') || m.includes('dialogue');
     return {
       valid: isTts,
-      reason: isTts ? null : `"${modelId}" ist kein verifiziertes Text-to-Speech Modell.`
+      reason: isTts ? null : i18nT('services.voice.notVerifiedTts', { modelId })
     };
   }
 
@@ -75,7 +207,7 @@ export function validateAudioModelCompatibility(modelId, type = 'tts') {
     const isStt = m.includes('whisper') || m.includes('transcrib') || m.includes('stt') || m.includes('asr');
     return {
       valid: isStt,
-      reason: isStt ? null : `"${modelId}" ist kein verifiziertes Speech-to-Text Modell.`
+      reason: isStt ? null : i18nT('services.voice.notVerifiedStt', { modelId })
     };
   }
 
@@ -124,30 +256,30 @@ export function getAvailableTTSModelsForEndpoint(endpoint, dynamicModelsCache = 
   // 2. Fallbacks nach Provider
   if (isKie) {
     return filterDisabled([
-      { id: 'elevenlabs/text-to-speech-multilingual-v2', name: 'ElevenLabs Multilingual v2 (Kie.ai)', desc: 'Emotionale Nuancen & 32 Sprachen' },
-      { id: 'elevenlabs/text-to-speech-turbo-2-5', name: 'ElevenLabs Turbo 2.5 (Kie.ai)', desc: 'Extrem geringe Latenz & hohe Qualität' },
-      { id: 'elevenlabs/text-to-dialogue-v3', name: 'ElevenLabs Eleven V3 Dialogue (Kie.ai)', desc: 'Spezialisiert auf Dialoge & Mehrpersonen-Szenen' },
-      { id: 'google/gemini-3-1-flash-tts', name: 'Google Gemini 3.1 Flash TTS (Kie.ai)', desc: 'Ultraschnelle multimodale Sprachsynthese von Google' },
-      { id: 'tts-1', name: 'OpenAI tts-1 (Kie.ai Schnell)', desc: 'Optimiert für Echtzeit & geringe Latenz' },
-      { id: 'tts-1-hd', name: 'OpenAI tts-1-hd (Kie.ai High Definition)', desc: 'Höchste Audio-Auflösung und Klarheit' }
+      { id: 'elevenlabs/text-to-speech-multilingual-v2', name: 'ElevenLabs Multilingual v2 (Kie.ai)', desc: i18nT('services.voice.ttsModels.kieElevenMultilingualDesc') },
+      { id: 'elevenlabs/text-to-speech-turbo-2-5', name: 'ElevenLabs Turbo 2.5 (Kie.ai)', desc: i18nT('services.voice.ttsModels.kieElevenTurboDesc') },
+      { id: 'elevenlabs/text-to-dialogue-v3', name: 'ElevenLabs Eleven V3 Dialogue (Kie.ai)', desc: i18nT('services.voice.ttsModels.kieElevenDialogueDesc') },
+      { id: 'google/gemini-3-1-flash-tts', name: 'Google Gemini 3.1 Flash TTS (Kie.ai)', desc: i18nT('services.voice.ttsModels.kieGeminiTtsDesc') },
+      { id: 'tts-1', name: 'OpenAI tts-1 (Kie.ai Schnell)', desc: i18nT('services.voice.ttsModels.openaiTts1Desc') },
+      { id: 'tts-1-hd', name: 'OpenAI tts-1-hd (Kie.ai High Definition)', desc: i18nT('services.voice.ttsModels.openaiTts1HdDesc') }
     ]);
   }
 
   if (epType === 'elevenlabs' || epUrl.includes('elevenlabs.io')) {
     return filterDisabled([
-      { id: 'elevenlabs/text-to-speech-multilingual-v2', name: 'ElevenLabs Multilingual v2', desc: 'Höchste Klon- & Sprachqualität' },
-      { id: 'elevenlabs/text-to-speech-turbo-2-5', name: 'ElevenLabs Turbo 2.5', desc: 'Geringe Latenz' },
-      { id: 'elevenlabs/text-to-dialogue-v3', name: 'ElevenLabs Eleven V3 Dialogue', desc: 'Emotionale Dialoge' },
-      { id: 'eleven_multilingual_v2', name: 'ElevenLabs Multilingual v2 (Legacy)', desc: 'Legacy ID' },
-      { id: 'eleven_turbo_v2_5', name: 'ElevenLabs Turbo v2.5 (Legacy)', desc: 'Legacy ID' },
-      { id: 'eleven_flash_v2_5', name: 'ElevenLabs Flash v2.5', desc: 'Ultraschnell' }
+      { id: 'elevenlabs/text-to-speech-multilingual-v2', name: 'ElevenLabs Multilingual v2', desc: i18nT('services.voice.ttsModels.elevenMultilingualDesc') },
+      { id: 'elevenlabs/text-to-speech-turbo-2-5', name: 'ElevenLabs Turbo 2.5', desc: i18nT('services.voice.ttsModels.elevenTurboDesc') },
+      { id: 'elevenlabs/text-to-dialogue-v3', name: 'ElevenLabs Eleven V3 Dialogue', desc: i18nT('services.voice.ttsModels.elevenDialogueDesc') },
+      { id: 'eleven_multilingual_v2', name: 'ElevenLabs Multilingual v2 (Legacy)', desc: i18nT('services.voice.ttsModels.profileElevenFlashDesc') },
+      { id: 'eleven_turbo_v2_5', name: 'ElevenLabs Turbo v2.5 (Legacy)', desc: i18nT('services.voice.ttsModels.profileElevenFlashDesc') },
+      { id: 'eleven_flash_v2_5', name: 'ElevenLabs Flash v2.5', desc: i18nT('services.voice.ttsModels.elevenFlashDesc') }
     ]);
   }
 
   if (epType === 'openai' || epUrl.includes('openai.com')) {
     return filterDisabled([
-      { id: 'tts-1', name: 'OpenAI tts-1 (Standard & Schnell)', desc: 'Optimiert für Echtzeit' },
-      { id: 'tts-1-hd', name: 'OpenAI tts-1-hd (High Definition)', desc: 'Höchste Audio-Auflösung' }
+      { id: 'tts-1', name: 'OpenAI tts-1 (Standard & Schnell)', desc: i18nT('services.voice.ttsModels.openaiTts1Desc') },
+      { id: 'tts-1-hd', name: 'OpenAI tts-1-hd (High Definition)', desc: i18nT('services.voice.ttsModels.openaiTts1HdDesc') }
     ]);
   }
 
@@ -196,8 +328,8 @@ export function getAvailableSTTModelsForEndpoint(endpoint, dynamicModelsCache = 
 
   if (isKie) {
     return filterDisabled([
-      { id: 'whisper-1', name: 'Whisper-1 STT (Kie.ai)', endpoint: 'https://api.kie.ai/openai/v1/audio/transcriptions', desc: 'Whisper Spracherkennung via Kie.ai' },
-      { id: 'nvidia/nemotron-3-5-transcribe', name: 'NVIDIA Nemotron 3.5 Transcribe (Kie.ai)', endpoint: 'https://api.kie.ai/openai/v1/audio/transcriptions', desc: 'Hochpräzise Transkription via Kie.ai' }
+      { id: 'whisper-1', name: 'Whisper-1 STT (Kie.ai)', endpoint: 'https://api.kie.ai/openai/v1/audio/transcriptions', desc: i18nT('services.voice.sttModels.kieWhisper1Desc') },
+      { id: 'nvidia/nemotron-3-5-transcribe', name: 'NVIDIA Nemotron 3.5 Transcribe (Kie.ai)', endpoint: 'https://api.kie.ai/openai/v1/audio/transcriptions', desc: i18nT('services.voice.sttModels.kieNemotronDesc') }
     ]);
   }
 
@@ -259,74 +391,8 @@ function getVoiceDB() {
 }
 
 // ==========================================
-// 1. IndexedDB Persistenz für Voices & Verlauf
+// 1. IndexedDB Persistenz für Audio-Verlauf
 // ==========================================
-
-export async function getStoredClonedVoices() {
-  try {
-    const db = await getVoiceDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_CLONES, 'readonly');
-      const store = tx.objectStore(STORE_CLONES);
-      const req = store.getAll();
-      req.onsuccess = () => {
-        const list = req.result || [];
-        // URLs für gespeicherte Blobs erzeugen
-        const withUrls = list.map(item => ({
-          ...item,
-          audioUrl: item.audioBlob ? URL.createObjectURL(item.audioBlob) : item.audioUrl || null
-        }));
-        resolve(withUrls);
-      };
-      req.onerror = () => reject(req.error);
-    });
-  } catch (err) {
-    console.warn('[voiceUtils] Fehler beim Laden der geklonten Stimmen:', err);
-    return [];
-  }
-}
-
-export async function saveClonedVoice(voiceItem) {
-  try {
-    const db = await getVoiceDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_CLONES, 'readwrite');
-      const store = tx.objectStore(STORE_CLONES);
-      const toSave = {
-        id: voiceItem.id || `clone_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-        name: voiceItem.name || 'Unbenannte Stimme',
-        description: voiceItem.description || '',
-        provider: voiceItem.provider || 'local',
-        remoteVoiceId: voiceItem.remoteVoiceId || null,
-        audioBlob: voiceItem.audioBlob || null,
-        createdAt: voiceItem.createdAt || Date.now(),
-        settings: voiceItem.settings || {}
-      };
-      const req = store.put(toSave);
-      req.onsuccess = () => resolve(toSave);
-      req.onerror = () => reject(req.error);
-    });
-  } catch (err) {
-    console.error('[voiceUtils] Fehler beim Speichern der geklonten Stimme:', err);
-    throw err;
-  }
-}
-
-export async function deleteClonedVoice(id) {
-  try {
-    const db = await getVoiceDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_CLONES, 'readwrite');
-      const store = tx.objectStore(STORE_CLONES);
-      const req = store.delete(id);
-      req.onsuccess = () => resolve(true);
-      req.onerror = () => reject(req.error);
-    });
-  } catch (err) {
-    console.error('[voiceUtils] Fehler beim Löschen der Stimme:', err);
-    return false;
-  }
-}
 
 export async function getVoiceHistory() {
   try {
@@ -445,28 +511,51 @@ export function speakWithBrowser({
   onError
 }) {
   if (typeof window === 'undefined' || !window.speechSynthesis) {
-    if (onError) onError(new Error('Web Speech Synthesis ist in diesem Browser nicht verfügbar.'));
+    if (onError) onError(new Error(i18nT('services.voice.webSpeechUnavailable')));
     return null;
   }
 
-  window.speechSynthesis.cancel(); // Vorherige Wiedergabe abbrechen
+  // Vorherige Wiedergabe abbrechen und unfreeze
+  window.speechSynthesis.cancel();
+  if (window.speechSynthesis.paused) {
+    window.speechSynthesis.resume();
+  }
 
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.rate = Math.max(0.1, Math.min(2.0, rate));
-  utterance.pitch = Math.max(0, Math.min(2.0, pitch));
-  utterance.volume = Math.max(0, Math.min(1.0, volume));
 
+  // WICHTIG: Stimme ZUERST zuweisen, da mancher Chromium-Synthesizer beim Wechsel
+  // der Voice alle Parameter (pitch, rate) auf den Voice-Default zurücksetzt!
   if (voiceName) {
     const voices = window.speechSynthesis.getVoices();
     const chosen = voices.find(v => v.name === voiceName);
-    if (chosen) utterance.voice = chosen;
+    if (chosen) {
+      utterance.voice = chosen;
+      if (chosen.lang) utterance.lang = chosen.lang;
+    }
   }
+
+  // Tonhöhe, Rate und Lautstärke NACH der Stimme festlegen
+  const parsedRate = parseFloat(rate);
+  const parsedPitch = parseFloat(pitch);
+  const parsedVolume = parseFloat(volume);
+
+  utterance.rate = Math.max(0.1, Math.min(2.0, !isNaN(parsedRate) ? parsedRate : 1.0));
+  utterance.pitch = Math.max(0, Math.min(2.0, !isNaN(parsedPitch) ? parsedPitch : 1.0));
+  utterance.volume = Math.max(0, Math.min(1.0, !isNaN(parsedVolume) ? parsedVolume : 1.0));
 
   if (onStart) utterance.onstart = onStart;
   if (onEnd) utterance.onend = onEnd;
   if (onError) utterance.onerror = (e) => onError(e);
 
-  window.speechSynthesis.speak(utterance);
+  // Chromium-Bugfix: Ein minimaler Timeout stellt sicher, dass cancel() abgearbeitet ist
+  setTimeout(() => {
+    try {
+      window.speechSynthesis.speak(utterance);
+    } catch (e) {
+      if (onError) onError(e);
+    }
+  }, 15);
+
   return utterance;
 }
 
@@ -482,7 +571,7 @@ export function stopBrowserSpeech() {
 
 export async function createAudioRecorder() {
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-    throw new Error('Mikrofonzugriff wird von diesem Browser nicht unterstützt.');
+    throw new Error(i18nT('services.voice.micUnsupported'));
   }
 
   const stream = await navigator.mediaDevices.getUserMedia({
@@ -564,6 +653,101 @@ export async function createAudioRecorder() {
 // 4. Browser Live Speech Recognition (STT)
 // ==========================================
 
+/**
+ * Unmasks common profanity words that Chromium/Google Speech Recognition
+ * automatically censors with asterisks (e.g. "f***", "s***", "sch****", etc.)
+ */
+export function decensorProfanity(text) {
+  if (!text || typeof text !== 'string') return text;
+  return text
+    // German words
+    .replace(/\bsch\*{2,5}e\b/gi, 'scheiße')
+    .replace(/\bsch\*{2,5}\b/gi, 'scheiß')
+    .replace(/\bk\*{2,4}e\b/gi, 'kacke')
+    .replace(/\ba\*{2,4}ch\b/gi, 'arsch')
+    .replace(/\ba\*{2,4}\b/gi, 'arsch')
+    .replace(/\bv\*{2,5}mt\b/gi, 'verdammt')
+    .replace(/\bh\*{2,4}ensohn\b/gi, 'hurensohn')
+    .replace(/\bh\*{2,4}e\b/gi, 'hure')
+    .replace(/\bf\*{2,4}en\b/gi, 'ficken')
+    .replace(/\bw\*{2,4}er\b/gi, 'wichser')
+    // English words
+    .replace(/\bf\*{3,4}ing\b/gi, 'fucking')
+    .replace(/\bf\*{2,3}\b/gi, 'fuck')
+    .replace(/\bs\*{2,3}\b/gi, 'shit')
+    .replace(/\bb\*{3,4}\b/gi, 'bitch')
+    .replace(/\ba\*{3,4}le\b/gi, 'asshole')
+    .replace(/\ba\*{1,2}\b/gi, 'ass')
+    .replace(/\bd\*{2,3}n\b/gi, 'damn')
+    .replace(/\bc\*{2,3}t\b/gi, 'cunt')
+    .replace(/\bd\*{2,3}k\b/gi, 'dick')
+    .replace(/\bp\*{3,4}y\b/gi, 'pussy')
+    .replace(/\bb\*{3,4}t\b/gi, 'bullshit');
+}
+
+export function normalizeSpeechRecognitionLanguage(lang) {
+  if (!lang || lang === 'auto') {
+    if (typeof navigator !== 'undefined') {
+      // First try to find a full BCP-47 tag with region (e.g. "de-DE", "en-US")
+      if (Array.isArray(navigator.languages) && navigator.languages.length > 0) {
+        const full = navigator.languages.find(l => typeof l === 'string' && l.includes('-') && l.length >= 4);
+        if (full) return full;
+      }
+      if (typeof navigator.language === 'string') {
+        const l = navigator.language.trim();
+        if (l.includes('-') && l.length >= 4) return l;
+        const code = l.toLowerCase();
+        const map = {
+          de: 'de-DE',
+          en: 'en-US',
+          es: 'es-ES',
+          fr: 'fr-FR',
+          it: 'it-IT',
+          pt: 'pt-PT',
+          nl: 'nl-NL',
+          pl: 'pl-PL',
+          ru: 'ru-RU',
+          tr: 'tr-TR',
+          uk: 'uk-UA',
+          ja: 'ja-JP',
+          zh: 'zh-CN',
+          ko: 'ko-KR',
+          ar: 'ar-SA'
+        };
+        if (map[code]) return map[code];
+        if (code.length === 2) return `${code}-${code.toUpperCase()}`;
+      }
+    }
+    return 'de-DE';
+  }
+
+  const trimmed = String(lang).trim();
+  if (trimmed.includes('-') && trimmed.length >= 4) {
+    return trimmed;
+  }
+  const code = trimmed.toLowerCase();
+  const map = {
+    de: 'de-DE',
+    en: 'en-US',
+    es: 'es-ES',
+    fr: 'fr-FR',
+    it: 'it-IT',
+    pt: 'pt-PT',
+    nl: 'nl-NL',
+    pl: 'pl-PL',
+    ru: 'ru-RU',
+    tr: 'tr-TR',
+    uk: 'uk-UA',
+    ja: 'ja-JP',
+    zh: 'zh-CN',
+    ko: 'ko-KR',
+    ar: 'ar-SA'
+  };
+  if (map[code]) return map[code];
+  if (code.length === 2) return `${code}-${code.toUpperCase()}`;
+  return trimmed || 'de-DE';
+}
+
 export function isSpeechRecognitionSupported() {
   if (typeof window === 'undefined') return false;
   return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
@@ -573,18 +757,22 @@ export function startBrowserSpeechRecognition({
   language = 'de-DE',
   continuous = true,
   interimResults = true,
+  censorshipEnabled = false,
   onResult,
   onError,
   onEnd
 }) {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) {
-    if (onError) onError(new Error('Spracherkennung wird von diesem Browser nicht unterstützt.'));
+    if (onError) onError(new Error(i18nT('services.voice.sttUnsupported')));
     return null;
   }
 
   const recognition = new SpeechRecognition();
-  recognition.lang = language;
+  // Web Speech API strictly requires a valid full regional BCP-47 tag (e.g. 'de-DE' instead of 'de')
+  // Passing 'auto' or bare 'de' causes Google Speech servers to abort with 'network' error.
+  const effectiveLang = normalizeSpeechRecognitionLanguage(language);
+  recognition.lang = effectiveLang;
   recognition.continuous = continuous;
   recognition.interimResults = interimResults;
 
@@ -599,6 +787,11 @@ export function startBrowserSpeechRecognition({
       } else {
         interimTranscript += trans;
       }
+    }
+
+    if (!censorshipEnabled) {
+      finalTranscript = decensorProfanity(finalTranscript);
+      interimTranscript = decensorProfanity(interimTranscript);
     }
 
     if (onResult) {
@@ -635,10 +828,11 @@ export async function generateKieTTS({
   text,
   apiKey,
   model = 'elevenlabs/text-to-speech-multilingual-v2',
-  voice = 'alloy'
+  voice = 'alloy',
+  style = null
 }) {
   if (!apiKey) {
-    throw new Error('Kie.ai API-Key fehlt.');
+    throw new Error(i18nT('services.voice.kieKeyMissing'));
   }
 
   const taskUrl = 'https://api.kie.ai/api/v1/jobs/createTask';
@@ -661,17 +855,22 @@ export async function generateKieTTS({
     };
     const voiceName = geminiVoiceMap[(voice || '').toLowerCase()] || voice || 'Puck';
 
+    const speakerObj = {
+      speaker_id: 'Speaker 1',
+      voice_name: voiceName
+    };
+
+    // Kie.ai validiert 'style' streng gegen ein Enum emotionaler Stile:
+    // 'Deadpan', 'Empathetic', 'Vocal Smile', 'Newscaster', 'Whisper', 'Promo/Hype'
+    // 'Natural' ist KEIN valider Enum-Wert und löst "The style parameter is invalid" aus.
+    // Wenn kein oder ein ungültiger Style übergeben wird, Feld einfach weglassen (Default: natürlich).
+    const VALID_GEMINI_STYLES = ['Deadpan', 'Empathetic', 'Vocal Smile', 'Newscaster', 'Whisper', 'Promo/Hype'];
+    if (style && VALID_GEMINI_STYLES.includes(style)) {
+      speakerObj.style = style;
+    }
+
     inputPayload = {
-      speakers: [
-        {
-          speaker_id: 'Speaker 1',
-          voice_name: voiceName,
-          audio_profile: 'Natural speaker',
-          accent: 'Natural',
-          style: 'Natural',
-          pace: 'Natural'
-        }
-      ],
+      speakers: [speakerObj],
       dialogue_turns: [
         {
           speaker_id: 'Speaker 1',
@@ -728,7 +927,7 @@ export async function generateKieTTS({
 
   const taskId = createJson.data?.taskId || createJson.taskId || createJson.data?.id || createJson.id;
   if (!taskId) {
-    throw new Error('Kie.ai hat keine Task-ID für die Sprachsynthese zurückgegeben.');
+    throw new Error(i18nT('services.voice.kieNoTaskId'));
   }
 
   // Poll Task Status (recordInfo) mit Timeout ~90s (60 x 1500ms)
@@ -760,7 +959,7 @@ export async function generateKieTTS({
 
         // 1. Fehlerzustand abfangen
         if (successFlag === -1 || state === 'fail' || state === 'failed' || state === 'error') {
-          throw new Error(taskData.errorMessage || taskData.failReason || taskData.errorCode || 'Kie.ai TTS Synthese fehlgeschlagen.');
+          throw new Error(taskData.errorMessage || taskData.failReason || taskData.errorCode || i18nT('services.voice.kieSynthFailed'));
         }
 
         // 2. Erfolgszustand abfangen (successFlag 1 oder state success/completed)
@@ -803,7 +1002,7 @@ export async function generateKieTTS({
             const blob = await audioFetch.blob();
             return { blob, audioUrl: URL.createObjectURL(blob) };
           }
-          throw new Error('Kie.ai meldet Fertigstellung, lieferte jedoch keine gültige Audio-URL.');
+          throw new Error(i18nT('services.voice.kieCompletedNoUrl'));
         }
       }
     } catch (pollErr) {
@@ -813,7 +1012,7 @@ export async function generateKieTTS({
     }
   }
 
-  throw new Error('Kie.ai TTS Zeitüberschreitung: Nach 90s lag noch keine fertige Audiodatei vor.');
+  throw new Error(i18nT('services.voice.kieTimeout'));
 }
 
 export async function generateCloudTTS({
@@ -823,16 +1022,17 @@ export async function generateCloudTTS({
   model = 'tts-1',
   voice = 'alloy',
   speed = 1.0,
-  responseFormat = 'mp3'
+  responseFormat = 'mp3',
+  style = null
 }) {
   if (!text || !text.trim()) {
-    throw new Error('Bitte gib einen Text für die Sprachgenerierung ein.');
+    throw new Error(i18nT('services.voice.missingTtsText'));
   }
 
   // Kie.ai Gateway: Task-basierte Synthese (ElevenLabs, Google Flash TTS, etc.)
   const isKie = (endpoint && endpoint.includes('kie.ai')) || (model && (model.startsWith('elevenlabs/') || model.startsWith('google/gemini')));
   if (isKie) {
-    return await generateKieTTS({ text, apiKey, model, voice });
+    return await generateKieTTS({ text, apiKey, model, voice, style });
   }
 
   const payload = {
@@ -931,7 +1131,7 @@ export async function transcribeAudioCloud({
   prompt = ''
 }) {
   if (!audioBlob) {
-    throw new Error('Keine Audio-Datei zur Transkription vorhanden.');
+    throw new Error(i18nT('services.voice.missingAudioFile'));
   }
 
   const formData = new FormData();
@@ -939,7 +1139,11 @@ export async function transcribeAudioCloud({
   formData.append('file', audioBlob, `audio_recording.${fileExt}`);
   formData.append('model', model || 'whisper-1');
   if (language && language !== 'auto') {
-    formData.append('language', language);
+    // OpenAI & Groq Whisper API accepts ISO 639-1 code (e.g. 'de', 'en') or full tag
+    const langCode = language.includes('-') ? language.split('-')[0].toLowerCase() : language.toLowerCase();
+    if (langCode !== 'auto') {
+      formData.append('language', langCode);
+    }
   }
   if (prompt) {
     formData.append('prompt', prompt);
@@ -996,57 +1200,8 @@ export async function transcribeAudioCloud({
 }
 
 // ==========================================
-// 7. Universal Voice Cloning & ElevenLabs TTS
+// 7. ElevenLabs Cloud TTS
 // ==========================================
-
-export async function cloneVoiceElevenLabs({
-  name,
-  description = '',
-  audioBlob,
-  apiKey,
-  endpoint = null,
-  modelId = null
-}) {
-  if (!apiKey) {
-    throw new Error('Für Voice Cloning wird ein gültiger API-Schlüssel benötigt.');
-  }
-  if (!audioBlob) {
-    throw new Error('Ein Audio-Sample der Stimme wird benötigt.');
-  }
-
-  const epUrl = (endpoint?.endpoint || endpoint || '').toLowerCase();
-  const isElevenLabs = epUrl.includes('elevenlabs.io') || endpoint?.type === 'elevenlabs';
-
-  // Echtes ElevenLabs Voice Cloning bei nativer ElevenLabs API
-  if (isElevenLabs) {
-    const formData = new FormData();
-    formData.append('name', name);
-    formData.append('description', description || 'Geklonte Stimme via Mosaicoder');
-    formData.append('files', audioBlob, `${name.replace(/\s+/g, '_')}_sample.mp3`);
-
-    const res = await fetch('https://api.elevenlabs.io/v1/voices/add', {
-      method: 'POST',
-      headers: {
-        'xi-api-key': apiKey.trim()
-      },
-      body: formData
-    });
-
-    if (!res.ok) {
-      const errJson = await res.json().catch(() => ({}));
-      throw new Error(`ElevenLabs Fehler (${res.status}): ${errJson.detail?.message || res.statusText}`);
-    }
-
-    const data = await res.json();
-    return data.voice_id; // Gibt die remote Voice-ID zurück
-  }
-
-  // Für Kie.ai, OpenAI und Universal Gateways:
-  // Erzeuge eine persistente lokale Voice-ID, verknüpft mit dem gewählten Modell und Sample.
-  return `clone_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
-}
-
-export const cloneVoice = cloneVoiceElevenLabs;
 
 export async function generateElevenLabsTTS({
   text,
@@ -1057,27 +1212,55 @@ export async function generateElevenLabsTTS({
   similarityBoost = 0.75
 }) {
   if (!apiKey) {
-    throw new Error('ElevenLabs API-Schlüssel fehlt.');
+    throw new Error(i18nT('services.voice.missingElevenLabsKey'));
   }
   if (!voiceId) {
-    throw new Error('Keine Voice-ID für ElevenLabs ausgewählt.');
+    throw new Error(i18nT('services.voice.missingElevenLabsVoice'));
   }
 
-  const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'xi-api-key': apiKey.trim()
-    },
-    body: JSON.stringify({
-      text,
-      model_id: modelId,
-      voice_settings: {
-        stability,
-        similarity_boost: similarityBoost
-      }
-    })
+  // Modell normalisieren für native ElevenLabs API
+  let cleanModelId = modelId || 'eleven_multilingual_v2';
+  if (cleanModelId.includes('text-to-speech-multilingual-v2')) {
+    cleanModelId = 'eleven_multilingual_v2';
+  } else if (cleanModelId.includes('text-to-speech-turbo-2-5')) {
+    cleanModelId = 'eleven_turbo_v2_5';
+  } else if (cleanModelId.includes('text-to-dialogue-v3')) {
+    cleanModelId = 'eleven_turbo_v2_5';
+  }
+
+  const ttsUrl = `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`;
+  const headers = {
+    'Content-Type': 'application/json',
+    'xi-api-key': apiKey.trim()
+  };
+  const bodyPayload = JSON.stringify({
+    text,
+    model_id: cleanModelId,
+    voice_settings: {
+      stability,
+      similarity_boost: similarityBoost
+    }
   });
+
+  let res;
+  try {
+    res = await fetch(ttsUrl, {
+      method: 'POST',
+      headers,
+      body: bodyPayload
+    });
+  } catch (netErr) {
+    const isBrowser = typeof window !== 'undefined';
+    if (isBrowser && window.location.protocol.startsWith('http')) {
+      res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { ...headers, 'x-api-endpoint': ttsUrl },
+        body: bodyPayload
+      });
+    } else {
+      throw netErr;
+    }
+  }
 
   if (!res.ok) {
     const errJson = await res.json().catch(() => ({}));
@@ -1090,3 +1273,7 @@ export async function generateElevenLabsTTS({
 }
 
 export const generateOpenAITTS = generateCloudTTS;
+
+
+
+

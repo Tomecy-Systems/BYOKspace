@@ -31,7 +31,7 @@ export default async function handler(req) {
     const licenseKey = String(body?.licenseKey || '').trim();
     const provider = String(body?.provider || 'lemonsqueezy').toLowerCase().trim();
     const productId = String(body?.productId || '').trim();
-    const instanceName = String(body?.instanceName || 'Mosaicoder Browser').trim();
+    const instanceName = String(body?.instanceName || 'Byokspace Browser').trim();
 
     if (!licenseKey) {
       return new Response(JSON.stringify({ valid: false, error: 'Kein Lizenzschlüssel angegeben.' }), {

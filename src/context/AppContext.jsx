@@ -27,64 +27,81 @@ import {
   loadGeneratedImages,
   clearAllGeneratedImages,
   saveStoredDirectoryHandle,
-  getStoredDirectoryHandle
+  getStoredDirectoryHandle,
+  clearStoredDirectoryHandle,
+  saveStoredProjects,
+  getStoredProjects,
+  clearStoredProjects
 } from '../utils/localDB';
+import { scaffoldProject, PROJECT_TEMPLATES } from '../utils/projectTemplates';
 import { pluginBus } from '../plugins/pluginBus';
+import { t } from '../i18n';
+import { useTranslation } from './I18nContext';
 
 const AppContext = createContext(null);
 
-export const CODING_ROLES = [
-  {
-    id: 'planner',
-    name: 'Architekt & Planer',
-    badge: 'Architekt',
-    color: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
-    description: 'Analysiert das Problem, entwirft Software-Architektur und einen detaillierten Plan (schreibt noch keinen Code).',
-    promptPrefix: 'Du agierst als leitender Software-Architekt und System-Planer. Analysiere das Problem gründlich, entwerfe eine saubere, modulare Architektur und erstelle einen strukturierten Umsetzungsplan für den Lead Developer. Schreibe KEINE vollständigen Codedateien und nutze KEINE <<<FILE: ...>>> Tags – überlasse die eigentliche Code-Implementierung vollständig dem Lead Developer. Frage am Ende deiner Ausarbeitung ausdrücklich, ob der Coder starten soll oder ob noch Fragen bzw. Anpassungswünsche zur Architektur bestehen.',
-    // Top 3 Recommended Models for Architecture & Planning
-    recommendedKeywords: ['o1', 'o3', 'r1', 'reasoner', 'opus', 'sonnet', 'gpt-5', 'gpt-4o', 'pro']
-  },
-  {
-    id: 'coder',
-    name: 'Lead Developer / Coder',
-    badge: 'Entwickler',
-    color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
-    description: 'Schreibt vollständigen, sauberen, modularen und produktionsreifen Code.',
-    promptPrefix: 'Du agierst als leitender Fullstack-Entwickler. Schreibe sauberen, vollständigen, modularen und lauffähigen Code nach modernen Best Practices und mit exzellenter Fehlerbehandlung.',
-    // Top 3 Recommended Models for Coding & Implementation
-    recommendedKeywords: ['claude-3-7-sonnet', 'claude-3-5-sonnet', 'sonnet', 'coder', 'deepseek-v3', 'gpt-4o', 'qwen', 'codex']
-  },
-  {
-    id: 'reviewer',
-    name: 'Code Reviewer & Quality',
-    badge: 'Reviewer',
-    color: 'text-amber-400 bg-amber-500/10 border-amber-500/30',
-    description: 'Prüft Code kritisch auf Fehler, Grenzfälle, Anti-Patterns und Performance.',
-    promptPrefix: 'Du agierst als erfahrener Senior Code-Reviewer und QA-Experte. Untersuche den Entwurf/Code kritisch auf Bugs, Logikfehler, Edge Cases, Performance und Lesbarkeit. Schlage konkrete Verbesserungen und Code-Optimierungen vor.',
-    // Top 3 Recommended Models for Code Review & QA
-    recommendedKeywords: ['deepseek-r1', 'claude-3-7-sonnet', 'sonnet-4-6', 'sonnet-4-5', 'gpt-4o', 'opus']
-  },
-  {
-    id: 'security',
-    name: 'Security & Auditor',
-    badge: 'Security',
-    color: 'text-rose-400 bg-rose-500/10 border-rose-500/30',
-    description: 'Auditiert Code auf Sicherheitslücken, XSS, Injection und Datenlecks.',
-    promptPrefix: 'Du agierst als IT-Sicherheits-Auditor. Prüfe den Code rigoros auf Sicherheitslücken, Angriffsvektoren, unsichere Abhängigkeiten und schlage gehärtete Sicherheits-Patches vor.',
-    // Top 3 Recommended Models for Security Auditing
-    recommendedKeywords: ['opus', 'claude-opus', 'r1', 'reasoner', 'gpt-5', 'sonnet', 'gpt-4o']
-  },
-  {
-    id: 'tester',
-    name: 'QA & Test Engineer',
-    badge: 'Tester',
-    color: 'text-purple-400 bg-purple-500/10 border-purple-500/30',
-    description: 'Erstellt Unit-Tests, Integrationstests und Mocks für maximale Stabilität.',
-    promptPrefix: 'Du agierst als Lead QA & Test Automation Engineer. Erstelle präzise Unit-Tests, Integrationstests und Mock-Szenarien, um die Implementierung lückenlos abzusichern.',
-    // Top 3 Recommended Models for Test Automation
-    recommendedKeywords: ['claude-3-5-sonnet', 'sonnet', 'coder', 'deepseek-v3', 'gpt-4o-mini', 'flash']
-  }
-];
+export function getCodingRoles(langOverride = null, customRolePrompts = {}) {
+  const customForLang = (langOverride && customRolePrompts?.[langOverride]) || {};
+  return [
+    {
+      id: 'planner',
+      name: t('chat.roles.planner.name', {}, langOverride),
+      badge: t('chat.roles.planner.badge', {}, langOverride),
+      color: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
+      description: t('chat.roles.planner.description', {}, langOverride),
+      promptPrefix: (customForLang.planner && customForLang.planner.trim())
+        ? customForLang.planner.trim()
+        : t('chat.roles.planner.promptPrefix', {}, langOverride),
+      recommendedKeywords: ['o1', 'o3', 'r1', 'reasoner', 'opus', 'sonnet', 'gpt-5', 'gpt-4o', 'pro']
+    },
+    {
+      id: 'coder',
+      name: t('chat.roles.coder.name', {}, langOverride),
+      badge: t('chat.roles.coder.badge', {}, langOverride),
+      color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
+      description: t('chat.roles.coder.description', {}, langOverride),
+      promptPrefix: (customForLang.coder && customForLang.coder.trim())
+        ? customForLang.coder.trim()
+        : t('chat.roles.coder.promptPrefix', {}, langOverride),
+      recommendedKeywords: ['claude-3-7-sonnet', 'claude-3-5-sonnet', 'sonnet', 'coder', 'deepseek-v3', 'gpt-4o', 'qwen', 'codex']
+    },
+    {
+      id: 'reviewer',
+      name: t('chat.roles.reviewer.name', {}, langOverride),
+      badge: t('chat.roles.reviewer.badge', {}, langOverride),
+      color: 'text-amber-400 bg-amber-500/10 border-amber-500/30',
+      description: t('chat.roles.reviewer.description', {}, langOverride),
+      promptPrefix: (customForLang.reviewer && customForLang.reviewer.trim())
+        ? customForLang.reviewer.trim()
+        : t('chat.roles.reviewer.promptPrefix', {}, langOverride),
+      recommendedKeywords: ['deepseek-r1', 'claude-3-7-sonnet', 'sonnet-4-6', 'sonnet-4-5', 'gpt-4o', 'opus']
+    },
+    {
+      id: 'security',
+      name: t('chat.roles.security.name', {}, langOverride),
+      badge: t('chat.roles.security.badge', {}, langOverride),
+      color: 'text-rose-400 bg-rose-500/10 border-rose-500/30',
+      description: t('chat.roles.security.description', {}, langOverride),
+      promptPrefix: (customForLang.security && customForLang.security.trim())
+        ? customForLang.security.trim()
+        : t('chat.roles.security.promptPrefix', {}, langOverride),
+      recommendedKeywords: ['opus', 'claude-opus', 'r1', 'reasoner', 'gpt-5', 'sonnet', 'gpt-4o']
+    },
+    {
+      id: 'tester',
+      name: t('chat.roles.tester.name', {}, langOverride),
+      badge: t('chat.roles.tester.badge', {}, langOverride),
+      color: 'text-purple-400 bg-purple-500/10 border-purple-500/30',
+      description: t('chat.roles.tester.description', {}, langOverride),
+      promptPrefix: (customForLang.tester && customForLang.tester.trim())
+        ? customForLang.tester.trim()
+        : t('chat.roles.tester.promptPrefix', {}, langOverride),
+      recommendedKeywords: ['claude-3-5-sonnet', 'sonnet', 'coder', 'deepseek-v3', 'gpt-4o-mini', 'flash']
+    }
+  ];
+}
+
+export const CODING_ROLES = getCodingRoles();
 
 export const DEFAULT_PROVIDERS = [
   {
@@ -148,6 +165,18 @@ export const DEFAULT_PROVIDERS = [
     customPrompt: ''
   },
   {
+    id: 'gemini',
+    name: 'Google Gemini (AI Studio)',
+    endpoint: 'https://generativelanguage.googleapis.com',
+    imgEndpoint: '',
+    apiKey: '',
+    defaultModel: 'gemini-3.8-flash',
+    defaultImgModel: 'imagen-3.0-generate-002',
+    type: 'gemini',
+    capabilities: ['chat', 'audio', 'image', 'video'],
+    customPrompt: ''
+  },
+  {
     id: 'openai',
     name: 'OpenAI Direct',
     endpoint: 'https://api.openai.com/v1/chat/completions',
@@ -200,6 +229,8 @@ export const DEFAULT_PROVIDERS = [
 export const PROVIDER_TEMPLATES = DEFAULT_PROVIDERS;
 
 export function AppProvider({ children }) {
+  const { language } = useTranslation();
+
   // App Mode & View
   const [appMode, setAppMode] = useState('code'); // 'code' | 'images'
   const [viewMode, setViewMode] = useState('split'); // 'split' | 'chat' | 'code'
@@ -208,12 +239,18 @@ export function AppProvider({ children }) {
   // Files & File System
   const [rootHandle, setRootHandle] = useState(null);
   const [pendingStoredHandle, setPendingStoredHandle] = useState(null);
-  const [projectName, setProjectName] = useState('VibeCoding Project');
+  const [projectName, setProjectName] = useState('Byokspace Project');
   const [fileTree, setFileTree] = useState([]);
-  const [openFiles, setOpenFiles] = useState([]); // [{ name, path, content, savedContent, handle, dirty }]
+  const [openFiles, setOpenFiles] = useState([]); // [{ name, path, content, savedContent, handle, dirty, projectId, projectName }]
   const [activeFilePath, setActiveFilePath] = useState(null);
   const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 });
   const editorViewRef = useRef(null);
+
+  // Multi-Project Workspace Support
+  // Array<{ id: string, name: string, handle: FileSystemDirectoryHandle, fileTree: Array, pending: boolean }>
+  const [projects, setProjects] = useState([]);
+  const [activeProjectId, setActiveProjectId] = useState(null);
+  const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false);
 
   // Multi-Endpoint & Providers Architecture (Kie.ai + Custom Endpoints)
   const [endpoints, setEndpoints] = useState(() => {
@@ -554,9 +591,30 @@ export function AppProvider({ children }) {
       model: savedModel,
       defaultImgModel: savedImgModel,
       corsMode: 'auto',
-      sysPrompt: localStorage.getItem('vibe_sysprompt') || 'You are an expert pair-programmer. Provide clean, secure, and production-ready code with concise explanations.'
+      sysPrompt: localStorage.getItem('vibe_sysprompt') || t('chat.appContext.defaultSysPrompt'),
+      partnerMasterPrompts: (() => {
+        try {
+          const raw = localStorage.getItem('vibe_partner_master_prompts');
+          return raw ? JSON.parse(raw) : {};
+        } catch {
+          return {};
+        }
+      })(),
+      coderRolePrompts: (() => {
+        try {
+          const raw = localStorage.getItem('vibe_coder_role_prompts');
+          return raw ? JSON.parse(raw) : {};
+        } catch {
+          return {};
+        }
+      })()
     };
   });
+
+  const localizedCodingRoles = useMemo(
+    () => getCodingRoles(language, settings?.coderRolePrompts),
+    [language, settings?.coderRolePrompts]
+  );
 
   // Helper to resolve full effective endpoint configuration for any endpoint ID or slot
   const getEffectiveEndpointConfig = useCallback((endpointId = null) => {
@@ -895,6 +953,40 @@ export function AppProvider({ children }) {
     return models;
   }, [imageEndpointId, getEffectiveEndpointConfig, providerModelsCache]);
 
+  const getEndpointImageModels = useCallback((endpointId) => {
+    const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
+    const targetId = endpointId || imageEndpointId || primaryEndpointId;
+    const ep = list.find(e => e && e.id === targetId) || list.find(e => e && Array.isArray(e.capabilities) && e.capabilities.includes('image')) || list[0] || DEFAULT_PROVIDERS[0];
+    const epType = ep?.type || (ep?.endpoint?.includes('kie.ai') ? 'kie' : 'custom');
+
+    let models = [];
+    if (epType === 'kie' || ep?.endpoint?.includes('kie.ai')) {
+      models = providerModelsCache?.['kie']?.imageModels || [
+        { id: '4o-image-api', label: '4o Image API (Kie.ai)', pricing: { input: '-', output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
+        { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)', pricing: { input: '-', output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
+        { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)', pricing: { input: '-', output: '$0.030', credits: '6 Cr', type: 'image' }, price: '~6 Cr ($0.030)' },
+        { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)', pricing: { input: '-', output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
+        { id: 'seedream', label: 'Seedream (Kie.ai)', pricing: { input: '-', output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
+        { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', pricing: { input: '-', output: '$0.005', credits: '1 Cr', type: 'image' }, price: '~1 Cr ($0.005)' }
+      ];
+    } else {
+      const cached = providerModelsCache?.[ep?.id]?.imageModels || providerModelsCache?.[epType]?.imageModels || providerModelsCache?.['custom']?.imageModels;
+      models = cached && cached.length > 0 ? cached : [
+        { id: '4o-image-api', label: '4o Image API' },
+        { id: 'dall-e-3', label: 'DALL-E 3 (OpenAI)' },
+        { id: 'azure/openai/gpt-image-1', label: 'GPT Image (Requesty)' },
+        { id: 'flux-1-schnell', label: 'Flux 1 Schnell' }
+      ];
+    }
+
+    const disabled = Array.isArray(ep?.disabledModels) ? ep.disabledModels : [];
+    if (disabled.length > 0) {
+      const enabled = models.filter(m => !disabled.includes(m.id));
+      return enabled.length > 0 ? enabled : models;
+    }
+    return models;
+  }, [endpoints, imageEndpointId, primaryEndpointId, providerModelsCache]);
+
   const getEndpointVideoModels = useCallback((endpointId) => {
     const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
     const ep = list.find(e => e && e.id === endpointId) || list[0] || DEFAULT_PROVIDERS[0];
@@ -1055,7 +1147,7 @@ export function AppProvider({ children }) {
       return res;
     } catch (err) {
       console.warn(`Sync models error for ${pId}:`, err);
-      setModelsSyncError(err.message || 'Fehler beim Laden der Modelle');
+      setModelsSyncError(err.message || t('chat.appContext.syncModelsError'));
       return { chatModels: [], imageModels: [] };
     } finally {
       setIsLoadingModels(false);
@@ -1247,14 +1339,8 @@ export function AppProvider({ children }) {
   const [chatSessions, setChatSessions] = useState([
     {
       id: 'chat_default',
-      title: 'Neuer Chat',
-      messages: [
-        {
-          role: 'assistant',
-          content: 'Hallo! Ich bin dein AI Pair Programmer und Creative Assistant. Du kannst Code schreiben, nachfragen oder oben auf **Images** umschalten, um Bilder mit Text2Img, Img2Img, Mask Inpainting oder Clothes Swap zu erstellen.',
-          timestamp: new Date().toLocaleTimeString()
-        }
-      ],
+      title: t('chat.appContext.defaultChatTitle'),
+      messages: [],
       createdAt: Date.now(),
       updatedAt: Date.now()
     }
@@ -1271,7 +1357,8 @@ export function AppProvider({ children }) {
           const newMessages = typeof messagesOrUpdater === 'function' ? messagesOrUpdater(s.messages || []) : messagesOrUpdater;
           // Auto-generate title if still default and user sends first prompt
           let newTitle = s.title;
-          if ((!newTitle || newTitle === 'Neuer Chat' || newTitle === 'VibeCoding Chat') && Array.isArray(newMessages)) {
+          const isDefaultTitle = !newTitle || newTitle === 'Neuer Chat' || newTitle === 'New Chat' || newTitle === 'Nowy czat' || newTitle === 'Nuevo chat' || newTitle === 'Byokspace Chat' || newTitle === 'VibeCoding Chat';
+          if (isDefaultTitle && Array.isArray(newMessages)) {
             const firstUser = newMessages.find(m => m.role === 'user');
             if (firstUser && firstUser.content) {
               const cleaned = firstUser.content.replace(/\n+/g, ' ').trim();
@@ -1280,7 +1367,7 @@ export function AppProvider({ children }) {
           }
           const updated = {
             ...s,
-            title: newTitle || 'Neuer Chat',
+            title: newTitle || t('chat.appContext.defaultChatTitle'),
             messages: newMessages,
             updatedAt: Date.now()
           };
@@ -1295,14 +1382,8 @@ export function AppProvider({ children }) {
   const createNewChat = (customTitle) => {
     const newSession = {
       id: 'chat_' + Date.now(),
-      title: customTitle || 'Neuer Chat',
-      messages: [
-        {
-          role: 'assistant',
-          content: 'Hallo! Wie kann ich dir heute beim Coden oder Generieren helfen?',
-          timestamp: new Date().toLocaleTimeString()
-        }
-      ],
+      title: customTitle || t('chat.appContext.defaultChatTitle'),
+      messages: [],
       createdAt: Date.now(),
       updatedAt: Date.now()
     };
@@ -1339,14 +1420,8 @@ export function AppProvider({ children }) {
       if (remaining.length === 0) {
         const fresh = {
           id: 'chat_' + Date.now(),
-          title: 'Neuer Chat',
-          messages: [
-            {
-              role: 'assistant',
-              content: 'Hallo! Wie kann ich dir heute helfen?',
-              timestamp: new Date().toLocaleTimeString()
-            }
-          ],
+          title: t('chat.appContext.defaultChatTitle'),
+          messages: [],
           createdAt: Date.now(),
           updatedAt: Date.now()
         };
@@ -1365,40 +1440,34 @@ export function AppProvider({ children }) {
   };
 
   const clearCurrentChat = () => {
-    setMessages([
-      {
-        role: 'assistant',
-        content: 'Chatverlauf geleert. Wie kann ich dir weiterhelfen?',
-        timestamp: new Date().toLocaleTimeString()
-      }
-    ]);
+    setMessages([]);
   };
 
   // ==========================================
   // PARTNER CHAT STATE (Analytischer KI-Partner)
   // ==========================================
-  const defaultPartnerWelcome = 'Hallo! Ich bin dein persönlicher KI-Partner, strategischer Denkpartner, Analyst und Problemlöser. Ich habe direkten Lesezugriff auf deine freigegebenen Workspace-Dateien, um Zusammenhänge zu analysieren, Annahmen kritisch zu hinterfragen und dir zu besseren Entscheidungen zu verhelfen.\n\nWelche Fragestellung, Annahme oder welches Projekt möchtest du mit mir analysieren?';
-
   const [partnerChatSessions, setPartnerChatSessions] = useState(() => {
     try {
       const saved = localStorage.getItem('vibe_partner_chat_sessions');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // Bereinige eventuell früher gespeicherte statische Standard-Begrüßungen
+          return parsed.map(session => ({
+            ...session,
+            messages: Array.isArray(session.messages)
+              ? session.messages.filter(m => !(m.role === 'assistant' && typeof m.content === 'string' && m.content.includes('Ich habe direkten Lesezugriff auf deine freigegebenen Workspace-Dateien')))
+              : []
+          }));
+        }
       }
     } catch {}
     return [
       {
         id: 'partner_default',
         type: 'partner',
-        title: 'Neuer KI-Partner Chat',
-        messages: [
-          {
-            role: 'assistant',
-            content: defaultPartnerWelcome,
-            timestamp: new Date().toLocaleTimeString()
-          }
-        ],
+        title: t('chat.appContext.defaultPartnerChatTitle'),
+        messages: [],
         createdAt: Date.now(),
         updatedAt: Date.now()
       }
@@ -1453,7 +1522,8 @@ export function AppProvider({ children }) {
         if (s.id === (activePartnerChatId || s.id)) {
           const newMessages = typeof messagesOrUpdater === 'function' ? messagesOrUpdater(s.messages || []) : messagesOrUpdater;
           let newTitle = s.title;
-          if ((!newTitle || newTitle === 'Neuer KI-Partner Chat' || newTitle === 'Neuer Chat') && Array.isArray(newMessages)) {
+          const isDefaultPartnerTitle = !newTitle || newTitle === 'Neuer KI-Partner Chat' || newTitle === 'Neuer Chat' || newTitle === 'New AI Partner Chat' || newTitle === 'New Chat';
+          if (isDefaultPartnerTitle && Array.isArray(newMessages)) {
             const firstUser = newMessages.find(m => m.role === 'user');
             if (firstUser && firstUser.content) {
               const cleaned = firstUser.content.replace(/\n+/g, ' ').trim();
@@ -1462,7 +1532,7 @@ export function AppProvider({ children }) {
           }
           return {
             ...s,
-            title: newTitle || 'KI-Partner Chat',
+            title: newTitle || t('chat.appContext.partnerChatTitleFallback'),
             messages: newMessages,
             updatedAt: Date.now()
           };
@@ -1480,14 +1550,8 @@ export function AppProvider({ children }) {
     const newSession = {
       id: 'partner_' + Date.now(),
       type: 'partner',
-      title: customTitle || 'Neuer KI-Partner Chat',
-      messages: [
-        {
-          role: 'assistant',
-          content: defaultPartnerWelcome,
-          timestamp: new Date().toLocaleTimeString()
-        }
-      ],
+      title: customTitle || t('chat.appContext.defaultPartnerChatTitle'),
+      messages: [],
       createdAt: Date.now(),
       updatedAt: Date.now()
     };
@@ -1524,14 +1588,8 @@ export function AppProvider({ children }) {
         {
           id: 'partner_' + Date.now(),
           type: 'partner',
-          title: 'Neuer KI-Partner Chat',
-          messages: [
-            {
-              role: 'assistant',
-              content: defaultPartnerWelcome,
-              timestamp: new Date().toLocaleTimeString()
-            }
-          ],
+          title: t('chat.appContext.defaultPartnerChatTitle'),
+          messages: [],
           createdAt: Date.now(),
           updatedAt: Date.now()
         }
@@ -1546,23 +1604,16 @@ export function AppProvider({ children }) {
   };
 
   const clearCurrentPartnerChat = () => {
-    setPartnerMessages([
-      {
-        role: 'assistant',
-        content: defaultPartnerWelcome,
-        timestamp: new Date().toLocaleTimeString()
-      }
-    ]);
+    setPartnerMessages([]);
   };
   const [isGeneratingChat, setIsGeneratingChat] = useState(false);
 
   // Image Studio State
-  const [studioMode, setStudioMode] = useState('txt2img'); // 'txt2img' | 'img2img' | 'inpaint' | 'clothes'
+  const [studioMode, setStudioMode] = useState('txt2img'); // 'txt2img' | 'img2img' | 'clothes'
   const [modeModelPrefs, setModeModelPrefs] = useState(() => {
     const defaultPrefs = {
       txt2img: 'dall-e-3',
       img2img: 'dall-e-2',
-      inpaint: 'dall-e-2',
       clothes: 'dall-e-2'
     };
     try {
@@ -1648,12 +1699,13 @@ export function AppProvider({ children }) {
   };
 
   const switchStudioMode = (newMode) => {
-    setStudioMode(newMode);
+    const targetMode = newMode === 'inpaint' ? 'img2img' : newMode;
+    setStudioMode(targetMode);
     const availableForNewMode = getAvailableImageModelsForMode({
       providerId: activeImageProvider,
       endpoint: getEffectiveImageEndpoint(),
       dynamicModels: activeImageProvider === 'requesty' ? requestyApprovedImageModels : currentImageModels,
-      mode: newMode
+      mode: targetMode
     });
 
     if (availableForNewMode.length > 0) {
@@ -1704,6 +1756,24 @@ export function AppProvider({ children }) {
   const [cfgScale, setCfgScale] = useState(7.0);
   const [batchCount, setBatchCount] = useState(1);
   const [seed, setSeed] = useState(-1);
+  const [censorshipEnabled, setCensorshipEnabled] = useState(() => {
+    try {
+      const stored = localStorage.getItem('vibe_censorship_enabled');
+      return stored !== null ? stored === 'true' : false; // Default: false (uncensored)
+    } catch {
+      return false;
+    }
+  });
+
+  const updateCensorshipEnabled = (val) => {
+    setCensorshipEnabled(prev => {
+      const nextVal = typeof val === 'function' ? val(prev) : (val !== undefined ? Boolean(val) : !prev);
+      try {
+        localStorage.setItem('vibe_censorship_enabled', String(nextVal));
+      } catch {}
+      return nextVal;
+    });
+  };
   const [img2imgStrength, setImg2imgStrength] = useState(0.65);
   const [brushSize, setBrushSize] = useState(30);
   const [brushMode, setBrushMode] = useState('brush'); // 'brush' | 'eraser'
@@ -1725,8 +1795,9 @@ export function AppProvider({ children }) {
     Promise.all([
       loadAllChatSessions(),
       loadGeneratedImages(),
-      getStoredDirectoryHandle()
-    ]).then(async ([chatData, savedImages, storedHandle]) => {
+      getStoredDirectoryHandle(),
+      getStoredProjects()
+    ]).then(async ([chatData, savedImages, storedHandle, storedProjects]) => {
       if (!mounted) return;
       if (chatData && Array.isArray(chatData.sessions) && chatData.sessions.length > 0) {
         setChatSessions(chatData.sessions);
@@ -1738,23 +1809,69 @@ export function AppProvider({ children }) {
         setImageHistory(savedImages);
         setActiveImageItem(prev => prev || savedImages[0]);
       }
-      if (storedHandle) {
-        try {
-          const perm = await storedHandle.queryPermission({ mode: 'readwrite' });
-          if (perm === 'granted') {
-            setRootHandle(storedHandle);
-            setProjectName(storedHandle.name);
-            const tree = await scanDirectoryTree(storedHandle);
-            setFileTree(tree);
-          } else {
-            // Keep pending so a user click (or prompt send gesture) can re-grant without picking folder again
-            setPendingStoredHandle(storedHandle);
-            setProjectName(storedHandle.name);
+
+      // Multi-Project Restore from IndexedDB
+      let rawProjects = [];
+      if (Array.isArray(storedProjects) && storedProjects.length > 0) {
+        rawProjects = storedProjects;
+      } else if (storedHandle) {
+        rawProjects = [{ id: 'proj_default', name: storedHandle.name, handle: storedHandle }];
+      }
+
+      if (rawProjects.length > 0) {
+        const loadedProjects = [];
+        for (let i = 0; i < rawProjects.length; i++) {
+          const item = rawProjects[i];
+          const h = item.handle;
+          if (!h) continue;
+          const projId = item.id || `proj_${Date.now()}_${i}`;
+          const projName = item.name || h.name;
+          try {
+            const perm = await h.queryPermission({ mode: 'readwrite' });
+            if (perm === 'granted') {
+              const tree = await scanDirectoryTree(h);
+              loadedProjects.push({
+                id: projId,
+                name: projName,
+                handle: h,
+                fileTree: tree,
+                pending: false
+              });
+            } else {
+              loadedProjects.push({
+                id: projId,
+                name: projName,
+                handle: h,
+                fileTree: [],
+                pending: true
+              });
+            }
+          } catch (hErr) {
+            console.debug('[AppContext] Directory handle permission verification:', hErr);
+            loadedProjects.push({
+              id: projId,
+              name: projName,
+              handle: h,
+              fileTree: [],
+              pending: true
+            });
           }
-        } catch (hErr) {
-          console.debug('[AppContext] Directory handle permission verification:', hErr);
-          setPendingStoredHandle(storedHandle);
-          setProjectName(storedHandle.name);
+        }
+
+        if (loadedProjects.length > 0) {
+          setProjects(loadedProjects);
+          const first = loadedProjects[0];
+          setActiveProjectId(first.id);
+          setProjectName(first.name);
+          if (!first.pending) {
+            setRootHandle(first.handle);
+            setFileTree(first.fileTree);
+            setPendingStoredHandle(null);
+          } else {
+            setRootHandle(null);
+            setPendingStoredHandle(first.handle);
+            setFileTree([]);
+          }
         }
       }
       setIsLocalDataLoaded(true);
@@ -1800,6 +1917,8 @@ export function AppProvider({ children }) {
   };
 
   const [isPermissionsOpen, setIsPermissionsOpen] = useState(false);
+  const [isFaqOpen, setIsFaqOpen] = useState(false);
+  const [isImportExportOpen, setIsImportExportOpen] = useState(false);
   const [isLoraModalOpen, setIsLoraModalOpen] = useState(false);
   const [previewImageModal, setPreviewImageModal] = useState(null); // Selected image item to display in modal
   const [imagePrompt, setImagePrompt] = useState('');
@@ -1853,6 +1972,16 @@ export function AppProvider({ children }) {
     }
     localStorage.setItem('vibe_default_img_model', newSettings.defaultImgModel);
     localStorage.setItem('vibe_sysprompt', newSettings.sysPrompt);
+    if (newSettings.partnerMasterPrompts !== undefined) {
+      try {
+        localStorage.setItem('vibe_partner_master_prompts', JSON.stringify(newSettings.partnerMasterPrompts || {}));
+      } catch {}
+    }
+    if (newSettings.coderRolePrompts !== undefined) {
+      try {
+        localStorage.setItem('vibe_coder_role_prompts', JSON.stringify(newSettings.coderRolePrompts || {}));
+      } catch {}
+    }
   };
 
   // Switch App Mode Helper
@@ -1863,19 +1992,47 @@ export function AppProvider({ children }) {
     }
   };
 
+  // Multi-Project Switching
+  const switchActiveProject = (projectId) => {
+    const proj = projects.find(p => p.id === projectId);
+    if (!proj) return;
+    setActiveProjectId(proj.id);
+    setProjectName(proj.name);
+    if (!proj.pending) {
+      setRootHandle(proj.handle);
+      setFileTree(proj.fileTree || []);
+      setPendingStoredHandle(null);
+    } else {
+      setRootHandle(null);
+      setPendingStoredHandle(proj.handle);
+      setFileTree([]);
+    }
+  };
+
   // File Handlers
-  const openFile = async (node) => {
+  const openFile = async (node, targetProject = null) => {
     if (node.kind !== 'file') return;
-    const existing = openFiles.find(f => f.path === node.path);
+    const pId = targetProject?.id || activeProjectId;
+    const pName = targetProject?.name || projectName;
+
+    if (targetProject && targetProject.id !== activeProjectId) {
+      switchActiveProject(targetProject.id);
+    }
+
+    const fileId = `${pId || 'root'}:${node.path}`;
+    const existing = openFiles.find(f => (f.id ? f.id === fileId : f.path === node.path && (!f.projectId || f.projectId === pId)));
     if (existing) {
-      setActiveFilePath(node.path);
+      setActiveFilePath(existing.path);
       return;
     }
     try {
       const content = await readFileContent(node.handle);
       const newFile = {
+        id: fileId,
         name: node.name,
         path: node.path,
+        projectId: pId,
+        projectName: pName,
         content,
         savedContent: content,
         handle: node.handle,
@@ -1884,15 +2041,15 @@ export function AppProvider({ children }) {
       setOpenFiles(prev => [...prev, newFile]);
       setActiveFilePath(node.path);
     } catch (err) {
-      alert(`Could not open file: ${err.message}`);
+      alert(t('chat.appContext.couldNotOpenFile', { error: err.message }));
     }
   };
 
-  const closeFile = (path, e) => {
+  const closeFile = (pathOrId, e) => {
     if (e) e.stopPropagation();
-    const updated = openFiles.filter(f => f.path !== path);
+    const updated = openFiles.filter(f => f.id !== pathOrId && f.path !== pathOrId);
     setOpenFiles(updated);
-    if (activeFilePath === path) {
+    if (activeFilePath === pathOrId || !updated.some(f => f.path === activeFilePath)) {
       setActiveFilePath(updated.length > 0 ? updated[updated.length - 1].path : null);
     }
   };
@@ -1920,45 +2077,70 @@ export function AppProvider({ children }) {
   const saveActiveFile = async () => {
     if (!activeFile) return;
     if (permissions === 'ro') {
-      alert('Cannot save: Disk access is in Read-Only mode. Toggle permissions in top bar to Read/Write.');
+      alert(t('chat.appContext.cannotSaveReadOnly'));
       return;
     }
     try {
       await writeFileContent(activeFile.handle, activeFile.content);
       setOpenFiles(prev => prev.map(f => {
-        if (f.path === activeFile.path) {
+        if (f.path === activeFile.path && (!activeFile.id || f.id === activeFile.id)) {
           return { ...f, savedContent: f.content, dirty: false };
         }
         return f;
       }));
       pluginBus.emit('file:save', { path: activeFile.path, content: activeFile.content });
     } catch (err) {
-      alert(`Failed to save file: ${err.message}`);
+      alert(t('chat.appContext.failedToSaveFile', { error: err.message }));
     }
   };
 
-  const refreshFileTree = async (customHandle = null) => {
-    const handleToUse = customHandle || rootHandle;
+  const refreshFileTree = async (customHandle = null, targetProjectId = null) => {
+    const pId = targetProjectId || activeProjectId;
+    const project = projects.find(p => p.id === pId);
+    const handleToUse = customHandle || project?.handle || rootHandle;
     if (!handleToUse) return;
     try {
       const tree = await scanDirectoryTree(handleToUse);
       setFileTree(tree);
+      if (pId) {
+        setProjects(prev => prev.map(p => p.id === pId ? { ...p, fileTree: tree } : p));
+      }
     } catch (err) {
       console.error('Failed to refresh tree:', err);
     }
   };
 
-  const restorePendingDirectoryHandle = async () => {
-    if (!pendingStoredHandle) return null;
+  const restorePendingDirectoryHandle = async (targetProjectId = null) => {
+    const targetProject = targetProjectId
+      ? projects.find(p => p.id === targetProjectId)
+      : (projects.find(p => p.id === activeProjectId) || projects.find(p => p.pending));
+    const handle = targetProject?.handle || pendingStoredHandle;
+    if (!handle) return null;
+
     try {
-      const perm = await pendingStoredHandle.requestPermission({ mode: 'readwrite' });
+      const perm = await handle.requestPermission({ mode: 'readwrite' });
       if (perm === 'granted') {
-        const handle = pendingStoredHandle;
+        const tree = await scanDirectoryTree(handle);
         setRootHandle(handle);
         setProjectName(handle.name);
         setPendingStoredHandle(null);
-        const tree = await scanDirectoryTree(handle);
         setFileTree(tree);
+
+        setProjects(prev => {
+          const updated = prev.map(p => {
+            if (targetProject && p.id === targetProject.id) {
+              return { ...p, handle, fileTree: tree, pending: false };
+            }
+            if (p.handle === handle) {
+              return { ...p, fileTree: tree, pending: false };
+            }
+            return p;
+          });
+          saveStoredProjects(updated);
+          return updated;
+        });
+
+        saveStoredDirectoryHandle(handle);
         return handle;
       }
     } catch (err) {
@@ -1970,16 +2152,191 @@ export function AppProvider({ children }) {
   const handleOpenFolder = async () => {
     try {
       const handle = await openDirectoryPicker();
+      const existing = projects.find(p => p.name === handle.name);
+      if (existing) {
+        switchActiveProject(existing.id);
+        return handle;
+      }
+
+      const tree = await scanDirectoryTree(handle);
+      const newProj = {
+        id: `proj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: handle.name,
+        handle,
+        fileTree: tree,
+        pending: false
+      };
+
+      const updatedProjects = [...projects, newProj];
+      setProjects(updatedProjects);
+      setActiveProjectId(newProj.id);
       setRootHandle(handle);
       setPendingStoredHandle(null);
       setProjectName(handle.name);
-      saveStoredDirectoryHandle(handle);
-      const tree = await scanDirectoryTree(handle);
       setFileTree(tree);
+      saveStoredProjects(updatedProjects);
+      saveStoredDirectoryHandle(handle);
       return handle;
     } catch (err) {
       if (err.name !== 'AbortError') {
-        alert(`Error opening folder: ${err.message}`);
+        alert(t('chat.appContext.errorOpeningFolder', { error: err.message }));
+      }
+      return null;
+    }
+  };
+
+  const handleAddParallelFolder = async () => {
+    try {
+      const handle = await openDirectoryPicker();
+      const existing = projects.find(p => p.name === handle.name);
+      if (existing) {
+        switchActiveProject(existing.id);
+        return existing;
+      }
+
+      const tree = await scanDirectoryTree(handle);
+      const newProj = {
+        id: `proj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: handle.name,
+        handle,
+        fileTree: tree,
+        pending: false
+      };
+
+      const updatedProjects = [...projects, newProj];
+      setProjects(updatedProjects);
+      setActiveProjectId(newProj.id);
+      setRootHandle(handle);
+      setPendingStoredHandle(null);
+      setProjectName(handle.name);
+      setFileTree(tree);
+      saveStoredProjects(updatedProjects);
+      saveStoredDirectoryHandle(handle);
+      return newProj;
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        alert(t('chat.appContext.errorAddingFolder', { error: err.message }));
+      }
+      return null;
+    }
+  };
+
+  const handleRemoveFolder = async (targetProjectId = null) => {
+    const targetId = targetProjectId || activeProjectId;
+    const projToRemove = projects.find(p => p.id === targetId) || projects[0];
+
+    // Check unsaved changes
+    const hasDirty = openFiles.some(f => (f.projectId === targetId || projects.length <= 1) && f.dirty);
+    if (hasDirty) {
+      const confirmed = window.confirm(
+        t('chat.appContext.confirmRemoveDirtyProject', { name: projToRemove?.name || projectName })
+      );
+      if (!confirmed) return false;
+    }
+
+    // Close open files of this project
+    const remainingFiles = openFiles.filter(f => f.projectId !== targetId && projects.length > 1);
+    setOpenFiles(remainingFiles);
+    if (!remainingFiles.some(f => f.path === activeFilePath)) {
+      setActiveFilePath(remainingFiles.length > 0 ? remainingFiles[remainingFiles.length - 1].path : null);
+    }
+
+    const remainingProjects = projects.filter(p => p.id !== targetId);
+    setProjects(remainingProjects);
+
+    if (remainingProjects.length > 0) {
+      const nextActive = remainingProjects[0];
+      setActiveProjectId(nextActive.id);
+      setProjectName(nextActive.name);
+      if (!nextActive.pending) {
+        setRootHandle(nextActive.handle);
+        setPendingStoredHandle(null);
+        setFileTree(nextActive.fileTree || []);
+      } else {
+        setRootHandle(null);
+        setPendingStoredHandle(nextActive.handle);
+        setFileTree([]);
+      }
+      saveStoredProjects(remainingProjects);
+      if (nextActive.handle) {
+        saveStoredDirectoryHandle(nextActive.handle);
+      }
+    } else {
+      setActiveProjectId(null);
+      setRootHandle(null);
+      setPendingStoredHandle(null);
+      setProjectName(t('chat.appContext.noProjectName'));
+      setFileTree([]);
+      setOpenFiles([]);
+      setActiveFilePath(null);
+      clearStoredProjects();
+      clearStoredDirectoryHandle();
+    }
+    return true;
+  };
+
+  const handleCloseAllProjects = async () => {
+    const hasDirty = openFiles.some(f => f.dirty);
+    if (hasDirty) {
+      const confirmed = window.confirm(
+        t('chat.appContext.confirmCloseAllDirty')
+      );
+      if (!confirmed) return false;
+    }
+
+    setProjects([]);
+    setActiveProjectId(null);
+    setRootHandle(null);
+    setPendingStoredHandle(null);
+    setProjectName(t('chat.appContext.noProjectName'));
+    setFileTree([]);
+    setOpenFiles([]);
+    setActiveFilePath(null);
+    clearStoredProjects();
+    clearStoredDirectoryHandle();
+    return true;
+  };
+
+  const handleCreateNewProject = async ({ name, templateId = 'webapp', asParallel = true }) => {
+    try {
+      const handle = await openDirectoryPicker();
+      const projName = name || handle.name;
+      const primaryFile = await scaffoldProject(handle, projName, templateId);
+      const tree = await scanDirectoryTree(handle);
+
+      const newProj = {
+        id: `proj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: projName,
+        handle,
+        fileTree: tree,
+        pending: false
+      };
+
+      let updatedProjects;
+      if (asParallel && projects.length > 0) {
+        updatedProjects = [...projects, newProj];
+      } else {
+        updatedProjects = [newProj];
+        setOpenFiles([]);
+      }
+
+      setProjects(updatedProjects);
+      setActiveProjectId(newProj.id);
+      setRootHandle(handle);
+      setPendingStoredHandle(null);
+      setProjectName(projName);
+      setFileTree(tree);
+      saveStoredProjects(updatedProjects);
+      saveStoredDirectoryHandle(handle);
+
+      if (primaryFile) {
+        await openFileByPath(primaryFile, handle, newProj.id, projName);
+      }
+
+      return newProj;
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        alert(t('chat.appContext.errorCreatingProject', { error: err.message }));
       }
       return null;
     }
@@ -1988,19 +2345,23 @@ export function AppProvider({ children }) {
   const saveFileToProject = async (relativePath, content, shouldOpen = false, customHandle = null) => {
     const handleToUse = customHandle || rootHandle || pendingStoredHandle;
     if (!handleToUse) {
-      throw new Error('Kein Projektordner geöffnet. Bitte wähle zuerst einen Ordner im Explorer aus.');
+      throw new Error(t('chat.appContext.noProjectFolderOpenPrompt'));
     }
     if (permissions === 'ro') {
-      throw new Error('Dateisystem ist schreibgeschützt (Read-Only). Bitte oben auf Read/Write umschalten.');
+      throw new Error(t('chat.appContext.filesystemReadOnlyError'));
     }
     const result = await saveFileToPath(handleToUse, relativePath, content);
     await refreshFileTree(handleToUse);
 
+    const fileId = `${activeProjectId || 'root'}:${result.path}`;
     setOpenFiles(prev => {
       const idx = prev.findIndex(f => f.path === result.path);
       const updated = {
+        id: fileId,
         name: result.filename,
         path: result.path,
+        projectId: activeProjectId,
+        projectName: projectName,
         content,
         savedContent: content,
         handle: result.fileHandle,
@@ -2025,10 +2386,10 @@ export function AppProvider({ children }) {
   const saveMultipleFilesToProject = async (filesList, customHandle = null) => {
     const handleToUse = customHandle || rootHandle || pendingStoredHandle;
     if (!handleToUse) {
-      throw new Error('Kein Projektordner geöffnet.');
+      throw new Error(t('chat.appContext.noProjectFolderOpen'));
     }
     if (permissions === 'ro') {
-      throw new Error('Dateisystem ist schreibgeschützt.');
+      throw new Error(t('chat.appContext.filesystemReadOnlyShort'));
     }
     const results = [];
     for (const f of filesList) {
@@ -2044,8 +2405,11 @@ export function AppProvider({ children }) {
         const fileContent = matchingFile ? matchingFile.content : '';
         const idx = next.findIndex(f => f.path === res.path);
         const updated = {
+          id: `${activeProjectId || 'root'}:${res.path}`,
           name: res.filename,
           path: res.path,
+          projectId: activeProjectId,
+          projectName: projectName,
           content: fileContent,
           savedContent: fileContent,
           handle: res.fileHandle,
@@ -2073,10 +2437,10 @@ export function AppProvider({ children }) {
   const revertFileSnapshot = async (snapshot, customHandle = null) => {
     const handleToUse = customHandle || rootHandle || pendingStoredHandle;
     if (!handleToUse) {
-      throw new Error('Kein Projektordner geöffnet.');
+      throw new Error(t('chat.appContext.noProjectFolderOpen'));
     }
     if (permissions === 'ro') {
-      throw new Error('Dateisystem ist schreibgeschützt.');
+      throw new Error(t('chat.appContext.filesystemReadOnlyShort'));
     }
 
     const { path, previousContent, isNew } = snapshot;
@@ -2116,10 +2480,15 @@ export function AppProvider({ children }) {
     await refreshFileTree(handleToUse);
   };
 
-  const openFileByPath = async (relativePath) => {
-    if (!rootHandle) return;
+  const openFileByPath = async (relativePath, customHandle = null, targetProjectId = null, targetProjectName = null) => {
+    const handleToUse = customHandle || rootHandle;
+    if (!handleToUse) return;
+    const pId = targetProjectId || activeProjectId;
+    const pName = targetProjectName || projectName;
+
     const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '').trim();
-    const existing = openFiles.find(f => f.path === normalized);
+    const fileId = `${pId || 'root'}:${normalized}`;
+    const existing = openFiles.find(f => (f.id ? f.id === fileId : f.path === normalized && (!f.projectId || f.projectId === pId)));
     if (existing) {
       setActiveFilePath(normalized);
       return;
@@ -2127,15 +2496,18 @@ export function AppProvider({ children }) {
     try {
       const segments = normalized.split('/').filter(Boolean);
       const filename = segments.pop();
-      let currentDir = rootHandle;
+      let currentDir = handleToUse;
       for (const seg of segments) {
         currentDir = await currentDir.getDirectoryHandle(seg, { create: false });
       }
       const fileHandle = await currentDir.getFileHandle(filename, { create: false });
       const content = await readFileContent(fileHandle);
       const newFile = {
+        id: fileId,
         name: filename,
         path: normalized,
+        projectId: pId,
+        projectName: pName,
         content,
         savedContent: content,
         handle: fileHandle,
@@ -2163,7 +2535,10 @@ export function AppProvider({ children }) {
       cursorPos, setCursorPos,
       editorViewRef,
       openFile, closeFile, updateFileContent, saveActiveFile, refreshFileTree,
-      handleOpenFolder, saveFileToProject, saveMultipleFilesToProject, revertFileSnapshot, openFileByPath,
+      handleOpenFolder, handleAddParallelFolder, handleRemoveFolder, handleCloseAllProjects, handleCreateNewProject,
+      projects, setProjects, activeProjectId, setActiveProjectId, switchActiveProject,
+      isNewProjectModalOpen, setIsNewProjectModalOpen,
+      saveFileToProject, saveMultipleFilesToProject, revertFileSnapshot, openFileByPath,
       providers, setProviders,
       endpoints, setEndpoints,
       primaryEndpointId, setPrimaryEndpointId,
@@ -2173,7 +2548,7 @@ export function AppProvider({ children }) {
       videoEndpointId, setVideoEndpointId,
       musicEndpointId, setMusicEndpointId,
       addEndpoint, updateEndpoint, deleteEndpoint,
-      getEffectiveEndpointConfig, getEndpointChatModels,
+      getEffectiveEndpointConfig, getEndpointChatModels, getEndpointImageModels,
       getEndpointVideoModels, getEndpointMusicModels, getEndpointVoiceModels,
       primaryChatModels, secondaryChatModels,
       activeProviderId, setActiveProviderId,
@@ -2184,7 +2559,7 @@ export function AppProvider({ children }) {
       primaryRole, updatePrimaryRole,
       secondaryModel, updateSecondaryModel,
       secondaryRole, updateSecondaryRole,
-      CODING_ROLES,
+      CODING_ROLES: localizedCodingRoles,
       providerModelsCache, isLoadingModels, syncProviderModels,
       addCustomModelToEndpoint, removeCustomModelFromEndpoint, reclassifyModel,
       toggleModelEnabled, setMultipleModelsEnabled,
@@ -2229,10 +2604,13 @@ export function AppProvider({ children }) {
       isSettingsOpen, setIsSettingsOpen,
       apiProfileModalState, openApiProfileModal, closeApiProfileModal,
       isPermissionsOpen, setIsPermissionsOpen,
+      isFaqOpen, setIsFaqOpen,
+      isImportExportOpen, setIsImportExportOpen,
       isLoraModalOpen, setIsLoraModalOpen,
       imagePrompt, setImagePrompt, insertTriggerWords,
       previewImageModal, setPreviewImageModal,
       openImageModal, closeImageModal,
+      censorshipEnabled, updateCensorshipEnabled,
       clearChatMessages, clearAllGeneratedImages
     }}>
       {children}

@@ -1,5 +1,6 @@
 import { getFileLanguage, flattenFileTree } from './fileSystem';
 import { extractFilesFromToolCalls } from './aiTools';
+import { t as i18nT } from '../i18n/index.js';
 
 /**
  * Parses an AI response text to extract structured file blocks and conversational text segments.
@@ -226,16 +227,20 @@ export function buildAgenticSystemPrompt({
   const existingFiles = flattenFileTree(fileTree, 60);
   const filesListStr = existingFiles.length > 0
     ? existingFiles.map(f => `- ${f}`).join('\n')
-    : '(Noch keine Dateien im Workspace vorhanden oder Projektordner ist leer)';
+    : i18nT('services.fileParser.noFilesYet');
+
+  const permLabel = permissions === 'rw'
+    ? i18nT('services.fileParser.permRw')
+    : i18nT('services.fileParser.permRo');
 
   const folderStatus = rootHandle
-    ? `Geöffnet (${projectName}), Berechtigung: ${permissions === 'rw' ? 'Lesen & Schreiben (Vollzugriff)' : 'Schreibgeschützt (Read-Only)'}`
-    : 'Kein lokaler Ordner verbunden';
+    ? i18nT('services.fileParser.folderOpenStatus', { projectName, permission: permLabel })
+    : i18nT('services.fileParser.noLocalFolder');
 
   // Full project file contents read from disk (injected by Chat.jsx via readAllProjectFiles)
   let openFilesContextStr = '';
   if (projectFilesContext) {
-    openFilesContextStr = `\n[VOLLSTÄNDIGER PROJEKTINHALT – DIREKTER LESEZUGRIFF AUF ALLE DATEIEN]:\n${projectFilesContext}\n`;
+    openFilesContextStr = i18nT('services.fileParser.fullProjectContextHeader', { content: projectFilesContext });
   } else {
     // Fallback: inject currently open editor tabs only
     const filesToInclude = [];
@@ -253,103 +258,34 @@ export function buildAgenticSystemPrompt({
     if (filesToInclude.length > 0) {
       const formattedBlocks = filesToInclude.map(f => {
         const contentSnippet = typeof f.content === 'string' ? f.content : '';
-        return `--- DATEI: ${f.path} ---\n${contentSnippet}\n--- ENDE DATEI: ${f.path} ---`;
+        return `${i18nT('services.fileParser.fileBlockHeader', { path: f.path })}\n${contentSnippet}\n${i18nT('services.fileParser.fileBlockFooter', { path: f.path })}`;
       });
-      openFilesContextStr = `\n[INHALT DER AKTUELLEN PROJEKTDATEIEN (DIREKTER LESEZUGRIFF)]:\n${formattedBlocks.join('\n\n')}\n`;
+      openFilesContextStr = i18nT('services.fileParser.openFilesContextHeader', { content: formattedBlocks.join('\n\n') });
     }
   }
 
   const isPlanner = roleId === 'planner';
 
-  const plannerProtocol = `
-=== ARCHITEKTUR- & PLANUNGSPHASE (KEIN CODE-OUTPUT, KEINE DATEIEN) ===
-Du agierst in der ersten Phase als leitender Software-Architekt & System-Planer.
-DEINE AUFGABE:
-- Analysiere das Problem, die Benutzeranforderung und den bestehenden Workspace gründlich.
-- Entwirf eine saubere, modulare Software-Architektur, Komponenten- und Datenflusspläne.
-- Erstelle einen strukturierten, schrittweisen Umsetzungsplan für den Lead Developer / Coder.
-- Definiere benötigte Dateien, Verzeichnisstrukturen, Schnittstellen, Datenstrukturen und APIs.
+  const plannerProtocol = i18nT('services.fileParser.plannerProtocol');
+  const fileProtocol = i18nT('services.fileParser.fileProtocol');
 
-STRENGSTENS UNTERSAGT IN DIESER PHASE:
-- Schreibe KEINEN produktionsreifen Code und KEINE kompletten Dateien!
-- Verwende UNTER KEINEN UMSTÄNDEN Dateiblöcke im Format <<<FILE: pfad>>>...<<<END_FILE>>>!
-- Die eigentliche Datei- und Codeerstellung wird im Anschluss vom Lead Developer / Coder übernommen.
-- Du darfst bei Bedarf kurze Signaturen, Typdefinitionen oder Konfigurationsskizzen in normalen Markdown-Codeblöcken (\`\`\`typescript, \`\`\`json) zeigen, aber keinesfalls fertige Quellcodedateien generieren.
-
-WICHTIGER ABSCHLUSS DEINER ANTWORT (ÜBERGABE-FRAGE):
-Beende deine Analyse IMMER mit einer kurzen, prägnanten Zusammenfassung der nächsten Schritte und frage den Nutzer ausdrücklich:
-"Soll der Lead Developer / Coder jetzt mit der Umsetzung dieses Plans beginnen, oder hast du noch Fragen bzw. Änderungswünsche zur Architektur?"
-=== ENDE PLANUNGSANWEISUNG ===
-`;
-
-  // The file-writing protocol MUST come first so models don't skip it
-  const fileProtocol = `
-=== ABSOLUT KRITISCHE ANWEISUNG – DATEI-SCHREIBPFLICHT & WERKZEUGE ===
-Du bist als autonomer Lead-Developer direkt in die Mosaicoder IDE integriert.
-Die IDE besitzt über die Chromium File System Access API DIREKTEN SCHREIBZUGRIFF auf den geöffneten Projektordner auf der Festplatte des Nutzers!
-
-ZWEI UNTERSTÜTZTE WEGE ZUM DATEISPEICHERN:
-1. TOOL CALLING (EMPFOHLEN FÜR MEHRERE ODER GROSSE DATEIEN):
-   Rufe die Funktion \`write_file(path, content)\` auf.
-   Dies verhindert das Abschneiden durch Token-Limits, da jede Datei strukturiert und sauber einzeln übertragen wird.
-2. TEXT-BLOCK FORMAT:
-   <<<FILE: relativer/dateipfad.ext>>>
-   [Vollständiger, produktionsreifer Dateiinhalt – KEINE Platzhalter, kein "// Rest bleibt unverändert"]
-   <<<END_FILE>>>
-   Die IDE fängt auch diesen Block in Echtzeit ab und schreibt ihn direkt auf die Festplatte des Nutzers.
-
-HAUPTREGEL BEI JEDER BENUTZERANFRAGE:
-Wenn der Nutzer ein Problem meldet, einen Fehler nennt, sagt "da fehlt X" (z. B. "in der Website fehlt Bootstrap"), "repariere das", "ändere Y" oder neuen Code anfragt:
-- Erkläre NICHT nur mit Worten, was fehlt!
-- Gib KEINE kleinen Code-Snippets aus mit der Bitte, der Nutzer solle sie selbst einfügen!
-- REPARIERE DIE DATEI STATTDESSEN SOFORT VOLLSTÄNDIG mittels \`write_file\` oder als <<<FILE: pfad>>> Block!
-
-STRENGSTENS VERBOTEN:
-- Behauptungen wie "Ich kann nicht direkt in deinen lokalen Workspace schreiben", "Ich kann den lokalen Speichervorgang nicht bestätigen", "Du musst den Code manuell kopieren" oder "Ich habe keinen Dateizugriff". DAS IST UNWAHR und verwirrt den Nutzer!
-- Lose Markdown-Codeblöcke (\`\`\`html) für Projektdateien verwenden, wenn eine Datei geändert oder erstellt werden soll. Nutze \`write_file\` oder <<<FILE: pfad>>>!
-- Platzhalter wie "...", "<!-- restlicher Code -->", "// unchanged".
-
-Beispiel korrekte Reaktion:
-Nutzer: "schau in der Website fehlt das bootstrap"
-Deine Antwort:
-"Ich habe Bootstrap 5.3.3 (CSS und JavaScript Bundle) direkt in deine index.html integriert und die Datei aktualisiert:"
-(Ruft \`write_file({ path: "index.html", content: "..." })\` auf oder gibt den <<<FILE: index.html>>> Block aus)
-=== ENDE KRITISCHE ANWEISUNG ===
-`;
+  const statusVars = {
+    projectName: projectName || i18nT('services.fileParser.unnamedProject'),
+    folderStatus,
+    activeFile: activeFilePath || i18nT('services.fileParser.noFileOpen'),
+    filesList: filesListStr,
+    openFilesContext: openFilesContextStr
+  };
 
   const agenticInstructions = isPlanner
-    ? `
-[WORKSPACE & DATEISYSTEM-INTEGRATION]:
-Du HAST direkten LESE-Zugriff auf das lokale Dateisystem des Nutzers über die Chromium File System Access API!
-Die Inhalte der vorhandenen Projektdateien sind dir unten direkt übergeben. Nutze sie zur fundierten Analyse und Planung.
-WICHTIG: Erstelle in dieser Planungsphase noch KEINE Dateien und führe keine Schreiboperationen durch – dies ist die exklusive Aufgabe des Lead Developers in Phase 2.
-
-Aktueller Workspace-Status:
-- Projekt: ${projectName || 'Unbenannt'}
-- Lokaler Ordner: ${folderStatus}
-- Aktuell im Editor geöffnet: ${activeFilePath || 'Keine Datei geöffnet'}
-- Vorhandene Projektdateien:
-${filesListStr}
-${openFilesContextStr}`
-    : `
-[WORKSPACE & DATEISYSTEM-INTEGRATION]:
-Du HAST direkten LESE- und SCHREIB-Zugriff auf das lokale Dateisystem des Nutzers über die Chromium File System Access API!
-WICHTIG: Behaupte NIEMALS, dass du keinen Dateisystemzugriff hast oder keine Dateien anlegen oder lesen kannst!
-Die Inhalte der geöffneten Projektdateien sind dir unten direkt übergeben.
-
-Aktueller Workspace-Status:
-- Projekt: ${projectName || 'Unbenannt'}
-- Lokaler Ordner: ${folderStatus}
-- Aktuell im Editor geöffnet: ${activeFilePath || 'Keine Datei geöffnet'}
-- Vorhandene Projektdateien:
-${filesListStr}
-${openFilesContextStr}`;
+    ? i18nT('services.fileParser.workspaceReadOnly', statusVars)
+    : i18nT('services.fileParser.workspaceReadWrite', statusVars);
 
   return [
     isPlanner ? plannerProtocol : fileProtocol,
     rolePrefix,
     userSysPrompt,
     agenticInstructions,
-    injectedContext ? `[Erweiterter Plugin-Kontext]:\n${injectedContext}` : ''
+    injectedContext ? i18nT('services.fileParser.pluginContextHeader', { context: injectedContext }) : ''
   ].filter(Boolean).join('\n\n');
 }

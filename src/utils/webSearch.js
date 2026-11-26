@@ -1,6 +1,7 @@
 /**
  * Client-side helper for model-agnostic, zero-key Live Web Search via /api/search.
  */
+import { t as i18nT } from '../i18n/index.js';
 
 export function extractSearchQuery(userText = '') {
   const withoutCodeBlocks = String(userText)
@@ -29,7 +30,7 @@ export async function performWebSearch(query, { maxResults = 5, signal } = {}) {
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
-    throw new Error(`Websuche fehlgeschlagen (${res.status}): ${errText || res.statusText}`);
+    throw new Error(i18nT('services.webSearch.failed', { status: res.status, error: errText || res.statusText }));
   }
 
   const data = await res.json();
@@ -44,9 +45,9 @@ export function buildWebSearchContextPrompt(query, results = []) {
 
   const formattedSources = results
     .map((item, idx) => {
-      const title = item.title || item.domain || 'Quelle';
+      const title = item.title || item.domain || i18nT('services.webSearch.fallbackSourceTitle');
       const url = item.url || '';
-      const snippet = item.snippet ? `\n   Auszug: ${item.snippet}` : '';
+      const snippet = item.snippet ? i18nT('services.webSearch.snippetLine', { snippet: item.snippet }) : '';
       return `[${idx + 1}] ${title}\n   URL: ${url}${snippet}`;
     })
     .join('\n\n');
@@ -54,9 +55,9 @@ export function buildWebSearchContextPrompt(query, results = []) {
   const today = new Date().toISOString().split('T')[0];
 
   return [
-    `[LIVE-WEBSUCHE-KONTEXT (${today}) für Anfrage: "${query}"]`,
+    i18nT('services.webSearch.contextHeader', { date: today, query }),
     formattedSources,
     '',
-    'ANWEISUNG ZUR QUELLENNUTZUNG: Nutze diese aktuellen Web-Ergebnisse als verlässliche Wissensbasis für deine Antwort. Zitiere verwendete Quellen direkt im Text als Markdown-Links (z. B. [Quellenname](URL)) oder über ihre Nummern [1], [2]. Erfinde keine URLs, die nicht oben aufgeführt sind.'
+    i18nT('services.webSearch.sourceInstruction')
   ].join('\n');
 }

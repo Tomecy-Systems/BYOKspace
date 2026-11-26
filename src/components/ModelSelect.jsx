@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, ChevronDown, Check, X, Sparkles, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { useTranslation } from '../context/I18nContext';
 
 /**
  * ModelSelect:
@@ -15,17 +16,20 @@ export default function ModelSelect({
   onChange,
   models = [],
   recommendedModelIds = [], // Top 3 recommended model IDs or keywords for this role
-  placeholder = 'Modell wählen...',
+  placeholder,
   title = '',
   badge = '',
   badgeColor = 'text-blue-400',
   className = '',
   buttonClassName = '',
+  fontClassName = '',
   align = 'left', // 'left' | 'right'
   direction = 'auto', // 'auto' | 'up' | 'down'
   showPrice = true,
   disabled = false
 }) {
+  const { t, localeBcp47 } = useTranslation();
+  const effectivePlaceholder = placeholder ?? t('common.modelSelect.placeholder');
   const [isOpen, setIsOpen] = useState(false);
   const [openUpward, setOpenUpward] = useState(false);
   const [search, setSearch] = useState('');
@@ -136,10 +140,10 @@ export default function ModelSelect({
       // Default / secondary sort: alphabetical
       const nameA = (a.label || a.name || a.id || '').toLowerCase();
       const nameB = (b.label || b.name || b.id || '').toLowerCase();
-      const comp = nameA.localeCompare(nameB, 'de', { numeric: true });
+      const comp = nameA.localeCompare(nameB, localeBcp47, { numeric: true });
       return sortOrder === 'asc' ? comp : -comp;
     });
-  }, [models, sortBy, sortOrder]);
+  }, [models, sortBy, sortOrder, localeBcp47]);
 
   // 2. Identify top 3 recommended models based on recommendedModelIds / keywords
   const topRecommendations = useMemo(() => {
@@ -217,7 +221,7 @@ export default function ModelSelect({
           <div className="flex items-center gap-1.5">
             {isRecommended && (
               <span className="text-[9px] px-1 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold shrink-0">
-                Top Pick
+                {t('common.modelSelect.topPickBadge')}
               </span>
             )}
             <span className="font-mono text-[11px] truncate text-white">
@@ -237,13 +241,13 @@ export default function ModelSelect({
         {/* Multi-column Pricing: only shown if the model set has actual pricing data */}
         {hasAnyPricing && (
           <div className="flex items-center gap-3 shrink-0 text-[10px] font-mono">
-            <span className="w-14 text-right text-blue-300/90 truncate" title={isImageModelSet ? "Basis" : "Input-Preis pro 1M Tokens"}>
+            <span className="w-14 text-right text-blue-300/90 truncate" title={isImageModelSet ? t('common.modelSelect.baseLabel') : t('common.modelSelect.inputPriceTooltip')}>
               {inputPrice || '-'}
             </span>
-            <span className="w-14 text-right text-emerald-300 font-semibold truncate" title={isImageModelSet ? "Preis pro Bild" : "Output-Preis pro 1M Tokens"}>
+            <span className="w-14 text-right text-emerald-300 font-semibold truncate" title={isImageModelSet ? t('common.modelSelect.imagePriceTooltip') : t('common.modelSelect.outputPriceTooltip')}>
               {outputPrice || '-'}
             </span>
-            <span className="w-12 text-right text-purple-300 whitespace-nowrap font-medium" title="Credits">
+            <span className="w-12 text-right text-purple-300 whitespace-nowrap font-medium" title={t('common.modelSelect.creditsLabel')}>
               {creditsVal || '-'}
             </span>
           </div>
@@ -252,14 +256,18 @@ export default function ModelSelect({
     );
   };
 
+  const isFullWidth = (className || '').includes('w-full');
+
   return (
-    <div ref={containerRef} className={`relative inline-block text-left ${className}`}>
+    <div ref={containerRef} className={`relative ${isFullWidth ? 'w-full block' : 'inline-block'} text-left ${className}`}>
       {/* Trigger Button */}
       <button
         type="button"
         disabled={disabled}
         onClick={() => setIsOpen(prev => !prev)}
         className={`flex items-center justify-between gap-1.5 focus:outline-none transition-all select-none ${
+          isFullWidth ? 'w-full' : ''
+        } ${
           buttonClassName || 'bg-ide-panel hover:bg-ide-card text-white text-xs px-2.5 py-1 rounded-lg border border-ide-border'
         } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
         title={title || selectedModel.label || selectedModel.id}
@@ -270,11 +278,11 @@ export default function ModelSelect({
               {badge}
             </span>
           )}
-          <span className="truncate font-mono text-[11px] text-gray-100">
-            {selectedModel.label || selectedModel.id || placeholder}
+          <span className={`truncate text-xs ${fontClassName || 'font-mono'} text-gray-100`}>
+            {selectedModel.label || selectedModel.id || effectivePlaceholder}
           </span>
         </div>
-        <ChevronDown className={`w-3 h-3 text-gray-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-3.5 h-3.5 text-gray-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
 
       {/* Dropdown Menu Modal */}
@@ -296,7 +304,7 @@ export default function ModelSelect({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Modell suchen (z. B. gpt-4o, claude, flux)..."
+                placeholder={t('common.modelSelect.searchPlaceholder')}
                 className="w-full bg-ide-card border border-ide-border/80 rounded-lg pl-8 pr-7 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 font-mono transition-colors"
               />
               {search && (
@@ -304,7 +312,7 @@ export default function ModelSelect({
                   type="button"
                   onClick={() => setSearch('')}
                   className="absolute right-2 text-gray-400 hover:text-white p-0.5"
-                  title="Suche leeren"
+                  title={t('common.modelSelect.clearSearchTooltip')}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -317,9 +325,9 @@ export default function ModelSelect({
                 type="button"
                 onClick={() => handleToggleSort('model')}
                 className="flex-1 text-left flex items-center gap-1 hover:text-white transition-colors cursor-pointer"
-                title="Nach Modell-Name sortieren (A-Z / Z-A)"
+                title={t('common.modelSelect.sortByNameTooltip')}
               >
-                <span>Modell ({filteredModels.length}/{models.length})</span>
+                <span>{t('common.modelSelect.modelCountLabel', { filtered: filteredModels.length, total: models.length })}</span>
                 {sortBy === 'model' ? (
                   sortOrder === 'asc' ? <ArrowUp className="w-2.5 h-2.5 text-purple-400" /> : <ArrowDown className="w-2.5 h-2.5 text-purple-400" />
                 ) : (
@@ -332,10 +340,10 @@ export default function ModelSelect({
                     type="button"
                     onClick={() => handleToggleSort('price')}
                     className="w-14 text-right flex items-center justify-end gap-0.5 hover:text-blue-200 transition-colors cursor-pointer"
-                    title={isImageModelSet ? "Nach Preis sortieren (Günstig -> Teuer / Teuer -> Günstig)" : "Nach Input-Preis sortieren (Günstig -> Teuer / Teuer -> Günstig)"}
+                    title={isImageModelSet ? t('common.modelSelect.sortByImagePriceTooltip') : t('common.modelSelect.sortByInputPriceTooltip')}
                   >
                     <span className={sortBy === 'price' ? 'text-blue-300 font-bold' : 'text-blue-300/80'}>
-                      {isImageModelSet ? 'Basis' : 'Input / 1M'}
+                      {isImageModelSet ? t('common.modelSelect.baseLabel') : t('common.modelSelect.inputPer1M')}
                     </span>
                     {sortBy === 'price' ? (
                       sortOrder === 'asc' ? <ArrowUp className="w-2.5 h-2.5 text-blue-400" /> : <ArrowDown className="w-2.5 h-2.5 text-blue-400" />
@@ -343,10 +351,10 @@ export default function ModelSelect({
                       <ArrowUpDown className="w-2.5 h-2.5 text-gray-500 opacity-60" />
                     )}
                   </button>
-                  <span className="w-14 text-right text-emerald-300" title={isImageModelSet ? "Preis pro generiertem Bild" : "Output-Preis pro 1M Tokens"}>
-                    {isImageModelSet ? 'Preis / Bild' : 'Output / 1M'}
+                  <span className="w-14 text-right text-emerald-300" title={isImageModelSet ? t('common.modelSelect.imagePriceTooltip') : t('common.modelSelect.outputPriceTooltip')}>
+                    {isImageModelSet ? t('common.modelSelect.pricePerImage') : t('common.modelSelect.outputPer1M')}
                   </span>
-                  <span className="w-12 text-right text-purple-300" title="Credits">Credits</span>
+                  <span className="w-12 text-right text-purple-300" title={t('common.modelSelect.creditsLabel')}>{t('common.modelSelect.creditsLabel')}</span>
                 </div>
               )}
             </div>
@@ -359,7 +367,7 @@ export default function ModelSelect({
               <div className="pb-1.5 mb-1.5 border-b border-purple-500/30 bg-purple-950/20">
                 <div className="px-3 py-1 flex items-center gap-1.5 text-[10px] font-semibold text-amber-300 uppercase tracking-wide">
                   <Sparkles className="w-3 h-3 text-amber-400" />
-                  <span>Empfohlene Modelle (Top 3)</span>
+                  <span>{t('common.modelSelect.recommendedTop3')}</span>
                 </div>
                 {topRecommendations.map((m) => renderModelItem(m, true))}
               </div>
@@ -367,7 +375,7 @@ export default function ModelSelect({
 
             {filteredModels.length === 0 ? (
               <div className="py-5 px-3 text-center space-y-2.5">
-                <div className="text-xs text-gray-400">Kein vordefiniertes Modell für "{search}" gefunden.</div>
+                <div className="text-xs text-gray-400">{t('common.modelSelect.noModelFoundFor', { query: search })}</div>
                 {search.trim() && (
                   <button
                     type="button"
@@ -378,7 +386,7 @@ export default function ModelSelect({
                     }}
                     className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-mono text-xs shadow-md transition-colors inline-flex items-center gap-1.5"
                   >
-                    <span>"{search.trim()}" als Modell verwenden</span>
+                    <span>{t('common.modelSelect.useAsModel', { query: search.trim() })}</span>
                   </button>
                 )}
               </div>
@@ -396,7 +404,7 @@ export default function ModelSelect({
                       }}
                       className="w-full py-1.5 px-2 rounded-lg bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500/40 text-purple-200 font-mono text-xs transition-colors flex items-center justify-center gap-1.5"
                     >
-                      <span>"{search.trim()}" als benutzerdefiniertes Modell wählen</span>
+                      <span>{t('common.modelSelect.useAsCustomModel', { query: search.trim() })}</span>
                     </button>
                   </div>
                 )}

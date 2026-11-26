@@ -14,21 +14,25 @@ import {
   saveMusicToDB,
   SOUND_FX_PRESETS
 } from '../../utils/musicService';
+import { useTranslation } from '../../context/I18nContext';
 
 export default function SoundFXTab({
   effectiveEndpoint = null,
   onTrackGenerated = null
 }) {
-  const [sfxPrompt, setSfxPrompt] = useState('futuristic crisp UI confirmation click, modern software button beep');
-  const [sfxTitle, setSfxTitle] = useState('UI Click');
+  const { t } = useTranslation();
+  const [sfxPrompt, setSfxPrompt] = useState(() => t('studios.music.sfx.defaultPrompt'));
+  const [sfxTitle, setSfxTitle] = useState(() => t('studios.music.sfx.defaultTitle'));
+  const [selectedPresetId, setSelectedPresetId] = useState('ui_confirm');
   const [duration, setDuration] = useState(2);
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
   const [generatedSfx, setGeneratedSfx] = useState(null);
 
   const applyPreset = (preset) => {
+    setSelectedPresetId(preset.id);
     setSfxPrompt(preset.prompt);
-    setSfxTitle(preset.label);
+    setSfxTitle(t(`studios.music.sfx.presets.${preset.id}`) || preset.label);
     setDuration(preset.duration);
   };
 
@@ -67,7 +71,7 @@ export default function SoundFXTab({
       if (onTrackGenerated) onTrackGenerated(res);
     } catch (err) {
       console.error('SFX generation error:', err);
-      setErrorMsg(err.message || 'Fehler beim Erzeugen des Soundeffekts.');
+      setErrorMsg(err.message || t('studios.music.sfx.errorFallback'));
     } finally {
       setIsGenerating(false);
     }
@@ -81,41 +85,45 @@ export default function SoundFXTab({
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold text-white flex items-center gap-1.5">
               <Zap className="w-3.5 h-3.5 text-amber-400" />
-              <span>Sound FX & Jingle Schnellvorlagen</span>
+              <span>{t('studios.music.sfx.presetsHeading')}</span>
             </label>
-            <span className="text-[10px] text-gray-500 font-mono">1–5 Sekunden</span>
+            <span className="text-[10px] text-gray-500 font-mono">{t('studios.music.sfx.durationRange')}</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {SOUND_FX_PRESETS.map(preset => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => applyPreset(preset)}
-                className={`p-2.5 rounded-lg border text-left transition-all flex items-center justify-between ${
-                  sfxTitle === preset.label
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-500'
-                    : 'bg-ide-panel hover:bg-ide-subpanel text-gray-300 border-ide-border'
-                }`}
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-medium truncate">{preset.label}</p>
-                  <p className="text-[10px] text-gray-500 truncate">{preset.duration}s Dauer</p>
-                </div>
-                <Play className="w-3.5 h-3.5 shrink-0 ml-2 text-amber-400" />
-              </button>
-            ))}
+            {SOUND_FX_PRESETS.map(preset => {
+              const presetLabel = t(`studios.music.sfx.presets.${preset.id}`) || preset.label;
+              const isSelected = selectedPresetId === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => applyPreset(preset)}
+                  className={`p-2.5 rounded-lg border text-left transition-all flex items-center justify-between ${
+                    isSelected
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500'
+                      : 'bg-ide-panel hover:bg-ide-subpanel text-gray-300 border-ide-border'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium truncate">{presetLabel}</p>
+                    <p className="text-[10px] text-gray-500 truncate">{t('studios.music.sfx.durationItem', { seconds: preset.duration })}</p>
+                  </div>
+                  <Play className="w-3.5 h-3.5 shrink-0 ml-2 text-amber-400" />
+                </button>
+              );
+            })}
           </div>
 
           <div className="pt-2 border-t border-ide-border/60">
             <label className="text-xs text-gray-300 font-medium block mb-1">
-              Eigener Sound FX Prompt:
+              {t('studios.music.sfx.customPromptLabel')}
             </label>
             <textarea
               value={sfxPrompt}
               onChange={(e) => setSfxPrompt(e.target.value)}
               rows={2}
-              placeholder="z.B. futuristischer Raumschiff-Hyperdrive, Retro 8-bit Coin Beep..."
+              placeholder={t('studios.music.sfx.customPromptPlaceholder')}
               className="w-full p-2.5 rounded-lg bg-ide-panel border border-ide-border text-xs text-white focus:outline-none focus:border-amber-500 font-sans"
             />
           </div>
@@ -129,12 +137,12 @@ export default function SoundFXTab({
             {isGenerating ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Generiere Soundeffekt...</span>
+                <span>{t('studios.music.sfx.generatingBtn')}</span>
               </>
             ) : (
               <>
                 <Sparkles className="w-4 h-4" />
-                <span>Sound FX jetzt synthetisieren</span>
+                <span>{t('studios.music.sfx.generateBtn')}</span>
               </>
             )}
           </button>
@@ -154,12 +162,12 @@ export default function SoundFXTab({
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-semibold text-white flex items-center gap-1.5">
               <Volume2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>Sound FX Vorschau</span>
+              <span>{t('studios.music.sfx.previewHeading')}</span>
             </h3>
             {generatedSfx && (
               <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                <span>Bereit</span>
+                <span>{t('studios.music.sfx.readyBadge')}</span>
               </span>
             )}
           </div>

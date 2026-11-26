@@ -13,11 +13,13 @@ import {
   ArrowRight
 } from 'lucide-react';
 import VideoPlayer from './VideoPlayer';
+import SearchableSelect from '../SearchableSelect';
 import {
   generateVideoRequest,
   saveVideoToDB,
   getAvailableVideoModelsForEndpoint
 } from '../../utils/videoService';
+import { useTranslation } from '../../context/I18nContext';
 
 export default function ImageToVideoTab({
   effectiveEndpoint = null,
@@ -25,9 +27,10 @@ export default function ImageToVideoTab({
   imageHistory = [],
   onVideoGenerated = null
 }) {
+  const { t } = useTranslation();
   const [sourceImage, setSourceImage] = useState(null);
   const [lastFrameImage, setLastFrameImage] = useState(null);
-  const [prompt, setPrompt] = useState('Gentle cinematic camera zoom in, soft atmospheric wind blowing, cinematic lighting');
+  const [prompt, setPrompt] = useState(() => t('studios.video.imageToVideo.defaultPrompt'));
   const [motion, setMotion] = useState(5);
   const [duration, setDuration] = useState(5);
 
@@ -71,13 +74,13 @@ export default function ImageToVideoTab({
 
   const handleGenerate = async () => {
     if (!sourceImage) {
-      setErrorMsg('Bitte wähle zuerst ein Quellbild (Start-Frame) aus.');
+      setErrorMsg(t('studios.video.imageToVideo.errorMissingImage'));
       return;
     }
 
     setIsGenerating(true);
     setErrorMsg(null);
-    setProgressState({ percent: 10, message: 'Analysiere Quellbild...', state: 'queued' });
+    setProgressState({ percent: 10, message: t('studios.video.imageToVideo.progressAnalyzing'), state: 'queued' });
 
     try {
       const apiKey = effectiveEndpoint?.apiKey || '';
@@ -111,7 +114,7 @@ export default function ImageToVideoTab({
       if (onVideoGenerated) onVideoGenerated(res);
     } catch (err) {
       console.error('Image-to-Video error:', err);
-      setErrorMsg(err.message || 'Fehler beim Animieren des Bildes.');
+      setErrorMsg(err.message || t('studios.video.imageToVideo.errorFallback'));
     } finally {
       setIsGenerating(false);
     }
@@ -126,7 +129,7 @@ export default function ImageToVideoTab({
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold text-white flex items-center gap-1.5">
               <ImageIcon className="w-3.5 h-3.5 text-violet-400" />
-              <span>Startbild (Image-to-Video Quellbild)</span>
+              <span>{t('studios.video.imageToVideo.sourceCardTitle')}</span>
             </label>
             {sourceImage && (
               <button
@@ -135,7 +138,7 @@ export default function ImageToVideoTab({
                 className="text-[10px] text-red-400 hover:text-red-300 flex items-center gap-1"
               >
                 <Trash2 className="w-3 h-3" />
-                <span>Entfernen</span>
+                <span>{t('studios.video.imageToVideo.removeBtn')}</span>
               </button>
             )}
           </div>
@@ -160,7 +163,7 @@ export default function ImageToVideoTab({
                 onClick={() => fileInputRef.current?.click()}
                 className="absolute inset-0 m-auto w-fit h-fit px-3 py-1.5 rounded-lg bg-black/70 hover:bg-black/90 text-white text-xs border border-white/20 opacity-0 group-hover:opacity-100 transition-opacity"
               >
-                Bild ersetzen
+                {t('studios.video.imageToVideo.replaceImageBtn')}
               </button>
             </div>
           ) : (
@@ -169,8 +172,8 @@ export default function ImageToVideoTab({
               className="w-full aspect-video rounded-xl bg-ide-panel/60 border border-dashed border-ide-border hover:border-violet-500 cursor-pointer flex flex-col items-center justify-center p-6 text-center transition-colors group"
             >
               <Upload className="w-8 h-8 text-gray-500 group-hover:text-violet-400 mb-2 transition-colors" />
-              <p className="text-xs font-medium text-gray-300">Startbild hier hineinziehen oder klicken</p>
-              <p className="text-[11px] text-gray-500 mt-1">PNG, JPG, WebP bis zu 20 MB</p>
+              <p className="text-xs font-medium text-gray-300">{t('studios.video.imageToVideo.uploadTitle')}</p>
+              <p className="text-[11px] text-gray-500 mt-1">{t('studios.video.imageToVideo.uploadHint')}</p>
             </div>
           )}
 
@@ -178,7 +181,7 @@ export default function ImageToVideoTab({
           {Array.isArray(imageHistory) && imageHistory.length > 0 && (
             <div>
               <span className="text-[10px] text-gray-400 font-medium block mb-1.5">
-                Aus Image Studio Verlauf übernehmen:
+                {t('studios.video.imageToVideo.historyPickLabel')}
               </span>
               <div className="flex gap-2 overflow-x-auto pb-1.5 scrollbar-thin">
                 {imageHistory.slice(0, 8).map((item, idx) => {
@@ -190,7 +193,7 @@ export default function ImageToVideoTab({
                       type="button"
                       onClick={() => handleSelectFromHistory(item)}
                       className="w-14 h-14 rounded-lg overflow-hidden border border-ide-border hover:border-violet-500 shrink-0 transition-all hover:scale-105"
-                      title={item.prompt || 'Bild auswählen'}
+                      title={item.prompt || t('studios.video.imageToVideo.historyPickTooltip')}
                     >
                       <img src={url} alt="History" className="w-full h-full object-cover" />
                     </button>
@@ -206,7 +209,7 @@ export default function ImageToVideoTab({
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold text-white flex items-center gap-1.5">
               <ArrowRight className="w-3.5 h-3.5 text-violet-400" />
-              <span>Optional: Endbild (Transition / Morph)</span>
+              <span>{t('studios.video.imageToVideo.lastFrameTitle')}</span>
             </label>
             {lastFrameImage && (
               <button
@@ -214,12 +217,12 @@ export default function ImageToVideoTab({
                 onClick={() => setLastFrameImage(null)}
                 className="text-[10px] text-red-400 hover:text-red-300"
               >
-                Entfernen
+                {t('studios.video.imageToVideo.removeBtn')}
               </button>
             )}
           </div>
           <p className="text-[11px] text-gray-400">
-            Wenn gesetzt, morpht die KI das Video flüssig vom Startbild in das Endbild.
+            {t('studios.video.imageToVideo.lastFrameHint')}
           </p>
           <input
             type="file"
@@ -239,7 +242,7 @@ export default function ImageToVideoTab({
               className="py-2 px-3 rounded-lg bg-ide-panel hover:bg-ide-subpanel border border-ide-border text-xs text-gray-300 flex items-center justify-center gap-1.5"
             >
               <Upload className="w-3.5 h-3.5" />
-              <span>Endbild hochladen</span>
+              <span>{t('studios.video.imageToVideo.uploadLastFrameBtn')}</span>
             </button>
           )}
         </div>
@@ -248,35 +251,36 @@ export default function ImageToVideoTab({
         <div className="p-4 rounded-xl bg-ide-card border border-ide-border shadow-sm flex flex-col gap-3">
           <label className="text-xs font-semibold text-white flex items-center gap-1.5">
             <Sliders className="w-3.5 h-3.5 text-violet-400" />
-            <span>Bewegungs-Regie (Motion Prompt)</span>
+            <span>{t('studios.video.imageToVideo.motionPromptTitle')}</span>
           </label>
 
           <input
             type="text"
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="z.B. Langsame Kameradrehung, sanfter Wind, Lichtreflexe"
+            placeholder={t('studios.video.imageToVideo.motionPromptPlaceholder')}
             className="w-full p-2.5 rounded-lg bg-ide-panel border border-ide-border text-xs text-white focus:outline-none focus:border-violet-500"
           />
 
           <div className="grid grid-cols-2 gap-3 pt-2">
             <div>
-              <label className="text-xs text-gray-300 font-medium block mb-1">KI-Modell:</label>
-              <select
+              <label className="text-xs text-gray-300 font-medium block mb-1">{t('studios.video.imageToVideo.modelLabel')}</label>
+              <SearchableSelect
                 value={selectedModel}
-                onChange={(e) => setSelectedModel(e.target.value)}
-                className="w-full p-2 rounded-lg bg-ide-panel border border-ide-border text-xs text-white focus:outline-none focus:border-violet-500 font-mono"
-              >
-                {availableModels.map(m => (
-                  <option key={m.id} value={m.id}>
-                    {m.label || m.name || m.id}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedModel}
+                options={availableModels.map(m => ({
+                  value: m.id,
+                  label: m.label || m.name || m.id,
+                  sublabel: m.desc || ''
+                }))}
+                colorTheme="violet"
+                searchPlaceholder={t('studios.video.imageToVideo.searchModelPlaceholder')}
+                placeholder={t('studios.video.imageToVideo.selectModelPlaceholder')}
+              />
             </div>
 
             <div>
-              <label className="text-xs text-gray-300 font-medium block mb-1">Dauer:</label>
+              <label className="text-xs text-gray-300 font-medium block mb-1">{t('studios.video.imageToVideo.durationLabel')}</label>
               <div className="grid grid-cols-2 gap-1.5">
                 {[5, 10].map(s => (
                   <button
@@ -305,12 +309,12 @@ export default function ImageToVideoTab({
             {isGenerating ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Bild wird animiert...</span>
+                <span>{t('studios.video.imageToVideo.animatingBtn')}</span>
               </>
             ) : (
               <>
                 <Sparkles className="w-4 h-4 text-violet-200" />
-                <span>Bild zum Leben erwecken ({duration}s)</span>
+                <span>{t('studios.video.imageToVideo.animateBtn', { duration })}</span>
               </>
             )}
           </button>
@@ -331,7 +335,7 @@ export default function ImageToVideoTab({
             <div className="flex items-center justify-between text-xs">
               <span className="font-medium text-white flex items-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin text-violet-400" />
-                <span>{progressState.message || 'Animiert Quellbild...'}</span>
+                <span>{progressState.message || t('studios.video.imageToVideo.progressAnimating')}</span>
               </span>
               <span className="font-mono text-violet-400 font-bold">{progressState.percent}%</span>
             </div>
@@ -348,12 +352,12 @@ export default function ImageToVideoTab({
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-semibold text-white flex items-center gap-1.5">
               <Play className="w-3.5 h-3.5 text-violet-400" />
-              <span>Animiertes Video-Ergebnis</span>
+              <span>{t('studios.video.imageToVideo.resultHeader')}</span>
             </h3>
             {generatedVideo && (
               <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                <span>Fertig gerendert</span>
+                <span>{t('studios.video.imageToVideo.renderedBadge')}</span>
               </span>
             )}
           </div>

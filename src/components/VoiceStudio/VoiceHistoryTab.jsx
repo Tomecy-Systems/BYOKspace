@@ -16,10 +16,12 @@ import {
   clearVoiceHistory
 } from '../../utils/voiceUtils';
 import AudioPlayer from './AudioPlayer';
+import { useTranslation } from '../../context/I18nContext';
 
 export default function VoiceHistoryTab({ onUseTextInEditor, onUseTextInChat }) {
+  const { t, localeBcp47 } = useTranslation();
   const [history, setHistory] = useState([]);
-  const [filterType, setFilterType] = useState('all'); // 'all' | 'tts' | 'stt' | 'clone'
+  const [filterType, setFilterType] = useState('all'); // 'all' | 'tts' | 'stt'
   const [copiedId, setCopiedId] = useState(null);
 
   const loadHistory = async () => {
@@ -37,7 +39,7 @@ export default function VoiceHistoryTab({ onUseTextInEditor, onUseTextInChat }) 
   };
 
   const handleClearAll = async () => {
-    if (!window.confirm('Möchtest du den gesamten Sprach-Verlauf unwiderruflich löschen?')) return;
+    if (!window.confirm(t('studios.voice.history.confirmClearAll'))) return;
     await clearVoiceHistory();
     await loadHistory();
   };
@@ -59,7 +61,7 @@ export default function VoiceHistoryTab({ onUseTextInEditor, onUseTextInChat }) 
   const formatDate = (timestamp) => {
     if (!timestamp) return '';
     const d = new Date(timestamp);
-    return `${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    return `${d.toLocaleDateString(localeBcp47)} ${d.toLocaleTimeString(localeBcp47, { hour: '2-digit', minute: '2-digit' })}`;
   };
 
   return (
@@ -69,7 +71,7 @@ export default function VoiceHistoryTab({ onUseTextInEditor, onUseTextInChat }) 
         <div className="flex items-center gap-2">
           <Clock className="w-5 h-5 text-emerald-400" />
           <h2 className="text-base font-semibold text-white">
-            Sprach-Verlauf ({history.length})
+            {t('studios.voice.history.title', { count: history.length })}
           </h2>
         </div>
 
@@ -83,7 +85,7 @@ export default function VoiceHistoryTab({ onUseTextInEditor, onUseTextInChat }) 
                 filterType === 'all' ? 'bg-ide-card text-white' : 'text-gray-400 hover:text-gray-200'
               }`}
             >
-              Alle ({history.length})
+              {t('studios.voice.history.filterAll', { count: history.length })}
             </button>
             <button
               type="button"
@@ -92,7 +94,7 @@ export default function VoiceHistoryTab({ onUseTextInEditor, onUseTextInChat }) 
                 filterType === 'tts' ? 'bg-emerald-600 text-white' : 'text-gray-400 hover:text-gray-200'
               }`}
             >
-              TTS ({history.filter(h => h.type === 'tts').length})
+              {t('studios.voice.history.filterTts', { count: history.filter(h => h.type === 'tts').length })}
             </button>
             <button
               type="button"
@@ -101,16 +103,7 @@ export default function VoiceHistoryTab({ onUseTextInEditor, onUseTextInChat }) 
                 filterType === 'stt' ? 'bg-cyan-600 text-white' : 'text-gray-400 hover:text-gray-200'
               }`}
             >
-              STT ({history.filter(h => h.type === 'stt').length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterType('clone')}
-              className={`px-2.5 py-1 rounded-md font-medium transition-all ${
-                filterType === 'clone' ? 'bg-purple-600 text-white' : 'text-gray-400 hover:text-gray-200'
-              }`}
-            >
-              Clones ({history.filter(h => h.type === 'clone').length})
+              {t('studios.voice.history.filterStt', { count: history.filter(h => h.type === 'stt').length })}
             </button>
           </div>
 
@@ -121,7 +114,7 @@ export default function VoiceHistoryTab({ onUseTextInEditor, onUseTextInChat }) 
               className="px-2.5 py-1 rounded-lg bg-rose-950/30 text-rose-300 border border-rose-800/50 hover:bg-rose-900/40 text-xs font-medium flex items-center gap-1 transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>Verlauf leeren</span>
+              <span>{t('studios.voice.history.clearBtn')}</span>
             </button>
           )}
         </div>
@@ -131,9 +124,9 @@ export default function VoiceHistoryTab({ onUseTextInEditor, onUseTextInChat }) 
       {filtered.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center p-12 text-center text-gray-400">
           <Clock className="w-12 h-12 text-gray-600 mb-2" />
-          <div className="text-sm font-semibold text-gray-300">Keine Einträge vorhanden</div>
+          <div className="text-sm font-semibold text-gray-300">{t('studios.voice.history.emptyTitle')}</div>
           <p className="text-xs text-gray-500 max-w-sm mt-1">
-            Generiere Sprache im Text-to-Speech Tab oder erstelle Transkripte im Speech-to-Text Tab – alle Ergebnisse werden hier automatisch gesichert.
+            {t('studios.voice.history.emptyHint')}
           </p>
         </div>
       ) : (
@@ -173,7 +166,7 @@ export default function VoiceHistoryTab({ onUseTextInEditor, onUseTextInChat }) 
                       type="button"
                       onClick={() => handleCopyText(item.id, item.text)}
                       className="p-1 text-gray-400 hover:text-white transition-colors"
-                      title="Text kopieren"
+                      title={t('studios.voice.history.copyTextTooltip')}
                     >
                       {copiedId === item.id ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                     </button>
@@ -182,7 +175,7 @@ export default function VoiceHistoryTab({ onUseTextInEditor, onUseTextInChat }) 
                     type="button"
                     onClick={() => handleDelete(item.id)}
                     className="p-1 text-gray-500 hover:text-rose-400 transition-colors"
-                    title="Eintrag löschen"
+                    title={t('studios.voice.history.deleteItemTooltip')}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

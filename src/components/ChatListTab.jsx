@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { useTranslation } from '../context/I18nContext';
 import {
   MessageSquare,
   Plus,
@@ -12,19 +13,20 @@ import {
   Folder
 } from 'lucide-react';
 
-function formatRelativeTime(timestamp) {
+function formatRelativeTimeShort(timestamp, t) {
   if (!timestamp) return '';
   const diffSec = Math.floor((Date.now() - timestamp) / 1000);
-  if (diffSec < 60) return 'Jetzt';
+  if (diffSec < 60) return t('common.time.justNowShort');
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m`;
+  if (diffMin < 60) return t('common.time.minutesShort', { count: diffMin });
   const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `${diffHours}h`;
+  if (diffHours < 24) return t('common.time.hoursShort', { count: diffHours });
   const diffDays = Math.floor(diffHours / 24);
-  return `${diffDays}d`;
+  return t('common.time.daysShort', { count: diffDays });
 }
 
 export default function ChatListTab({ forcedMode }) {
+  const { t } = useTranslation();
   const {
     appMode,
     chatSessions,
@@ -75,7 +77,7 @@ export default function ChatListTab({ forcedMode }) {
 
   const handleDelete = (e, id) => {
     e.stopPropagation();
-    if (window.confirm('Möchtest du diesen Chat wirklich löschen?')) {
+    if (window.confirm(t('common.chatList.deleteConfirm'))) {
       handleDeleteChat(id);
     }
   };
@@ -87,7 +89,7 @@ export default function ChatListTab({ forcedMode }) {
         <div className="flex items-center gap-1.5 truncate">
           <Folder className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
           <span className="text-[11px] font-semibold text-gray-300 truncate">
-            {isPartner ? 'KI-Partner Chats' : (projectName || 'VibeCoding')}
+            {isPartner ? t('common.chatList.partnerChatsTitle') : (projectName || 'Byokspace')}
           </span>
         </div>
         <button
@@ -96,17 +98,17 @@ export default function ChatListTab({ forcedMode }) {
           className={`flex items-center gap-1 px-2 py-1 rounded text-white text-[11px] font-medium transition-colors shadow-sm cursor-pointer ${
             isPartner ? 'bg-blue-600 hover:bg-blue-500' : 'bg-purple-600/80 hover:bg-purple-600'
           }`}
-          title="Neuen Chat erstellen"
+          title={t('common.chatList.newChatTooltip')}
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>Neuer Chat</span>
+          <span>{t('common.chatList.newChat')}</span>
         </button>
       </div>
 
       {/* Sessions Count Subheader */}
       <div className="px-3 py-1.5 bg-ide-subpanel/50 border-b border-ide-border flex items-center justify-between text-[10px] text-gray-400 uppercase tracking-wider font-semibold">
-        <span>{isPartner ? 'Partner-Chats' : 'Chats'} ({sessions.length})</span>
-        <span className="text-[10px] lowercase text-gray-500">Chronologisch</span>
+        <span>{isPartner ? t('common.chatList.partnerChatsHeader') : t('common.chatList.chatsHeader')} ({sessions.length})</span>
+        <span className="text-[10px] lowercase text-gray-500">{t('common.chatList.chronological')}</span>
       </div>
 
       {/* Chat Session List */}
@@ -114,7 +116,7 @@ export default function ChatListTab({ forcedMode }) {
         {sessions.map((session) => {
           const isActive = session.id === currentActiveId;
           const isEditing = editingId === session.id;
-          const timeAgo = formatRelativeTime(session.updatedAt || session.createdAt);
+          const timeAgo = formatRelativeTimeShort(session.updatedAt || session.createdAt, t);
 
           return (
             <div
@@ -166,7 +168,7 @@ export default function ChatListTab({ forcedMode }) {
                   </div>
                 ) : (
                   <span className="truncate flex-1 text-left text-[11.5px]" title={session.title}>
-                    {session.title || 'Unbenannter Chat'}
+                    {session.title || t('common.chatList.untitledChat')}
                   </span>
                 )}
               </div>
@@ -183,7 +185,7 @@ export default function ChatListTab({ forcedMode }) {
                       type="button"
                       onClick={(e) => handleStartRename(e, session)}
                       className="p-1 rounded text-gray-400 hover:text-white hover:bg-ide-subpanel transition-colors"
-                      title="Chat umbenennen"
+                      title={t('common.chatList.renameTooltip')}
                     >
                       <Edit2 className="w-3 h-3" />
                     </button>
@@ -192,7 +194,7 @@ export default function ChatListTab({ forcedMode }) {
                         type="button"
                         onClick={(e) => handleDelete(e, session.id)}
                         className="p-1 rounded text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition-colors"
-                        title="Chat löschen"
+                        title={t('common.chatList.deleteTooltip')}
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>

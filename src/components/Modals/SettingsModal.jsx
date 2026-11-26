@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { testProviderConnection } from '../../utils/api';
+import SearchableSelect from '../SearchableSelect';
+import { PROVIDER_MODEL_PRESETS } from './ApiProfileModal';
 import {
   X,
   Settings,
@@ -72,6 +74,19 @@ export const PROVIDER_OPTIONS = [
     defaultCapabilities: ['chat', 'image'],
     docsUrl: 'https://requesty.ai',
     keyHint: 'Deinen Requesty API-Key findest du im Requesty Dashboard.'
+  },
+  {
+    id: 'gemini',
+    name: 'Google Gemini (AI Studio)',
+    tag: 'Multimodal Audio & Vision',
+    icon: '✨',
+    endpoint: 'https://generativelanguage.googleapis.com',
+    imgEndpoint: '',
+    defaultModel: 'gemini-3.8-flash',
+    defaultImgModel: 'imagen-3.0-generate-002',
+    defaultCapabilities: ['chat', 'audio', 'image', 'video'],
+    docsUrl: 'https://aistudio.google.com/app/apikey',
+    keyHint: 'Kostenloser Google AI Studio API-Key (AIzaSy...)'
   },
   {
     id: 'openai',
@@ -152,6 +167,32 @@ export const PROVIDER_OPTIONS = [
     keyHint: 'Kein API-Key erforderlich (Standard: http://localhost:1234).'
   },
   {
+    id: 'demucs',
+    name: 'Demucs / UVR API (Lokal oder Server)',
+    tag: 'Stem Separation API',
+    icon: '🎛️',
+    endpoint: 'http://localhost:8000/api/v1/separate',
+    imgEndpoint: '',
+    defaultModel: 'htdemucs',
+    defaultImgModel: '',
+    defaultCapabilities: ['stems'],
+    docsUrl: 'https://github.com/facebookresearch/demucs',
+    keyHint: 'Optionaler API-Key (Bearer Token) für deinen Demucs Server.'
+  },
+  {
+    id: 'replicate',
+    name: 'Replicate (Demucs Cloud)',
+    tag: 'Cloud Model Hosting',
+    icon: '⚡',
+    endpoint: 'https://api.replicate.com/v1/predictions',
+    imgEndpoint: '',
+    defaultModel: 'cjwbw/demucs',
+    defaultImgModel: '',
+    defaultCapabilities: ['stems'],
+    docsUrl: 'https://replicate.com/account/api-tokens',
+    keyHint: 'Replicate API-Token (r8_...)'
+  },
+  {
     id: 'custom',
     name: 'Custom / Eigener Endpoint',
     tag: 'OpenAI-kompatibel',
@@ -170,7 +211,9 @@ export const CAPABILITY_OPTIONS = [
   { id: 'chat', label: 'Chat & Code', icon: '💬', desc: 'LLM-Textgenerierung & Coding' },
   { id: 'image', label: 'Image (Bilder)', icon: '🎨', desc: 'Bildgenerierung & Inpainting' },
   { id: 'video', label: 'Video', icon: '🎥', desc: 'Generative Videos & Animation' },
-  { id: 'audio', label: 'Musik & Audio', icon: '🎵', desc: 'Sprachsynthese & Soundeffekte' },
+  { id: 'audio', label: 'Sprache & Audio', icon: '🎙️', desc: 'Sprachsynthese & Voice' },
+  { id: 'music', label: 'Musik & Songs', icon: '🎵', desc: 'Generative Musik & SFX' },
+  { id: 'stems', label: 'Stem Separation', icon: '🎛️', desc: 'Demucs & UVR Tonspurtrennung' },
   { id: 'embeddings', label: 'Embeddings / Rerank', icon: '🧠', desc: 'Semantische Vektorsuche & RAG' }
 ];
 
@@ -190,13 +233,15 @@ export default function SettingsModal() {
     setImageEndpointId,
     addEndpoint,
     updateEndpoint,
-    deleteEndpoint
+    deleteEndpoint,
+    providerModelsCache
   } = useApp();
 
   // Wizard state
   const [editingEndpointId, setEditingEndpointId] = useState(null); // null = new endpoint
   const [wizardStep, setWizardStep] = useState(1);
   const [showKey, setShowKey] = useState(false);
+  const [isCustomModelMode, setIsCustomModelMode] = useState(false);
   const [importNotice, setImportNotice] = useState(null);
 
   // Form Fields for the currently edited endpoint
@@ -209,6 +254,36 @@ export default function SettingsModal() {
   const [formCustomPrompt, setFormCustomPrompt] = useState('');
   const [formDefaultModel, setFormDefaultModel] = useState('gpt-5-2');
   const [formDefaultImgModel, setFormDefaultImgModel] = useState('4o-image-api');
+
+  // Modell-Optionen für das Dropdown
+  const modelOptions = useMemo(() => {
+    const presets = PROVIDER_MODEL_PRESETS[selectedProviderId] || PROVIDER_MODEL_PRESETS['custom'] || [];
+    const list = presets.map(p => ({ ...p }));
+
+    const epCached = providerModelsCache?.[editingEndpointId]?.chatModels;
+    const provCached = providerModelsCache?.[selectedProviderId]?.chatModels;
+    const cachedList = Array.isArray(epCached) ? epCached : (Array.isArray(provCached) ? provCached : []);
+
+    cachedList.forEach(m => {
+      if (!list.some(item => item.value === m.id)) {
+        list.push({
+          value: m.id,
+          label: m.name || m.label || m.id,
+          sublabel: m.desc || m.category || 'Vom Provider geladen'
+        });
+      }
+    });
+
+    if (formDefaultModel && !list.some(item => item.value === formDefaultModel)) {
+      list.unshift({
+        value: formDefaultModel,
+        label: formDefaultModel,
+        sublabel: 'Aktuell eingetragen'
+      });
+    }
+
+    return list;
+  }, [selectedProviderId, providerModelsCache, editingEndpointId, formDefaultModel]);
 
   // Diagnostics & Live Health Check state
   const [testStatus, setTestStatus] = useState(null); // { loading, success, message, latencyMs }
@@ -434,7 +509,7 @@ export default function SettingsModal() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `vibecoding-endpoints-config-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `byokspace-endpoints-config-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -472,8 +547,14 @@ export default function SettingsModal() {
   const isLocalEndpoint = (formEndpoint || '').includes('localhost') || (formEndpoint || '').includes('127.0.0.1');
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-5 animate-fade-in select-none">
-      <div className="bg-[#101118] border border-ide-border rounded-2xl w-full max-w-5xl h-[92vh] max-h-[920px] shadow-2xl overflow-hidden flex flex-col">
+    <div
+      onClick={() => setIsSettingsOpen(false)}
+      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-5 animate-fade-in select-none"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-[#101118] border border-ide-border rounded-2xl w-full max-w-5xl h-[92vh] max-h-[920px] shadow-2xl overflow-hidden flex flex-col"
+      >
         {/* Modal Top Header */}
         <div className="px-5 py-3 border-b border-ide-border/80 bg-ide-panel/90 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-3">
@@ -734,6 +815,43 @@ export default function SettingsModal() {
                     </div>
                   </div>
 
+                  {/* Standard Chat Model */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-semibold text-gray-200 flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+                        <span>Standard-Modell-ID:</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setIsCustomModelMode(!isCustomModelMode)}
+                        className="text-[10px] text-purple-400 hover:text-purple-300 font-medium transition-colors"
+                      >
+                        {isCustomModelMode ? '‹ Aus Dropdown-Liste wählen' : 'Manuelle ID tippen ›'}
+                      </button>
+                    </div>
+
+                    {isCustomModelMode ? (
+                      <input
+                        type="text"
+                        value={formDefaultModel}
+                        onChange={(e) => setFormDefaultModel(e.target.value)}
+                        placeholder="z.B. gemini-2.5-flash, gpt-4o, claude-3-7-sonnet..."
+                        className="w-full bg-ide-card border border-ide-border rounded-lg px-3.5 py-2.5 text-white font-mono text-xs focus:outline-none focus:border-purple-500"
+                      />
+                    ) : (
+                      <SearchableSelect
+                        value={formDefaultModel}
+                        onChange={(val) => setFormDefaultModel(val)}
+                        options={modelOptions}
+                        placeholder="Standard-Modell wählen..."
+                        searchPlaceholder="Modell durchsuchen..."
+                        colorTheme="violet"
+                        className="w-full font-mono text-xs"
+                      />
+                    )}
+                  </div>
+
                   {/* Optional Image Endpoint */}
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-gray-200 flex items-center gap-1.5">
@@ -782,7 +900,7 @@ export default function SettingsModal() {
                     <span>Können / Einsatzzwecke dieser API:</span>
                   </label>
                   <p className="text-[11px] text-gray-400">
-                    Wähle aus, für welche Aufgaben du diese API in Mosaicoder nutzen möchtest:
+                    Wähle aus, für welche Aufgaben du diese API in Byokspace nutzen möchtest:
                   </p>
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pt-1">
                     {CAPABILITY_OPTIONS.map(cap => {

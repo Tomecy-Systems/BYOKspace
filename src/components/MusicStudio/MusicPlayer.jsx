@@ -11,13 +11,16 @@ import {
   Music,
   Repeat
 } from 'lucide-react';
+import { useTranslation } from '../../context/I18nContext';
 
 export default function MusicPlayer({
   src,
-  title = 'Neuer Track',
+  title,
   subtitle = '',
   onDownload = null
 }) {
+  const { t } = useTranslation();
+  const displayTitle = title ?? t('studios.music.player.defaultTitle');
   const audioRef = useRef(null);
   const canvasRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -153,8 +156,8 @@ export default function MusicPlayer({
     return (
       <div className="w-full p-6 rounded-xl bg-ide-panel/60 border border-dashed border-ide-border flex flex-col items-center justify-center text-gray-500 text-center">
         <Music className="w-10 h-10 text-gray-600 mb-2 stroke-1" />
-        <p className="text-xs font-medium text-gray-400">Kein Track geladen</p>
-        <p className="text-[11px] text-gray-500 mt-1">Generiere einen Track oder ein SFX-Jingle, um es hier anzuhören</p>
+        <p className="text-xs font-medium text-gray-400">{t('studios.music.player.emptyTitle')}</p>
+        <p className="text-[11px] text-gray-500 mt-1">{t('studios.music.player.emptyHint')}</p>
       </div>
     );
   }
@@ -170,7 +173,7 @@ export default function MusicPlayer({
             <Music className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h4 className="text-xs font-semibold text-white truncate">{title}</h4>
+            <h4 className="text-xs font-semibold text-white truncate">{displayTitle}</h4>
             {subtitle && <p className="text-[10px] text-gray-400 truncate">{subtitle}</p>}
           </div>
         </div>
@@ -180,20 +183,20 @@ export default function MusicPlayer({
             type="button"
             onClick={handleCopy}
             className="p-1.5 rounded-lg hover:bg-ide-subpanel text-gray-400 hover:text-white transition-colors"
-            title="Audio-Link kopieren"
+            title={t('studios.music.player.copyLinkTooltip')}
           >
             {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5" />}
           </button>
 
           <a
             href={src}
-            download="mosaicoder_track.mp3"
+            download="byokspace_track.mp3"
             onClick={onDownload}
             className="p-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-medium flex items-center gap-1 transition-colors"
-            title="Track herunterladen (MP3/WAV)"
+            title={t('studios.music.player.downloadTooltip')}
           >
             <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline text-[11px]">Download</span>
+            <span className="hidden sm:inline text-[11px]">{t('studios.music.player.downloadLabel')}</span>
           </a>
         </div>
       </div>
@@ -210,7 +213,7 @@ export default function MusicPlayer({
             type="button"
             onClick={togglePlay}
             className="w-8 h-8 rounded-full bg-amber-500 hover:bg-amber-400 text-black flex items-center justify-center font-bold shadow-md shadow-amber-900/30 transition-transform active:scale-95"
-            title={isPlaying ? 'Pause' : 'Play'}
+            title={isPlaying ? t('studios.music.player.pauseTooltip') : t('studios.music.player.playTooltip')}
           >
             {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
           </button>
@@ -221,7 +224,7 @@ export default function MusicPlayer({
               if (audioRef.current) audioRef.current.currentTime = 0;
             }}
             className="p-1.5 rounded-lg bg-ide-subpanel hover:bg-ide-card text-gray-400 hover:text-white transition-colors"
-            title="Von Anfang an"
+            title={t('studios.music.player.restartTooltip')}
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -234,7 +237,7 @@ export default function MusicPlayer({
                 ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                 : 'bg-ide-subpanel text-gray-400 border-ide-border'
             }`}
-            title="Endlosschleife (Loop)"
+            title={t('studios.music.player.loopTooltip')}
           >
             <Repeat className="w-3.5 h-3.5" />
           </button>
@@ -243,7 +246,7 @@ export default function MusicPlayer({
             type="button"
             onClick={toggleMute}
             className="p-1.5 rounded-lg bg-ide-subpanel hover:bg-ide-card text-gray-400 hover:text-white transition-colors"
-            title={isMuted ? 'Ton an' : 'Stumm'}
+            title={isMuted ? t('studios.music.player.unmuteTooltip') : t('studios.music.player.muteTooltip')}
           >
             {isMuted ? <VolumeX className="w-3.5 h-3.5 text-red-400" /> : <Volume2 className="w-3.5 h-3.5" />}
           </button>

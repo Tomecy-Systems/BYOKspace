@@ -1,9 +1,10 @@
 /**
- * Mosaicoder Plugin Loader
+ * Byokspace Plugin Loader
  * Lädt Plugin-Code sicher als dynamisches ES-Modul oder isolierte Funktion.
  */
 
 import { validatePlugin } from './pluginTypes.js';
+import { t as i18nT } from '../i18n/index.js';
 
 /**
  * Parst und instanziiert ein Plugin aus JavaScript-Quellcode.
@@ -12,7 +13,7 @@ import { validatePlugin } from './pluginTypes.js';
  */
 export async function loadPluginFromSource(code) {
   if (!code || typeof code !== 'string') {
-    throw new Error('Kein Quellcode übergeben.');
+    throw new Error(i18nT('plugins.runtime.loader.noSource'));
   }
 
   const trimmed = code.trim();
@@ -28,7 +29,7 @@ export async function loadPluginFromSource(code) {
       const module = await import(/* @vite-ignore */ blobUrl);
       pluginInstance = module.default || module;
     } catch (err) {
-      loadErrors.push(`ESM-Ladefehler: ${err.message}`);
+      loadErrors.push(i18nT('plugins.runtime.loader.esmError', { error: err.message }));
     } finally {
       if (blobUrl) {
         URL.revokeObjectURL(blobUrl);
@@ -50,7 +51,7 @@ export async function loadPluginFromSource(code) {
       const fn = new Function(wrappedCode);
       pluginInstance = fn();
     } catch (fnErr) {
-      loadErrors.push(`Evaluierungsfehler: ${fnErr.message}`);
+      loadErrors.push(i18nT('plugins.runtime.loader.evalError', { error: fnErr.message }));
     }
   }
 
@@ -60,18 +61,18 @@ export async function loadPluginFromSource(code) {
       const fn = new Function(`return (${trimmed});`);
       pluginInstance = fn();
     } catch (objErr) {
-      loadErrors.push(`Objekt-Parsefehler: ${objErr.message}`);
+      loadErrors.push(i18nT('plugins.runtime.loader.objectParseError', { error: objErr.message }));
     }
   }
 
   if (!pluginInstance || typeof pluginInstance !== 'object') {
-    throw new Error(`Plugin konnte nicht geladen werden. Fehler: ${loadErrors.join(' | ')}`);
+    throw new Error(i18nT('plugins.runtime.loader.loadFailed', { errors: loadErrors.join(' | ') }));
   }
 
   // Validierung gegen Schema
   const validation = validatePlugin(pluginInstance);
   if (!validation.valid) {
-    throw new Error(`Ungültige Plugin-Definition: ${validation.errors.join(', ')}`);
+    throw new Error(i18nT('plugins.runtime.loader.invalidDefinition', { errors: validation.errors.join(', ') }));
   }
 
   return pluginInstance;
@@ -84,7 +85,7 @@ export async function loadPluginFromSource(code) {
  */
 export async function loadPluginFromUrl(url) {
   if (!url || typeof url !== 'string' || !url.startsWith('http')) {
-    throw new Error('Bitte gib eine gültige HTTPS-URL an.');
+    throw new Error(i18nT('plugins.runtime.loader.invalidHttpsUrl'));
   }
 
   const response = await fetch(url, {
@@ -93,7 +94,7 @@ export async function loadPluginFromUrl(url) {
   });
 
   if (!response.ok) {
-    throw new Error(`Download fehlgeschlagen (HTTP ${response.status}: ${response.statusText})`);
+    throw new Error(i18nT('plugins.runtime.loader.downloadFailed', { status: response.status, statusText: response.statusText }));
   }
 
   const rawCode = await response.text();

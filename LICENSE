@@ -1,13 +1,13 @@
-# Mosaicoder Source-Available Non-Commercial License (MSNC-1.0)
+# Byokspace Source-Available Non-Commercial License (BSNC-1.0)
 ## with Plugin & Extension Grant
 
-Copyright (c) 2026 flatgridnet-lab. All rights reserved.
+Copyright (c) 2026 Tomecy-Systems. All rights reserved.
 
 ---
 
 ### PREAMBLE
 
-This License governs your access to and use of the Mosaicoder software ("the Software"). 
+This License governs your access to and use of the Byokspace software ("the Software"). 
 The author makes the source code available publicly to ensure transparency, security auditability, 
 and community extension through plugins, while retaining ownership and preventing commercial exploitation 
 or unauthorized alteration of the core software.
@@ -20,7 +20,7 @@ Subject to the restrictions in Section 2, the Licensor grants you a worldwide, r
 
 1. **Inspect & Audit:** View, download, read, and audit the source code for personal, research, security verification, and educational purposes.
 2. **Execute & Use:** Run and use the Software locally or internally for personal, non-commercial, and non-monetized purposes.
-3. **Plugin Development & Distribution:** Author, distribute, and execute custom plugins and extensions that integrate via the documented Mosaicoder Plugin Interface (`PLUGINS.md`), provided that such plugins interact with the Software as external modules and do not require or cause modification to the original core source code files.
+3. **Plugin Development & Distribution:** Author, distribute, and execute custom plugins and extensions that integrate via the documented Byokspace Plugin Interface (`PLUGINS.md`), provided that such plugins interact with the Software as external modules and do not require or cause modification to the original core source code files.
 
 ---
 

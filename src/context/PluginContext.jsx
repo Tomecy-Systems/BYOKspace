@@ -6,8 +6,45 @@ import { readFileContent } from '../utils/fileSystem';
 import { pluginBus } from '../plugins/pluginBus';
 import { streamChatCompletion, generateImageRequest } from '../utils/api';
 import PluginDomContainer from '../components/PluginDomContainer';
+import { BUILTIN_CORE_PLUGINS } from '../plugins/builtin';
+import { t as i18nT } from '../i18n/index.js';
 
-const PluginContext = createContext(null);
+const defaultPluginContext = {
+  plugins: [],
+  isPluginsModalOpen: false,
+  setIsPluginsModalOpen: () => {},
+  sidebarTabs: [],
+  activeSidebarTab: 'files',
+  setActiveSidebarTab: () => {},
+  stageTabs: [],
+  activeStageTabId: null,
+  setActiveStageTabId: () => {},
+  settingsPanels: [],
+  headerActions: [],
+  slashCommands: {},
+  webSearchProviders: [],
+  runWebSearch: async () => [],
+  aiTools: [],
+  executePluginAiTool: async () => {},
+  imagePresetPacks: [],
+  toasts: [],
+  removeToast: () => {},
+  customModal: null,
+  setCustomModal: () => {},
+  installPluginFromCode: async () => {},
+  installPluginFromUrl: async () => {},
+  installPluginFromFile: async () => {},
+  previewPluginFromCode: async () => {},
+  previewPluginFromUrl: async () => {},
+  updatePlugin: async () => {},
+  setPluginSandboxMode: () => {},
+  uninstallPlugin: async () => {},
+  togglePlugin: async () => {},
+  executeSlashCommand: async () => {},
+  getInjectedPromptContext: async () => ''
+};
+
+const PluginContext = createContext(defaultPluginContext);
 
 function PluginModalBody({ modal, onClose }) {
   if (typeof modal?.render === 'function') {
@@ -210,7 +247,7 @@ export function PluginProvider({ children }) {
       const entry = {
         id: providerId,
         pluginId,
-        name: config?.name || 'Websearch',
+        name: config?.name || i18nT('plugins.runtime.context.websearchFallbackName'),
         description: config?.description || '',
         search: config?.search
       };
@@ -267,11 +304,11 @@ export function PluginProvider({ children }) {
       const { primaryEndpointId: defEpId, primaryModel: defModel } = stateRef.current;
       const epConfig = getEffectiveEndpointConfig(options.endpointId || defEpId);
       if (!epConfig || !epConfig.endpoint) {
-        throw new Error('Kein API-Provider konfiguriert.');
+        throw new Error(i18nT('plugins.runtime.context.noApiProvider'));
       }
       const isLocal = epConfig.endpoint.includes('localhost') || epConfig.endpoint.includes('127.0.0.1');
       if (!isLocal && !epConfig.apiKey) {
-        throw new Error(`Kein API-Key für "${epConfig.name}" hinterlegt.`);
+        throw new Error(i18nT('plugins.runtime.context.noApiKeyForEndpoint', { name: epConfig.name }));
       }
 
       const messages = Array.isArray(options.messages) && options.messages.length > 0
@@ -279,7 +316,7 @@ export function PluginProvider({ children }) {
         : (options.prompt ? [{ role: 'user', content: String(options.prompt) }] : []);
 
       if (messages.length === 0) {
-        throw new Error('Weder "messages" noch "prompt" übergeben.');
+        throw new Error(i18nT('plugins.runtime.context.missingMessagesOrPrompt'));
       }
 
       const model = options.model || defModel || epConfig.defaultModel;
@@ -348,7 +385,7 @@ export function PluginProvider({ children }) {
       const entry = {
         id: packId,
         pluginId,
-        name: packConfig?.name || 'Plugin Presets',
+        name: packConfig?.name || i18nT('plugins.runtime.context.presetsFallbackName'),
         presets
       };
       setImagePresetPacks(prev => [...prev.filter(p => p.id !== packId), entry]);
@@ -362,14 +399,14 @@ export function PluginProvider({ children }) {
       const { settings: curSettings, currentRatio: defRatio } = stateRef.current;
       const promptText = String(options.prompt || '').trim();
       if (!promptText) {
-        throw new Error('Bitte einen "prompt" für die Bildgenerierung angeben.');
+        throw new Error(i18nT('plugins.runtime.context.missingImagePrompt'));
       }
 
       const endpoint = getEffectiveImageEndpoint();
       const apiKey = getEffectiveApiKey('image');
       const isLocal = (endpoint || '').includes('localhost') || (endpoint || '').includes('127.0.0.1');
       if (!isLocal && !apiKey) {
-        throw new Error('Kein Image-API-Key konfiguriert.');
+        throw new Error(i18nT('plugins.runtime.context.noImageApiKey'));
       }
 
       const model = options.model || curSettings?.defaultImgModel || '4o-image-api';
@@ -415,7 +452,7 @@ export function PluginProvider({ children }) {
       }
 
       if (createdItems.length === 0) {
-        throw new Error('Keine Bilddaten vom Provider erhalten.');
+        throw new Error(i18nT('plugins.runtime.context.noImageData'));
       }
 
       setImageHistory(prev => [...createdItems, ...prev]);
@@ -494,7 +531,7 @@ export function PluginProvider({ children }) {
     insertEditorText: (text) => {
       const { activeFile, activeFilePath } = stateRef.current;
       if (!activeFile || !activeFilePath) {
-        showToast('Keine Datei im Editor geöffnet.', 'warning');
+        showToast(i18nT('plugins.runtime.context.noOpenFile'), 'warning');
         return;
       }
       const str = String(text ?? '');
@@ -558,7 +595,7 @@ export function PluginProvider({ children }) {
       const normalized = String(path || '').replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '').trim();
       const node = findNodeByPath(fileTree, normalized);
       if (!node || node.kind !== 'file' || !node.handle) {
-        throw new Error(`Datei nicht gefunden: ${path}`);
+        throw new Error(i18nT('plugins.runtime.context.fileNotFound', { path }));
       }
       return await readFileContent(node.handle);
     },
@@ -566,20 +603,20 @@ export function PluginProvider({ children }) {
     writeWorkspaceFile: async (path, content, pluginName) => {
       const { rootHandle, permissions } = stateRef.current;
       if (permissions !== 'rw') {
-        throw new Error('Projekt befindet sich im Nur-Lese-Modus (Read Only).');
+        throw new Error(i18nT('plugins.runtime.context.readOnlyProject'));
       }
       if (!rootHandle) {
-        throw new Error('Kein Projektordner geöffnet.');
+        throw new Error(i18nT('plugins.runtime.context.noProjectFolder'));
       }
 
       const normalized = String(path || '').replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '').trim();
       if (!normalized) {
-        throw new Error('Ungültiger Dateipfad.');
+        throw new Error(i18nT('plugins.runtime.context.invalidFilePath'));
       }
 
       // Sicherheitsbestätigung für Schreibzugriffe
       const confirmed = window.confirm(
-        `Das Plugin "${pluginName}" möchte die folgende Datei modifizieren oder erstellen:\n\n${normalized}\n\nFortfahren?`
+        i18nT('plugins.runtime.context.confirmWriteFile', { pluginName, path: normalized })
       );
       if (!confirmed) {
         return false;
@@ -623,7 +660,7 @@ export function PluginProvider({ children }) {
       setPlugins([...updatedList]);
     });
 
-    manager.init().then(() => {
+    manager.init(BUILTIN_CORE_PLUGINS).then(() => {
       setPlugins(manager.getAll());
     });
 
@@ -642,10 +679,10 @@ export function PluginProvider({ children }) {
   const installPluginFromCode = async (code, source = 'custom', options = {}) => {
     try {
       const record = await managerRef.current.install(code, source, options);
-      showToast(`Plugin "${record.name}" erfolgreich installiert!`, 'success');
+      showToast(i18nT('plugins.runtime.context.installSuccess', { name: record.name }), 'success');
       return record;
     } catch (err) {
-      showToast(`Fehler bei Installation: ${err.message}`, 'error');
+      showToast(i18nT('plugins.runtime.context.installError', { error: err.message }), 'error');
       throw err;
     }
   };
@@ -653,10 +690,10 @@ export function PluginProvider({ children }) {
   const installPluginFromUrl = async (url) => {
     try {
       const record = await managerRef.current.installFromUrl(url);
-      showToast(`Plugin "${record.name}" erfolgreich von URL geladen!`, 'success');
+      showToast(i18nT('plugins.runtime.context.urlLoadSuccess', { name: record.name }), 'success');
       return record;
     } catch (err) {
-      showToast(`Download-Fehler: ${err.message}`, 'error');
+      showToast(i18nT('plugins.runtime.context.downloadError', { error: err.message }), 'error');
       throw err;
     }
   };
@@ -666,7 +703,7 @@ export function PluginProvider({ children }) {
       const manifest = await inspectPluginInSandbox(code);
       return { plugin: manifest, rawCode: code, source };
     } catch (err) {
-      showToast(`Ungültiges Plugin: ${err.message}`, 'error');
+      showToast(i18nT('plugins.runtime.context.invalidPluginError', { error: err.message }), 'error');
       throw err;
     }
   };
@@ -674,20 +711,20 @@ export function PluginProvider({ children }) {
   const previewPluginFromUrl = async (url) => {
     try {
       if (!url || typeof url !== 'string' || !url.startsWith('http')) {
-        throw new Error('Bitte gib eine gültige HTTPS-URL an.');
+        throw new Error(i18nT('plugins.runtime.context.invalidHttpsUrl'));
       }
       const response = await fetch(url, {
         headers: { Accept: 'application/javascript, text/javascript, text/plain' },
         cache: 'no-cache'
       });
       if (!response.ok) {
-        throw new Error(`Download fehlgeschlagen (HTTP ${response.status}: ${response.statusText})`);
+        throw new Error(i18nT('plugins.runtime.context.downloadFailed', { status: response.status, statusText: response.statusText }));
       }
       const rawCode = await response.text();
       const manifest = await inspectPluginInSandbox(rawCode);
       return { plugin: manifest, rawCode, source: `url:${url}` };
     } catch (err) {
-      showToast(`Download-Fehler: ${err.message}`, 'error');
+      showToast(i18nT('plugins.runtime.context.downloadError', { error: err.message }), 'error');
       throw err;
     }
   };
@@ -697,22 +734,22 @@ export function PluginProvider({ children }) {
       await managerRef.current.setSandboxMode(pluginId, sandboxed);
       showToast(
         sandboxed
-          ? 'Plugin läuft jetzt isoliert in der Iframe-Sandbox.'
-          : 'Plugin läuft jetzt im direkten Modus.',
+          ? i18nT('plugins.runtime.context.sandboxEnabled')
+          : i18nT('plugins.runtime.context.directModeEnabled'),
         'info'
       );
     } catch (err) {
-      showToast(`Modus-Wechsel fehlgeschlagen: ${err.message}`, 'error');
+      showToast(i18nT('plugins.runtime.context.modeSwitchError', { error: err.message }), 'error');
     }
   };
 
   const updatePlugin = async (pluginId) => {
     try {
       const updated = await managerRef.current.updatePlugin(pluginId);
-      showToast(`Plugin "${updated.name}" aktualisiert (v${updated.version}).`, 'success');
+      showToast(i18nT('plugins.runtime.context.updateSuccess', { name: updated.name, version: updated.version }), 'success');
       return updated;
     } catch (err) {
-      showToast(`Update fehlgeschlagen: ${err.message}`, 'error');
+      showToast(i18nT('plugins.runtime.context.updateError', { error: err.message }), 'error');
       throw err;
     }
   };
@@ -722,7 +759,7 @@ export function PluginProvider({ children }) {
       const text = await file.text();
       return await installPluginFromCode(text, `file:${file.name}`);
     } catch (err) {
-      showToast(`Fehler beim Lesen der Datei: ${err.message}`, 'error');
+      showToast(i18nT('plugins.runtime.context.fileReadError', { error: err.message }), 'error');
       throw err;
     }
   };
@@ -732,9 +769,9 @@ export function PluginProvider({ children }) {
       const target = plugins.find(p => p.id === pluginId);
       const name = target ? target.name : pluginId;
       await managerRef.current.uninstall(pluginId, deleteStorage);
-      showToast(`Plugin "${name}" wurde restlos deinstalliert.`, 'info');
+      showToast(i18nT('plugins.runtime.context.uninstallSuccess', { name }), 'info');
     } catch (err) {
-      showToast(`Fehler beim Deinstallieren: ${err.message}`, 'error');
+      showToast(i18nT('plugins.runtime.context.uninstallError', { error: err.message }), 'error');
       throw err;
     }
   };
@@ -743,7 +780,7 @@ export function PluginProvider({ children }) {
     try {
       await managerRef.current.toggle(pluginId);
     } catch (err) {
-      showToast(`Fehler: ${err.message}`, 'error');
+      showToast(i18nT('plugins.runtime.context.genericError', { error: err.message }), 'error');
     }
   };
 
@@ -895,10 +932,19 @@ export function PluginProvider({ children }) {
 
       {/* Custom Plugin Modal */}
       {customModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-ide-panel border border-ide-border rounded-xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col">
+        <div
+          onClick={() => {
+            customModal.onClose?.();
+            setCustomModal(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-ide-panel border border-ide-border rounded-xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col"
+          >
             <div className="flex items-center justify-between px-4 py-3 border-b border-ide-border bg-ide-subpanel/50">
-              <h3 className="text-sm font-semibold text-white">{customModal.title || 'Plugin Dialog'}</h3>
+              <h3 className="text-sm font-semibold text-white">{customModal.title || i18nT('plugins.runtime.context.dialogFallbackTitle')}</h3>
               <button
                 type="button"
                 onClick={() => {
@@ -928,8 +974,5 @@ export function PluginProvider({ children }) {
 
 export function usePlugins() {
   const context = useContext(PluginContext);
-  if (!context) {
-    throw new Error('usePlugins must be used within a PluginProvider');
-  }
-  return context;
+  return context || defaultPluginContext;
 }

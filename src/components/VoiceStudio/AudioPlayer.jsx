@@ -1,7 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Play, Pause, RotateCcw, Download, Volume2, VolumeX } from 'lucide-react';
+import { useTranslation } from '../../context/I18nContext';
 
-export default function AudioPlayer({ src, title = 'Audio', onDownload, fileName = 'audio.mp3', className = '' }) {
+export default function AudioPlayer({ src, title, onDownload, fileName = 'audio.mp3', className = '' }) {
+  const { t } = useTranslation();
+  const displayTitle = title ?? t('studios.voice.audioPlayer.defaultTitle');
   const audioRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -114,13 +117,13 @@ export default function AudioPlayer({ src, title = 'Audio', onDownload, fileName
       {/* Header Info & Actions */}
       <div className="flex items-center justify-between text-xs text-gray-300">
         <div className="flex items-center gap-2 truncate pr-2">
-          <span className="font-medium text-white truncate max-w-[240px]" title={title}>
-            {title}
+          <span className="font-medium text-white truncate max-w-[240px]" title={displayTitle}>
+            {displayTitle}
           </span>
           {isPlaying && (
             <span className="flex items-center gap-1 text-[10px] text-emerald-400 font-mono">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-              Wiedergabe
+              {t('studios.voice.audioPlayer.playingBadge')}
             </span>
           )}
         </div>
@@ -129,7 +132,7 @@ export default function AudioPlayer({ src, title = 'Audio', onDownload, fileName
           type="button"
           onClick={handleDownload}
           className="p-1 rounded-md text-gray-400 hover:text-white hover:bg-ide-subpanel transition-colors"
-          title="Audiodatei herunterladen"
+          title={t('studios.voice.audioPlayer.downloadTooltip')}
         >
           <Download className="w-4 h-4" />
         </button>
@@ -161,7 +164,7 @@ export default function AudioPlayer({ src, title = 'Audio', onDownload, fileName
             type="button"
             onClick={togglePlay}
             className="w-9 h-9 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white flex items-center justify-center shadow-md shadow-emerald-950/40 transition-all hover:scale-105 active:scale-95"
-            title={isPlaying ? 'Pause' : 'Abspielen'}
+            title={isPlaying ? t('studios.voice.audioPlayer.pauseTooltip') : t('studios.voice.audioPlayer.playTooltip')}
           >
             {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
           </button>
@@ -170,7 +173,7 @@ export default function AudioPlayer({ src, title = 'Audio', onDownload, fileName
             type="button"
             onClick={handleRestart}
             className="p-1.5 rounded-lg text-gray-400 hover:text-gray-200 hover:bg-ide-subpanel transition-colors"
-            title="Von vorne abspielen"
+            title={t('studios.voice.audioPlayer.restartTooltip')}
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -182,7 +185,7 @@ export default function AudioPlayer({ src, title = 'Audio', onDownload, fileName
             type="button"
             onClick={toggleMute}
             className="p-1 text-gray-400 hover:text-gray-200 transition-colors"
-            title={isMuted ? 'Stummschaltung aufheben' : 'Stummstellen'}
+            title={isMuted ? t('studios.voice.audioPlayer.unmuteTooltip') : t('studios.voice.audioPlayer.muteTooltip')}
           >
             {isMuted || volume === 0 ? (
               <VolumeX className="w-3.5 h-3.5 text-rose-400" />

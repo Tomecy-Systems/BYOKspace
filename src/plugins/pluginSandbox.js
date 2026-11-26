@@ -1,5 +1,5 @@
 /**
- * Mosaicoder Isolated Plugin Sandbox Runtime
+ * Byokspace Isolated Plugin Sandbox Runtime
  * Führt nicht-verifizierte Drittanbieter-Plugins in einem <iframe sandbox="allow-scripts">
  * ohne allow-same-origin aus (kein Zugriff auf Parent-DOM, localStorage, API-Keys oder IndexedDB).
  */
@@ -7,6 +7,11 @@
 import { validatePlugin } from './pluginTypes.js';
 import { pluginBus } from './pluginBus.js';
 import { PluginStorage } from './pluginStorage.js';
+import { t as i18nT, tData as i18nTData } from '../i18n/index.js';
+
+function getSandboxLabels() {
+  return i18nTData('plugins.runtime.sandbox') || {};
+}
 
 /**
  * Entfernt potenziell gefährliche HTML-Konstrukte aus Plugin-Render-Snapshots,
@@ -40,9 +45,10 @@ export function sanitizePluginHtml(html = '') {
   return doc.body.innerHTML;
 }
 
-function buildSandboxSrcDoc(token, mode = 'inspect') {
+function buildSandboxSrcDoc(token, mode = 'inspect', labels = getSandboxLabels()) {
   const safeToken = JSON.stringify(token);
   const safeMode = JSON.stringify(mode);
+  const safeLabels = JSON.stringify(labels || {});
 
   return `<!DOCTYPE html>
 <html>
@@ -52,14 +58,15 @@ function buildSandboxSrcDoc(token, mode = 'inspect') {
 (function() {
   const TOKEN = ${safeToken};
   const MODE = ${safeMode};
+  const LABELS = ${safeLabels};
 
   function post(type, payload) {
-    window.parent.postMessage({ __mosaicoderSandbox: true, token: TOKEN, type, payload }, '*');
+    window.parent.postMessage({ __byokspaceSandbox: true, __mosaicoderSandbox: true, token: TOKEN, type, payload }, '*');
   }
 
   async function evaluatePlugin(rawCode) {
     const trimmed = String(rawCode || '').trim();
-    if (!trimmed) throw new Error('Kein Quellcode übergeben.');
+    if (!trimmed) throw new Error(LABELS.noSource || 'No source code provided.');
     let instance = null;
     const errors = [];
 
@@ -71,7 +78,7 @@ function buildSandboxSrcDoc(token, mode = 'inspect') {
         const mod = await import(blobUrl);
         instance = mod.default || mod;
       } catch (e) {
-        errors.push('ESM-Fehler: ' + e.message);
+        errors.push((LABELS.esmErrorPrefix || 'ESM error: ') + e.message);
       } finally {
         if (blobUrl) URL.revokeObjectURL(blobUrl);
       }
@@ -84,7 +91,7 @@ function buildSandboxSrcDoc(token, mode = 'inspect') {
           '\\nreturn module.exports && Object.keys(module.exports).length > 0 ? (module.exports.default || module.exports) : (typeof plugin !== "undefined" ? plugin : null);';
         instance = (new Function(wrapped))();
       } catch (e) {
-        errors.push('Evaluierungsfehler: ' + e.message);
+        errors.push((LABELS.evalErrorPrefix || 'Evaluation error: ') + e.message);
       }
     }
 
@@ -92,12 +99,13 @@ function buildSandboxSrcDoc(token, mode = 'inspect') {
       try {
         instance = (new Function('return (' + trimmed + ');'))();
       } catch (e) {
-        errors.push('Objekt-Parsefehler: ' + e.message);
+        errors.push((LABELS.objectParseErrorPrefix || 'Object parse error: ') + e.message);
       }
     }
 
     if (!instance || typeof instance !== 'object') {
-      throw new Error('Plugin konnte nicht geladen werden: ' + errors.join(' | '));
+      const tpl = LABELS.loadFailed || 'Plugin could not be loaded: {{errors}}';
+      throw new Error(tpl.replace('{{errors}}', errors.join(' | ')));
     }
     return instance;
   }
@@ -242,7 +250,7 @@ function buildSandboxSrcDoc(token, mode = 'inspect') {
           slotContainers.set(slotId + ':def', {
             render: cfg.render || ((c) => { c.textContent = typeof cfg.content === 'string' ? cfg.content : ''; })
           });
-          post('ui:openModal', { slotId, title: cfg.title || 'Plugin Dialog' });
+          post('ui:openModal', { slotId, title: cfg.title || LABELS.dialogFallbackTitle || 'Plugin Dialog' });
         }
       },
       editor: {
@@ -359,15 +367,17 @@ function buildSandboxSrcDoc(token, mode = 'inspect') {
         generate: (options = {}) => rpcCall('image.generate', options)
       },
       license: {
-        getStatus: () => hostState.storage['__mosaicoder_license'] || { valid: false, status: 'unlicensed' },
+        getStatus: () => hostState.storage['__byokspace_license'] || hostState.storage['__mosaicoder_license'] || { valid: false, status: 'unlicensed' },
         clear: () => {
+          delete hostState.storage['__byokspace_license'];
           delete hostState.storage['__mosaicoder_license'];
+          post('storage:remove', { key: '__byokspace_license' });
           post('storage:remove', { key: '__mosaicoder_license' });
         },
         verify: async (options = {}) => {
           const res = await rpcCall('license.verify', options);
           if (res && res.valid) {
-            hostState.storage['__mosaicoder_license'] = res;
+            hostState.storage['__byokspace_license'] = res;
           }
           return res;
         }
@@ -388,7 +398,7 @@ function buildSandboxSrcDoc(token, mode = 'inspect') {
 
   window.addEventListener('message', async (ev) => {
     const msg = ev.data;
-    if (!msg || msg.__mosaicoderHost !== true || msg.token !== TOKEN) return;
+    if (!msg || (!msg.__byokspaceHost && !msg.__mosaicoderHost) || msg.token !== TOKEN) return;
 
     if (msg.type === 'inspect') {
       try {
@@ -399,7 +409,7 @@ function buildSandboxSrcDoc(token, mode = 'inspect') {
             id: inst.id,
             name: inst.name,
             version: inst.version || '1.0.0',
-            author: inst.author || 'Unbekannt',
+            author: inst.author || LABELS.unknownAuthor || 'Unknown',
             description: inst.description || '',
             icon: inst.icon || 'Puzzle',
             permissions: inst.permissions || [],
@@ -425,7 +435,7 @@ function buildSandboxSrcDoc(token, mode = 'inspect') {
           id: pluginInstance.id,
           name: pluginInstance.name,
           version: pluginInstance.version || '1.0.0',
-          author: pluginInstance.author || 'Unbekannt',
+          author: pluginInstance.author || LABELS.unknownAuthor || 'Unknown',
           description: pluginInstance.description || '',
           permissions: pluginInstance.permissions || []
         };
@@ -433,7 +443,7 @@ function buildSandboxSrcDoc(token, mode = 'inspect') {
         await pluginInstance.activate(api);
         post('boot:ready', { ok: true });
       } catch (err) {
-        post('boot:ready', { ok: false, error: err.message || 'Aktivierungsfehler' });
+        post('boot:ready', { ok: false, error: err.message || LABELS.activationError || 'Activation error' });
       }
       return;
     }
@@ -550,25 +560,25 @@ export function inspectPluginInSandbox(rawCode, timeoutMs = 4000) {
       if (!settled) {
         settled = true;
         cleanup();
-        reject(new Error('Plugin-Inspektion hat das Zeitlimit überschritten.'));
+        reject(new Error(i18nT('plugins.runtime.sandbox.inspectTimeout')));
       }
     }, timeoutMs);
 
     const onMessage = (ev) => {
       if (ev.source !== iframe.contentWindow) return;
       const msg = ev.data;
-      if (!msg || msg.__mosaicoderSandbox !== true || msg.token !== token) return;
+      if (!msg || (!msg.__byokspaceSandbox && !msg.__mosaicoderSandbox) || msg.token !== token) return;
 
       if (msg.type === 'iframe:loaded') {
         iframe.contentWindow.postMessage(
-          { __mosaicoderHost: true, token, type: 'inspect', payload: { rawCode } },
+          { __byokspaceHost: true, __mosaicoderHost: true, token, type: 'inspect', payload: { rawCode } },
           '*'
         );
       } else if (msg.type === 'inspect:result') {
         settled = true;
         cleanup();
         if (!msg.payload.ok) {
-          reject(new Error(msg.payload.error || 'Plugin konnte nicht inspiziert werden.'));
+          reject(new Error(msg.payload.error || i18nT('plugins.runtime.sandbox.inspectFailed')));
           return;
         }
         const m = msg.payload.manifest;
@@ -577,7 +587,7 @@ export function inspectPluginInSandbox(rawCode, timeoutMs = 4000) {
           activate: m.hasActivate ? () => {} : null
         });
         if (!validation.valid) {
-          reject(new Error(`Ungültige Plugin-Definition: ${validation.errors.join(', ')}`));
+          reject(new Error(i18nT('plugins.runtime.sandbox.invalidDefinition', { errors: validation.errors.join(', ') })));
           return;
         }
         resolve(m);
@@ -608,7 +618,7 @@ export function createSandboxedPluginRuntime(record, bridge, initialState = {}) 
 
   const hasPerm = (perm, action) => {
     if (!permissions.has(perm)) {
-      bridge.showToast?.(`Plugin "${record.name}" benötigt die Berechtigung "${perm}".`, 'warning');
+      bridge.showToast?.(i18nT('plugins.runtime.sandbox.missingPermissionToast', { name: record.name, perm }), 'warning');
       console.warn(`[Sandbox:${record.id}] Fehlende Berechtigung "${perm}" für: ${action}`);
       return false;
     }
@@ -620,14 +630,14 @@ export function createSandboxedPluginRuntime(record, bridge, initialState = {}) 
       const reqId = `cb_${++cbSeq}`;
       const timer = setTimeout(() => {
         pendingCallbacks.delete(reqId);
-        reject(new Error('Plugin-Callback Zeitüberschreitung'));
+        reject(new Error(i18nT('plugins.runtime.sandbox.callbackTimeout')));
       }, timeoutMs);
       pendingCallbacks.set(reqId, {
         resolve: (val) => { clearTimeout(timer); resolve(val); },
         reject: (err) => { clearTimeout(timer); reject(err); }
       });
       iframe.contentWindow?.postMessage(
-        { __mosaicoderHost: true, token, type: 'callback:invoke', payload: { reqId, kind, handlerId, args } },
+        { __byokspaceHost: true, __mosaicoderHost: true, token, type: 'callback:invoke', payload: { reqId, kind, handlerId, args } },
         '*'
       );
     });
@@ -650,6 +660,7 @@ export function createSandboxedPluginRuntime(record, bridge, initialState = {}) 
       const mId = target.getAttribute('data-m-id');
       iframe.contentWindow?.postMessage(
         {
+          __byokspaceHost: true,
           __mosaicoderHost: true,
           token,
           type: 'ui:domEvent',
@@ -673,7 +684,7 @@ export function createSandboxedPluginRuntime(record, bridge, initialState = {}) 
     containerEl.addEventListener('change', onChange);
 
     iframe.contentWindow?.postMessage(
-      { __mosaicoderHost: true, token, type: 'ui:mountSlot', payload: { slotId } },
+      { __byokspaceHost: true, __mosaicoderHost: true, token, type: 'ui:mountSlot', payload: { slotId } },
       '*'
     );
 
@@ -683,7 +694,7 @@ export function createSandboxedPluginRuntime(record, bridge, initialState = {}) 
       containerEl.removeEventListener('change', onChange);
       slotRenderTargets.delete(slotId);
       iframe.contentWindow?.postMessage(
-        { __mosaicoderHost: true, token, type: 'ui:unmountSlot', payload: { slotId } },
+        { __byokspaceHost: true, __mosaicoderHost: true, token, type: 'ui:unmountSlot', payload: { slotId } },
         '*'
       );
     };
@@ -699,13 +710,14 @@ export function createSandboxedPluginRuntime(record, bridge, initialState = {}) 
   const onMessage = async (ev) => {
     if (ev.source !== iframe.contentWindow) return;
     const msg = ev.data;
-    if (!msg || msg.__mosaicoderSandbox !== true || msg.token !== token) return;
+    if (!msg || (!msg.__byokspaceSandbox && !msg.__mosaicoderSandbox) || msg.token !== token) return;
     const p = msg.payload || {};
 
     switch (msg.type) {
       case 'iframe:loaded': {
         iframe.contentWindow?.postMessage(
           {
+            __byokspaceHost: true,
             __mosaicoderHost: true,
             token,
             type: 'boot',
@@ -724,12 +736,12 @@ export function createSandboxedPluginRuntime(record, bridge, initialState = {}) 
 
       case 'boot:ready': {
         if (p.ok) bootResolve();
-        else bootReject(new Error(p.error || 'Sandbox-Start fehlgeschlagen'));
+        else bootReject(new Error(p.error || i18nT('plugins.runtime.sandbox.sandboxStartFailed')));
         break;
       }
 
       case 'ui:missingPermission': {
-        bridge.showToast?.(`Plugin "${record.name}" benötigt die Berechtigung "${p.perm}".`, 'warning');
+        bridge.showToast?.(i18nT('plugins.runtime.sandbox.missingPermissionToast', { name: record.name, perm: p.perm }), 'warning');
         break;
       }
 
@@ -809,7 +821,7 @@ export function createSandboxedPluginRuntime(record, bridge, initialState = {}) 
           icon: p.icon,
           onClick: () =>
             iframe.contentWindow?.postMessage(
-              { __mosaicoderHost: true, token, type: 'ui:invokeHeaderAction', payload: { actionId: p.actionId } },
+              { __byokspaceHost: true, __mosaicoderHost: true, token, type: 'ui:invokeHeaderAction', payload: { actionId: p.actionId } },
               '*'
             )
         });
@@ -906,7 +918,7 @@ export function createSandboxedPluginRuntime(record, bridge, initialState = {}) 
           p.event,
           (data) =>
             iframe.contentWindow?.postMessage(
-              { __mosaicoderHost: true, token, type: 'events:dispatch', payload: { handlerId: p.handlerId, data } },
+              { __byokspaceHost: true, __mosaicoderHost: true, token, type: 'events:dispatch', payload: { handlerId: p.handlerId, data } },
               '*'
             ),
           record.id
@@ -943,32 +955,32 @@ export function createSandboxedPluginRuntime(record, bridge, initialState = {}) 
         try {
           let result = null;
           if (method === 'workspace.readFile') {
-            if (!hasPerm('workspace:read', 'readFile')) throw new Error('Fehlende Berechtigung workspace:read');
+            if (!hasPerm('workspace:read', 'readFile')) throw new Error(i18nT('plugins.runtime.sandbox.missingPermission', { perm: 'workspace:read' }));
             result = await bridge.readWorkspaceFile?.(args?.path);
           } else if (method === 'workspace.writeFile') {
-            if (!hasPerm('workspace:write', 'writeFile')) throw new Error('Fehlende Berechtigung workspace:write');
+            if (!hasPerm('workspace:write', 'writeFile')) throw new Error(i18nT('plugins.runtime.sandbox.missingPermission', { perm: 'workspace:write' }));
             result = await bridge.writeWorkspaceFile?.(args?.path, args?.content, record.name);
           } else if (method === 'ai.complete') {
-            if (!hasPerm('ai:invoke', 'ai.complete')) throw new Error('Fehlende Berechtigung ai:invoke');
+            if (!hasPerm('ai:invoke', 'ai.complete')) throw new Error(i18nT('plugins.runtime.sandbox.missingPermission', { perm: 'ai:invoke' }));
             result = await bridge.invokeAiComplete?.(record.id, args);
           } else if (method === 'ai.stream') {
-            if (!hasPerm('ai:invoke', 'ai.stream')) throw new Error('Fehlende Berechtigung ai:invoke');
+            if (!hasPerm('ai:invoke', 'ai.stream')) throw new Error(i18nT('plugins.runtime.sandbox.missingPermission', { perm: 'ai:invoke' }));
             result = await bridge.invokeAiStream?.(record.id, {
               ...args,
               onDelta: (text) =>
                 iframe.contentWindow?.postMessage(
-                  { __mosaicoderHost: true, token, type: 'ai:streamDelta', payload: { streamId: args.streamId, text } },
+                  { __byokspaceHost: true, __mosaicoderHost: true, token, type: 'ai:streamDelta', payload: { streamId: args.streamId, text } },
                   '*'
                 )
             });
           } else if (method === 'image.generate') {
-            if (!hasPerm('image:generate', 'image.generate')) throw new Error('Fehlende Berechtigung image:generate');
+            if (!hasPerm('image:generate', 'image.generate')) throw new Error(i18nT('plugins.runtime.sandbox.missingPermission', { perm: 'image:generate' }));
             const items = await bridge.invokeImageGenerate?.(record.id, args);
             result = (items || []).map(({ blob: _b, ...rest }) => rest);
           } else if (method === 'license.verify') {
             const cleanKey = String(args?.licenseKey || '').trim();
             if (!cleanKey) {
-              result = { valid: false, status: 'invalid', error: 'Bitte einen Lizenzschlüssel eingeben.' };
+              result = { valid: false, status: 'invalid', error: i18nT('plugins.runtime.sandbox.missingLicenseKey') };
             } else {
               const res = await fetch('/api/verify-license', {
                 method: 'POST',
@@ -977,10 +989,10 @@ export function createSandboxedPluginRuntime(record, bridge, initialState = {}) 
                   licenseKey: cleanKey,
                   provider: args?.provider || 'lemonsqueezy',
                   productId: args?.productId || '',
-                  instanceName: args?.instanceName || 'Mosaicoder Browser'
+                  instanceName: args?.instanceName || 'Byokspace Browser'
                 })
               });
-              const data = await res.json().catch(() => ({ valid: false, error: 'Ungültige Serverantwort' }));
+              const data = await res.json().catch(() => ({ valid: false, error: i18nT('plugins.runtime.sandbox.invalidServerResponse') }));
               result = {
                 valid: Boolean(data?.valid),
                 provider: args?.provider || 'lemonsqueezy',
@@ -990,19 +1002,22 @@ export function createSandboxedPluginRuntime(record, bridge, initialState = {}) 
                 keyPreview: cleanKey.length > 8 ? `${cleanKey.slice(0, 4)}...${cleanKey.slice(-4)}` : '****',
                 error: data?.error || null
               };
-              if (result.valid) storage.set('__mosaicoder_license', result);
+              if (result.valid) {
+                storage.set('__byokspace_license', result);
+                storage.set('__mosaicoder_license', result);
+              }
             }
           } else {
-            throw new Error(`Unbekannte RPC-Methode: ${method}`);
+            throw new Error(i18nT('plugins.runtime.sandbox.unknownRpcMethod', { method }));
           }
 
           iframe.contentWindow?.postMessage(
-            { __mosaicoderHost: true, token, type: 'rpc:response', payload: { rpcId, result } },
+            { __byokspaceHost: true, __mosaicoderHost: true, token, type: 'rpc:response', payload: { rpcId, result } },
             '*'
           );
         } catch (err) {
           iframe.contentWindow?.postMessage(
-            { __mosaicoderHost: true, token, type: 'rpc:response', payload: { rpcId, error: err.message } },
+            { __byokspaceHost: true, __mosaicoderHost: true, token, type: 'rpc:response', payload: { rpcId, error: err.message } },
             '*'
           );
         }
@@ -1019,13 +1034,13 @@ export function createSandboxedPluginRuntime(record, bridge, initialState = {}) 
     ready: bootPromise,
     syncState: (nextState) => {
       iframe.contentWindow?.postMessage(
-        { __mosaicoderHost: true, token, type: 'syncState', payload: nextState },
+        { __byokspaceHost: true, __mosaicoderHost: true, token, type: 'syncState', payload: nextState },
         '*'
       );
     },
     destroy: () => {
       try {
-        iframe.contentWindow?.postMessage({ __mosaicoderHost: true, token, type: 'deactivate' }, '*');
+        iframe.contentWindow?.postMessage({ __byokspaceHost: true, __mosaicoderHost: true, token, type: 'deactivate' }, '*');
       } catch {}
       window.removeEventListener('message', onMessage);
       for (const unreg of slotUnregisterMap.values()) {

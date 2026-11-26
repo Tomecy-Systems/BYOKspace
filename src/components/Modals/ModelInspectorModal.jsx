@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
+import { useTranslation } from '../../context/I18nContext';
 import {
   X,
   Search,
@@ -25,15 +26,16 @@ import {
 } from 'lucide-react';
 
 const CATEGORIES = [
-  { id: 'all', label: 'Alle Modelle', icon: Layers, color: 'text-gray-300' },
-  { id: 'chat', label: 'Chat & Code', icon: MessageSquare, color: 'text-blue-400', listKey: 'chatModels' },
-  { id: 'image', label: 'Image', icon: ImageIcon, color: 'text-emerald-400', listKey: 'imageModels' },
-  { id: 'voice', label: 'Voice (TTS/STT)', icon: Volume2, color: 'text-cyan-400', listKey: 'voiceModels' },
-  { id: 'video', label: 'Video', icon: Film, color: 'text-amber-400', listKey: 'videoModels' },
-  { id: 'music', label: 'Music & SFX', icon: Music, color: 'text-rose-400', listKey: 'musicModels' }
+  { id: 'all', labelKey: 'settings.modelInspectorModal.categories.all', icon: Layers, color: 'text-gray-300' },
+  { id: 'chat', labelKey: 'settings.modelInspectorModal.categories.chat', icon: MessageSquare, color: 'text-blue-400', listKey: 'chatModels' },
+  { id: 'image', labelKey: 'settings.modelInspectorModal.categories.image', icon: ImageIcon, color: 'text-emerald-400', listKey: 'imageModels' },
+  { id: 'voice', labelKey: 'settings.modelInspectorModal.categories.voice', icon: Volume2, color: 'text-cyan-400', listKey: 'voiceModels' },
+  { id: 'video', labelKey: 'settings.modelInspectorModal.categories.video', icon: Film, color: 'text-amber-400', listKey: 'videoModels' },
+  { id: 'music', labelKey: 'settings.modelInspectorModal.categories.music', icon: Music, color: 'text-rose-400', listKey: 'musicModels' }
 ];
 
 export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
+  const { t } = useTranslation();
   const {
     providerModelsCache,
     syncProviderModels,
@@ -140,7 +142,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
       id: customModelId.trim(),
       label: customModelLabel.trim() || customModelId.trim(),
       categories: customCategories.length > 0 ? customCategories : ['chat'],
-      description: customDescription.trim() || 'Benutzerdefiniertes Modell'
+      description: customDescription.trim() || t('settings.modelInspectorModal.customModelDefaultDesc')
     });
 
     setCustomModelId('');
@@ -170,8 +172,14 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
   const totalGenerative = counts.chat + counts.image + counts.voice + counts.video + counts.music;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-4xl max-h-[90vh] bg-ide-panel border border-ide-border rounded-2xl shadow-2xl flex flex-col overflow-hidden text-gray-200 font-sans">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-4xl max-h-[90vh] bg-ide-panel border border-ide-border rounded-2xl shadow-2xl flex flex-col overflow-hidden text-gray-200 font-sans"
+      >
         
         {/* 1. Header */}
         <div className="p-5 border-b border-ide-border/80 bg-ide-card/60 flex items-start justify-between gap-4 flex-shrink-0">
@@ -182,19 +190,19 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-white truncate">
-                  Modell-Inspektor: {endpoint.name}
+                  {t('settings.modelInspectorModal.title', { name: endpoint.name })}
                 </h2>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-ide-subpanel border border-ide-border text-gray-400 font-mono">
-                  {endpoint.type || 'Custom'}
+                  {endpoint.type || t('settings.modelInspectorModal.customTypeFallback')}
                 </span>
                 {disabledModels.length > 0 && (
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-500/10 border border-red-500/30 text-red-300 font-medium">
-                    {disabledModels.length} deaktiviert
+                    {t('settings.modelInspectorModal.disabledCountBadge', { count: disabledModels.length })}
                   </span>
                 )}
               </div>
               <p className="text-xs text-gray-400 font-mono truncate max-w-md mt-0.5" title={endpoint.endpoint}>
-                {endpoint.endpoint || 'Kein Endpunkt'}
+                {endpoint.endpoint || t('settings.modelInspectorModal.noEndpoint')}
               </p>
             </div>
           </div>
@@ -205,16 +213,17 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
               onClick={handleTriggerDeepScan}
               disabled={isLoadingModels}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-medium transition-all shadow-sm"
-              title="Alle Probe-Routen abfragen und Modelle neu katalogisieren"
+              title={t('settings.modelInspectorModal.deepScanTooltip')}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoadingModels ? 'animate-spin' : ''}`} />
-              <span>{isLoadingModels ? 'Scannt...' : 'Tiefenscan wiederholen'}</span>
+              <span>{isLoadingModels ? t('settings.modelInspectorModal.scanningBtn') : t('settings.modelInspectorModal.repeatDeepScanBtn')}</span>
             </button>
 
             <button
               type="button"
               onClick={onClose}
               className="p-1.5 rounded-xl bg-ide-subpanel hover:bg-ide-border text-gray-400 hover:text-white transition-colors"
+              title={t('common.actions.close')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -224,33 +233,33 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
         {/* 2. Stats Bar: Modality Badges & Filter Overview */}
         <div className="px-5 py-3 border-b border-ide-border/60 bg-ide-subpanel/40 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-gray-400 text-[11px] font-medium mr-1">Operativ erkannt ({totalGenerative}):</span>
+            <span className="text-gray-400 text-[11px] font-medium mr-1">{t('settings.modelInspectorModal.detectedOperational', { count: totalGenerative })}</span>
             <span className="px-2 py-0.5 rounded-lg bg-blue-500/10 border border-blue-500/30 text-blue-300 font-mono text-[11px]">
-              💬 Chat: {counts.chat}
+              {t('settings.modelInspectorModal.statChat', { count: counts.chat })}
             </span>
             <span className="px-2 py-0.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono text-[11px]">
-              🎨 Image: {counts.image}
+              {t('settings.modelInspectorModal.statImage', { count: counts.image })}
             </span>
             <span className="px-2 py-0.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-mono text-[11px]">
-              🎙️ Voice: {counts.voice}
+              {t('settings.modelInspectorModal.statVoice', { count: counts.voice })}
             </span>
             <span className="px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 font-mono text-[11px]">
-              🎬 Video: {counts.video}
+              {t('settings.modelInspectorModal.statVideo', { count: counts.video })}
             </span>
             <span className="px-2 py-0.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 font-mono text-[11px]">
-              🎵 Music: {counts.music}
+              {t('settings.modelInspectorModal.statMusic', { count: counts.music })}
             </span>
           </div>
 
           {cached.filteredOutCount > 0 && (
-            <div className="flex items-center gap-1.5 text-[11px] text-gray-400" title="Embeddings, Reranker und Moderationsfilter werden automatisch aussortiert">
+            <div className="flex items-center gap-1.5 text-[11px] text-gray-400" title={t('settings.modelInspectorModal.filteredOutTooltip')}>
               <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
-              <span>{cached.filteredOutCount} irrelevante Hilfsmodelle ausgefiltert</span>
+              <span>{t('settings.modelInspectorModal.filteredOutCount', { count: cached.filteredOutCount })}</span>
             </div>
           )}
         </div>
 
-        {/* 3. Controls: Tabs, Search & "Modell manuell hinzufügen" Button */}
+        {/* 3. Controls: Tabs, Search & Add Custom Model Button */}
         <div className="px-5 py-3 border-b border-ide-border/60 bg-ide-panel flex flex-wrap items-center justify-between gap-3 flex-shrink-0">
           {/* Category Tabs */}
           <div className="flex items-center gap-1 bg-ide-subpanel p-1 rounded-xl border border-ide-border/80 overflow-x-auto max-w-full">
@@ -269,7 +278,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
                   }`}
                 >
                   <Icon className={`w-3.5 h-3.5 ${cat.color}`} />
-                  <span>{cat.label}</span>
+                  <span>{t(cat.labelKey)}</span>
                   <span className="text-[10px] opacity-70 font-mono">({count})</span>
                 </button>
               );
@@ -282,7 +291,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
               <Search className="w-3.5 h-3.5 text-gray-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Modelle filtern..."
+                placeholder={t('settings.modelInspectorModal.filterModelsPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-8 pr-3 py-1.5 rounded-xl bg-ide-subpanel border border-ide-border text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-purple-500 w-44"
@@ -295,7 +304,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-ide-subpanel hover:bg-ide-border border border-ide-border text-gray-200 hover:text-white text-xs font-medium transition-all"
             >
               <Plus className="w-3.5 h-3.5 text-purple-400" />
-              <span>Modell hinzufügen</span>
+              <span>{t('settings.modelInspectorModal.addModelBtn')}</span>
             </button>
           </div>
         </div>
@@ -305,7 +314,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
           <div className="flex items-center gap-1.5">
             <span className="text-gray-400 text-[11px] font-medium mr-1 flex items-center gap-1">
               <Filter className="w-3 h-3 text-gray-400" />
-              Status:
+              {t('settings.modelInspectorModal.statusLabel')}
             </span>
             <button
               type="button"
@@ -316,7 +325,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
                   : 'bg-ide-subpanel/60 border border-ide-border/60 text-gray-400 hover:text-gray-200'
               }`}
             >
-              Alle ({tabTotalCount})
+              {t('settings.modelInspectorModal.statusAll', { count: tabTotalCount })}
             </button>
             <button
               type="button"
@@ -328,7 +337,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
               }`}
             >
               <Check className="w-3 h-3 text-emerald-400" />
-              Aktiv ({tabActiveCount})
+              {t('settings.modelInspectorModal.statusActive', { count: tabActiveCount })}
             </button>
             <button
               type="button"
@@ -340,7 +349,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
               }`}
             >
               <Power className="w-3 h-3 text-red-400" />
-              Deaktiviert ({tabDisabledCount})
+              {t('settings.modelInspectorModal.statusDisabled', { count: tabDisabledCount })}
             </button>
           </div>
 
@@ -350,20 +359,20 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
               onClick={() => setMultipleModelsEnabled(endpoint.id, currentTabModelIds, true)}
               disabled={currentTabModelIds.length === 0 || tabDisabledCount === 0}
               className="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-medium transition-all flex items-center gap-1"
-              title="Alle Modelle in diesem Tab aktivieren"
+              title={t('settings.modelInspectorModal.enableAllTabTooltip')}
             >
               <Check className="w-3 h-3" />
-              <span>Alle im Tab aktivieren</span>
+              <span>{t('settings.modelInspectorModal.enableAllTabBtn')}</span>
             </button>
             <button
               type="button"
               onClick={() => setMultipleModelsEnabled(endpoint.id, currentTabModelIds, false)}
               disabled={currentTabModelIds.length === 0 || tabActiveCount === 0}
               className="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300 disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-medium transition-all flex items-center gap-1"
-              title="Alle Modelle in diesem Tab deaktivieren"
+              title={t('settings.modelInspectorModal.disableAllTabTooltip')}
             >
               <Power className="w-3 h-3" />
-              <span>Alle im Tab deaktivieren</span>
+              <span>{t('settings.modelInspectorModal.disableAllTabBtn')}</span>
             </button>
           </div>
         </div>
@@ -377,26 +386,26 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-purple-200 flex items-center gap-1.5">
                 <Plus className="w-3.5 h-3.5 text-purple-400" />
-                <span>Neues Modell manuell für dieses Profil registrieren</span>
+                <span>{t('settings.modelInspectorModal.addCustomTitle')}</span>
               </span>
               <button
                 type="button"
                 onClick={() => setIsAddingCustom(false)}
                 className="text-gray-400 hover:text-white text-xs"
               >
-                Abbrechen
+                {t('settings.modelInspectorModal.cancelBtn')}
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               <div>
                 <label className="block text-gray-400 text-[11px] mb-1">
-                  Exakte Modell-ID <span className="text-red-400">*</span>
+                  {t('settings.modelInspectorModal.exactModelIdLabel')} <span className="text-red-400">*</span>
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="z. B. my-custom-model oder azure-gpt4o-deployment"
+                  placeholder={t('settings.modelInspectorModal.exactModelIdPlaceholder')}
                   value={customModelId}
                   onChange={(e) => setCustomModelId(e.target.value)}
                   className="w-full px-3 py-1.5 rounded-lg bg-ide-card border border-ide-border text-xs text-white focus:outline-none focus:border-purple-500 font-mono"
@@ -405,11 +414,11 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
 
               <div>
                 <label className="block text-gray-400 text-[11px] mb-1">
-                  Anzeigename (Optional)
+                  {t('settings.modelInspectorModal.displayNameLabel')}
                 </label>
                 <input
                   type="text"
-                  placeholder="z. B. Mein Azure GPT-4o Deployment"
+                  placeholder={t('settings.modelInspectorModal.displayNamePlaceholder')}
                   value={customModelLabel}
                   onChange={(e) => setCustomModelLabel(e.target.value)}
                   className="w-full px-3 py-1.5 rounded-lg bg-ide-card border border-ide-border text-xs text-white focus:outline-none focus:border-purple-500"
@@ -419,15 +428,15 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
 
             <div>
               <label className="block text-gray-400 text-[11px] mb-1.5">
-                Verfügbar in folgenden Studios (Modalitäten):
+                {t('settings.modelInspectorModal.availableInStudiosLabel')}
               </label>
               <div className="flex flex-wrap items-center gap-2">
                 {[
-                  { id: 'chat', label: 'Chat & Code LLM', icon: MessageSquare },
-                  { id: 'image', label: 'Image Studio', icon: ImageIcon },
-                  { id: 'voice', label: 'Voice Studio (TTS/STT)', icon: Volume2 },
-                  { id: 'video', label: 'Video Studio', icon: Film },
-                  { id: 'music', label: 'Music Studio', icon: Music }
+                  { id: 'chat', labelKey: 'settings.modelInspectorModal.studioChatLabel', icon: MessageSquare },
+                  { id: 'image', labelKey: 'settings.modelInspectorModal.studioImageLabel', icon: ImageIcon },
+                  { id: 'voice', labelKey: 'settings.modelInspectorModal.studioVoiceLabel', icon: Volume2 },
+                  { id: 'video', labelKey: 'settings.modelInspectorModal.studioVideoLabel', icon: Film },
+                  { id: 'music', labelKey: 'settings.modelInspectorModal.studioMusicLabel', icon: Music }
                 ].map(cat => {
                   const active = customCategories.includes(cat.id);
                   const Icon = cat.icon;
@@ -443,7 +452,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      <span>{cat.label}</span>
+                      <span>{t(cat.labelKey)}</span>
                       {active && <Check className="w-3 h-3 text-purple-300 ml-0.5" />}
                     </button>
                   );
@@ -456,7 +465,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
                 type="submit"
                 className="px-4 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold transition-all shadow-sm"
               >
-                Dauerhaft speichern & hinzufügen
+                {t('settings.modelInspectorModal.saveAndAddBtn')}
               </button>
             </div>
           </form>
@@ -467,9 +476,9 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
           {displayModels.length === 0 ? (
             <div className="py-12 text-center text-gray-500 text-xs">
               <Layers className="w-8 h-8 mx-auto mb-2 opacity-40 text-gray-400" />
-              <p className="font-medium text-gray-400">Keine Modelle für diese Filterkriterien gefunden.</p>
+              <p className="font-medium text-gray-400">{t('settings.modelInspectorModal.emptyTitle')}</p>
               <p className="text-[11px] text-gray-500 mt-1">
-                Passe die Statusfilter an, klicke auf <strong>Tiefenscan wiederholen</strong> oder füge ein Modell manuell hinzu.
+                {t('settings.modelInspectorModal.emptyHintPre')} <strong>{t('settings.modelInspectorModal.repeatDeepScanBtn')}</strong> {t('settings.modelInspectorModal.emptyHintPost')}
               </p>
             </div>
           ) : (
@@ -494,7 +503,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
                           ? 'bg-gray-800/80 border-gray-700 text-gray-500 hover:text-gray-300'
                           : 'bg-ide-subpanel border-ide-border text-white'
                       }`}
-                      title={isDisabled ? "Klicken zum Aktivieren" : "Klicken zum Deaktivieren"}
+                      title={isDisabled ? t('settings.modelInspectorModal.clickToEnableTooltip') : t('settings.modelInspectorModal.clickToDisableTooltip')}
                     >
                       {m.resolvedCategory === 'chat' && <MessageSquare className={`w-3.5 h-3.5 ${isDisabled ? 'text-gray-500' : 'text-blue-400'}`} />}
                       {m.resolvedCategory === 'image' && <ImageIcon className={`w-3.5 h-3.5 ${isDisabled ? 'text-gray-500' : 'text-emerald-400'}`} />}
@@ -510,7 +519,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
                         </span>
                         {isCustom && (
                           <span className="text-[9px] px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                            Manuell
+                            {t('settings.modelInspectorModal.manualBadge')}
                           </span>
                         )}
                         {m.lab && (
@@ -538,34 +547,34 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
                           ? 'bg-gray-800/80 border-gray-700 text-gray-400 hover:bg-gray-700 hover:text-gray-200'
                           : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
                       }`}
-                      title={isDisabled ? "Modell für Studios aktivieren" : "Modell für Studios deaktivieren"}
+                      title={isDisabled ? t('settings.modelInspectorModal.enableForStudiosTooltip') : t('settings.modelInspectorModal.disableForStudiosTooltip')}
                     >
                       {isDisabled ? (
                         <>
                           <Power className="w-3 h-3 text-gray-500" />
-                          <span>Deaktiviert</span>
+                          <span>{t('settings.modelInspectorModal.statusDisabledBadge')}</span>
                         </>
                       ) : (
                         <>
                           <Check className="w-3 h-3 text-emerald-400" />
-                          <span>Aktiv</span>
+                          <span>{t('settings.modelInspectorModal.statusActiveBadge')}</span>
                         </>
                       )}
                     </button>
 
                     <div className="flex items-center gap-1">
-                      <span className="text-[10px] text-gray-500 mr-1 hidden sm:inline">Kategorie:</span>
+                      <span className="text-[10px] text-gray-500 mr-1 hidden sm:inline">{t('settings.modelInspectorModal.categoryLabel')}</span>
                       <select
                         value={m.resolvedCategory}
                         onChange={(e) => reclassifyModel(endpoint.id, m.id, e.target.value)}
                         className="px-2 py-1 rounded-lg bg-ide-subpanel border border-ide-border text-[11px] text-gray-200 focus:outline-none focus:border-purple-500"
-                        title="Modell einer anderen Studio-Kategorie zuweisen"
+                        title={t('settings.modelInspectorModal.assignCategoryTooltip')}
                       >
-                        <option value="chat">💬 Chat</option>
-                        <option value="image">🎨 Image</option>
-                        <option value="voice">🎙️ Voice</option>
-                        <option value="video">🎬 Video</option>
-                        <option value="music">🎵 Music</option>
+                        <option value="chat">{t('settings.modelInspectorModal.catOptionChat')}</option>
+                        <option value="image">{t('settings.modelInspectorModal.catOptionImage')}</option>
+                        <option value="voice">{t('settings.modelInspectorModal.catOptionVoice')}</option>
+                        <option value="video">{t('settings.modelInspectorModal.catOptionVideo')}</option>
+                        <option value="music">{t('settings.modelInspectorModal.catOptionMusic')}</option>
                       </select>
                     </div>
 
@@ -574,7 +583,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
                         type="button"
                         onClick={() => removeCustomModelFromEndpoint(endpoint.id, m.id)}
                         className="p-1 rounded-lg hover:bg-red-500/20 text-gray-400 hover:text-red-400 transition-colors"
-                        title="Benutzerdefiniertes Modell entfernen"
+                        title={t('settings.modelInspectorModal.removeCustomTooltip')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -591,7 +600,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
           <div className="flex items-center gap-1.5 text-[11px]">
             <Info className="w-3.5 h-3.5 text-purple-400" />
             <span>
-              Deaktivierte Modelle werden automatisch in allen Studio-Dropdowns ausgeblendet.
+              {t('settings.modelInspectorModal.footerInfo')}
             </span>
           </div>
 
@@ -600,7 +609,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
             onClick={onClose}
             className="px-4 py-1.5 rounded-xl bg-ide-card hover:bg-ide-subpanel border border-ide-border text-xs text-white transition-all shadow-sm"
           >
-            Schließen
+            {t('settings.modelInspectorModal.closeBtn')}
           </button>
         </div>
 

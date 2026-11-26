@@ -1,4 +1,4 @@
-# 🌌 Mosaicoder (VibeCoding) v2.5
+# 🌌 Byokspace v2.5
 
 > **Portable Web-based Code Studio & Creative AI Workspace** mit nativem Dateisystem-Zugriff (Chromium File System Access API), KI-Pair-Programmer mit nativem **Tool Calling (`write_file`)**, automatischer **Token-Limit-Fortsetzung**, **Snapshot-Undo-System** und vollwertigem **Creative Image Studio**.
 
@@ -14,7 +14,7 @@
 
 > [!IMPORTANT]
 > **Wichtigste Klarstellung vorab:**
-> **Der Entwickler / Betreiber von Mosaicoder hat zu keinem Zeitpunkt Zugriff auf deine Daten, deinen Quellcode, deine Prompts oder deine API-Keys!**
+> **Der Entwickler / Betreiber von Byokspace hat zu keinem Zeitpunkt Zugriff auf deine Daten, deinen Quellcode, deine Prompts oder deine API-Keys!**
 > Es existiert **kein externes Nutzerkonto**, **kein zentraler Datenserver** und **keine Telemetrie-Datenbank**. Die App läuft vollständig clientseitig in deinem Browser (bzw. auf deinem Rechner).
 
 ### 🔍 Detaillierte Transparenz-Übersicht (Wo wird was gespeichert?)
@@ -51,7 +51,7 @@
 
 ## 🌟 Überblick & Highlights
 
-Mosaicoder vereint zwei mächtige Werkzeuge in einer einzigen performanten Webanwendung:
+Byokspace vereint zwei mächtige Werkzeuge in einer einzigen performanten Webanwendung:
 
 1. **Vollwertiger Web-Code-Editor** mit nativem Lese- und Schreibzugriff auf dein lokales Dateisystem ohne Server-Upload.
 2. **KI-Pair-Programmer der nächsten Generation** mit **nativem OpenAI/DeepSeek Tool Calling (`write_file`)**, automatischer **Token-Limit-Fortsetzung** und **Snapshot-Undo**.
@@ -63,7 +63,7 @@ Mosaicoder vereint zwei mächtige Werkzeuge in einer einzigen performanten Weban
 
 ## 🤖 Autonomes AI-Pair-Programming (Tool Calling & Auto-Continue)
 
-Frühere AI-Chat-Oberflächen scheitern oft an großen Programmieraufgaben: Werden mehrere Dateien auf einmal ausgegeben, reißt die Antwort mitten im Code ab, weil das Token-Limit erreicht ist. Mosaicoder löst dies mit einer modernen Agenten-Architektur:
+Frühere AI-Chat-Oberflächen scheitern oft an großen Programmieraufgaben: Werden mehrere Dateien auf einmal ausgegeben, reißt die Antwort mitten im Code ab, weil das Token-Limit erreicht ist. Byokspace löst dies mit einer modernen Agenten-Architektur:
 
 ### 1. Natives Tool Calling (`write_file`, `read_file`, `list_files`)
 - Anstelle riesiger unformatierter Codeblöcke im Chat ruft das Modell die Funktion `write_file(path, content)` auf.
@@ -73,11 +73,11 @@ Frühere AI-Chat-Oberflächen scheitern oft an großen Programmieraufgaben: Werd
 
 ### 2. Automatische Token-Limit-Fortsetzung (`finish_reason === "length"`)
 - Wenn ein Modell während einer sehr langen Generierung das Ausgabetoken-Limit erreicht, meldet die API `finish_reason: "length"`.
-- Mosaicoder erkennt diesen Statuscode im Stream automatisch und sendet im Hintergrund nahtlos einen Folgeaufruf, um den Code exakt an der Abbruchkante fortzusetzen.
+- Byokspace erkennt diesen Statuscode im Stream automatisch und sendet im Hintergrund nahtlos einen Folgeaufruf, um den Code exakt an der Abbruchkante fortzusetzen.
 - Kein manuelles Tippen von *"bist du fertig?"* oder *"weiter"* mehr nötig.
 
 ### 3. Snapshot-Undo-System (Änderungshistorie)
-- Bevor eine Datei durch die KI überschrieben oder angelegt wird, erstellt Mosaicoder einen automatischen Speicher-Snapshot des vorherigen Stands.
+- Bevor eine Datei durch die KI überschrieben oder angelegt wird, erstellt Byokspace einen automatischen Speicher-Snapshot des vorherigen Stands.
 - Über den Button **`↩️ Alle Änderungen rückgängig`** (oder dateiweise über den Revert-Button an der Dateikarte) kann jeder Schritt sofort auf den Originalzustand zurückgesetzt werden.
 
 ---
@@ -105,7 +105,7 @@ Im oberen Header kann nahtlos zwischen Code Studio und Image Studio gewechselt w
 
 ```mermaid
 flowchart LR
-    A["Mosaicoder Header"] --> B["💻 Code Studio"]
+    A["Byokspace Header"] --> B["💻 Code Studio"]
     A --> C["🎨 Image Studio"]
 
     B --> B1["Chromium File System API"]
@@ -185,7 +185,7 @@ Das Image Studio bietet 4 spezialisierte Workflows:
 
 ## 🎯 Smarte Modelfilterung & Schutz
 
-Um Fehlaufrufe und fehlerhafte Generierungen zu verhindern, besitzt Mosaicoder eine strikte **Capability-Engine**:
+Um Fehlaufrufe und fehlerhafte Generierungen zu verhindern, besitzt Byokspace eine strikte **Capability-Engine**:
 
 | Modus | Erlaubte Modelle | Ausgeschlossene Modelle |
 | :--- | :--- | :--- |
@@ -212,7 +212,7 @@ Alle Schlüssel verbleiben lokal in deinem Browser (`localStorage`) und werden n
 
 ## 🧩 Plugin-Ökosystem
 
-Mosaicoder verfügt über ein modulares Plugin-System. Entwickler können eigene JavaScript-Erweiterungen schreiben, die zur Laufzeit ohne Neustart geladen werden können:
+Byokspace verfügt über ein modulares Plugin-System. Entwickler können eigene JavaScript-Erweiterungen schreiben, die zur Laufzeit ohne Neustart geladen werden können:
 
 * Eigene **Tabs und interaktive Panels in der Sidebar**.
 * **Schnellzugriff-Buttons im Header**.
@@ -227,7 +227,7 @@ Ausführliche Dokumentation, API-Referenz und Beispiel-Plugins findest du in [PL
 ## 📁 Projektstruktur
 
 ```text
-Mosaicoder/
+Byokspace/
 ├── api/
 │   └── chat.js                   # Vercel Serverless Edge Relay (SSRF-Schutz & CORS Proxy)
 ├── src/
@@ -269,8 +269,8 @@ Mosaicoder/
 
 ### 1. Repository klonen & installieren
 ```bash
-git clone https://github.com/dein-user/mosaicoder.git
-cd mosaicoder
+git clone https://github.com/Tomecy-Systems/Byokspace.git
+cd Byokspace
 npm install
 ```
 
@@ -289,7 +289,7 @@ npm run build
 
 ## 🌐 Deployment (Vercel) & Edge Relay
 
-Mosaicoder kann mit einem Klick auf **Vercel** bereitgestellt werden:
+Byokspace kann mit einem Klick auf **Vercel** bereitgestellt werden:
 1. Repository auf [vercel.com](https://vercel.com) importieren.
 2. Framework-Preset: **Vite**.
 3. Auf **Deploy** klicken.

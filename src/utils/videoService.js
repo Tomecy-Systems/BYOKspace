@@ -1,19 +1,22 @@
 /**
- * videoService.js - Multi-Modal Video Generation Service für Mosaicoder
+ * videoService.js - Multi-Modal Video Generation Service für Byokspace
  * Unterstützt Text-to-Video, Image-to-Video, Task-Polling (Kie.ai, Luma, Kling, Runway, Fal.ai) & IndexedDB
  */
 
-const VIDEO_DB_NAME = 'Mosaicoder_VideoDB_v1';
+import { t as i18nT } from '../i18n/index.js';
+
+const VIDEO_DB_NAME = 'Byokspace_VideoDB_v1';
+const LEGACY_VIDEO_DB_NAME = 'Mosaicoder_VideoDB_v1';
 const VIDEO_DB_VERSION = 1;
 const STORE_VIDEOS = 'generated_videos';
 
 export const COMPATIBLE_VIDEO_MODELS = [
-  { id: 'kling-1.5', name: 'Kling 1.5 Video (High Dynamic)', provider: 'kie', desc: 'Realistische Bewegungen & Kinematographie' },
-  { id: 'runway-gen3', name: 'Runway Gen-3 Alpha (Cinematic)', provider: 'kie', desc: 'Hollywood-reife Licht- und Kameradynamik' },
-  { id: 'luma-dream-machine', name: 'Luma Dream Machine', provider: 'kie', desc: 'Flüssige 3D-Kamerafahrten & Physik' },
-  { id: 'hailuo-video', name: 'Hailuo MiniMax Video-01', provider: 'kie', desc: 'Exzellente Konsistenz von Charakteren & Texturen' },
-  { id: 'wan-2.1-t2v', name: 'Wan 2.1 Video (State-of-the-Art)', provider: 'kie', desc: 'Modernste Video-Synthese' },
-  { id: 'sora-turbo', name: 'OpenAI Sora Turbo', provider: 'openai', desc: 'Fotorealistische Text-to-Video Generierung' }
+  { id: 'kling-1.5', name: 'Kling 1.5 Video (High Dynamic)', provider: 'kie', get desc() { return i18nT('services.video.models.klingDesc'); } },
+  { id: 'runway-gen3', name: 'Runway Gen-3 Alpha (Cinematic)', provider: 'kie', get desc() { return i18nT('services.video.models.runwayDesc'); } },
+  { id: 'luma-dream-machine', name: 'Luma Dream Machine', provider: 'kie', get desc() { return i18nT('services.video.models.lumaDesc'); } },
+  { id: 'hailuo-video', name: 'Hailuo MiniMax Video-01', provider: 'kie', get desc() { return i18nT('services.video.models.hailuoDesc'); } },
+  { id: 'wan-2.1-t2v', name: 'Wan 2.1 Video (State-of-the-Art)', provider: 'kie', get desc() { return i18nT('services.video.models.wanDesc'); } },
+  { id: 'sora-turbo', name: 'OpenAI Sora Turbo', provider: 'openai', get desc() { return i18nT('services.video.models.soraDesc'); } }
 ];
 
 export const VIDEO_STYLES = [
@@ -26,9 +29,9 @@ export const VIDEO_STYLES = [
 ];
 
 export const VIDEO_ASPECT_RATIOS = [
-  { id: '16:9', label: '16:9 Landscape', desc: 'YouTube & Desktop', width: 1280, height: 720 },
-  { id: '9:16', label: '9:16 Portrait', desc: 'TikTok, Reels, Shorts', width: 720, height: 1280 },
-  { id: '1:1', label: '1:1 Square', desc: 'Social Feeds', width: 1024, height: 1024 }
+  { id: '16:9', label: '16:9 Landscape', get desc() { return i18nT('services.video.aspectRatios.landscapeDesc'); }, width: 1280, height: 720 },
+  { id: '9:16', label: '9:16 Portrait', get desc() { return i18nT('services.video.aspectRatios.portraitDesc'); }, width: 720, height: 1280 },
+  { id: '1:1', label: '1:1 Square', get desc() { return i18nT('services.video.aspectRatios.squareDesc'); }, width: 1024, height: 1024 }
 ];
 
 // ==========================================
@@ -42,7 +45,7 @@ function getVideoDB() {
 
   videoDbPromise = new Promise((resolve, reject) => {
     if (typeof window === 'undefined' || !window.indexedDB) {
-      reject(new Error('IndexedDB wird nicht unterstützt.'));
+      reject(new Error(i18nT('services.video.indexedDbUnsupported')));
       return;
     }
 
@@ -179,7 +182,7 @@ export async function generateVideoRequest({
   onProgress = null
 }) {
   if (!prompt || !prompt.trim()) {
-    throw new Error('Bitte gib einen Prompt für die Video-Generierung ein.');
+    throw new Error(i18nT('services.video.missingPrompt'));
   }
 
   const cleanKey = apiKey ? apiKey.trim() : '';
@@ -187,7 +190,7 @@ export async function generateVideoRequest({
   const isKie = targetEndpoint.includes('kie.ai') || model.includes('kling') || model.includes('runway') || model.includes('hailuo') || model.includes('luma') || model.includes('wan');
 
   if (onProgress) {
-    onProgress({ state: 'queued', percent: 10, message: 'Initialisiere Video-Render-Task...' });
+    onProgress({ state: 'queued', percent: 10, message: i18nT('services.video.initializingTask') });
   }
 
   // 1. Task-Payload für Kie.ai oder All-in-One Gateway erstellen
@@ -234,7 +237,7 @@ export async function generateVideoRequest({
     }
 
     if (onProgress) {
-      onProgress({ state: 'submitting', percent: 20, message: 'Übermittle Video-Renderauftrag an KI-Cluster...' });
+      onProgress({ state: 'submitting', percent: 20, message: i18nT('services.video.submittingCluster') });
     }
 
     let res;
@@ -260,7 +263,7 @@ export async function generateVideoRequest({
 
     if (!res.ok) {
       const errTxt = await res.text().catch(() => '');
-      throw new Error(`Video-Initialisierung fehlgeschlagen (${res.status}): ${errTxt}`);
+      throw new Error(i18nT('services.video.initFailed', { status: res.status, error: errTxt }));
     }
 
     const json = await res.json();
@@ -271,7 +274,7 @@ export async function generateVideoRequest({
         const finalUrl = json.data?.url || json.url || json.data?.video_url;
         return { videoUrl: finalUrl, taskId: null };
       }
-      throw new Error('Keine Task-ID vom Video-Provider erhalten.');
+      throw new Error(i18nT('services.video.noTaskId'));
     }
 
     // Polling recordInfo
@@ -296,7 +299,7 @@ export async function generateVideoRequest({
         onProgress({
           state: 'processing',
           percent: progressPercent,
-          message: `Rendere Video-Frames mit ${model}... (${i * 2}s)`
+          message: i18nT('services.video.renderingProgress', { model, seconds: i * 2 })
         });
       }
 
@@ -324,7 +327,7 @@ export async function generateVideoRequest({
       const state = (taskData.state || taskData.status || '').toLowerCase();
 
       if (successFlag === -1 || state === 'fail' || state === 'failed') {
-        throw new Error(taskData.errorMessage || taskData.failReason || 'Video-Generierung fehlgeschlagen.');
+        throw new Error(taskData.errorMessage || taskData.failReason || i18nT('services.video.generationFailed'));
       }
 
       if (successFlag === 1 || state === 'success' || state === 'completed') {
@@ -353,7 +356,7 @@ export async function generateVideoRequest({
 
         if (resultUrl) {
           if (onProgress) {
-            onProgress({ state: 'finished', percent: 100, message: 'Video erfolgreich generiert!' });
+            onProgress({ state: 'finished', percent: 100, message: i18nT('services.video.generatedSuccess') });
           }
 
           // Lade Video als Blob herunter für lokale Persistenz
@@ -375,8 +378,8 @@ export async function generateVideoRequest({
       }
     }
 
-    throw new Error('Zeitüberschreitung: Video-Rendering dauerte länger als 180 Sekunden.');
+    throw new Error(i18nT('services.video.timeout'));
   }
 
-  throw new Error(`Für den Endpunkt "${targetEndpoint}" ist kein kompatibler Video-Treiber verfügbar. Bitte nutze Kie.ai oder einen Luma/Kling-Router.`);
+  throw new Error(i18nT('services.video.noDriver', { endpoint: targetEndpoint }));
 }

@@ -1,6 +1,7 @@
 /**
  * File System Access API Utilities
  */
+import { t as i18nT } from '../i18n/index.js';
 
 export async function openDirectoryPicker() {
   if (!window.showDirectoryPicker) {
@@ -85,16 +86,16 @@ export async function createNewFileInDirectory(dirHandle, filename) {
  */
 export async function saveFileToPath(rootHandle, relativePath, content) {
   if (!rootHandle) {
-    throw new Error('Kein lokaler Projektordner geöffnet.');
+    throw new Error(i18nT('services.fileSystem.noFolderOpen'));
   }
   const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '').trim();
   if (!normalized) {
-    throw new Error('Ungültiger Dateipfad.');
+    throw new Error(i18nT('services.fileSystem.invalidFilePath'));
   }
   const segments = normalized.split('/').filter(Boolean);
   const filename = segments.pop();
   if (!filename) {
-    throw new Error('Ungültiger Dateiname.');
+    throw new Error(i18nT('services.fileSystem.invalidFileName'));
   }
 
   let currentDir = rootHandle;
@@ -139,13 +140,13 @@ export async function readFileFromPath(rootHandle, relativePath) {
  */
 export async function removeFileFromPath(rootHandle, relativePath) {
   if (!rootHandle) {
-    throw new Error('Kein lokaler Projektordner geöffnet.');
+    throw new Error(i18nT('services.fileSystem.noFolderOpen'));
   }
   const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '').trim();
   const segments = normalized.split('/').filter(Boolean);
   const filename = segments.pop();
   if (!filename) {
-    throw new Error('Ungültiger Dateiname zum Löschen.');
+    throw new Error(i18nT('services.fileSystem.invalidDeleteFileName'));
   }
 
   let currentDir = rootHandle;

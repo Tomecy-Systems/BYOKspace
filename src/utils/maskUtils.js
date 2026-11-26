@@ -233,3 +233,84 @@ export function createClothesSwapAutoMask(width = 1024, height = 1024) {
     }, 'image/png');
   });
 }
+
+/**
+ * Fast detection of non-transparent mask pixels in an ImageData structure.
+ */
+export function checkHasMaskPixels(imageData) {
+  if (!imageData || !imageData.data) return false;
+  const data = imageData.data;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] > 10) return true;
+  }
+  return false;
+}
+
+/**
+ * Manages an Undo / Redo history stack for canvas drawing and modifications.
+ */
+export class CanvasHistoryManager {
+  constructor(maxSteps = 30) {
+    this.maxSteps = maxSteps;
+    this.undoStack = [];
+    this.redoStack = [];
+  }
+
+  push(snapshot) {
+    if (!snapshot) return;
+    this.undoStack.push(snapshot);
+    if (this.undoStack.length > this.maxSteps) {
+      this.undoStack.shift();
+    }
+    this.redoStack = [];
+  }
+
+  undo(currentSnapshot) {
+    if (!this.canUndo) return null;
+    if (currentSnapshot) {
+      this.redoStack.push(currentSnapshot);
+    }
+    return this.undoStack.pop();
+  }
+
+  redo(currentSnapshot) {
+    if (!this.canRedo) return null;
+    if (currentSnapshot) {
+      this.undoStack.push(currentSnapshot);
+    }
+    return this.redoStack.pop();
+  }
+
+  get canUndo() {
+    return this.undoStack.length > 0;
+  }
+
+  get canRedo() {
+    return this.redoStack.length > 0;
+  }
+
+  clear() {
+    this.undoStack = [];
+    this.redoStack = [];
+  }
+}
+
+/**
+ * Steps backward or forward in the image history array.
+ * Note: Index 0 is the newest image, index (length - 1) is the oldest.
+ */
+export function stepImageHistory(history, currentId, direction = 'back') {
+  if (!Array.isArray(history) || history.length === 0) return null;
+  const idx = history.findIndex(item => item && item.id === currentId);
+  if (idx === -1) {
+    return direction === 'forward' ? history[0] : null;
+  }
+  if (direction === 'back') {
+    return idx < history.length - 1 ? history[idx + 1] : null;
+  }
+  if (direction === 'forward') {
+    return idx > 0 ? history[idx - 1] : null;
+  }
+  return null;
+}
+

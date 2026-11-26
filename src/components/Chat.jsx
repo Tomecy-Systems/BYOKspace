@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useApp } from '../context/AppContext';
 import { usePlugins } from '../context/PluginContext';
+import { useTranslation } from '../context/I18nContext';
 import { streamChatCompletion } from '../utils/api';
 import { parseMessageFiles, buildAgenticSystemPrompt } from '../utils/fileParser';
 import { readAllProjectFiles, readFileFromPath } from '../utils/fileSystem';
@@ -35,20 +36,10 @@ import {
   History,
   Edit2,
   Undo2,
-  X
+  X,
+  Shield,
+  ShieldOff
 } from 'lucide-react';
-
-function formatRelativeTime(timestamp) {
-  if (!timestamp) return '';
-  const diffSec = Math.floor((Date.now() - timestamp) / 1000);
-  if (diffSec < 60) return 'Gerade eben';
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `vor ${diffMin}m`;
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `vor ${diffHours}h`;
-  const diffDays = Math.floor(diffHours / 24);
-  return `vor ${diffDays}d`;
-}
 
 function isEndpointConnected(ep, settings = {}) {
   if (!ep) return false;
@@ -68,6 +59,7 @@ function isEndpointConnected(ep, settings = {}) {
 }
 
 function CodeBlock({ code, language }) {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const { activeFile, updateFileContent, activeFilePath } = useApp();
 
@@ -93,20 +85,20 @@ function CodeBlock({ code, language }) {
               type="button"
               onClick={handleInsert}
               className="hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
-              title="Append code to active editor file"
+              title={t('chat.coderChat.codeBlock.applyTooltip')}
             >
               <Code2 className="w-3 h-3" />
-              <span>Apply to Editor</span>
+              <span>{t('chat.coderChat.codeBlock.applyBtn')}</span>
             </button>
           )}
           <button
             type="button"
             onClick={handleCopy}
             className="hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
-            title="Code kopieren"
+            title={t('chat.coderChat.codeBlock.copyTooltip')}
           >
             {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-            <span>{copied ? 'Copied' : 'Copy'}</span>
+            <span>{copied ? t('chat.coderChat.codeBlock.copied') : t('chat.coderChat.codeBlock.copy')}</span>
           </button>
         </div>
       </div>
@@ -152,6 +144,7 @@ function AgentFileCard({
   rootHandle,
   onOpenFolder
 }) {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -173,43 +166,43 @@ function AgentFileCard({
             {file.path}
           </span>
           <span className="text-[10px] text-gray-500 font-mono hidden sm:inline">
-            ({lineCount} {lineCount === 1 ? 'Zeile' : 'Zeilen'})
+            ({t('chat.coderChat.fileCard.lines', { count: lineCount })})
           </span>
 
           {/* Status Badge */}
           {saveStatus === 'saving' && (
             <span className="text-[10px] bg-blue-500/20 text-blue-300 border border-blue-500/40 px-2 py-0.5 rounded-full flex items-center gap-1 font-sans">
               <Loader2 className="w-2.5 h-2.5 animate-spin" />
-              <span>Speichere...</span>
+              <span>{t('chat.coderChat.fileCard.saving')}</span>
             </span>
           )}
           {saveStatus === 'saved' && (
             <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full flex items-center gap-1 font-sans font-medium">
               <Check className="w-3 h-3 text-emerald-400" />
-              <span>Auf Festplatte gespeichert</span>
+              <span>{t('chat.coderChat.fileCard.savedToDisk')}</span>
             </span>
           )}
           {saveStatus === 'reverted' && (
             <span className="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full flex items-center gap-1 font-sans font-medium">
               <Undo2 className="w-2.5 h-2.5 text-amber-400" />
-              <span>Rückgängig gemacht</span>
+              <span>{t('chat.coderChat.fileCard.reverted')}</span>
             </span>
           )}
           {saveStatus === 'error' && (
             <span className="text-[10px] bg-red-500/20 text-red-300 border border-red-500/40 px-2 py-0.5 rounded-full flex items-center gap-1 font-sans" title={errorMsg}>
               <AlertCircle className="w-2.5 h-2.5 text-red-400" />
-              <span className="truncate max-w-[120px]">{errorMsg || 'Fehler'}</span>
+              <span className="truncate max-w-[120px]">{errorMsg || t('chat.coderChat.fileCard.errorFallback')}</span>
             </span>
           )}
           {!saveStatus && !file.isClosed && (
             <span className="text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/40 px-2 py-0.5 rounded-full flex items-center gap-1 animate-pulse font-sans">
               <Loader2 className="w-2.5 h-2.5 animate-spin" />
-              <span>Wird generiert...</span>
+              <span>{t('chat.coderChat.fileCard.generating')}</span>
             </span>
           )}
           {!saveStatus && file.isClosed && (
             <span className="text-[10px] bg-amber-500/10 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full font-sans">
-              Bereit zum Speichern
+              {t('chat.coderChat.fileCard.readyToSave')}
             </span>
           )}
         </div>
@@ -221,10 +214,10 @@ function AgentFileCard({
               type="button"
               onClick={onOpenFolder}
               className="px-2 py-1 rounded bg-amber-600/30 hover:bg-amber-600/50 text-amber-300 border border-amber-500/40 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
-              title="Projektordner auswählen, um die Datei direkt zu speichern"
+              title={t('chat.coderChat.fileCard.openFolderTooltip')}
             >
               <FolderOpen className="w-3 h-3" />
-              <span>Ordner öffnen</span>
+              <span>{t('chat.coderChat.fileCard.openFolderBtn')}</span>
             </button>
           ) : (
             <>
@@ -237,10 +230,10 @@ function AgentFileCard({
                     ? 'bg-emerald-950/40 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-900/40'
                     : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm'
                 }`}
-                title="Datei auf deine lokale Festplatte schreiben"
+                title={t('chat.coderChat.fileCard.saveToDiskTooltip')}
               >
                 <Save className="w-3 h-3" />
-                <span>{saveStatus === 'saved' ? 'Erneut speichern' : 'Speichern'}</span>
+                <span>{saveStatus === 'saved' ? t('chat.coderChat.fileCard.saveAgain') : t('chat.coderChat.fileCard.save')}</span>
               </button>
 
               {hasSnapshot && (
@@ -249,10 +242,10 @@ function AgentFileCard({
                   onClick={onUndo}
                   disabled={saveStatus === 'saving'}
                   className="px-2 py-1 rounded bg-amber-950/40 hover:bg-amber-900/60 text-amber-300 hover:text-amber-200 border border-amber-500/40 text-[11px] font-medium flex items-center gap-1 transition-all cursor-pointer"
-                  title="Änderung für diese Datei rückgängig machen (Vorher-Zustand wiederherstellen)"
+                  title={t('chat.coderChat.fileCard.undoFileTooltip')}
                 >
                   <Undo2 className="w-3 h-3 text-amber-400" />
-                  <span>Rückgängig</span>
+                  <span>{t('chat.coderChat.fileCard.undoBtn')}</span>
                 </button>
               )}
             </>
@@ -262,27 +255,27 @@ function AgentFileCard({
             type="button"
             onClick={onOpen}
             className="px-2 py-1 rounded bg-ide-card hover:bg-ide-subpanel text-gray-300 hover:text-white border border-ide-border text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
-            title="Datei im CodeMirror Editor anzeigen"
+            title={t('chat.coderChat.fileCard.openInEditorTooltip')}
           >
             <ExternalLink className="w-3 h-3 text-purple-400" />
-            <span className="hidden sm:inline">Editor</span>
+            <span className="hidden sm:inline">{t('chat.coderChat.fileCard.editorBtn')}</span>
           </button>
 
           <button
             type="button"
             onClick={handleCopy}
             className="px-2 py-1 rounded bg-ide-card hover:bg-ide-subpanel text-gray-300 hover:text-white border border-ide-border text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
-            title="Code kopieren"
+            title={t('chat.coderChat.codeBlock.copyTooltip')}
           >
             {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-            <span className="hidden sm:inline">{copied ? 'Kopiert' : 'Kopieren'}</span>
+            <span className="hidden sm:inline">{copied ? t('chat.coderChat.codeBlock.copied') : t('chat.coderChat.codeBlock.copy')}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsCollapsed(!isCollapsed)}
             className="p-1 rounded text-gray-400 hover:text-white hover:bg-ide-card transition-colors cursor-pointer"
-            title={isCollapsed ? 'Code ausklappen' : 'Code einklappen'}
+            title={isCollapsed ? t('chat.coderChat.fileCard.expandCodeTooltip') : t('chat.coderChat.fileCard.collapseCodeTooltip')}
           >
             {isCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
           </button>
@@ -314,6 +307,7 @@ function AssistantMessageBody({
   activeFilePath,
   fileTree
 }) {
+  const { t } = useTranslation();
   const { segments, files } = parseMessageFiles(message.content || '', {
     activeFilePath,
     fileTree,
@@ -341,21 +335,21 @@ function AssistantMessageBody({
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-white block">
-                {files.length} {files.length === 1 ? 'Projektdatei' : 'Projektdateien'} generiert
+                {t('chat.coderChat.multiCard.generatedCount', { count: files.length })}
               </span>
               {hasToolCalls && (
-                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1" title="Per nativem Tool Calling (write_file) generiert">
+                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1" title={t('chat.coderChat.multiCard.toolCallTooltip')}>
                   <Zap className="w-2.5 h-2.5 text-emerald-400" />
-                  Tool-Call
+                  {t('chat.coderChat.multiCard.toolCallBadge')}
                 </span>
               )}
             </div>
             <span className="text-[10px] text-gray-400">
               {message.changesReverted
-                ? '↩️ Änderungen dieses Schritts wurden rückgängig gemacht'
+                ? t('chat.coderChat.multiCard.statusReverted')
                 : allSaved
-                ? '✓ Alle Dateien auf deiner Festplatte gespeichert'
-                : 'Bereit zur Übernahme in deinen lokalen Projektordner'}
+                ? t('chat.coderChat.multiCard.statusAllSaved')
+                : t('chat.coderChat.multiCard.statusReady')}
             </span>
           </div>
         </div>
@@ -367,10 +361,10 @@ function AssistantMessageBody({
               onClick={() => onUndoAllChanges(msgId)}
               disabled={anySaving}
               className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-950/50 hover:bg-amber-900/60 text-amber-300 hover:text-amber-200 border border-amber-500/40 text-xs font-medium shadow transition-all cursor-pointer disabled:opacity-50"
-              title="Alle Dateien dieses Schritts auf den vorherigen Stand zurücksetzen"
+              title={t('chat.coderChat.multiCard.undoAllTooltip')}
             >
               <Undo2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>↩️ Alle Änderungen rückgängig</span>
+              <span>{t('chat.coderChat.multiCard.undoAllBtn')}</span>
             </button>
           )}
 
@@ -381,7 +375,7 @@ function AssistantMessageBody({
               className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-medium shadow transition-all cursor-pointer"
             >
               <FolderOpen className="w-3.5 h-3.5" />
-              <span>Projektordner öffnen</span>
+              <span>{t('chat.coderChat.multiCard.openProjectFolderBtn')}</span>
             </button>
           ) : (
             <button
@@ -397,17 +391,17 @@ function AssistantMessageBody({
               {anySaving ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Speichere alle...</span>
+                  <span>{t('chat.coderChat.multiCard.savingAll')}</span>
                 </>
               ) : allSaved ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Alle gespeichert</span>
+                  <span>{t('chat.coderChat.multiCard.allSavedBtn')}</span>
                 </>
               ) : (
                 <>
                   <Save className="w-3.5 h-3.5" />
-                  <span>Alle {files.length} auf Festplatte speichern</span>
+                  <span>{t('chat.coderChat.multiCard.saveAllBtn', { count: files.length })}</span>
                 </>
               )}
             </button>
@@ -477,6 +471,8 @@ export default function Chat() {
     getEffectiveEndpointConfig,
     primaryChatModels,
     secondaryChatModels,
+    censorshipEnabled,
+    updateCensorshipEnabled,
     codingMode,
     updateCodingMode,
     primaryModel,
@@ -501,8 +497,15 @@ export default function Chat() {
     saveFileToProject,
     saveMultipleFilesToProject,
     revertFileSnapshot,
-    openFileByPath
+    openFileByPath,
+    appMode,
+    setAppMode
   } = useApp();
+
+  const {
+    t,
+    formatRelativeTime
+  } = useTranslation();
 
   const {
     slashCommands,
@@ -524,6 +527,22 @@ export default function Chat() {
     return [...WORKSPACE_TOOLS, ...customDefs];
   }, [aiTools]);
 
+  const coderTools = useMemo(() => {
+    // For coding/implementation, pass only write_file tool.
+    // read_file and list_files are omitted because full project files are already
+    // injected in the system prompt, preventing models from halting with an unfulfilled read request.
+    const writeFileTool = WORKSPACE_TOOLS.find(t => t.function?.name === 'write_file');
+    const customDefs = (aiTools || []).map(t => ({
+      type: 'function',
+      function: {
+        name: t.name,
+        description: t.description || '',
+        parameters: t.parameters || { type: 'object', properties: {} }
+      }
+    }));
+    return [writeFileTool, ...customDefs].filter(Boolean);
+  }, [aiTools]);
+
   const runPluginToolCalls = async (toolCalls, targetMsgId) => {
     if (!Array.isArray(toolCalls) || toolCalls.length === 0 || !aiTools?.length) return;
     const outputs = [];
@@ -531,7 +550,7 @@ export default function Chat() {
       const res = await executePluginAiTool(tc);
       if (res) {
         pluginBus.emit('ai:toolCall', res);
-        outputs.push(`🔌 **Plugin-Tool \`${res.name}\`:**\n\`\`\`\n${res.output}\n\`\`\``);
+        outputs.push(t('chat.coderChat.prompts.pluginToolOutput', { name: res.name, output: res.output }));
       }
     }
     if (outputs.length > 0 && targetMsgId) {
@@ -563,8 +582,12 @@ export default function Chat() {
         setInput(e.detail);
       }
     };
+    window.addEventListener('byokspace:chat-input', handleCustomInput);
     window.addEventListener('mosaicoder:chat-input', handleCustomInput);
-    return () => window.removeEventListener('mosaicoder:chat-input', handleCustomInput);
+    return () => {
+      window.removeEventListener('byokspace:chat-input', handleCustomInput);
+      window.removeEventListener('mosaicoder:chat-input', handleCustomInput);
+    };
   }, []);
   const [copiedMessageIdx, setCopiedMessageIdx] = useState(null);
   const [fileSaveStatuses, setFileSaveStatuses] = useState({});
@@ -649,7 +672,7 @@ export default function Chat() {
 
   const handleDeleteSession = (e, sessionId) => {
     e.stopPropagation();
-    if (window.confirm('Diesen Chat wirklich löschen?')) {
+    if (window.confirm(t('chat.coderChat.confirmsErrors.confirmDeleteChat'))) {
       deleteChat(sessionId);
     }
   };
@@ -761,7 +784,7 @@ export default function Chat() {
         return next;
       });
     } catch (err) {
-      alert(`Fehler beim Speichern: ${err.message}`);
+      alert(t('chat.coderChat.confirmsErrors.saveError', { error: err.message }));
       setFileSaveStatuses(prev => {
         const next = { ...prev };
         for (const f of filesList) {
@@ -780,7 +803,7 @@ export default function Chat() {
     const cleanPath = filePath.replace(/\\/g, '/').replace(/^\/+/, '').trim();
     const snapshot = msg.fileSnapshots[cleanPath];
     if (!snapshot) {
-      alert(`Kein Vorher-Zustand für "${filePath}" in dieser Nachricht gefunden.`);
+      alert(t('chat.coderChat.confirmsErrors.noSnapshotForFile', { filePath }));
       return;
     }
 
@@ -798,7 +821,7 @@ export default function Chat() {
         })
       );
     } catch (uErr) {
-      alert(`Fehler beim Rückgängigmachen: ${uErr.message}`);
+      alert(t('chat.coderChat.confirmsErrors.undoError', { error: uErr.message }));
       setFileSaveStatuses(prev => ({ ...prev, [key]: 'error' }));
       setFileErrors(prev => ({ ...prev, [key]: uErr.message }));
     }
@@ -807,7 +830,7 @@ export default function Chat() {
   const handleUndoAllMessageChanges = async (msgId) => {
     const msg = messages.find(m => m.id === msgId);
     if (!msg || !msg.fileSnapshots || Object.keys(msg.fileSnapshots).length === 0) {
-      alert('Keine Änderungen zum Rückgängigmachen für diese Nachricht vorhanden.');
+      alert(t('chat.coderChat.confirmsErrors.noChangesToUndo'));
       return;
     }
 
@@ -837,7 +860,7 @@ export default function Chat() {
     }
   };
 
-  const executeCoderPhase = async (handoverData) => {
+  const executeCoderPhase = async (handoverData, userAdjustmentText = '') => {
     if (!handoverData) return;
     const {
       parentMsgId,
@@ -852,13 +875,13 @@ export default function Chat() {
     } = handoverData;
 
     if (!epConfig2) {
-      alert('Der zweite Endpunkt für den Coder ist nicht konfiguriert.');
+      alert(t('chat.coderChat.confirmsErrors.coderEndpointMissing'));
       return;
     }
 
     const isLocal2 = (epConfig2.endpoint || '').includes('localhost') || (epConfig2.endpoint || '').includes('127.0.0.1');
     if (!isLocal2 && !epConfig2.apiKey) {
-      alert(`Bitte trage deinen API-Key für den Coder-Endpunkt "${epConfig2.name}" in den Einstellungen ein.`);
+      alert(t('chat.coderChat.confirmsErrors.enterCoderApiKey', { name: epConfig2.name }));
       return;
     }
 
@@ -891,6 +914,13 @@ export default function Chat() {
         console.debug('Failed to restore pending handle:', rErr);
       }
     }
+    if (!effectiveHandle && autoWrite) {
+      try {
+        effectiveHandle = await handleOpenFolder();
+      } catch (fErr) {
+        console.debug('Folder selection skipped in Coder Phase:', fErr);
+      }
+    }
 
     let model2Output = '';
     let model2Tools = [];
@@ -921,9 +951,30 @@ export default function Chat() {
     };
 
     try {
-      const partnerInstruction = (role1.id === 'planner' && role2.id === 'coder')
-        ? `[Anweisung an Lead Developer (${m2}) auf ${epConfig2.name}]: Der Architekt (${m1}) hat oben die Architektur und den Umsetzungsplan ausgearbeitet. Setze diesen Plan nun vollständig in sauberen, modularen und produktionsreifen Code um. Verwende bevorzugt den Funktionsaufruf write_file(path, content) für jede Datei, um ein Abreißen durch Token-Limits zu verhindern. Alternativ kannst du auch Blöcke im Format <<<FILE: relativer/pfad>>>...<<<END_FILE>>> ausgeben.`
-        : `[Anweisung an Partner-Modell (${m2} - ${role2.name}) auf ${epConfig2.name}]: Analysiere, überprüfe oder setze die Ausarbeitung von Modell 1 (${m1} - ${role1.name}) gemäß deiner Rolle (${role2.name}) fort.`;
+      let partnerInstruction = '';
+      if (role1.id === 'planner' && role2.id === 'coder') {
+        const extraNote = userAdjustmentText && userAdjustmentText.trim()
+          ? t('chat.coderChat.prompts.userExtraNote', { note: userAdjustmentText.trim() })
+          : '';
+        partnerInstruction = t('chat.coderChat.prompts.coderPhaseInstruction', {
+          model: m2,
+          endpoint: epConfig2.name,
+          architect: m1,
+          extraNote
+        });
+      } else {
+        const extraNote = userAdjustmentText && userAdjustmentText.trim()
+          ? t('chat.coderChat.prompts.userExtraNote', { note: userAdjustmentText.trim() })
+          : '';
+        partnerInstruction = t('chat.coderChat.prompts.partnerFollowupInstruction', {
+          model: m2,
+          role: role2.name,
+          endpoint: epConfig2.name,
+          m1,
+          role1: role1.name,
+          extraNote
+        });
+      }
 
       const partnerPromptMessages = [
         ...(chatHistory || []).slice(-6),
@@ -940,7 +991,8 @@ export default function Chat() {
         apiKey: epConfig2.apiKey,
         model: m2,
         sysPrompt: effectiveSysPrompt2,
-        tools: role2.id === 'coder' ? effectiveTools : (aiTools?.length ? effectiveTools.slice(WORKSPACE_TOOLS.length) : undefined),
+        censorshipEnabled,
+        tools: role2.id === 'coder' ? coderTools : (aiTools?.length ? effectiveTools.slice(WORKSPACE_TOOLS.length) : undefined),
         tool_choice: (role2.id === 'coder' || aiTools?.length) ? 'auto' : undefined,
         corsMode: epConfig2.corsMode,
         signal: abortControllerRef.current.signal,
@@ -978,8 +1030,8 @@ export default function Chat() {
           prev.map(m => (m.id === activeMsgId2 ? {
             ...m,
             content: m.content
-              ? `${m.content}\n\n[Fehler bei Partner-Modell "${m2}" (${epConfig2.name}): ${m2Err.message}]`
-              : `[Fehler bei Partner-Modell "${m2}" (${epConfig2.name}): ${m2Err.message}]`
+              ? `${m.content}\n\n${t('chat.coderChat.confirmsErrors.partnerModelError', { model: m2, endpoint: epConfig2.name, error: m2Err.message })}`
+              : t('chat.coderChat.confirmsErrors.partnerModelError', { model: m2, endpoint: epConfig2.name, error: m2Err.message })
           } : m))
         );
       }
@@ -1016,6 +1068,37 @@ export default function Chat() {
     shouldAutoScrollRef.current = true;
     const userText = input.trim();
     setInput('');
+
+    // Check if the user is confirming the pending Coder Handover
+    const isHandoverConfirmation = (text) => {
+      if (!text) return false;
+      const clean = text.trim().toLowerCase().replace(/[!.,?]/g, '');
+      const confirmWords = [
+        'ja', 'ja bitte', 'ja fang an', 'ja fange an', 'ja starte', 'ja leg los',
+        'fang an', 'fange an', 'ich fange jetzt an', 'fangen wir an', 'fange jetzt an',
+        'starte', 'starte coder', 'start', 'starten', 'los', 'leg los', 'los gehts', "los geht's",
+        'mach', 'mach das', 'bitte machen', 'bitte umsetzen', 'umsetzen', 'plan umsetzen',
+        'ok', 'okay', 'alles klar', 'go', 'yes', 'do it', 'weiter', 'abfahrt',
+        'tak', 'zacznij', 'zaczynaj', 'uruchom', 'wdroż', 'wdroz', 'zrób to', 'zrob to',
+        'si', 'sí', 'empieza', 'comienza', 'hazlo', 'adelante', 'iniciar', 'dale'
+      ];
+      if (confirmWords.includes(clean)) return true;
+      if (/^(?:ja|ok|okay|yes|tak|si|sí)\b.*(?:fang|start|umsetz|mach|los|go|weiter|do it|zacznij|empieza|hazlo)/i.test(clean)) return true;
+      if (/^(?:fang|starte|leg|beginn|mach|start|run|implement|execute)\b.*(?:an|los|jetzt|now|coder|plan)?/i.test(clean)) return true;
+      return false;
+    };
+
+    if (pendingCoderHandover && isHandoverConfirmation(userText)) {
+      const handover = pendingCoderHandover;
+      setPendingCoderHandover(null);
+      setMessages(prev => [
+        ...prev.map(m => m.id === handover.parentMsgId ? { ...m, awaitingCoderConfirmation: false, coderStarted: true } : m),
+        { role: 'user', content: userText, timestamp: new Date().toLocaleTimeString() }
+      ]);
+      await executeCoderPhase(handover, userText);
+      return;
+    }
+
     setPendingCoderHandover(null);
 
     // Check for registered Plugin Slash Commands
@@ -1038,7 +1121,7 @@ export default function Chat() {
               ...prev,
               {
                 role: 'assistant',
-                content: result || `Befehl /${cmdName} erfolgreich ausgeführt.`,
+                content: result || t('chat.coderChat.confirmsErrors.slashCommandSuccess', { name: cmdName }),
                 timestamp: new Date().toLocaleTimeString()
               }
             ]);
@@ -1047,7 +1130,7 @@ export default function Chat() {
               ...prev,
               {
                 role: 'assistant',
-                content: `Fehler bei der Ausführung von /${cmdName}: ${cmdErr.message}`,
+                content: t('chat.coderChat.confirmsErrors.slashCommandError', { name: cmdName, error: cmdErr.message }),
                 timestamp: new Date().toLocaleTimeString()
               }
             ]);
@@ -1081,7 +1164,7 @@ export default function Chat() {
     setMessages(newMessages);
 
     if ((endpoints || []).length === 0) {
-      alert('Es ist noch kein API-Provider verbunden. Bitte öffne die Settings oben rechts und klicke auf "Neue API verbinden".');
+      alert(t('chat.coderChat.confirmsErrors.noProviderConnected'));
       setAppMode('settings');
       return;
     }
@@ -1093,14 +1176,14 @@ export default function Chat() {
     // Check API Key for Cloud Endpoints (skip for local endpoints like Ollama / LM Studio)
     const isLocal1 = (epConfig1.endpoint || '').includes('localhost') || (epConfig1.endpoint || '').includes('127.0.0.1');
     if (!isLocal1 && !epConfig1.apiKey) {
-      alert(`Bitte trage deinen API-Key für "${epConfig1.name}" in den Einstellungen (Zahnrad oben rechts) ein.`);
+      alert(t('chat.coderChat.confirmsErrors.enterPrimaryApiKey', { name: epConfig1.name }));
       return;
     }
 
     if (epConfig2) {
       const isLocal2 = (epConfig2.endpoint || '').includes('localhost') || (epConfig2.endpoint || '').includes('127.0.0.1');
       if (!isLocal2 && !epConfig2.apiKey) {
-        alert(`Bitte trage deinen API-Key für den zweiten Endpunkt "${epConfig2.name}" in den Einstellungen ein.`);
+        alert(t('chat.coderChat.confirmsErrors.enterSecondaryApiKey', { name: epConfig2.name }));
         return;
       }
     }
@@ -1115,33 +1198,33 @@ export default function Chat() {
     const role1 = isParallelMode
       ? {
           id: 'parallel_1',
-          name: `Simultan 1: ${epConfig1.name}`,
-          badge: `EP 1: ${epConfig1.name}`,
+          name: t('chat.coderChat.prompts.parallel1Name', { name: epConfig1.name }),
+          badge: `${t('chat.coderChat.ui.ep1Badge')} ${epConfig1.name}`,
           color: 'text-purple-300 border-purple-500/30 bg-purple-500/10',
-          promptPrefix: 'Du bist ein führender Software-Entwickler. Bearbeite die folgende Anfrage vollständig, präzise und liefere produktionsreifen Code.'
+          promptPrefix: t('chat.coderChat.prompts.parallelPromptPrefix')
         }
       : (CODING_ROLES?.find(r => r.id === primaryRole) || {
           id: 'planner',
-          name: 'Architekt & Planer',
-          badge: 'Architekt',
+          name: t('chat.roles.planner.name'),
+          badge: t('chat.roles.planner.badge'),
           color: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
-          promptPrefix: 'Du agierst als leitender Software-Architekt und System-Planer. Analysiere das Problem gründlich, entwerfe eine saubere, modulare Architektur und erstelle einen strukturierten Umsetzungsplan für den Lead Developer. Schreibe KEINE vollständigen Codedateien und nutze KEINE <<<FILE: ...>>> Tags – überlasse die eigentliche Code-Implementierung vollständig dem Lead Developer. Frage am Ende deiner Ausarbeitung ausdrücklich, ob der Coder starten soll oder ob noch Fragen bzw. Anpassungswünsche zur Architektur bestehen.'
+          promptPrefix: t('chat.roles.planner.promptPrefix')
         });
 
     const role2 = isParallelMode
       ? {
           id: 'parallel_2',
-          name: `Simultan 2: ${epConfig2?.name || 'Endpoint 2'}`,
-          badge: `EP 2: ${epConfig2?.name || 'Endpoint 2'}`,
+          name: t('chat.coderChat.prompts.parallel2Name', { name: epConfig2?.name || 'Endpoint 2' }),
+          badge: `${t('chat.coderChat.ui.ep2Badge')} ${epConfig2?.name || 'Endpoint 2'}`,
           color: 'text-teal-300 border-teal-500/30 bg-teal-500/10',
-          promptPrefix: 'Du bist ein führender Software-Entwickler. Bearbeite die folgende Anfrage unabhängig, vollständig, präzise und liefere produktionsreifen Code.'
+          promptPrefix: t('chat.coderChat.prompts.parallel2PromptPrefix')
         }
       : (CODING_ROLES?.find(r => r.id === secondaryRole) || {
           id: 'coder',
-          name: 'Lead Developer / Coder',
-          badge: 'Entwickler',
+          name: t('chat.roles.coder.name'),
+          badge: t('chat.roles.coder.badge'),
           color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
-          promptPrefix: 'Du bist der Lead Developer.'
+          promptPrefix: t('chat.roles.coder.promptPrefix')
         });
 
     const m1 = primaryModel || epConfig1.defaultModel || 'gpt-5-2';
@@ -1229,13 +1312,17 @@ export default function Chat() {
       });
 
       const effectiveSysPrompt1 = epConfig1.customPrompt?.trim()
-        ? `[ENDPOINT-VORAB-INSTRUKTION (${epConfig1.name})]:\n${epConfig1.customPrompt.trim()}\n\n---\n\n${baseSysPrompt1}`
+        ? t('chat.coderChat.prompts.endpointPrefixTemplate', {
+            name: epConfig1.name,
+            prompt: epConfig1.customPrompt.trim(),
+            base: baseSysPrompt1
+          })
         : baseSysPrompt1;
 
       // Phase 1: Run Model 1
       const chatHistory1 = newMessages
         .filter(m => m && m.content && typeof m.content === 'string' && m.content.trim())
-        .filter(m => !m.content.trim().startsWith('[Fehler:'))
+        .filter(m => !m.content.trim().startsWith('[Fehler:') && !m.content.trim().startsWith('[Error:') && !m.content.trim().startsWith('[Błąd:'))
         .map(m => {
           let cleanContent = m.content;
           if (m.role === 'assistant') {
@@ -1243,7 +1330,7 @@ export default function Chat() {
             cleanContent = cleanContent
               .replace(/Wichtig:\s*Ich kann (?:hier )?nicht direkt in deinen lokalen[^\n.]*[.\n]?/gi, '')
               .replace(/Eine wichtige Einschränkung:[^\n.]*nicht selbst bestätigen[^\n.]*[.\n]?/gi, '')
-              .replace(/Ich kann den lokalen (?:Mosaicoder-)?Speichervorgang[^\n.]*[.\n]?/gi, '')
+              .replace(/Ich kann den lokalen (?:Byokspace-|Mosaicoder-)?Speichervorgang[^\n.]*[.\n]?/gi, '')
               .trim();
           }
           return { role: m.role, content: cleanContent || m.content };
@@ -1299,7 +1386,11 @@ export default function Chat() {
         : '';
 
       const effectiveSysPrompt2 = (epConfig2?.customPrompt?.trim() && baseSysPrompt2)
-        ? `[ENDPOINT-VORAB-INSTRUKTION (${epConfig2.name})]:\n${epConfig2.customPrompt.trim()}\n\n---\n\n${baseSysPrompt2}`
+        ? t('chat.coderChat.prompts.endpointPrefixTemplate', {
+            name: epConfig2.name,
+            prompt: epConfig2.customPrompt.trim(),
+            base: baseSysPrompt2
+          })
         : baseSysPrompt2;
 
       if (isParallelMode) {
@@ -1310,7 +1401,8 @@ export default function Chat() {
           apiKey: epConfig1.apiKey,
           model: m1,
           sysPrompt: effectiveSysPrompt1,
-          tools: effectiveTools,
+          censorshipEnabled,
+          tools: coderTools,
           tool_choice: 'auto',
           corsMode: epConfig1.corsMode,
           signal: abortControllerRef.current.signal,
@@ -1336,7 +1428,8 @@ export default function Chat() {
           apiKey: epConfig2.apiKey,
           model: m2,
           sysPrompt: effectiveSysPrompt2,
-          tools: effectiveTools,
+          censorshipEnabled,
+          tools: coderTools,
           tool_choice: 'auto',
           corsMode: epConfig2.corsMode,
           signal: abortControllerRef.current.signal,
@@ -1365,8 +1458,8 @@ export default function Chat() {
               prev.map(m => (m.id === msgId1 ? {
                 ...m,
                 content: m.content
-                  ? `${m.content}\n\n[Fehler von ${epConfig1.name}: ${err1.message}]`
-                  : `[Fehler von ${epConfig1.name}: ${err1.message}]`
+                  ? `${m.content}\n\n${t('chat.coderChat.confirmsErrors.endpointError', { endpoint: epConfig1.name, error: err1.message })}`
+                  : t('chat.coderChat.confirmsErrors.endpointError', { endpoint: epConfig1.name, error: err1.message })
               } : m))
             );
           }
@@ -1385,8 +1478,8 @@ export default function Chat() {
               prev.map(m => (m.id === activeMsgId2 ? {
                 ...m,
                 content: m.content
-                  ? `${m.content}\n\n[Fehler von ${epConfig2.name}: ${err2.message}]`
-                  : `[Fehler von ${epConfig2.name}: ${err2.message}]`
+                  ? `${m.content}\n\n${t('chat.coderChat.confirmsErrors.endpointError', { endpoint: epConfig2.name, error: err2.message })}`
+                  : t('chat.coderChat.confirmsErrors.endpointError', { endpoint: epConfig2.name, error: err2.message })
               } : m))
             );
           }
@@ -1405,7 +1498,8 @@ export default function Chat() {
           apiKey: epConfig1.apiKey,
           model: m1,
           sysPrompt: effectiveSysPrompt1,
-          tools: role1.id !== 'planner' ? effectiveTools : (aiTools?.length ? effectiveTools.slice(WORKSPACE_TOOLS.length) : undefined),
+          censorshipEnabled,
+          tools: role1.id !== 'planner' ? (role1.id === 'coder' ? coderTools : effectiveTools) : (aiTools?.length ? effectiveTools.slice(WORKSPACE_TOOLS.length) : undefined),
           tool_choice: (role1.id !== 'planner' || aiTools?.length) ? 'auto' : undefined,
           corsMode: epConfig1.corsMode,
           signal: abortControllerRef.current.signal,
@@ -1524,14 +1618,14 @@ export default function Chat() {
       }
     } catch (err) {
       if (err.name !== 'AbortError') {
-        const errText = err.message || 'Verbindung zu Kie.ai fehlgeschlagen';
+        const errText = err.message || t('chat.coderChat.confirmsErrors.connectionFailed');
         setMessages(prev => {
           const next = [...prev];
           const target = next.find(m => m.id === msgId1) || next[next.length - 1];
           if (target && target.role === 'assistant') {
             target.content = target.content
-              ? `${target.content}\n\n[Fehler: ${errText}]`
-              : `[Fehler: ${errText}]`;
+              ? `${target.content}\n\n${t('chat.coderChat.confirmsErrors.genericErrorPrefix', { error: errText })}`
+              : t('chat.coderChat.confirmsErrors.genericErrorPrefix', { error: errText });
           }
           return next;
         });
@@ -1549,11 +1643,11 @@ export default function Chat() {
   };
 
   const handleClear = () => {
-    if (confirm('Chatverlauf wirklich löschen?')) {
+    if (confirm(t('chat.coderChat.confirmsErrors.confirmClearHistory'))) {
       const initial = [
         {
           role: 'assistant',
-          content: 'Chatverlauf wurde geleert. Wie kann ich dir helfen?',
+          content: t('chat.coderChat.prompts.clearedAssistantMessage'),
           timestamp: new Date().toLocaleTimeString()
         }
       ];
@@ -1565,7 +1659,7 @@ export default function Chat() {
   const handleExportChat = () => {
     if (!messages || messages.length === 0) return;
     const content = messages
-      .map(m => `### ${m.role === 'user' ? '👤 Benutzer' : '🤖 Assistant'} (${m.timestamp || ''})\n\n${m.content}\n`)
+      .map(m => `### ${m.role === 'user' ? t('chat.coderChat.ui.exportUserHeading') : t('chat.coderChat.ui.exportAssistantHeading')} (${m.timestamp || ''})\n\n${m.content}\n`)
       .join('\n---\n\n');
     const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
     const a = document.createElement('a');
@@ -1586,7 +1680,7 @@ export default function Chat() {
           <div className="flex items-center gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-200">
               <Bot className="w-3.5 h-3.5 text-purple-400" />
-              <span className="hidden sm:inline">AI Coder:</span>
+              <span className="hidden sm:inline">{t('chat.coderChat.ui.headerLabel')}</span>
             </div>
 
             {/* Mode Selector: Single vs Duo Pair vs Simultan */}
@@ -1599,9 +1693,9 @@ export default function Chat() {
                     ? 'bg-purple-600 text-white shadow-sm'
                     : 'text-gray-400 hover:text-white'
                 }`}
-                title="1 Endpoint: Einzelner API-Endpoint & Modell"
+                title={t('chat.coderChat.ui.modeSingleTooltip')}
               >
-                1 Endpoint
+                {t('chat.coderChat.ui.modeSingle')}
               </button>
               <button
                 type="button"
@@ -1611,9 +1705,9 @@ export default function Chat() {
                     ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
                     : 'text-gray-400 hover:text-white'
                 }`}
-                title="2 Endpunkte sequenziell: M1 plant/arbeitet vor, M2 prüft/implementiert"
+                title={t('chat.coderChat.ui.modeDualTooltip')}
               >
-                <span>👥 2 Endpunkte (Duo)</span>
+                <span>{t('chat.coderChat.ui.modeDual')}</span>
               </button>
               <button
                 type="button"
@@ -1623,26 +1717,26 @@ export default function Chat() {
                     ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-sm'
                     : 'text-gray-400 hover:text-white'
                 }`}
-                title="Gleichzeitige Abfrage: Beide API-Endpunkte antworten parallel zur selben Zeit"
+                title={t('chat.coderChat.ui.modeParallelTooltip')}
               >
-                <span>⚡ Simultan (Parallel)</span>
+                <span>{t('chat.coderChat.ui.modeParallel')}</span>
               </button>
             </div>
           </div>
 
-          {/* Right: Actions (Neuer Chat, 🕒 Zeit-Symbol mit Dropdown, Sync, Export, Clear) */}
+          {/* Right: Actions (New Chat, History Dropdown, Sync, Export, Clear) */}
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => createNewChat()}
               className="flex items-center gap-1 px-2.5 py-1 rounded bg-purple-600 hover:bg-purple-500 text-white text-[11px] font-medium transition-colors shadow-sm"
-              title="Neuen Chat beginnen"
+              title={t('chat.coderChat.ui.newChatTooltip')}
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Neuer Chat</span>
+              <span>{t('chat.coderChat.ui.newChatBtn')}</span>
             </button>
 
-            {/* Zeit-Symbol / History Popover */}
+            {/* History Popover */}
             <div className="relative" ref={historyDropdownRef}>
               <button
                 type="button"
@@ -1652,7 +1746,7 @@ export default function Chat() {
                     ? 'bg-purple-600/25 text-purple-300 border-purple-500/50 shadow-sm'
                     : 'bg-ide-card/80 text-gray-300 hover:text-purple-300 hover:bg-ide-card border-ide-border'
                 }`}
-                title="Vergangene Chats anzeigen"
+                title={t('chat.coderChat.ui.historyTooltip')}
               >
                 <Clock className="w-3.5 h-3.5" />
               </button>
@@ -1664,7 +1758,7 @@ export default function Chat() {
                   <div className="px-3 py-2 border-b border-ide-border bg-ide-subpanel/60 flex items-center justify-between">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
                       <Clock className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Vergangene Chats ({chatSessions.length})</span>
+                      <span>{t('chat.coderChat.ui.historyTitle', { count: chatSessions.length })}</span>
                     </div>
                     <button
                       type="button"
@@ -1673,10 +1767,10 @@ export default function Chat() {
                         setIsHistoryOpen(false);
                       }}
                       className="text-[10px] text-purple-300 hover:text-white px-2 py-0.5 rounded bg-purple-600/30 hover:bg-purple-600/60 transition-colors flex items-center gap-1"
-                      title="Neuen Chat erstellen"
+                      title={t('chat.coderChat.ui.newShortTooltip')}
                     >
                       <Plus className="w-3 h-3" />
-                      <span>Neu</span>
+                      <span>{t('chat.coderChat.ui.newShortBtn')}</span>
                     </button>
                   </div>
 
@@ -1684,7 +1778,7 @@ export default function Chat() {
                   <div className="flex-1 overflow-y-auto p-1.5 space-y-1 max-h-72">
                     {chatSessions.length === 0 ? (
                       <div className="p-4 text-center text-xs text-gray-500">
-                        Keine vergangenen Chats vorhanden
+                        {t('chat.coderChat.ui.noPastChats')}
                       </div>
                     ) : (
                       chatSessions.map((session) => {
@@ -1732,7 +1826,7 @@ export default function Chat() {
                                     type="button"
                                     onClick={(e) => handleSaveRenameSession(e, session.id)}
                                     className="p-1 text-emerald-400 hover:bg-emerald-500/20 rounded"
-                                    title="Speichern"
+                                    title={t('chat.coderChat.ui.saveBtnTooltip')}
                                   >
                                     <Check className="w-3 h-3" />
                                   </button>
@@ -1743,7 +1837,7 @@ export default function Chat() {
                                       setEditingSessionId(null);
                                     }}
                                     className="p-1 text-red-400 hover:bg-red-500/20 rounded"
-                                    title="Abbrechen"
+                                    title={t('chat.coderChat.ui.cancelBtnTooltip')}
                                   >
                                     <X className="w-3 h-3" />
                                   </button>
@@ -1751,10 +1845,10 @@ export default function Chat() {
                               ) : (
                                 <div className="min-w-0 flex-1">
                                   <div className="truncate text-left text-[11.5px] font-medium" title={session.title}>
-                                    {session.title || 'Unbenannter Chat'}
+                                    {session.title || t('chat.coderChat.ui.unnamedChat')}
                                   </div>
                                   <div className="text-[10px] text-gray-400 font-mono flex items-center gap-1.5">
-                                    <span>{msgCount} {msgCount === 1 ? 'Nachricht' : 'Nachrichten'}</span>
+                                    <span>{t('chat.coderChat.ui.msgCount', { count: msgCount })}</span>
                                     {timeAgo && <span>• {timeAgo}</span>}
                                   </div>
                                 </div>
@@ -1767,7 +1861,7 @@ export default function Chat() {
                                   type="button"
                                   onClick={(e) => handleStartRenameSession(e, session)}
                                   className="p-1 rounded text-gray-400 hover:text-white hover:bg-ide-subpanel transition-colors"
-                                  title="Chat umbenennen"
+                                  title={t('chat.coderChat.ui.renameChatTooltip')}
                                 >
                                   <Edit2 className="w-3 h-3" />
                                 </button>
@@ -1776,7 +1870,7 @@ export default function Chat() {
                                     type="button"
                                     onClick={(e) => handleDeleteSession(e, session.id)}
                                     className="p-1 rounded text-gray-400 hover:text-red-400 hover:bg-ide-subpanel transition-colors"
-                                    title="Chat löschen"
+                                    title={t('chat.coderChat.ui.deleteChatTooltip')}
                                   >
                                     <Trash2 className="w-3 h-3" />
                                   </button>
@@ -1796,7 +1890,7 @@ export default function Chat() {
               type="button"
               onClick={() => syncProviderModels(activeProvider)}
               className="p-1.5 rounded text-gray-400 hover:text-purple-300 hover:bg-ide-card transition-colors"
-              title={`Freigeschaltete ${(activeProvider || 'API').toUpperCase()}-Modelle neu synchronisieren`}
+              title={t('chat.coderChat.ui.syncModelsTooltip', { provider: (activeProvider || 'API').toUpperCase() })}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoadingModels ? 'animate-spin text-purple-400' : ''}`} />
             </button>
@@ -1804,7 +1898,7 @@ export default function Chat() {
               type="button"
               onClick={handleExportChat}
               className="p-1.5 rounded text-gray-400 hover:text-purple-300 hover:bg-ide-card transition-colors"
-              title="Chatverlauf als Markdown (.md) herunterladen"
+              title={t('chat.coderChat.ui.exportChatTooltip')}
             >
               <Download className="w-3.5 h-3.5" />
             </button>
@@ -1812,15 +1906,15 @@ export default function Chat() {
               type="button"
               onClick={handleClear}
               className="p-1.5 rounded text-gray-400 hover:text-red-400 hover:bg-ide-card transition-colors"
-              title="Chatverlauf leeren"
+              title={t('chat.coderChat.ui.clearChatTooltip')}
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
-        {/* Row 2 (and Row 3): Jeder Provider mit Modell pro Zeile */}
-        {/* Mode 1: Single Mode (1 Provider-Zeile mit Rolle) */}
+        {/* Row 2 (and Row 3): Provider + Model rows */}
+        {/* Mode 1: Single Mode */}
         {codingMode === 'single' && (
           <div className="flex items-center justify-between gap-2 pt-0.5">
             <div className="flex items-center gap-1.5 bg-ide-card/90 border border-purple-500/30 rounded-lg px-2 py-1 text-[11px] min-w-0">
@@ -1828,11 +1922,11 @@ export default function Chat() {
                 value={primaryEndpointId}
                 onChange={(e) => handleEndpointChange('primary', e.target.value)}
                 className="bg-transparent text-purple-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[135px] truncate border-r border-ide-border pr-1.5"
-                title="API-Endpoint wählen (nur verbundene Provider angezeigt)"
+                title={t('chat.coderChat.ui.selectEndpointTooltip')}
               >
                 {connectedEndpoints.length === 0 && (
                   <option value="" className="bg-ide-panel text-gray-400">
-                    Keine API verbunden
+                    {t('chat.coderChat.ui.noApiConnected')}
                   </option>
                 )}
                 {connectedEndpoints.map((ep) => (
@@ -1841,7 +1935,7 @@ export default function Chat() {
                   </option>
                 ))}
                 <option value="__open_settings__" className="bg-ide-subpanel text-purple-300">
-                  ⚙️ + Provider verbinden...
+                  {t('chat.coderChat.ui.connectProviderOption')}
                 </option>
               </select>
               <ModelSelect
@@ -1849,9 +1943,9 @@ export default function Chat() {
                 onChange={updatePrimaryModel}
                 models={primaryChatModels}
                 recommendedModelIds={CODING_ROLES.find((r) => r.id === primaryRole)?.recommendedKeywords || []}
-                badge="Modell:"
+                badge={t('chat.coderChat.ui.modelBadge')}
                 badgeColor="text-purple-400"
-                title={`Aktives Modell: ${primaryModel}`}
+                title={t('chat.coderChat.ui.activeModelTooltip', { model: primaryModel })}
                 buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[170px]"
                 showPrice={true}
                 align="left"
@@ -1861,7 +1955,7 @@ export default function Chat() {
                 value={primaryRole}
                 onChange={(e) => updatePrimaryRole(e.target.value)}
                 className="bg-transparent text-purple-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[140px] truncate"
-                title="Rolle für das Modell"
+                title={t('chat.coderChat.ui.modelRoleTooltip')}
               >
                 {CODING_ROLES.map((r) => (
                   <option key={r.id} value={r.id} className="bg-ide-panel text-white">
@@ -1874,7 +1968,7 @@ export default function Chat() {
             {/* Auto-Write Toggle aligned right */}
             <label
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-ide-card/80 border border-ide-border hover:border-purple-500/40 text-[11px] text-gray-300 hover:text-white cursor-pointer select-none transition-colors shrink-0"
-              title="Dateien nach der Generierung automatisch direkt auf die lokale Festplatte schreiben"
+              title={t('chat.coderChat.ui.autoWriteTooltip')}
             >
               <input
                 type="checkbox"
@@ -1889,22 +1983,22 @@ export default function Chat() {
               />
               <span className="flex items-center gap-1 font-medium text-purple-300">
                 <Zap className="w-3 h-3 text-amber-400" />
-                <span>Auto-Write</span>
+                <span>{t('chat.coderChat.ui.autoWriteLabel')}</span>
               </span>
             </label>
           </div>
         )}
 
-        {/* Mode 2: Dual Mode (2 separate Zeilen: M1 oben, M2 unten + Auto-Write) */}
+        {/* Mode 2: Dual Mode */}
         {codingMode === 'dual' && (
           <div className="flex flex-col gap-1.5 pt-0.5">
-            {/* Zeile 1: M1 Slot */}
+            {/* Row 1: M1 Slot */}
             <div className="flex items-center gap-1.5 bg-ide-card/90 border border-blue-500/30 rounded-lg px-2 py-1 text-[11px] self-start min-w-0">
               <select
                 value={primaryEndpointId}
                 onChange={(e) => handleEndpointChange('primary', e.target.value)}
                 className="bg-transparent text-blue-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate border-r border-ide-border pr-1.5"
-                title="Endpoint für Modell 1"
+                title={t('chat.coderChat.ui.endpointM1Tooltip')}
               >
                 {connectedEndpoints.map((ep) => (
                   <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
@@ -1912,7 +2006,7 @@ export default function Chat() {
                   </option>
                 ))}
                 <option value="__open_settings__" className="bg-ide-subpanel text-purple-300">
-                  ⚙️ + Provider verbinden...
+                  {t('chat.coderChat.ui.connectProviderOption')}
                 </option>
               </select>
               <ModelSelect
@@ -1920,9 +2014,9 @@ export default function Chat() {
                 onChange={updatePrimaryModel}
                 models={primaryChatModels}
                 recommendedModelIds={CODING_ROLES.find((r) => r.id === primaryRole)?.recommendedKeywords || []}
-                badge="Modell:"
+                badge={t('chat.coderChat.ui.modelBadge')}
                 badgeColor="text-blue-400"
-                title={`Modell 1: ${primaryModel}`}
+                title={t('chat.coderChat.ui.model1Tooltip', { model: primaryModel })}
                 buttonClassName="bg-transparent hover:bg-blue-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[150px]"
                 showPrice={true}
                 align="left"
@@ -1932,7 +2026,7 @@ export default function Chat() {
                 value={primaryRole}
                 onChange={(e) => updatePrimaryRole(e.target.value)}
                 className="bg-transparent text-blue-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[125px] truncate"
-                title="Rolle für Modell 1"
+                title={t('chat.coderChat.ui.role1Tooltip')}
               >
                 {CODING_ROLES.map((r) => (
                   <option key={r.id} value={r.id} className="bg-ide-panel text-white">
@@ -1942,18 +2036,18 @@ export default function Chat() {
               </select>
             </div>
 
-            {/* Zeile 2: M2 Slot + Auto-Write rechts */}
+            {/* Row 2: M2 Slot + Auto-Write */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 bg-ide-card/90 border border-emerald-500/30 rounded-lg px-2 py-1 text-[11px] min-w-0">
                 <select
                   value={secondaryEndpointId}
                   onChange={(e) => handleEndpointChange('secondary', e.target.value)}
                   className="bg-transparent text-emerald-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate border-r border-ide-border pr-1.5"
-                  title="Endpoint für Modell 2"
+                  title={t('chat.coderChat.ui.endpointM2Tooltip')}
                 >
                   {connectedEndpoints.length === 0 && (
                     <option value="" className="bg-ide-panel text-gray-400">
-                      Keine API verbunden
+                      {t('chat.coderChat.ui.noApiConnected')}
                     </option>
                   )}
                   {connectedEndpoints.map((ep) => (
@@ -1962,7 +2056,7 @@ export default function Chat() {
                     </option>
                   ))}
                   <option value="__open_settings__" className="bg-ide-subpanel text-purple-300">
-                    ⚙️ + Provider verbinden...
+                    {t('chat.coderChat.ui.connectProviderOption')}
                   </option>
                 </select>
                 <ModelSelect
@@ -1970,9 +2064,9 @@ export default function Chat() {
                   onChange={updateSecondaryModel}
                   models={secondaryChatModels}
                   recommendedModelIds={CODING_ROLES.find((r) => r.id === secondaryRole)?.recommendedKeywords || []}
-                  badge="Modell:"
+                  badge={t('chat.coderChat.ui.modelBadge')}
                   badgeColor="text-emerald-400"
-                  title={`Modell 2: ${secondaryModel}`}
+                  title={t('chat.coderChat.ui.model2Tooltip', { model: secondaryModel })}
                   buttonClassName="bg-transparent hover:bg-emerald-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[150px]"
                   showPrice={true}
                   align="left"
@@ -1982,7 +2076,7 @@ export default function Chat() {
                   value={secondaryRole}
                   onChange={(e) => updateSecondaryRole(e.target.value)}
                   className="bg-transparent text-emerald-300 font-medium text-[11px] focus:outline-none cursor-pointer max-w-[125px] truncate"
-                  title="Rolle für Modell 2"
+                  title={t('chat.coderChat.ui.role2Tooltip')}
                 >
                   {CODING_ROLES.map((r) => (
                     <option key={r.id} value={r.id} className="bg-ide-panel text-white">
@@ -1996,7 +2090,7 @@ export default function Chat() {
                 {/* Ask Before Coder Handover Toggle */}
                 <label
                   className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-ide-card/80 border border-ide-border hover:border-blue-500/40 text-[11px] text-gray-300 hover:text-white cursor-pointer select-none transition-colors shrink-0"
-                  title="Nach dem Architekten pausieren und im Chat fragen, ob der Coder starten soll"
+                  title={t('chat.coderChat.ui.askBeforeCoderTooltip')}
                 >
                   <input
                     type="checkbox"
@@ -2010,14 +2104,14 @@ export default function Chat() {
                     className="w-3 h-3 rounded accent-blue-600 cursor-pointer"
                   />
                   <span className="flex items-center gap-1 font-medium text-blue-300">
-                    <span>Vor Coder fragen</span>
+                    <span>{t('chat.coderChat.ui.askBeforeCoderLabel')}</span>
                   </span>
                 </label>
 
                 {/* Auto-Write Toggle */}
                 <label
                   className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-ide-card/80 border border-ide-border hover:border-purple-500/40 text-[11px] text-gray-300 hover:text-white cursor-pointer select-none transition-colors shrink-0"
-                  title="Dateien nach der Generierung automatisch direkt auf die lokale Festplatte schreiben"
+                  title={t('chat.coderChat.ui.autoWriteTooltip')}
                 >
                   <input
                     type="checkbox"
@@ -2032,7 +2126,7 @@ export default function Chat() {
                   />
                   <span className="flex items-center gap-1 font-medium text-purple-300">
                     <Zap className="w-3 h-3 text-amber-400" />
-                    <span>Auto-Write</span>
+                    <span>{t('chat.coderChat.ui.autoWriteLabel')}</span>
                   </span>
                 </label>
               </div>
@@ -2040,21 +2134,21 @@ export default function Chat() {
           </div>
         )}
 
-        {/* Mode 3: Parallel / Simultan Mode (2 separate Zeilen: EP 1 oben, EP 2 unten + Auto-Write) */}
+        {/* Mode 3: Parallel Mode */}
         {codingMode === 'parallel' && (
           <div className="flex flex-col gap-1.5 pt-0.5">
-            {/* Zeile 1: EP 1 Slot */}
+            {/* Row 1: EP 1 Slot */}
             <div className="flex items-center gap-1.5 bg-ide-card/90 border border-purple-500/40 rounded-lg px-2 py-1 text-[11px] self-start min-w-0">
-              <span className="text-[10px] font-bold text-purple-400 px-1 py-0.2 rounded bg-purple-500/15 shrink-0">EP 1:</span>
+              <span className="text-[10px] font-bold text-purple-400 px-1 py-0.2 rounded bg-purple-500/15 shrink-0">{t('chat.coderChat.ui.ep1Badge')}</span>
               <select
                 value={primaryEndpointId}
                 onChange={(e) => handleEndpointChange('primary', e.target.value)}
                 className="bg-transparent text-purple-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate border-r border-ide-border pr-1.5"
-                title="Erster API-Endpoint"
+                title={t('chat.coderChat.ui.firstEndpointTooltip')}
               >
                 {connectedEndpoints.length === 0 && (
                   <option value="" className="bg-ide-panel text-gray-400">
-                    Keine API verbunden
+                    {t('chat.coderChat.ui.noApiConnected')}
                   </option>
                 )}
                 {connectedEndpoints.map((ep) => (
@@ -2063,33 +2157,33 @@ export default function Chat() {
                   </option>
                 ))}
                 <option value="__open_settings__" className="bg-ide-subpanel text-purple-300">
-                  ⚙️ + Provider verbinden...
+                  {t('chat.coderChat.ui.connectProviderOption')}
                 </option>
               </select>
               <ModelSelect
                 value={primaryModel}
                 onChange={updatePrimaryModel}
                 models={primaryChatModels}
-                title={`Modell 1: ${primaryModel}`}
+                title={t('chat.coderChat.ui.model1Tooltip', { model: primaryModel })}
                 buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[180px]"
                 showPrice={true}
                 align="left"
               />
             </div>
 
-            {/* Zeile 2: EP 2 Slot + Auto-Write rechts */}
+            {/* Row 2: EP 2 Slot + Auto-Write + Filter */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 bg-ide-card/90 border border-teal-500/40 rounded-lg px-2 py-1 text-[11px] min-w-0">
-                <span className="text-[10px] font-bold text-teal-400 px-1 py-0.2 rounded bg-teal-500/15 shrink-0">EP 2:</span>
+                <span className="text-[10px] font-bold text-teal-400 px-1 py-0.2 rounded bg-teal-500/15 shrink-0">{t('chat.coderChat.ui.ep2Badge')}</span>
                 <select
                   value={secondaryEndpointId}
                   onChange={(e) => handleEndpointChange('secondary', e.target.value)}
                   className="bg-transparent text-teal-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate border-r border-ide-border pr-1.5"
-                  title="Zweiter API-Endpoint"
+                  title={t('chat.coderChat.ui.secondEndpointTooltip')}
                 >
                   {connectedEndpoints.length === 0 && (
                     <option value="" className="bg-ide-panel text-gray-400">
-                      Keine API verbunden
+                      {t('chat.coderChat.ui.noApiConnected')}
                     </option>
                   )}
                   {connectedEndpoints.map((ep) => (
@@ -2098,14 +2192,14 @@ export default function Chat() {
                     </option>
                   ))}
                   <option value="__open_settings__" className="bg-ide-subpanel text-purple-300">
-                    ⚙️ + Provider verbinden...
+                    {t('chat.coderChat.ui.connectProviderOption')}
                   </option>
                 </select>
                 <ModelSelect
                   value={secondaryModel}
                   onChange={updateSecondaryModel}
                   models={secondaryChatModels}
-                  title={`Modell 2: ${secondaryModel}`}
+                  title={t('chat.coderChat.ui.model2Tooltip', { model: secondaryModel })}
                   buttonClassName="bg-transparent hover:bg-teal-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[180px]"
                   showPrice={true}
                   align="left"
@@ -2115,7 +2209,7 @@ export default function Chat() {
               {/* Auto-Write Toggle */}
               <label
                 className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-ide-card/80 border border-ide-border hover:border-purple-500/40 text-[11px] text-gray-300 hover:text-white cursor-pointer select-none transition-colors shrink-0"
-                title="Dateien nach der Generierung automatisch direkt auf die lokale Festplatte schreiben"
+                title={t('chat.coderChat.ui.autoWriteTooltip')}
               >
                 <input
                   type="checkbox"
@@ -2130,9 +2224,34 @@ export default function Chat() {
                 />
                 <span className="flex items-center gap-1 font-medium text-purple-300">
                   <Zap className="w-3 h-3 text-amber-400" />
-                  <span>Auto-Write</span>
+                  <span>{t('chat.coderChat.ui.autoWriteLabel')}</span>
                 </span>
               </label>
+
+              {/* Censorship Toggle */}
+              {updateCensorshipEnabled && (
+                <button
+                  type="button"
+                  onClick={() => updateCensorshipEnabled(!censorshipEnabled)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer select-none transition-all shrink-0 ${
+                    censorshipEnabled
+                      ? 'bg-amber-950/40 border-amber-800/60 text-amber-300 hover:bg-amber-900/50'
+                      : 'bg-emerald-950/40 border-emerald-800/60 text-emerald-300 hover:bg-emerald-900/50'
+                  }`}
+                  title={
+                    censorshipEnabled
+                      ? t('chat.coderChat.ui.censorshipOnTooltip')
+                      : t('chat.coderChat.ui.censorshipOffTooltip')
+                  }
+                >
+                  {censorshipEnabled ? (
+                    <Shield className="w-3 h-3 text-amber-400" />
+                  ) : (
+                    <ShieldOff className="w-3 h-3 text-emerald-400" />
+                  )}
+                  <span>{t('chat.coderChat.ui.censorshipLabel')} <strong>{censorshipEnabled ? t('chat.coderChat.ui.censorshipOn') : t('chat.coderChat.ui.censorshipOff')}</strong></span>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -2144,6 +2263,16 @@ export default function Chat() {
         onScroll={handleScroll}
         className="flex-1 overflow-y-auto p-3 space-y-3 select-text"
       >
+        {messages.length === 0 && (
+          <div className="h-full min-h-[160px] flex flex-col items-center justify-center text-center p-6 text-gray-500 select-none animate-fade-in">
+            <Sparkles className="w-8 h-8 text-purple-400/40 mb-2" />
+            <p className="text-xs text-gray-400 font-medium">{t('chat.coderChat.ui.emptyTitle')}</p>
+            <p className="text-[11px] text-gray-500 mt-1 max-w-xs">
+              {t('chat.coderChat.ui.emptySubtitle')}
+            </p>
+          </div>
+        )}
+
         {messages.map((msg, idx) => {
           const isUser = msg.role === 'user';
           const isCopied = copiedMessageIdx === idx;
@@ -2175,7 +2304,7 @@ export default function Chat() {
                   <div className="flex items-center justify-between gap-1.5 mb-1.5 select-none border-b border-ide-border/50 pb-1">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className={`text-[10px] font-semibold px-1.5 py-0.2 rounded border shrink-0 ${msg.roleColor || 'text-purple-300 border-purple-500/30 bg-purple-500/10'}`}>
-                        {msg.roleBadge || msg.roleTitle || 'AI Assistant'}
+                        {msg.roleBadge || msg.roleTitle || t('chat.coderChat.ui.aiAssistantFallback')}
                       </span>
                       {msg.endpointName && (
                         <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-ide-card text-gray-300 border border-ide-border shrink-0 flex items-center gap-1">
@@ -2197,17 +2326,17 @@ export default function Chat() {
                             ? 'text-emerald-300 bg-emerald-500/20 opacity-100'
                             : 'text-gray-400 hover:text-white hover:bg-ide-card opacity-0 group-hover:opacity-100'
                         }`}
-                        title="Nachricht kopieren"
+                        title={t('chat.coderChat.ui.copyMessageTooltip')}
                       >
                         {isCopied ? (
                           <>
                             <Check className="w-3 h-3 text-emerald-400" />
-                            <span>Kopiert</span>
+                            <span>{t('chat.coderChat.ui.copiedBtn')}</span>
                           </>
                         ) : (
                           <>
                             <Copy className="w-3 h-3" />
-                            <span>Kopieren</span>
+                            <span>{t('chat.coderChat.ui.copyBtn')}</span>
                           </>
                         )}
                       </button>
@@ -2224,17 +2353,17 @@ export default function Chat() {
                             ? 'text-emerald-200 bg-purple-900/60 opacity-100'
                             : 'text-purple-200/70 hover:text-white hover:bg-purple-800/60 opacity-0 group-hover:opacity-100'
                         }`}
-                        title="Nachricht kopieren"
+                        title={t('chat.coderChat.ui.copyMessageTooltip')}
                       >
                         {isCopied ? (
                           <>
                             <Check className="w-2.5 h-2.5 text-emerald-300" />
-                            <span>Kopiert</span>
+                            <span>{t('chat.coderChat.ui.copiedBtn')}</span>
                           </>
                         ) : (
                           <>
                             <Copy className="w-2.5 h-2.5" />
-                            <span>Kopieren</span>
+                            <span>{t('chat.coderChat.ui.copyBtn')}</span>
                           </>
                         )}
                       </button>
@@ -2247,7 +2376,7 @@ export default function Chat() {
                   <div className="flex items-center gap-2 py-1 text-purple-300 select-none">
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-400" />
                     <span className="text-[11px] font-mono animate-pulse">
-                      {msg.model ? `${msg.model} antwortet...` : 'Antwort wird generiert...'}
+                      {msg.model ? t('chat.coderChat.ui.modelResponding', { model: msg.model }) : t('chat.coderChat.ui.generatingResponse')}
                     </span>
                   </div>
                 )}
@@ -2255,7 +2384,7 @@ export default function Chat() {
                 {/* Fallback if finished without text */}
                 {!isUser && !msg.content && !isGeneratingChat && (
                   <span className="text-gray-400 italic text-[11px] select-none">
-                    {msg.model ? `[Keine Antwort von ${msg.model} empfangen]` : '[Keine Antwort vom Modell empfangen]'}
+                    {msg.model ? t('chat.coderChat.ui.noResponseFromModel', { model: msg.model }) : t('chat.coderChat.ui.noResponseGeneric')}
                   </span>
                 )}
 
@@ -2289,16 +2418,16 @@ export default function Chat() {
                           <Sparkles className="w-3.5 h-3.5 text-blue-300" />
                         </div>
                         <div className="text-xs font-semibold text-white flex items-center gap-1.5 flex-wrap">
-                          <span>Architektur-Plan bereit</span>
+                          <span>{t('chat.coderChat.ui.handoverTitle')}</span>
                           <span className="text-[10px] text-blue-300 bg-blue-500/20 border border-blue-500/30 px-2 py-0.5 rounded-full font-sans font-medium">
-                            Interaktive Auswahl
+                            {t('chat.coderChat.ui.handoverInteractiveBadge')}
                           </span>
                         </div>
                       </div>
                     </div>
 
                     <p className="text-[11.5px] text-gray-300 leading-relaxed mb-3">
-                      Der Architekt hat die Struktur ausgearbeitet. Soll der Lead Developer ({msg.handoverData?.m2 || secondaryModel || 'Coder'}) diesen Plan jetzt in produktionsreifen Code umsetzen, oder hast du noch Fragen bzw. Anpassungswünsche zur Architektur?
+                      {t('chat.coderChat.ui.handoverBody', { model: msg.handoverData?.m2 || secondaryModel || 'Coder' })}
                     </p>
 
                     <div className="flex items-center gap-2 flex-wrap">
@@ -2307,10 +2436,10 @@ export default function Chat() {
                         onClick={() => executeCoderPhase(msg.handoverData || pendingCoderHandover)}
                         disabled={isGeneratingChat}
                         className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-950/50 hover:shadow-emerald-900/40 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
-                        title="Startet den Lead Developer, um alle Dateien und Codezeilen zu generieren"
+                        title={t('chat.coderChat.ui.startCoderTooltip')}
                       >
                         <Zap className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
-                        <span>⚡ Coder starten (Plan umsetzen)</span>
+                        <span>{t('chat.coderChat.ui.startCoderBtn')}</span>
                       </button>
 
                       <button
@@ -2321,10 +2450,10 @@ export default function Chat() {
                           }
                         }}
                         className="px-3 py-1.5 rounded-lg bg-ide-card hover:bg-ide-subpanel text-blue-200 hover:text-white border border-blue-500/40 text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
-                        title="Fokussiert das Textfeld für Rückfragen an den Architekten"
+                        title={t('chat.coderChat.ui.askArchitectTooltip')}
                       >
                         <MessageSquare className="w-3.5 h-3.5 text-blue-400" />
-                        <span>💬 Frage an Architekten stellen</span>
+                        <span>{t('chat.coderChat.ui.askArchitectBtn')}</span>
                       </button>
                     </div>
                   </div>
@@ -2333,7 +2462,7 @@ export default function Chat() {
                 {!isUser && msg.coderStarted && (
                   <div className="mt-2.5 px-2.5 py-1 rounded-md bg-emerald-950/40 border border-emerald-500/30 text-[10.5px] text-emerald-300 flex items-center gap-1.5 font-sans select-none">
                     <Check className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
-                    <span>Plan wurde an den Lead Developer übergeben und ausgeführt</span>
+                    <span>{t('chat.coderChat.ui.handoverExecutedBanner')}</span>
                   </div>
                 )}
               </div>
@@ -2349,7 +2478,7 @@ export default function Chat() {
         {input.startsWith('/') && Object.keys(slashCommands).length > 0 && (
           <div className="mb-2 p-1.5 bg-ide-card border border-purple-500/30 rounded-lg flex flex-wrap gap-1.5 items-center animate-in fade-in">
             <span className="text-[10px] text-purple-400 font-mono flex items-center gap-1 pl-1">
-              <Sparkles className="w-3 h-3" /> Plugin Commands:
+              <Sparkles className="w-3 h-3" /> {t('chat.coderChat.ui.pluginCommandsLabel')}
             </span>
             {Object.values(slashCommands)
               .filter(cmd => `/${cmd.name}`.startsWith(input.trim().split(' ')[0].toLowerCase()))
@@ -2385,14 +2514,14 @@ export default function Chat() {
                 handleSend();
               }
             }}
-            placeholder="Beschreibe deine gewünschte App oder Feature... (Enter zum Senden, Shift+Enter für Zeilenumbruch)"
+            placeholder={t('chat.coderChat.ui.inputPlaceholder')}
             rows={2}
             className="w-full bg-transparent p-2 text-xs text-white placeholder-gray-500 resize-none focus:outline-none"
           />
 
           <div className="flex items-center justify-between px-2 pb-1.5">
             <span className="text-[10px] text-gray-500 font-mono">
-              Autonome Workspace-Engine & Markdown unterstützt
+              {t('chat.coderChat.ui.footerHint')}
             </span>
 
             {isGeneratingChat ? (
@@ -2402,7 +2531,7 @@ export default function Chat() {
                 className="flex items-center gap-1 px-2.5 py-1 rounded bg-red-600/80 hover:bg-red-600 text-white text-xs font-medium transition-colors"
               >
                 <Square className="w-3 h-3 fill-current" />
-                <span>Stop</span>
+                <span>{t('chat.coderChat.ui.stopBtn')}</span>
               </button>
             ) : (
               <button
@@ -2416,7 +2545,7 @@ export default function Chat() {
                 }`}
               >
                 <Send className="w-3 h-3" />
-                <span>Send</span>
+                <span>{t('chat.coderChat.ui.sendBtn')}</span>
               </button>
             )}
           </div>

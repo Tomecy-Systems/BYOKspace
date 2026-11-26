@@ -1,9 +1,12 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
+import { useAreaTab } from '../../context/NavigationContext';
+import { useTranslation } from '../../context/I18nContext';
 import { getAvailableImageModelsForMode } from '../../utils/api';
-import { Wand2, Repeat, Paintbrush, Shirt, AlertCircle } from 'lucide-react';
+import { Wand2, Repeat, Shirt, AlertCircle } from 'lucide-react';
 
 export default function ModeBar() {
+  const { t } = useTranslation();
   const {
     studioMode,
     setStudioMode,
@@ -13,18 +16,19 @@ export default function ModeBar() {
     activeImageModels
   } = useApp();
 
+  const [currentMode, setCurrentMode] = useAreaTab('images', 'txt2img');
+
   const modes = [
-    { id: 'txt2img', label: 'Text to Image', icon: Wand2 },
-    { id: 'img2img', label: 'Image to Image', icon: Repeat },
-    { id: 'inpaint', label: 'Inpaint & Mask (Zeichnen)', icon: Paintbrush },
-    { id: 'clothes', label: 'Clothes Swap (Kleider wechseln)', icon: Shirt },
+    { id: 'txt2img', label: t('studios.image.modeBar.txt2img'), icon: Wand2 },
+    { id: 'img2img', label: t('studios.image.modeBar.img2img'), icon: Repeat },
+    { id: 'clothes', label: t('studios.image.modeBar.clothes'), icon: Shirt },
   ];
 
   return (
     <div className="bg-ide-panel border-b border-ide-border px-3 py-1.5 flex items-center justify-between select-none">
       <div className="flex items-center gap-1.5 overflow-x-auto">
         {modes.map(({ id, label, icon: Icon }) => {
-          const isActive = studioMode === id;
+          const isActive = (studioMode || currentMode) === id;
           const modelsForMode = getAvailableImageModelsForMode({
             providerId: activeImageProvider,
             endpoint: getEffectiveImageEndpoint(),
@@ -37,7 +41,10 @@ export default function ModeBar() {
             <button
               key={id}
               type="button"
-              onClick={() => setStudioMode(id)}
+              onClick={() => {
+                setStudioMode(id);
+                setCurrentMode(id);
+              }}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                 isActive
                   ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-md shadow-purple-900/30'
@@ -49,7 +56,7 @@ export default function ModeBar() {
               {hasZeroModels && (
                 <AlertCircle
                   className="w-3 h-3 text-amber-400 shrink-0 ml-0.5"
-                  title="Kein kompatibles Modell für diesen Modus beim aktuellen Provider vorhanden"
+                  title={t('studios.image.modeBar.noCompatibleModelTooltip')}
                 />
               )}
             </button>

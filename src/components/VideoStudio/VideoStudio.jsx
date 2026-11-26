@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { useAreaTab } from '../../context/NavigationContext';
 import {
   Film,
   Sparkles,
@@ -13,8 +14,10 @@ import {
 import TextToVideoTab from './TextToVideoTab';
 import ImageToVideoTab from './ImageToVideoTab';
 import VideoHistoryTab from './VideoHistoryTab';
+import { useTranslation } from '../../context/I18nContext';
 
 export default function VideoStudio() {
+  const { t } = useTranslation();
   const {
     endpoints,
     videoEndpointId,
@@ -24,7 +27,7 @@ export default function VideoStudio() {
     imageHistory
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState('text-to-video'); // 'text-to-video' | 'image-to-video' | 'history'
+  const [activeTab, setActiveTab] = useAreaTab('video', 'text-to-video'); // 'text-to-video' | 'image-to-video' | 'history'
 
   const effectiveEndpoint = getEffectiveVideoEndpoint();
   const hasKey = Boolean(effectiveEndpoint?.apiKey && effectiveEndpoint.apiKey.trim());
@@ -39,13 +42,13 @@ export default function VideoStudio() {
           </div>
           <div>
             <h1 className="text-sm font-bold text-white flex items-center gap-2">
-              <span>Video Studio</span>
+              <span>{t('studios.video.studio.title')}</span>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 font-mono border border-violet-500/30">
                 Kling • Runway • Luma • Wan
               </span>
             </h1>
             <p className="text-[11px] text-gray-400">
-              Generative KI-Videos aus Textbeschreibungen & Bildern erstellen
+              {t('studios.video.studio.subtitle')}
             </p>
           </div>
         </div>
@@ -57,10 +60,10 @@ export default function VideoStudio() {
               type="button"
               onClick={() => setIsSettingsOpen(true)}
               className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-ide-subpanel hover:bg-ide-card border border-ide-border text-xs text-gray-300 transition-colors"
-              title="Aktiven Video-Endpoint in den Settings konfigurieren"
+              title={t('studios.video.studio.configureEndpointTooltip')}
             >
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="font-medium text-white">{effectiveEndpoint.name || 'Video API'}</span>
+              <span className="font-medium text-white">{effectiveEndpoint.name || t('studios.video.studio.apiFallbackName')}</span>
               <Settings className="w-3 h-3 text-gray-400 ml-1" />
             </button>
           ) : (
@@ -70,7 +73,7 @@ export default function VideoStudio() {
               className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs text-amber-300 transition-colors"
             >
               <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
-              <span>Kein Video-Endpoint aktiv</span>
+              <span>{t('studios.video.studio.noEndpointActive')}</span>
               <Settings className="w-3 h-3 ml-1" />
             </button>
           )}
@@ -89,7 +92,7 @@ export default function VideoStudio() {
           }`}
         >
           <Sparkles className="w-3.5 h-3.5 text-violet-400" />
-          <span>Text to Video</span>
+          <span>{t('studios.video.studio.tabTextToVideo')}</span>
         </button>
 
         <button
@@ -102,7 +105,7 @@ export default function VideoStudio() {
           }`}
         >
           <ImageIcon className="w-3.5 h-3.5 text-pink-400" />
-          <span>Image to Video (Animate)</span>
+          <span>{t('studios.video.studio.tabImageToVideo')}</span>
         </button>
 
         <button
@@ -115,7 +118,7 @@ export default function VideoStudio() {
           }`}
         >
           <History className="w-3.5 h-3.5 text-gray-400" />
-          <span>Video Archiv</span>
+          <span>{t('studios.video.studio.tabHistory')}</span>
         </button>
       </div>
 

@@ -1,6 +1,8 @@
 /**
- * Mosaicoder Plugin System - Types & Validation
+ * Byokspace Plugin System - Types & Validation
  */
+
+import { t as i18nT } from '../i18n/index.js';
 
 export const PLUGIN_PERMISSIONS = {
   UI_SIDEBAR: 'ui:sidebar',
@@ -66,49 +68,49 @@ export function validatePlugin(plugin) {
   const errors = [];
 
   if (!plugin || typeof plugin !== 'object') {
-    return { valid: false, errors: ['Plugin muss ein gültiges Objekt exportieren.'] };
+    return { valid: false, errors: [i18nT('plugins.runtime.validation.invalidObject')] };
   }
 
   if (!plugin.id || typeof plugin.id !== 'string' || !plugin.id.trim()) {
-    errors.push('Plugin benötigt eine eindeutige "id" (z.B. "my-user.my-plugin").');
+    errors.push(i18nT('plugins.runtime.validation.missingId'));
   } else if (!/^[a-zA-Z0-9_.-]+$/.test(plugin.id)) {
-    errors.push('Plugin-ID darf nur Buchstaben, Zahlen, Punkte, Binde- und Unterstriche enthalten.');
+    errors.push(i18nT('plugins.runtime.validation.invalidIdChars'));
   }
 
   if (!plugin.name || typeof plugin.name !== 'string' || !plugin.name.trim()) {
-    errors.push('Plugin benötigt einen gültigen "name".');
+    errors.push(i18nT('plugins.runtime.validation.missingName'));
   }
 
   if (plugin.version && typeof plugin.version !== 'string') {
-    errors.push('"version" muss ein String sein (z.B. "1.0.0").');
+    errors.push(i18nT('plugins.runtime.validation.invalidVersion'));
   }
 
   if (typeof plugin.activate !== 'function') {
-    errors.push('Plugin muss eine "activate(api)" Funktion implementieren.');
+    errors.push(i18nT('plugins.runtime.validation.missingActivate'));
   }
 
   if (plugin.permissions && !Array.isArray(plugin.permissions)) {
-    errors.push('"permissions" muss ein Array von Berechtigungen sein.');
+    errors.push(i18nT('plugins.runtime.validation.invalidPermissions'));
   }
 
   if (plugin.homepage && typeof plugin.homepage !== 'string') {
-    errors.push('"homepage" muss eine URL als String sein.');
+    errors.push(i18nT('plugins.runtime.validation.invalidHomepage'));
   }
 
   if (plugin.updateUrl && (typeof plugin.updateUrl !== 'string' || !plugin.updateUrl.startsWith('http'))) {
-    errors.push('"updateUrl" muss eine gültige HTTP(S)-URL sein.');
+    errors.push(i18nT('plugins.runtime.validation.invalidUpdateUrl'));
   }
 
   if (plugin.minAppVersion && typeof plugin.minAppVersion !== 'string') {
-    errors.push('"minAppVersion" muss ein Versions-String sein (z.B. "2.5.0").');
+    errors.push(i18nT('plugins.runtime.validation.invalidMinAppVersion'));
   }
 
   if (plugin.pricing && !['free', 'pro'].includes(plugin.pricing)) {
-    errors.push('"pricing" darf nur "free" oder "pro" sein.');
+    errors.push(i18nT('plugins.runtime.validation.invalidPricing'));
   }
 
   if (plugin.tags && !Array.isArray(plugin.tags)) {
-    errors.push('"tags" muss ein Array von Strings sein.');
+    errors.push(i18nT('plugins.runtime.validation.invalidTags'));
   }
 
   return {

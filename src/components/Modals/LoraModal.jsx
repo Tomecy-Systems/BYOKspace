@@ -1,5 +1,6 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
+import { useTranslation } from '../../context/I18nContext';
 import { processSafetensorsFile } from '../../utils/safetensorUtils';
 import {
   X,
@@ -26,7 +27,7 @@ const PRESET_LORAS = [
     type: 'LORA',
     strength: 0.8,
     triggerWords: ['more detail', 'intricate details', 'highly detailed', 'sharp focus'],
-    description: 'Verstärkt Mikro-Details, Texturen und Schärfe im Bild'
+    descriptionKey: 'studios.loraModal.presets.addDetailDesc'
   },
   {
     name: 'Cinematic Lighting',
@@ -34,7 +35,7 @@ const PRESET_LORAS = [
     type: 'LORA',
     strength: 0.75,
     triggerWords: ['cinematic lighting', 'dramatic atmosphere', 'volumetric rim light', '35mm photograph'],
-    description: 'Erzeugt filmisches Licht und atmosphärische Stimmung'
+    descriptionKey: 'studios.loraModal.presets.cinematicDesc'
   },
   {
     name: 'Anime Aesthetic',
@@ -42,7 +43,7 @@ const PRESET_LORAS = [
     type: 'LORA',
     strength: 0.85,
     triggerWords: ['anime visual novel', 'makoto shinkai aesthetic', 'crisp lineart', 'vibrant color palette'],
-    description: 'Klassischer Anime- und Animations-Stil'
+    descriptionKey: 'studios.loraModal.presets.animeDesc'
   },
   {
     name: 'Photoreal Skin',
@@ -50,11 +51,12 @@ const PRESET_LORAS = [
     type: 'LORA',
     strength: 0.7,
     triggerWords: ['raw photograph', 'natural skin pores', 'soft daylight', 'unfiltered portrait'],
-    description: 'Natürliche Hauttöne und realistische Porträt-Struktur'
+    descriptionKey: 'studios.loraModal.presets.photorealDesc'
   }
 ];
 
 export default function LoraModal() {
+  const { t } = useTranslation();
   const {
     isLoraModalOpen,
     setIsLoraModalOpen,
@@ -118,7 +120,7 @@ export default function LoraModal() {
       }
     } catch (err) {
       console.error('Safetensor processing error:', err);
-      setErrorMsg(`Fehler beim Einlesen: ${err.message || 'Ungültiges Dateiformat'}`);
+      setErrorMsg(t('studios.loraModal.readError', { error: err.message || t('studios.loraModal.invalidFormat') }));
     } finally {
       setIsProcessing(false);
       setProgressMsg('');
@@ -132,7 +134,7 @@ export default function LoraModal() {
     e.preventDefault();
     const trimmed = manualName.trim();
     if (!trimmed) {
-      setErrorMsg('Bitte gib einen Namen für das LoRA ein.');
+      setErrorMsg(t('studios.loraModal.nameRequired'));
       return;
     }
 
@@ -233,14 +235,14 @@ export default function LoraModal() {
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-bold text-white tracking-wide">
-                  LoRA Verwaltung (Low-Rank Adaptation)
+                  {t('studios.loraModal.title')}
                 </h2>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                  {activeLoras.length} aktiv
+                  {t('studios.loraModal.activeCountBadge', { count: activeLoras.length })}
                 </span>
               </div>
               <p className="text-[11px] text-gray-400">
-                LoRAs einbinden, Stärke anpassen oder aus der Generierung entfernen.
+                {t('studios.loraModal.subtitle')}
               </p>
             </div>
           </div>
@@ -249,7 +251,7 @@ export default function LoraModal() {
             type="button"
             onClick={() => setIsLoraModalOpen(false)}
             className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-ide-subpanel transition-colors"
-            title="Schließen (Esc)"
+            title={t('studios.loraModal.closeTooltip')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -276,12 +278,12 @@ export default function LoraModal() {
                 {isProcessing ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Lese Safetensors...</span>
+                    <span>{t('studios.loraModal.readingSafetensors')}</span>
                   </>
                 ) : (
                   <>
                     <Upload className="w-4 h-4" />
-                    <span>Safetensor vom Laufwerk einbinden</span>
+                    <span>{t('studios.loraModal.importSafetensorBtn')}</span>
                   </>
                 )}
               </button>
@@ -292,7 +294,7 @@ export default function LoraModal() {
                 className="px-3 py-2 rounded-xl bg-ide-subpanel hover:bg-ide-card border border-ide-border text-gray-300 hover:text-white text-xs font-medium flex items-center gap-1.5 transition-colors"
               >
                 <Plus className="w-3.5 h-3.5 text-purple-400" />
-                <span>{showManualForm ? 'Abbrechen' : 'Manuelles LoRA'}</span>
+                <span>{showManualForm ? t('studios.loraModal.cancelBtn') : t('studios.loraModal.manualLoraBtn')}</span>
               </button>
             </div>
 
@@ -303,14 +305,14 @@ export default function LoraModal() {
                   onClick={() => handleToggleAll(true)}
                   className="px-2.5 py-1 rounded-lg text-[11px] text-gray-300 hover:text-white bg-ide-card hover:bg-ide-subpanel border border-ide-border transition-colors"
                 >
-                  Alle aktivieren
+                  {t('studios.loraModal.enableAllBtn')}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleToggleAll(false)}
                   className="px-2.5 py-1 rounded-lg text-[11px] text-gray-400 hover:text-red-300 bg-ide-card hover:bg-red-950/20 border border-ide-border transition-colors"
                 >
-                  Alle deaktivieren
+                  {t('studios.loraModal.disableAllBtn')}
                 </button>
               </div>
             )}
@@ -333,7 +335,7 @@ export default function LoraModal() {
           >
             <HardDrive className="w-4 h-4 text-indigo-400" />
             <span>
-              Ziehe deine <strong className="text-gray-300">.safetensors</strong>-Dateien hierher, um sie direkt einzubinden.
+              {t('studios.loraModal.dropzonePre')}<strong className="text-gray-300">.safetensors</strong>{t('studios.loraModal.dropzonePost')}
             </span>
           </div>
 
@@ -343,25 +345,25 @@ export default function LoraModal() {
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-semibold text-white flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-                  <span>Neues LoRA manuell registrieren</span>
+                  <span>{t('studios.loraModal.manualFormTitle')}</span>
                 </h3>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[11px] text-gray-400 font-medium">LoRA Name / Identifier *</label>
+                  <label className="text-[11px] text-gray-400 font-medium">{t('studios.loraModal.loraNameLabel')}</label>
                   <input
                     type="text"
                     value={manualName}
                     onChange={(e) => setManualName(e.target.value)}
-                    placeholder="z. B. add_detail oder cyberpunk_v2"
+                    placeholder={t('studios.loraModal.loraNamePlaceholder')}
                     className="w-full bg-[#14151d] border border-ide-border text-white text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500"
                     required
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] text-gray-400 font-medium">Basis-Modell</label>
+                  <label className="text-[11px] text-gray-400 font-medium">{t('studios.loraModal.baseModelLabel')}</label>
                   <select
                     value={manualBaseModel}
                     onChange={(e) => setManualBaseModel(e.target.value)}
@@ -376,7 +378,7 @@ export default function LoraModal() {
 
                 <div className="space-y-1">
                   <div className="flex justify-between items-center text-[11px]">
-                    <span className="text-gray-400 font-medium">Standard-Stärke</span>
+                    <span className="text-gray-400 font-medium">{t('studios.loraModal.defaultStrengthLabel')}</span>
                     <span className="text-indigo-400 font-mono font-semibold">{manualStrength}</span>
                   </div>
                   <input
@@ -393,13 +395,13 @@ export default function LoraModal() {
 
               <div className="space-y-1">
                 <label className="text-[11px] text-gray-400 font-medium">
-                  Trigger Words (kommagetrennt, optional)
+                  {t('studios.loraModal.triggerWordsLabel')}
                 </label>
                 <input
                   type="text"
                   value={manualTriggers}
                   onChange={(e) => setManualTriggers(e.target.value)}
-                  placeholder="z. B. cyberpunk city, glowing neon, rain reflections"
+                  placeholder={t('studios.loraModal.triggerWordsPlaceholder')}
                   className="w-full bg-[#14151d] border border-ide-border text-white text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-indigo-500"
                 />
               </div>
@@ -410,14 +412,14 @@ export default function LoraModal() {
                   onClick={() => setShowManualForm(false)}
                   className="px-3 py-1.5 rounded-lg text-xs text-gray-400 hover:text-white bg-ide-subpanel transition-colors"
                 >
-                  Abbrechen
+                  {t('studios.loraModal.cancelBtn')}
                 </button>
                 <button
                   type="submit"
                   className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-colors flex items-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>LoRA einbinden</span>
+                  <span>{t('studios.loraModal.addLoraBtn')}</span>
                 </button>
               </div>
             </form>
@@ -428,7 +430,7 @@ export default function LoraModal() {
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-medium text-gray-300 flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5 text-amber-400" />
-                <span>Beliebte LoRA-Vorlagen zum schnellen Testen:</span>
+                <span>{t('studios.loraModal.presetsHeading')}</span>
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
@@ -453,7 +455,7 @@ export default function LoraModal() {
                         )}
                       </div>
                       <p className="text-[10px] text-gray-400 mt-0.5 line-clamp-2 leading-tight">
-                        {preset.description}
+                        {t(preset.descriptionKey)}
                       </p>
                     </div>
                     <div className="flex items-center justify-between text-[10px] font-mono text-gray-400 pt-1 border-t border-ide-border/40">
@@ -471,11 +473,11 @@ export default function LoraModal() {
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold text-white tracking-wide uppercase flex items-center gap-1.5">
                 <Sliders className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Eingebundene LoRAs ({loras.length})</span>
+                <span>{t('studios.loraModal.includedLorasHeading', { count: loras.length })}</span>
               </h3>
               {activeLoras.length > 0 && (
                 <span className="text-[11px] text-indigo-400 font-mono">
-                  {activeLoras.length} {activeLoras.length === 1 ? 'LoRA wird' : 'LoRAs werden'} im Prompt angewendet
+                  {t('studios.loraModal.appliedInPrompt', { count: activeLoras.length })}
                 </span>
               )}
             </div>
@@ -483,9 +485,9 @@ export default function LoraModal() {
             {loras.length === 0 ? (
               <div className="p-8 rounded-xl border border-dashed border-ide-border text-center flex flex-col items-center justify-center text-gray-400">
                 <SlidersHorizontal className="w-10 h-10 text-gray-600 mb-2" />
-                <p className="text-xs font-medium text-gray-300 mb-1">Noch keine LoRAs vorhanden</p>
+                <p className="text-xs font-medium text-gray-300 mb-1">{t('studios.loraModal.emptyTitle')}</p>
                 <p className="text-[11px] text-gray-500 max-w-sm mb-3">
-                  Wähle oben eine .safetensors Datei aus deinem Dateisystem, klicke auf eine der Vorlagen oder erstelle ein manuelles LoRA.
+                  {t('studios.loraModal.emptyDesc')}
                 </p>
                 <button
                   type="button"
@@ -493,7 +495,7 @@ export default function LoraModal() {
                   className="px-3.5 py-1.5 rounded-lg bg-indigo-600/30 hover:bg-indigo-600/40 border border-indigo-500/40 text-indigo-200 text-xs font-medium flex items-center gap-1.5 transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Safetensor jetzt einbinden</span>
+                  <span>{t('studios.loraModal.addSafetensorNowBtn')}</span>
                 </button>
               </div>
             ) : (
@@ -527,7 +529,7 @@ export default function LoraModal() {
                                   ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
                                   : 'bg-gray-800 text-gray-400'
                               }`}>
-                                {item.enabled ? 'Aktiv' : 'Inaktiv'}
+                                {item.enabled ? t('studios.loraModal.statusActive') : t('studios.loraModal.statusInactive')}
                               </span>
                             </div>
                             <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-gray-400 font-mono">
@@ -554,7 +556,7 @@ export default function LoraModal() {
                           type="button"
                           onClick={() => removeCustomSafetensor(item.id)}
                           className="p-1 rounded text-gray-500 hover:text-red-400 hover:bg-red-950/20 transition-colors"
-                          title="LoRA vollständig entfernen"
+                          title={t('studios.loraModal.removeLoraTooltip')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -565,7 +567,7 @@ export default function LoraModal() {
                         <div className="flex items-center justify-between text-[11px]">
                           <span className="text-gray-400 flex items-center gap-1">
                             <Sliders className="w-3 h-3 text-indigo-400" />
-                            <span>Stärke (Weight):</span>
+                            <span>{t('studios.loraModal.strengthWeightLabel')}</span>
                           </span>
                           <span className="text-indigo-300 font-mono font-bold">
                             {(item.strength ?? 0.8).toFixed(2)}
@@ -596,7 +598,7 @@ export default function LoraModal() {
                             ))}
                             {item.triggerWords.length > 6 && (
                               <span className="text-[10px] text-gray-500 self-center">
-                                +{item.triggerWords.length - 6} weitere
+                                {t('studios.loraModal.moreTriggers', { count: item.triggerWords.length - 6 })}
                               </span>
                             )}
                           </div>
@@ -605,17 +607,17 @@ export default function LoraModal() {
                             type="button"
                             onClick={() => handleInsertTriggersToPrompt(item)}
                             className="w-full py-1 px-2 rounded-lg bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/30 text-purple-200 text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors"
-                            title="Trigger-Wörter direkt an das Prompt-Ende im Studio anhängen"
+                            title={t('studios.loraModal.insertTriggersTooltip')}
                           >
                             {copiedTriggerId === item.id ? (
                               <>
                                 <Check className="w-3 h-3 text-emerald-400" />
-                                <span className="text-emerald-300">In Prompt eingefügt!</span>
+                                <span className="text-emerald-300">{t('studios.loraModal.insertedToPrompt')}</span>
                               </>
                             ) : (
                               <>
                                 <Sparkles className="w-3 h-3 text-purple-400" />
-                                <span>Trigger Words in Prompt einfügen</span>
+                                <span>{t('studios.loraModal.insertTriggersBtn')}</span>
                               </>
                             )}
                           </button>
@@ -634,10 +636,10 @@ export default function LoraModal() {
           <div className="text-[11px] text-gray-400">
             {activeLoras.length > 0 ? (
               <span className="text-indigo-300 font-medium">
-                ✓ {activeLoras.length} {activeLoras.length === 1 ? 'LoRA' : 'LoRAs'} im aktuellen Prompt eingebunden
+                {t('studios.loraModal.footerApplied', { count: activeLoras.length })}
               </span>
             ) : (
-              <span>Kein LoRA aktiv eingebunden</span>
+              <span>{t('studios.loraModal.footerNone')}</span>
             )}
           </div>
 
@@ -646,7 +648,7 @@ export default function LoraModal() {
             onClick={() => setIsLoraModalOpen(false)}
             className="px-4 py-1.5 rounded-xl bg-ide-accent hover:bg-ide-accentHover text-white text-xs font-semibold transition-colors"
           >
-            Fertig
+            {t('studios.loraModal.doneBtn')}
           </button>
         </div>
       </div>

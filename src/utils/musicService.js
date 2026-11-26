@@ -1,17 +1,20 @@
 /**
- * musicService.js - Multi-Modal Music & Sound FX Service für Mosaicoder
+ * musicService.js - Multi-Modal Music & Sound FX Service für Byokspace
  * Bietet Text-to-Song (Suno/MusicGen), Sound FX Synthese, Web Audio Fallback & IndexedDB
  */
 
-const MUSIC_DB_NAME = 'Mosaicoder_MusicDB_v1';
+import { t as i18nT } from '../i18n/index.js';
+
+const MUSIC_DB_NAME = 'Byokspace_MusicDB_v1';
+const LEGACY_MUSIC_DB_NAME = 'Mosaicoder_MusicDB_v1';
 const MUSIC_DB_VERSION = 1;
 const STORE_MUSIC = 'generated_tracks';
 
 export const COMPATIBLE_MUSIC_MODELS = [
-  { id: 'suno-v3.5', name: 'Suno v3.5 (Vollwertige Songs)', provider: 'kie', desc: 'Songs bis zu 2 Minuten mit Vocals & Instrumenten' },
-  { id: 'suno-v4', name: 'Suno v4 Pro (Mastering Quality)', provider: 'kie', desc: 'Brillante Klangtiefe & komplexe Arrangements' },
-  { id: 'musicgen-large', name: 'MusicGen Large (Instrumental)', provider: 'kie', desc: 'Professionelle Text-to-Music Komposition' },
-  { id: 'stable-audio-open-1.0', name: 'Stable Audio (Sound FX & Loops)', provider: 'kie', desc: 'Soundeffekte, Loops & kurze Tracks' }
+  { id: 'suno-v3.5', get name() { return i18nT('services.music.models.suno35Name'); }, provider: 'kie', get desc() { return i18nT('services.music.models.suno35Desc'); } },
+  { id: 'suno-v4', get name() { return i18nT('services.music.models.suno4Name'); }, provider: 'kie', get desc() { return i18nT('services.music.models.suno4Desc'); } },
+  { id: 'musicgen-large', get name() { return i18nT('services.music.models.musicgenName'); }, provider: 'kie', get desc() { return i18nT('services.music.models.musicgenDesc'); } },
+  { id: 'stable-audio-open-1.0', get name() { return i18nT('services.music.models.stableAudioName'); }, provider: 'kie', get desc() { return i18nT('services.music.models.stableAudioDesc'); } }
 ];
 
 export const MUSIC_GENRES = [
@@ -44,7 +47,7 @@ function getMusicDB() {
 
   musicDbPromise = new Promise((resolve, reject) => {
     if (typeof window === 'undefined' || !window.indexedDB) {
-      reject(new Error('IndexedDB wird nicht unterstützt.'));
+      reject(new Error(i18nT('services.music.indexedDbUnsupported')));
       return;
     }
 
@@ -257,7 +260,7 @@ export async function generateSyntheticTrack({
   return { audioBlob: wavBlob, audioUrl };
 }
 
-function audioBufferToWavBlob(buffer) {
+export function audioBufferToWavBlob(buffer) {
   const numChannels = buffer.numberOfChannels;
   const sampleRate = buffer.sampleRate;
   const format = 1; // PCM
@@ -319,7 +322,7 @@ export async function generateMusicRequest({
   onProgress = null
 }) {
   if (!prompt || !prompt.trim()) {
-    throw new Error('Bitte gib eine Musikbeschreibung oder ein Genre ein.');
+    throw new Error(i18nT('services.music.missingPrompt'));
   }
 
   const cleanKey = apiKey ? apiKey.trim() : '';
@@ -327,11 +330,11 @@ export async function generateMusicRequest({
   // Fallback zu lokalem Synthesizer wenn kein API-Key hinterlegt ist
   if (!cleanKey) {
     if (onProgress) {
-      onProgress({ state: 'synthesizing', percent: 40, message: 'Kein API-Key hinterlegt – generiere prozeduralen Synth-Track...' });
+      onProgress({ state: 'synthesizing', percent: 40, message: i18nT('services.music.noKeySynth') });
     }
     const synRes = await generateSyntheticTrack({ bpm: 115, duration: 16, genre });
     if (onProgress) {
-      onProgress({ state: 'finished', percent: 100, message: 'Track bereit!' });
+      onProgress({ state: 'finished', percent: 100, message: i18nT('services.music.trackReady') });
     }
     return {
       audioUrl: synRes.audioUrl,
@@ -346,7 +349,7 @@ export async function generateMusicRequest({
   const isKie = targetEndpoint.includes('kie.ai') || model.includes('suno') || model.includes('musicgen');
 
   if (onProgress) {
-    onProgress({ state: 'queued', percent: 15, message: 'Initialisiere Musik-Kompositions-Task...' });
+    onProgress({ state: 'queued', percent: 15, message: i18nT('services.music.initializingTask') });
   }
 
   if (isKie) {
@@ -357,7 +360,7 @@ export async function generateMusicRequest({
     const inputPayload = {
       prompt: prompt.trim(),
       make_instrumental: Boolean(isInstrumental),
-      title: title || 'Mosaicoder Song'
+      title: title || 'Byokspace Song'
     };
 
     if (lyrics && lyrics.trim() && !isInstrumental) {
@@ -388,7 +391,7 @@ export async function generateMusicRequest({
 
     if (!res.ok) {
       const errTxt = await res.text().catch(() => '');
-      throw new Error(`Musik-Initialisierung fehlgeschlagen (${res.status}): ${errTxt}`);
+      throw new Error(i18nT('services.music.initFailed', { status: res.status, error: errTxt }));
     }
 
     const json = await res.json();
@@ -399,7 +402,7 @@ export async function generateMusicRequest({
         const audioUrl = json.data?.audio_url || json.audio_url || json.data?.url;
         return { audioUrl, taskId: null };
       }
-      throw new Error('Keine Task-ID vom Musik-Provider erhalten.');
+      throw new Error(i18nT('services.music.noTaskId'));
     }
 
     // Polling recordInfo
@@ -423,7 +426,7 @@ export async function generateMusicRequest({
         onProgress({
           state: 'processing',
           percent: progressPercent,
-          message: `Komponiere & arrangiere Musik mit ${model}... (${i * 2}s)`
+          message: i18nT('services.music.composingProgress', { model, seconds: i * 2 })
         });
       }
 
@@ -441,7 +444,7 @@ export async function generateMusicRequest({
       const state = (taskData.state || taskData.status || '').toLowerCase();
 
       if (successFlag === -1 || state === 'fail' || state === 'failed') {
-        throw new Error(taskData.errorMessage || taskData.failReason || 'Musik-Generierung fehlgeschlagen.');
+        throw new Error(taskData.errorMessage || taskData.failReason || i18nT('services.music.generationFailed'));
       }
 
       if (successFlag === 1 || state === 'success' || state === 'completed') {
@@ -470,7 +473,7 @@ export async function generateMusicRequest({
 
         if (resultUrl) {
           if (onProgress) {
-            onProgress({ state: 'finished', percent: 100, message: 'Musikstück erfolgreich generiert!' });
+            onProgress({ state: 'finished', percent: 100, message: i18nT('services.music.generatedSuccess') });
           }
 
           let audioBlob = null;
@@ -491,8 +494,8 @@ export async function generateMusicRequest({
       }
     }
 
-    throw new Error('Zeitüberschreitung: Musik-Generierung dauerte länger als 150 Sekunden.');
+    throw new Error(i18nT('services.music.timeout'));
   }
 
-  throw new Error(`Für den Endpunkt "${targetEndpoint}" ist kein kompatibler Musik-Treiber verfügbar.`);
+  throw new Error(i18nT('services.music.noDriver', { endpoint: targetEndpoint }));
 }

@@ -1,10 +1,12 @@
 /**
- * localDB.js - Robuste lokale Speicherung für VibeCoding mittels IndexedDB
+ * localDB.js - Robuste lokale Speicherung für Byokspace mittels IndexedDB
  * Speichert generierte Bilder und Chatverläufe dauerhaft im Browser,
  * sodass sie auch nach dem Neuladen der Seite erhalten bleiben.
  */
+import { t as i18nT } from '../i18n/index.js';
 
-const DB_NAME = 'VibeCoding_Storage_v1';
+const DB_NAME = 'Byokspace_Storage_v1';
+const LEGACY_DB_NAME = 'VibeCoding_Storage_v1';
 const DB_VERSION = 2;
 const STORE_CHATS = 'chats';
 const STORE_IMAGES = 'images';
@@ -17,7 +19,7 @@ function getDB() {
 
   dbPromise = new Promise((resolve, reject) => {
     if (typeof window === 'undefined' || !window.indexedDB) {
-      reject(new Error('IndexedDB wird von diesem Browser nicht unterstützt.'));
+      reject(new Error(i18nT('services.localDB.indexedDbUnsupported')));
       return;
     }
 
@@ -108,6 +110,68 @@ export async function clearStoredDirectoryHandle() {
   }
 }
 
+/**
+ * Persists an array of workspace project handles in IndexedDB.
+ * @param {Array<{id: string, name: string, handle: FileSystemDirectoryHandle}>} projectsList
+ */
+export async function saveStoredProjects(projectsList) {
+  try {
+    const db = await getDB();
+    const cleanList = (projectsList || []).map(p => ({
+      id: p.id,
+      name: p.name,
+      handle: p.handle
+    }));
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_HANDLES, 'readwrite');
+      const store = tx.objectStore(STORE_HANDLES);
+      const req = store.put({ key: 'projects_list', projects: cleanList });
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    console.warn('[localDB] Konnte Projects-List nicht speichern:', err);
+  }
+}
+
+/**
+ * Retrieves the stored workspace project handles from IndexedDB.
+ * @returns {Promise<Array<{id: string, name: string, handle: FileSystemDirectoryHandle}>|null>}
+ */
+export async function getStoredProjects() {
+  try {
+    const db = await getDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_HANDLES, 'readonly');
+      const store = tx.objectStore(STORE_HANDLES);
+      const req = store.get('projects_list');
+      req.onsuccess = () => resolve(req.result?.projects || null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    console.warn('[localDB] Konnte Projects-List nicht abrufen:', err);
+    return null;
+  }
+}
+
+/**
+ * Removes the stored workspace project handles from IndexedDB.
+ */
+export async function clearStoredProjects() {
+  try {
+    const db = await getDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_HANDLES, 'readwrite');
+      const store = tx.objectStore(STORE_HANDLES);
+      const req = store.delete('projects_list');
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    console.warn('[localDB] Konnte Projects-List nicht löschen:', err);
+  }
+}
+
 // ----------------------------------------------------
 // MULTI-CHAT SPEICHERUNG (IndexedDB + LocalStorage)
 // ----------------------------------------------------
@@ -162,7 +226,7 @@ export async function loadAllChatSessions() {
         const title = firstUserMsg ? (firstUserMsg.content.slice(0, 36) + (firstUserMsg.content.length > 36 ? '...' : '')) : 'Neuer Chat';
         const migratedSession = {
           id: 'chat_migrated_default',
-          title: title.trim() || 'VibeCoding Chat',
+          title: title.trim() || 'Byokspace Chat',
           messages: oldSingle,
           createdAt: Date.now(),
           updatedAt: Date.now()
@@ -178,19 +242,25 @@ export async function loadAllChatSessions() {
     const initialSession = {
       id: 'chat_' + Date.now(),
       title: 'Neuer Chat',
-      messages: [
-        {
-          role: 'assistant',
-          content: 'Hallo! Ich bin dein AI Pair Programmer und Creative Assistant. Du kannst Code schreiben, nachfragen oder oben auf **Images** umschalten, um Bilder mit Text2Img, Img2Img, Mask Inpainting oder Clothes Swap zu erstellen.',
-          timestamp: new Date().toLocaleTimeString()
-        }
-      ],
+      messages: [],
       createdAt: Date.now(),
       updatedAt: Date.now()
     };
     sessions = [initialSession];
     await saveChatSession(initialSession);
   }
+
+  // Bereinige eventuelle alte statische Begrüßungsnachrichten aus gespeicherten Sessions
+  sessions = sessions.map(s => ({
+    ...s,
+    messages: Array.isArray(s.messages)
+      ? s.messages.filter(m => !(m.role === 'assistant' && typeof m.content === 'string' && (
+          m.content.includes('AI Pair Programmer und Creative Assistant') ||
+          m.content.includes('Wie kann ich dir heute beim Coden oder Generieren helfen?') ||
+          m.content.includes('Chatverlauf geleert. Wie kann ich dir weiterhelfen?')
+        )))
+      : []
+  }));
 
   // Sortiere nach Aktualisierungszeitpunkt (neueste zuerst)
   sessions.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));

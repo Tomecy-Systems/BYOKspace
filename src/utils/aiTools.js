@@ -1,9 +1,10 @@
 /**
- * AI Tool Calling Definitions and Execution Helpers for VibeCoding / Mosaicoder IDE
+ * AI Tool Calling Definitions and Execution Helpers for Byokspace IDE
  * Supports OpenAI-compatible function calling and Anthropic tool use.
  */
 
 import { getFileLanguage, flattenFileTree } from './fileSystem.js';
+import { t as i18nT } from '../i18n/index.js';
 
 /**
  * Standard Workspace Tools provided to AI models for pair-programming and code generation.
@@ -13,17 +14,17 @@ export const WORKSPACE_TOOLS = [
     type: 'function',
     function: {
       name: 'write_file',
-      description: 'Erstellt eine neue Datei oder aktualisiert/überschreibt eine bestehende Datei im Projektordner mit vollständigem Inhalt. Schreibe immer den gesamten Code ohne Auslassungen oder Platzhalter.',
+      description: 'Creates a new file or updates/overwrites an existing file in the project folder with its full content. Always write the entire code without omissions or placeholders.',
       parameters: {
         type: 'object',
         properties: {
           path: {
             type: 'string',
-            description: 'Relativer Dateipfad im Projekt (z.B. "src/App.jsx", "index.html", "package.json"). Verwende keine absoluten Pfade.'
+            description: 'Relative file path in the project (e.g. "src/App.jsx", "index.html", "package.json"). Do not use absolute paths.'
           },
           content: {
             type: 'string',
-            description: 'Der vollständige Quellcode bzw. Dateiinhalt. Keine Platzhalter wie "// rest of code", sondern vollständige Implementierung.'
+            description: 'The complete source code or file content. No placeholders like "// rest of code", provide the full implementation.'
           }
         },
         required: ['path', 'content']
@@ -34,13 +35,13 @@ export const WORKSPACE_TOOLS = [
     type: 'function',
     function: {
       name: 'read_file',
-      description: 'Liest den aktuellen Inhalt einer bestehenden Datei aus dem Projektordner des Nutzers.',
+      description: 'Reads the current content of an existing file from the user\'s project folder.',
       parameters: {
         type: 'object',
         properties: {
           path: {
             type: 'string',
-            description: 'Relativer Pfad der zu lesenden Datei (z.B. "src/utils/api.js").'
+            description: 'Relative path of the file to read (e.g. "src/utils/api.js").'
           }
         },
         required: ['path']
@@ -51,7 +52,7 @@ export const WORKSPACE_TOOLS = [
     type: 'function',
     function: {
       name: 'list_files',
-      description: 'Listet alle vorhandenen Dateipfade im Projektordner auf.',
+      description: 'Lists all existing file paths in the project folder.',
       parameters: {
         type: 'object',
         properties: {}
@@ -194,7 +195,7 @@ export async function executeWorkspaceToolCall({
         contentSnippet: content.slice(0, 300),
         contentLength: content.length,
         contentLines: content.split('\n').length,
-        message: `Datei "${cleanPath}" (${content.length} Zeichen) im Chat-Buffer bereitgestellt (kein Projektordner geöffnet).`
+        message: i18nT('services.aiTools.writeNoFolder', { path: cleanPath, length: content.length })
       };
     }
 
@@ -203,7 +204,7 @@ export async function executeWorkspaceToolCall({
         toolCallId: toolCall.id,
         isError: true,
         path: cleanPath,
-        content: `Fehler: Dateisystem ist schreibgeschützt (Read-Only). Datei "${cleanPath}" konnte nicht geschrieben werden.`
+        content: i18nT('services.aiTools.writeReadOnly', { path: cleanPath })
       };
     }
 
@@ -224,14 +225,14 @@ export async function executeWorkspaceToolCall({
         contentLength: content.length,
         contentLines: content.split('\n').length,
         contentSnippet: content.slice(0, 300),
-        message: `Datei "${cleanPath}" (${content.length} Zeichen) erfolgreich direkt im lokalen Workspace gespeichert.`
+        message: i18nT('services.aiTools.writeSuccess', { path: cleanPath, length: content.length })
       };
     } catch (saveErr) {
       return {
         toolCallId: toolCall.id,
         isError: true,
         path: cleanPath,
-        content: `Fehler beim Schreiben von "${cleanPath}": ${saveErr.message}`
+        content: i18nT('services.aiTools.writeError', { path: cleanPath, error: saveErr.message })
       };
     }
   }
@@ -243,7 +244,7 @@ export async function executeWorkspaceToolCall({
       return {
         toolCallId: toolCall.id,
         isError: true,
-        content: 'Fehler: Dateipfad ("path") fehlt im Aufruf von read_file.'
+        content: i18nT('services.aiTools.readMissingPath')
       };
     }
 
@@ -252,7 +253,7 @@ export async function executeWorkspaceToolCall({
       return {
         toolCallId: toolCall.id,
         isError: true,
-        content: `Fehler: Kein Projektordner geöffnet. Datei "${cleanPath}" kann nicht gelesen werden.`
+        content: i18nT('services.aiTools.readNoFolder', { path: cleanPath })
       };
     }
 
@@ -269,13 +270,13 @@ export async function executeWorkspaceToolCall({
       return {
         toolCallId: toolCall.id,
         isError: true,
-        content: 'readFileFromPath nicht verfügbar.'
+        content: i18nT('services.aiTools.readUnavailable')
       };
     } catch (readErr) {
       return {
         toolCallId: toolCall.id,
         isError: true,
-        content: `Fehler beim Lesen der Datei "${cleanPath}": ${readErr.message}`
+        content: i18nT('services.aiTools.readError', { path: cleanPath, error: readErr.message })
       };
     }
   }

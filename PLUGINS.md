@@ -1,6 +1,6 @@
-# 🧩 Mosaicoder Plugin Developer Guide & API Reference
+# 🧩 Byokspace Plugin Developer Guide & API Reference
 
-Willkommen in der offiziellen, ausführlichen Entwicklerdokumentation für das **Mosaicoder (VibeCoding)** Plugin-Ökosystem!
+Willkommen in der offiziellen, ausführlichen Entwicklerdokumentation für das **Byokspace** Plugin-Ökosystem!
 
 Das Plugin-System ermöglicht es Entwicklern, die Weboberfläche, den KI-Chat, den Code-Editor und das lokale Dateisystem um mächtige, maßgeschneiderte Funktionen zu erweitern. Plugins laufen als sichere, sandboxed JavaScript-Module direkt im Browser des Anwenders.
 
@@ -31,19 +31,19 @@ Das Plugin-System ermöglicht es Entwicklern, die Weboberfläche, den KI-Chat, d
 
 ## 🛡️ Architektur & Sicherheitskonzept
 
-Mosaicoder legt höchsten Wert auf Nutzertransparenz und Datensicherheit:
+Byokspace legt höchsten Wert auf Nutzertransparenz und Datensicherheit:
 
 1. **Isolierte Iframe-Sandbox für externe Plugins:** Nicht-verifizierte Plugins (per URL, Datei oder Code-Paste) laufen standardmäßig in einem `<iframe sandbox="allow-scripts">` ohne `allow-same-origin` – vollständig getrennt vom Parent-DOM, `localStorage` (API-Keys) und `IndexedDB`. Die Kommunikation erfolgt über eine berechtigungsgeprüfte `postMessage`-RPC-Brücke; UI-Ausgaben werden vor dem Einfügen sanitisiert.
 2. **Granulare Permissions:** Jede API-Methode (z. B. Zugriff auf den Editor, das Dateisystem, KI oder Dialoge) setzt voraus, dass das Plugin die entsprechende Berechtigung im Manifest deklariert hat und der Nutzer diese beim Installieren bestätigt.
 3. **Menschliche Freigabe bei Schreibzugriffen:** Wenn ein Plugin über `api.workspace.writeFile` Dateien auf der Festplatte des Nutzers anlegt oder überschreibt, fordert das System eine explizite Bestätigung des Anwenders an.
-4. **Isolierter Speicherbereich:** Plugins teilen keinen globalen Zustand. Jedes Plugin erhält einen isolierten `localStorage`-Namespace (`mosaicoder_plugin_data:<id>:`).
+4. **Isolierter Speicherbereich:** Plugins teilen keinen globalen Zustand. Jedes Plugin erhält einen isolierten `localStorage`-Namespace (`byokspace_plugin_data:<id>:`).
 5. **Automatischer Lifecycle Cleanup:** Beim Deaktivieren oder Deinstallieren eines Plugins werden alle UI-Elemente, Event-Listener, Slash-Commands und Prompt-Injektoren rückstandslos aus der App entfernt.
 
 ---
 
 ## 📋 Plugin-Manifest & Lebenszyklus
 
-Ein Mosaicoder-Plugin ist ein Standard-ES-Modul (`.js`), das ein JavaScript-Objekt als `default export` bereitstellt.
+Ein Byokspace-Plugin ist ein Standard-ES-Modul (`.js`), das ein JavaScript-Objekt als `default export` bereitstellt.
 
 ### Manifest-Schnittstelle
 
@@ -62,7 +62,7 @@ export default {
   permissions: [ ... ],              // Liste erforderlicher Berechtigungen (siehe Tabelle unten)
   homepage: "https://...",           // Optional: Projekt- oder Produktseite
   updateUrl: "https://.../plugin.js",// Optional: Direkte HTTPS-URL für 1-Klick-Updates
-  minAppVersion: "2.5.0",            // Optional: Minimale Mosaicoder-Version
+  minAppVersion: "2.5.0",            // Optional: Minimale Byokspace-Version
   pricing: "free",                   // Optional: "free" | "pro"
   tags: ["Editor", "Workflow"],      // Optional: Such-Tags im Katalog
 
@@ -118,7 +118,7 @@ Trage die benötigten Berechtigungen in das `permissions`-Array deines Manifests
 
 #### `api.ui.registerSidebarTab(config)`
 *Erfordert:* `ui:sidebar`  
-Erstellt einen neuen Tab in der linken Seitenleiste von Mosaicoder.
+Erstellt einen neuen Tab in der linken Seitenleiste von Byokspace.
 
 ```javascript
 const unregister = api.ui.registerSidebarTab({
@@ -488,7 +488,7 @@ if (!current.valid) {
 
 Folge diesen Schritten, um innerhalb von 2 Minuten ein Plugin zu schreiben und live zu testen:
 
-1. Öffne Mosaicoder in deinem Chromium-Browser.
+1. Öffne Byokspace in deinem Chromium-Browser.
 2. Klicke im oberen Header auf **"Plugins"** (Puzzle-Symbol).
 3. Wechsle auf den Tab **"Entwickler-Studio"**.
 4. Füge folgenden Code in den Editor ein:

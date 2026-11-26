@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { useTranslation } from '../../context/I18nContext';
 import { processSafetensorsFile } from '../../utils/safetensorUtils';
 import {
   HardDrive,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 
 export default function SafetensorPanel({ onInsertTriggers, className = '' }) {
+  const { t } = useTranslation();
   const {
     customSafetensors,
     addCustomSafetensor,
@@ -55,7 +57,7 @@ export default function SafetensorPanel({ onInsertTriggers, className = '' }) {
       }
     } catch (err) {
       console.error('Safetensor processing error:', err);
-      setErrorMsg(`Fehler beim Einlesen: ${err.message || 'Ungültiges Dateiformat'}`);
+      setErrorMsg(t('studios.image.safetensor.readError', { error: err.message || t('studios.image.safetensor.invalidFormat') }));
     } finally {
       setIsProcessing(false);
       setProgressMsg('');
@@ -98,10 +100,10 @@ export default function SafetensorPanel({ onInsertTriggers, className = '' }) {
           className="flex items-center gap-2 cursor-pointer hover:text-white text-gray-300 font-medium"
         >
           <HardDrive className="w-3.5 h-3.5 text-indigo-400" />
-          <span>Eigene Safetensors & LoRAs</span>
+          <span>{t('studios.image.safetensor.title')}</span>
           {activeCount > 0 && (
             <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-semibold">
-              {activeCount} aktiv
+              {t('studios.image.safetensor.activeCount', { count: activeCount })}
             </span>
           )}
           {isExpanded ? (
@@ -115,17 +117,17 @@ export default function SafetensorPanel({ onInsertTriggers, className = '' }) {
           {isProcessing ? (
             <div className="flex items-center gap-1.5 text-indigo-400 text-[11px] animate-pulse">
               <Loader2 className="w-3 h-3 animate-spin" />
-              <span className="truncate max-w-[200px]">{progressMsg || 'Analysiere Datei...'}</span>
+              <span className="truncate max-w-[200px]">{progressMsg || t('studios.image.safetensor.analyzing')}</span>
             </div>
           ) : (
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               className="px-2.5 py-1 rounded-md bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-200 text-[11px] font-medium flex items-center gap-1 transition-colors"
-              title="Wähle eine .safetensors Datei von deinem PC"
+              title={t('studios.image.safetensor.loadFromDriveTooltip')}
             >
               <Plus className="w-3 h-3" />
-              <span>Safetensor vom Laufwerk</span>
+              <span>{t('studios.image.safetensor.loadFromDriveBtn')}</span>
             </button>
           )}
         </div>
@@ -152,7 +154,7 @@ export default function SafetensorPanel({ onInsertTriggers, className = '' }) {
               <div className="flex items-start gap-2.5">
                 <Info className="w-4 h-4 text-indigo-400 flex-shrink-0 mt-0.5" />
                 <p className="text-[11px] leading-relaxed">
-                  Ziehe deine <strong className="text-gray-300">.safetensors</strong>-Dateien per Drag & Drop hierher oder klicke oben auf <em>„Safetensor vom Laufwerk“</em>. Mosaicoder liest den Datei-Header und den digitalen Fingerabdruck, um LoRAs und Checkpoints automatisch einzubinden – ohne riesige Uploads!
+                  {t('studios.image.safetensor.emptyIntroPre')}<strong className="text-gray-300">.safetensors</strong>{t('studios.image.safetensor.emptyIntroMid')}<em>{t('studios.image.safetensor.emptyIntroHighlight')}</em>{t('studios.image.safetensor.emptyIntroPost')}
                 </p>
               </div>
               <button
@@ -161,7 +163,7 @@ export default function SafetensorPanel({ onInsertTriggers, className = '' }) {
                 className="px-3 py-1.5 rounded-lg bg-ide-subpanel hover:bg-ide-panel border border-ide-border text-white text-[11px] font-medium whitespace-nowrap flex items-center gap-1.5 transition-colors"
               >
                 <Plus className="w-3.5 h-3.5 text-indigo-400" />
-                <span>Datei auswählen</span>
+                <span>{t('studios.image.safetensor.chooseFileBtn')}</span>
               </button>
             </div>
           ) : (
@@ -202,7 +204,7 @@ export default function SafetensorPanel({ onInsertTriggers, className = '' }) {
                             type="button"
                             onClick={() => removeCustomSafetensor(item.id)}
                             className="text-gray-500 hover:text-red-400 transition-colors p-0.5"
-                            title="Entfernen"
+                            title={t('studios.image.safetensor.removeTooltip')}
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
@@ -220,7 +222,7 @@ export default function SafetensorPanel({ onInsertTriggers, className = '' }) {
                             {item.baseModel}
                           </span>
                           {item.matchedCivitai && (
-                            <span className="text-[9px] text-emerald-400 flex items-center gap-0.5" title="Civitai Katalog Treffer">
+                            <span className="text-[9px] text-emerald-400 flex items-center gap-0.5" title={t('studios.image.safetensor.civitaiMatchTooltip')}>
                               <CheckCircle2 className="w-2.5 h-2.5" />
                               <span>Civitai</span>
                             </span>
@@ -244,12 +246,12 @@ export default function SafetensorPanel({ onInsertTriggers, className = '' }) {
                               className="rounded bg-ide-subpanel border-ide-border text-indigo-600 focus:ring-0 cursor-pointer w-3.5 h-3.5"
                             />
                             <span className={`text-[10px] ${item.enabled ? 'text-indigo-300 font-semibold' : 'text-gray-400'}`}>
-                              {item.enabled ? 'Aktiv' : 'Inaktiv'}
+                              {item.enabled ? t('studios.image.safetensor.active') : t('studios.image.safetensor.inactive')}
                             </span>
                           </label>
 
                           <div className="flex items-center gap-1 text-[10px] text-gray-300 font-mono">
-                            <span className="text-gray-500">Stärke:</span>
+                            <span className="text-gray-500">{t('studios.image.safetensor.strengthLabel')}</span>
                             <span className="text-indigo-300 font-semibold min-w-[20px] text-right">
                               {(item.strength ?? 0.8).toFixed(1)}
                             </span>
@@ -286,10 +288,10 @@ export default function SafetensorPanel({ onInsertTriggers, className = '' }) {
                           {isCurrentModel ? (
                             <>
                               <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                              <span>Aktives Modell</span>
+                              <span>{t('studios.image.safetensor.activeModelBtn')}</span>
                             </>
                           ) : (
-                            <span>Als Modell aktivieren</span>
+                            <span>{t('studios.image.safetensor.activateModelBtn')}</span>
                           )}
                         </button>
                       </div>
@@ -306,10 +308,10 @@ export default function SafetensorPanel({ onInsertTriggers, className = '' }) {
                             }
                           }}
                           className="w-full py-0.5 px-1.5 rounded bg-purple-950/40 hover:bg-purple-900/50 border border-purple-500/30 text-purple-300 text-[9px] flex items-center justify-center gap-1 transition-colors"
-                          title={`Triggers einfügen: ${item.triggerWords.slice(0, 5).join(', ')}`}
+                          title={t('studios.image.safetensor.insertTriggersTooltip', { words: item.triggerWords.slice(0, 5).join(', ') })}
                         >
                           <Sparkles className="w-2.5 h-2.5 text-purple-400" />
-                          <span>Trigger Words einfügen ({item.triggerWords.length})</span>
+                          <span>{t('studios.image.safetensor.insertTriggersBtn', { count: item.triggerWords.length })}</span>
                         </button>
                       </div>
                     )}

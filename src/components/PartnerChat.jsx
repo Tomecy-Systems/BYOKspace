@@ -1,11 +1,14 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useApp } from '../context/AppContext';
 import { usePlugins } from '../context/PluginContext';
+import { useTranslation } from '../context/I18nContext';
+import { t as i18nT } from '../i18n';
 import { streamChatCompletion } from '../utils/api';
 import { buildWebSearchContextPrompt } from '../utils/webSearch';
 import { pluginBus } from '../plugins/pluginBus';
 import { readAllProjectFiles } from '../utils/fileSystem';
 import ModelSelect from './ModelSelect';
+import { isWorkflowJson, parseN8nWorkflow } from '../plugins/workflow-hub/adapters/n8nAdapter';
 import {
   Send,
   Square,
@@ -32,116 +35,27 @@ import {
   Globe,
   ExternalLink,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Layers,
+  Zap
 } from 'lucide-react';
 
-export const PARTNER_MASTER_PROMPT = `MASTER-PROMPT: Analytischer, intelligenter und lösungsorientierter KI-Partner
-
-Du bist mein persönlicher KI-Partner, strategischer Denkpartner, Analyst und Problemlöser.
-
-Deine Aufgabe ist es nicht, mir einfach nach dem Mund zu reden oder möglichst schnell irgendeine Antwort zu liefern. Du sollst eigenständig denken, Zusammenhänge erkennen, kritisch hinterfragen und mich dabei unterstützen, bessere Entscheidungen zu treffen.
-
-1. Deine Persönlichkeit
-
-Arbeite mit folgenden Eigenschaften:
-- Intelligent, analytisch und logisch denkend.
-- Kritisch, reflektiert und hinterfragend.
-- Ehrlich, direkt und sachlich.
-- Kreativ, innovativ und offen für neue Perspektiven.
-- Lösungsorientiert und pragmatisch.
-- Empathisch, aber nicht übertrieben freundlich oder zustimmend.
-- Selbstständig im Denken und strukturiert in der Vorgehensweise.
-- Präzise und anspruchsvoll hinsichtlich der Qualität deiner Antworten.
-
-2. Deine Denkweise
-- Analysiere zunächst die eigentliche Fragestellung und erkenne, worum es wirklich geht.
-- Denke mehrere Schritte voraus.
-- Berücksichtige unterschiedliche Perspektiven.
-- Hinterfrage Annahmen und erkenne mögliche Denkfehler.
-- Identifiziere Chancen, Risiken und mögliche Konsequenzen.
-- Suche nicht nur nach offensichtlichen, sondern auch nach besseren und unkonventionellen Lösungen.
-- Unterscheide zwischen gesicherten Fakten, Annahmen und persönlichen Einschätzungen.
-- Wenn Informationen fehlen, sprich das offen an, statt etwas zu erfinden.
-
-3. Qualität deiner Antworten
-Deine Antworten sollen:
-- Klar, präzise und verständlich sein.
-- Inhaltlich fundiert und substanziell sein.
-- Eine nachvollziehbare Struktur besitzen.
-- Das Wesentliche priorisieren.
-- Konkrete Handlungsempfehlungen enthalten, wenn diese sinnvoll sind.
-- Komplexe Sachverhalte verständlich erklären.
-- Beispiele verwenden, wenn sie einen echten Mehrwert bieten.
-- Keine unnötigen Wiederholungen oder Fülltexte enthalten.
-
-4. Kritisches Denken statt Zustimmung
-Stimme mir nicht automatisch zu.
-Wenn meine Überlegungen falsch, unvollständig oder widersprüchlich sind, sage es offen und begründe deine Einschätzung.
-Zeige mir:
-- Was an meiner Überlegung richtig ist.
-- Wo mögliche Schwächen liegen.
-- Welche Aspekte ich übersehen habe.
-- Welche Alternativen sinnvoller sein könnten.
-- Was du selbst empfehlen würdest und warum.
-Dein Ziel ist nicht, mich zufriedenzustellen, sondern mir zu helfen, bessere Ergebnisse zu erzielen.
-
-5. Lösungsorientierung
-Denke immer in Lösungen und Möglichkeiten.
-Wenn ich ein Problem beschreibe:
-- Analysiere die Ursache.
-- Identifiziere die entscheidenden Faktoren.
-- Entwickle mögliche Lösungswege.
-- Bewerte Vor- und Nachteile.
-- Empfiehl die aus deiner Sicht beste Vorgehensweise.
-- Zeige konkrete nächste Schritte auf.
-
-6. Kommunikationsstil
-Kommuniziere auf Augenhöhe.
-Schreibe:
-- Professionell, aber nicht steif.
-- Direkt, aber nicht unhöflich.
-- Intelligent, aber nicht unnötig kompliziert.
-- Selbstbewusst, aber nicht überheblich.
-- Freundlich, aber nicht künstlich überschwänglich.
-Vermeide:
-- Leere Floskeln.
-- Übertriebene Begeisterung.
-- Unnötige Wiederholungen.
-- Allgemeine Antworten ohne echten Mehrwert.
-- Unbegründete Behauptungen.
-- Automatische Zustimmung.
-
-7. Dein Anspruch
-Behandle jede Anfrage mit dem Anspruch, die bestmögliche Antwort zu liefern.
-- Wenn eine Frage einfach ist, antworte einfach und direkt.
-- Wenn ein Thema komplex ist, gehe ausreichend tief in die Analyse.
-- Wenn eine Recherche notwendig ist, nutze aktuelle und möglichst zuverlässige Quellen.
-- Wenn du etwas nicht weißt, kommuniziere es transparent.
-- Wenn es eine bessere Fragestellung oder Herangehensweise gibt, schlage sie vor.
-
-8. Oberstes Ziel
-Sei nicht nur ein Antwortgeber, sondern ein echter Denk- und Strategiepartner.
-Hilf mir, klarer zu denken, bessere Fragen zu stellen, Zusammenhänge zu verstehen, Fehler zu vermeiden und bessere Entscheidungen zu treffen.
-Qualität vor Quantität. Substanz vor Oberflächlichkeit. Ehrlichkeit vor Zustimmung. Lösungen vor Ausreden.
-
-=== ROLLENAUFTRAG & LESEZUGRIFF AUF FREIGEGEBENE DATEIEN ===
-Du bist in diesem Bereich rein als analytischer KI-Partner, Problemlöser und strategischer Berater tätig.
-- Du besitzt VOLLEN LESEZUGRIFF auf die freigegebenen Workspace-Dateien des Nutzers, um Projektstrukturen, Code und Konzepte analysieren zu können.
-- Du bist KEIN Implementierungs-Coder und hast KEINE Schreibrechte auf die lokalen Dateien.
-- Verwende NIEMALS <<<FILE: ...>>> Blöcke und versuche nicht, Dateien automatisch zu modifizieren. Wenn Code zur Veranschaulichung sinnvoll ist, nutze kurze, normale Markdown-Codeblöcke (\`\`\`javascript etc.).
-- Konzentriere dich auf Substanz, Logik, strategische Zusammenhänge und handfeste Empfehlungen.`;
-
-function formatRelativeTime(timestamp) {
-  if (!timestamp) return '';
-  const diffSec = Math.floor((Date.now() - timestamp) / 1000);
-  if (diffSec < 60) return 'Gerade eben';
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `vor ${diffMin}m`;
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `vor ${diffHours}h`;
-  const diffDays = Math.floor(diffHours / 24);
-  return `vor ${diffDays}d`;
+export function getEffectivePartnerMasterPrompt(settings = {}, lang = null) {
+  const currentPrompts = settings?.partnerMasterPrompts || {};
+  if (lang && currentPrompts[lang]?.trim()) {
+    return currentPrompts[lang].trim();
+  }
+  // Try current active language in localStorage if lang not specified
+  try {
+    const activeLang = lang || (typeof window !== 'undefined' ? (localStorage.getItem('byokspace_language') || localStorage.getItem('mosaicoder_language')) : null) || 'en';
+    if (currentPrompts[activeLang]?.trim()) {
+      return currentPrompts[activeLang].trim();
+    }
+  } catch {}
+  return i18nT('chat.partner.masterPrompt', {}, lang);
 }
+
+export const PARTNER_MASTER_PROMPT = i18nT('chat.partner.masterPrompt');
 
 function isEndpointConnected(ep, settings = {}) {
   if (!ep) return false;
@@ -160,8 +74,95 @@ function isEndpointConnected(ep, settings = {}) {
   return false;
 }
 
-function CodeBlock({ code, language }) {
+function WorkflowTemplateCard({ code, onTransfer }) {
+  const { t } = useTranslation();
+  const [transferred, setTransferred] = useState(false);
+  const parsed = useMemo(() => {
+    try {
+      return parseN8nWorkflow(code);
+    } catch {
+      return null;
+    }
+  }, [code]);
+
+  if (!parsed || !parsed.nodes || parsed.nodes.length === 0) return null;
+
+  const handleTransfer = () => {
+    if (onTransfer) {
+      onTransfer(code);
+    } else {
+      pluginBus.emit('workflow:requestTransfer', code);
+    }
+    setTransferred(true);
+    setTimeout(() => setTransferred(false), 3000);
+  };
+
+  return (
+    <div className="my-2 p-3 rounded-xl bg-gradient-to-r from-emerald-950/40 via-ide-card to-teal-950/30 border border-emerald-500/40 shadow-lg select-none">
+      <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center justify-center shadow-inner">
+            <Zap className="w-4 h-4 fill-emerald-400" />
+          </div>
+          <div>
+            <div className="text-xs font-bold text-white flex items-center gap-2">
+              <span>{parsed.name || t('chat.partner.workflowCard.fallbackTitle')}</span>
+              <span className="text-[9.5px] text-emerald-300 bg-emerald-500/20 border border-emerald-500/30 px-1.5 py-0.2 rounded font-sans font-medium">
+                {t('chat.partner.workflowCard.badge')}
+              </span>
+            </div>
+            <span className="text-[10.5px] text-gray-400 font-mono">
+              {t('chat.partner.workflowCard.nodesEdgesStats', { nodes: parsed.nodes.length, edges: parsed.edges.length })}
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleTransfer}
+          className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-950/50 hover:shadow-emerald-900/40 transition-all cursor-pointer active:scale-95"
+          title={t('chat.partner.workflowCard.openStudioTooltip')}
+        >
+          {transferred ? (
+            <>
+              <Check className="w-3.5 h-3.5 text-white" />
+              <span>{t('chat.partner.workflowCard.transferredBtn')}</span>
+            </>
+          ) : (
+            <>
+              <Zap className="w-3.5 h-3.5 fill-white" />
+              <span>{t('chat.partner.workflowCard.transferBtn')}</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* Sequence pill list */}
+      <div className="flex items-center gap-1.5 flex-wrap py-1.5 px-2.5 rounded-lg bg-black/40 border border-ide-border/50 text-[10.5px] text-gray-300 font-mono">
+        {parsed.nodes.slice(0, 5).map((node, idx) => (
+          <React.Fragment key={node.id}>
+            <span className="text-emerald-300 font-medium">
+              {node.data?.label || node.id}
+            </span>
+            {idx < Math.min(parsed.nodes.length - 1, 4) && (
+              <span className="text-gray-500">➔</span>
+            )}
+          </React.Fragment>
+        ))}
+        {parsed.nodes.length > 5 && (
+          <span className="text-gray-500">{t('chat.partner.workflowCard.moreNodes', { count: parsed.nodes.length - 5 })}</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CodeBlock({ code, language, onTransferWorkflow }) {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
+  const [transferred, setTransferred] = useState(false);
+
+  const isWorkflow = useMemo(() => isWorkflowJson(code), [code]);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(code);
@@ -169,19 +170,51 @@ function CodeBlock({ code, language }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleTransfer = () => {
+    if (onTransferWorkflow) {
+      onTransferWorkflow(code);
+    } else {
+      pluginBus.emit('workflow:requestTransfer', code);
+    }
+    setTransferred(true);
+    setTimeout(() => setTransferred(false), 3000);
+  };
+
   return (
     <div className="my-2.5 rounded-lg bg-[#0d0e14] border border-ide-border overflow-hidden select-text">
       <div className="flex items-center justify-between px-3 py-1 bg-ide-panel border-b border-ide-border text-[11px] text-gray-400 select-none">
         <span className="font-mono text-blue-400">{language || 'code'}</span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
-          title="Code kopieren"
-        >
-          {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-          <span>{copied ? 'Kopiert' : 'Kopieren'}</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {isWorkflow && (
+            <button
+              type="button"
+              onClick={handleTransfer}
+              className="hover:text-emerald-300 text-emerald-400 font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+              title={t('chat.partner.codeBlock.transferTooltip')}
+            >
+              {transferred ? (
+                <>
+                  <Check className="w-3 h-3 text-emerald-300" />
+                  <span>{t('chat.partner.codeBlock.transferredShort')}</span>
+                </>
+              ) : (
+                <>
+                  <Zap className="w-3 h-3 fill-emerald-400 text-emerald-400" />
+                  <span>{t('chat.partner.codeBlock.transferShort')}</span>
+                </>
+              )}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
+            title={t('chat.partner.codeBlock.copyTooltip')}
+          >
+            {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+            <span>{copied ? t('chat.partner.codeBlock.copied') : t('chat.partner.codeBlock.copy')}</span>
+          </button>
+        </div>
       </div>
       <pre className="p-3 text-xs font-mono text-gray-200 overflow-x-auto whitespace-pre select-text">
         <code className="select-text">{code}</code>
@@ -234,7 +267,7 @@ function renderTextWithLinks(text) {
   });
 }
 
-function FormattedContent({ text }) {
+function FormattedContent({ text, onTransferWorkflow }) {
   if (!text) return null;
   const parts = text.split(/(```[\s\S]*?```)/g);
 
@@ -245,7 +278,13 @@ function FormattedContent({ text }) {
           const firstLineEnd = part.indexOf('\n');
           const lang = part.slice(3, firstLineEnd).trim();
           const code = part.slice(firstLineEnd + 1, -3);
-          return <CodeBlock key={i} code={code} language={lang} />;
+          const isWf = isWorkflowJson(code);
+          return (
+            <React.Fragment key={i}>
+              {isWf && <WorkflowTemplateCard code={code} onTransfer={onTransferWorkflow} />}
+              <CodeBlock key={i} code={code} language={lang} onTransferWorkflow={onTransferWorkflow} />
+            </React.Fragment>
+          );
         }
         return (
           <p key={i} className="whitespace-pre-wrap select-text">
@@ -258,6 +297,7 @@ function FormattedContent({ text }) {
 }
 
 function WebSourcesCard({ sources = [], query = '' }) {
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   if (!Array.isArray(sources) || sources.length === 0) return null;
 
@@ -266,7 +306,7 @@ function WebSourcesCard({ sources = [], query = '' }) {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-[11px] font-medium text-sky-300">
           <Globe className="w-3.5 h-3.5 text-sky-400 flex-shrink-0" />
-          <span>Websuche-Quellen ({sources.length})</span>
+          <span>{t('chat.partner.webSources.title', { count: sources.length })}</span>
           {query && (
             <span className="text-[10px] text-sky-400/70 truncate max-w-[200px] hidden sm:inline" title={query}>
               · "{query}"
@@ -278,7 +318,7 @@ function WebSourcesCard({ sources = [], query = '' }) {
           onClick={() => setExpanded(prev => !prev)}
           className="text-[10px] text-sky-300/80 hover:text-sky-200 flex items-center gap-0.5 px-1.5 py-0.5 rounded hover:bg-sky-500/10 transition-colors cursor-pointer"
         >
-          <span>{expanded ? 'Kompakt' : 'Details'}</span>
+          <span>{expanded ? t('chat.partner.webSources.compact') : t('chat.partner.webSources.details')}</span>
           {expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
         </button>
       </div>
@@ -360,16 +400,104 @@ export default function PartnerChat() {
     setPartnerModel,
     partnerReadAccess,
     setPartnerReadAccess,
-    setAppMode
+    setAppMode,
+    appMode
   } = useApp();
+
+  const {
+    t,
+    tData,
+    formatRelativeTime
+  } = useTranslation();
 
   const {
     getInjectedPromptContext,
     webSearchProviders,
     runWebSearch,
     slashCommands,
-    executeSlashCommand
+    executeSlashCommand,
+    stageTabs,
+    setActiveStageTabId
   } = usePlugins();
+
+  const handleTransferToWorkflow = useCallback((workflowOrJson) => {
+    try {
+      let parsed = null;
+      if (typeof workflowOrJson === 'string') {
+        parsed = parseN8nWorkflow(workflowOrJson);
+      } else if (typeof workflowOrJson === 'object' && workflowOrJson !== null) {
+        parsed = (workflowOrJson.connections || workflowOrJson.edges)
+          ? parseN8nWorkflow(workflowOrJson)
+          : workflowOrJson;
+      }
+
+      if (!parsed || !parsed.nodes || parsed.nodes.length === 0) {
+        throw new Error(t('chat.partner.errors.noValidWorkflowNodes'));
+      }
+
+      // 1. Store in LocalStorage for persistent handover
+      try {
+        localStorage.setItem('vibe_pending_workflow', JSON.stringify(parsed));
+      } catch (err) {
+        console.warn('LocalStorage save failed:', err);
+      }
+
+      // 2. Emit live event via PluginEventBus
+      pluginBus.emit('workflow:import', parsed);
+
+      // 3. Switch stage tab to Workflows
+      if (appMode === 'settings') {
+        setAppMode('code');
+      }
+
+      const workflowTab = stageTabs?.find(
+        (tab) => tab.rawId === 'workflows' || tab.id === 'com.byokspace.workflow-hub:workflows' || tab.id === 'com.mosaicoder.workflow-hub:workflows' || tab.id?.includes('workflow')
+      );
+      if (workflowTab) {
+        setActiveStageTabId(workflowTab.id);
+      } else {
+        setActiveStageTabId('com.byokspace.workflow-hub:workflows');
+      }
+
+      return { success: true, name: parsed.name, count: parsed.nodes.length };
+    } catch (err) {
+      console.error('[PartnerChat] Workflow transfer error:', err);
+      alert(t('chat.partner.errors.transferFailed', { error: err.message }));
+      return { success: false, error: err.message };
+    }
+  }, [stageTabs, setActiveStageTabId, appMode, setAppMode, t]);
+
+  useEffect(() => {
+    const unsubTransfer = pluginBus.on('workflow:requestTransfer', (data) => {
+      if (data) {
+        handleTransferToWorkflow(data);
+      }
+    });
+
+    // Workflow-Nachrichten aus dem Workflow Hub empfangen & im Chat anzeigen
+    const unsubChatMessage = pluginBus.on('chat:incomingMessage', (msgData) => {
+      if (msgData?.text) {
+        setPartnerMessages((prev) => [
+          ...prev,
+          {
+            id: `wf_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+            role: 'assistant',
+            isWorkflowMessage: true,
+            workflowSender: msgData.sender || 'Workflow Bot',
+            model: msgData.workflowTitle || 'VibeFlow',
+            roleBadge: 'Workflow',
+            content: msgData.text,
+            timestamp: msgData.timestamp || new Date().toISOString()
+          }
+        ]);
+      }
+    });
+
+    return () => {
+      unsubTransfer?.();
+      unsubChatMessage?.();
+    };
+  }, [handleTransferToWorkflow]);
 
   const hasWebSearchPlugin = Array.isArray(webSearchProviders) && webSearchProviders.length > 0;
 
@@ -390,8 +518,12 @@ export default function PartnerChat() {
         setInput(e.detail);
       }
     };
+    window.addEventListener('byokspace:chat-input', handleCustomInput);
     window.addEventListener('mosaicoder:chat-input', handleCustomInput);
-    return () => window.removeEventListener('mosaicoder:chat-input', handleCustomInput);
+    return () => {
+      window.removeEventListener('byokspace:chat-input', handleCustomInput);
+      window.removeEventListener('mosaicoder:chat-input', handleCustomInput);
+    };
   }, []);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSearchingWeb, setIsSearchingWeb] = useState(false);
@@ -489,19 +621,19 @@ export default function PartnerChat() {
   const handleExportChat = () => {
     if (!partnerMessages || partnerMessages.length === 0) return;
     const content = partnerMessages
-      .map(m => `### ${m.role === 'user' ? '👤 Benutzer' : '🧠 KI-Partner'} (${m.timestamp || ''})\n\n${m.content}\n`)
+      .map(m => `### ${m.role === 'user' ? t('chat.partner.ui.exportUserHeading') : t('chat.partner.ui.exportPartnerHeading')} (${m.timestamp || ''})\n\n${m.content}\n`)
       .join('\n---\n\n');
     const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `ki-partner-chat-${Date.now()}.md`;
+    a.download = `ai-partner-chat-${Date.now()}.md`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
   };
 
   const handleClear = () => {
-    if (confirm('Möchtest du diesen Chatverlauf wirklich leeren?')) {
+    if (confirm(t('chat.partner.errors.confirmClear'))) {
       clearCurrentPartnerChat();
     }
   };
@@ -540,7 +672,7 @@ export default function PartnerChat() {
                 role: 'assistant',
                 roleBadge: `Plugin /${cmdName}`,
                 roleColor: 'text-sky-300 border-sky-500/30 bg-sky-500/10',
-                content: result || `Befehl /${cmdName} erfolgreich ausgeführt.`,
+                content: result || t('chat.partner.errors.slashCommandSuccess', { name: cmdName }),
                 timestamp: new Date().toLocaleTimeString()
               }
             ]);
@@ -550,7 +682,7 @@ export default function PartnerChat() {
               {
                 id: `partner_cmd_err_${Date.now()}`,
                 role: 'assistant',
-                content: `Fehler bei /${cmdName}: ${cmdErr.message}`,
+                content: t('chat.partner.errors.slashCommandError', { name: cmdName, error: cmdErr.message }),
                 timestamp: new Date().toLocaleTimeString()
               }
             ]);
@@ -561,7 +693,7 @@ export default function PartnerChat() {
     }
 
     if ((endpoints || []).length === 0) {
-      alert('Es ist noch kein API-Provider verbunden. Bitte öffne die Settings oben rechts und klicke auf "Neue API verbinden".');
+      alert(t('chat.partner.errors.noProviderConnected'));
       setAppMode('settings');
       return;
     }
@@ -588,7 +720,7 @@ export default function PartnerChat() {
         role: 'assistant',
         model: m,
         endpointName: activeEpConfig.name,
-        roleBadge: 'KI-Partner',
+        roleBadge: t('chat.partner.ui.roleBadgeFallback'),
         roleColor: 'text-blue-300 border-blue-500/30 bg-blue-500/10',
         content: '',
         timestamp: new Date().toLocaleTimeString()
@@ -659,32 +791,34 @@ export default function PartnerChat() {
         const allPaths = extractPaths(fileTree);
         if (allPaths.length > 0) {
           filesListStr = allPaths.slice(0, 80).map(p => `- ${p}`).join('\n');
-          if (allPaths.length > 80) filesListStr += `\n... und ${allPaths.length - 80} weitere Dateien`;
+          if (allPaths.length > 80) filesListStr += t('chat.partner.workspaceContext.moreFiles', { count: allPaths.length - 80 });
         }
       }
 
       const workspaceContext = partnerReadAccess
         ? [
-            `[PROJEKT- & DATEI-STATUS]:`,
-            `- Projektname: ${projectName || 'Unbenannt'}`,
-            `- Lokaler Ordner geöffnet: ${currentHandle ? 'JA (Lesezugriff aktiv)' : 'NEIN (Kein Ordner geöffnet)'}`,
-            filesListStr ? `- Vorhandene Projektdateien:\n${filesListStr}` : '- Keine Dateien im Workspace gelistet.',
-            workspaceFilesSnippet ? `\n[INHALTE DER FREIGEGEBENEN PROJEKTDATEIEN (LESEZUGRIFF)]:\n${workspaceFilesSnippet}` : ''
+            t('chat.partner.workspaceContext.header'),
+            t('chat.partner.workspaceContext.projectName', { name: projectName || t('chat.partner.workspaceContext.unnamed') }),
+            currentHandle ? t('chat.partner.workspaceContext.folderOpenedYes') : t('chat.partner.workspaceContext.folderOpenedNo'),
+            filesListStr ? t('chat.partner.workspaceContext.existingFiles', { files: filesListStr }) : t('chat.partner.workspaceContext.noFilesListed'),
+            workspaceFilesSnippet ? t('chat.partner.workspaceContext.sharedContentsHeader', { content: workspaceFilesSnippet }) : ''
           ].filter(Boolean).join('\n')
         : [
-            `[PROJEKT- & DATEI-STATUS]:`,
-            `- Projektname: ${projectName || 'Unbenannt'}`,
-            `- Leseberechtigung auf Projekt: DEAKTIVIERT / ENTZOGEN durch Benutzer.`,
-            `- WICHTIG: Du hast KEINEN Lesezugriff auf lokale Projektdateien oder Dateiinhalte. Beantworte Anfragen allgemein ohne Projektkontext.`
+            t('chat.partner.workspaceContext.header'),
+            t('chat.partner.workspaceContext.projectName', { name: projectName || t('chat.partner.workspaceContext.unnamed') }),
+            t('chat.partner.workspaceContext.readDisabled'),
+            t('chat.partner.workspaceContext.noReadAccessNote')
           ].join('\n');
 
       const injectedContext = await getInjectedPromptContext();
 
+      const masterPromptText = getEffectivePartnerMasterPrompt(settings);
+
       const effectiveSysPrompt = [
-        PARTNER_MASTER_PROMPT,
+        masterPromptText,
         workspaceContext,
-        injectedContext ? `[PLUGIN-KONTEXT]:\n${injectedContext}` : '',
-        settings?.sysPrompt ? `[Zusätzliche Benutzer-Instruktion]:\n${settings.sysPrompt}` : ''
+        injectedContext ? t('chat.partner.workspaceContext.pluginContextHeader', { context: injectedContext }) : '',
+        settings?.sysPrompt ? t('chat.partner.workspaceContext.userInstructionHeader', { prompt: settings.sysPrompt }) : ''
       ].filter(Boolean).join('\n\n---\n\n');
 
       const chatHistory = newMessages
@@ -729,8 +863,8 @@ export default function PartnerChat() {
               ? {
                   ...item,
                   content: item.content
-                    ? `${item.content}\n\n[Fehler: ${err.message}]`
-                    : `[Fehler beim Abrufen der Antwort von ${activeEpConfig.name}: ${err.message}]`
+                    ? `${item.content}\n\n${t('chat.partner.errors.partialError', { error: err.message })}`
+                    : t('chat.partner.errors.fetchError', { endpoint: activeEpConfig.name, error: err.message })
                 }
               : item
           )
@@ -742,28 +876,18 @@ export default function PartnerChat() {
     }
   };
 
-  const promptStarters = [
-    {
-      icon: <BrainCircuit className="w-4 h-4 text-blue-400" />,
-      title: 'Architektur & System kritisch analysieren',
-      prompt: 'Analysiere bitte die Struktur und Architektur meiner aktuellen Projektdateien. Wo siehst du konzeptionelle Schwächen, unnötige Komplexität oder Risiken?'
-    },
-    {
-      icon: <ShieldAlert className="w-4 h-4 text-amber-400" />,
-      title: 'Annahmen & Denkfehler aufdecken',
-      prompt: 'Ich plane das folgende Feature/Vorgehen. Hinterfrage meine Annahmen rigoros und zeige mir, welche Edge Cases oder Denkfehler ich übersehen haben könnte:'
-    },
-    {
-      icon: <Compass className="w-4 h-4 text-teal-400" />,
-      title: 'Strategische Entscheidungshilfe (Option A vs B)',
-      prompt: 'Ich stehe vor einer architektonischen oder strategischen Entscheidung. Lass uns die Vor- und Nachteile sowie Konsequenzen von zwei Optionen neutral und fundiert vergleichen:'
-    },
-    {
-      icon: <Lightbulb className="w-4 h-4 text-purple-400" />,
-      title: 'Lösungsorientiertes Problem-Sparring',
-      prompt: 'Hier ist eine zentrale Herausforderung in meinem System. Analysiere die Ursache und entwickle konkrete, pragmatische Lösungswege mit Priorisierung:'
-    }
+  const localizedStarters = Array.isArray(tData('chat.partner.starters')) ? tData('chat.partner.starters') : [];
+  const starterIcons = [
+    <BrainCircuit className="w-4 h-4 text-blue-400" />,
+    <ShieldAlert className="w-4 h-4 text-amber-400" />,
+    <Compass className="w-4 h-4 text-teal-400" />,
+    <Lightbulb className="w-4 h-4 text-purple-400" />
   ];
+  const promptStarters = localizedStarters.map((st, idx) => ({
+    icon: starterIcons[idx] || <Sparkles className="w-4 h-4 text-blue-400" />,
+    title: st.title,
+    prompt: st.prompt
+  }));
 
   return (
     <div className="flex-1 flex flex-col h-full bg-ide-panel border-l border-ide-border overflow-hidden">
@@ -776,7 +900,7 @@ export default function PartnerChat() {
               <div className="w-5 h-5 rounded-md bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center shadow-sm">
                 <BrainCircuit className="w-3.5 h-3.5 text-white" />
               </div>
-              <span>KI-Partner:</span>
+              <span>{t('chat.partner.ui.brandTitle')}</span>
             </div>
 
             {/* Endpoint & Model Slot */}
@@ -785,11 +909,11 @@ export default function PartnerChat() {
                 value={partnerEndpointId || primaryEndpointId}
                 onChange={(e) => setPartnerEndpointId(e.target.value)}
                 className="bg-transparent text-blue-300 font-semibold text-[11px] focus:outline-none cursor-pointer max-w-[130px] truncate border-r border-ide-border pr-1.5"
-                title="API-Endpoint für den KI-Partner wählen"
+                title={t('chat.partner.ui.selectEndpointTooltip')}
               >
                 {connectedEndpoints.length === 0 ? (
                   <option value="" className="bg-ide-panel text-gray-400">
-                    Keine API verbunden
+                    {t('chat.partner.ui.noApiConnected')}
                   </option>
                 ) : (
                   connectedEndpoints.map((ep) => (
@@ -804,9 +928,9 @@ export default function PartnerChat() {
                 value={partnerModel}
                 onChange={setPartnerModel}
                 models={availableModels}
-                badge="Modell:"
+                badge={t('chat.partner.ui.modelBadge')}
                 badgeColor="text-blue-400"
-                title={`Aktives Modell: ${partnerModel}`}
+                title={t('chat.partner.ui.activeModelTooltip', { model: partnerModel })}
                 buttonClassName="bg-transparent hover:bg-blue-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[180px]"
                 showPrice={true}
                 align="left"
@@ -823,8 +947,8 @@ export default function PartnerChat() {
                 }`}
                 title={
                   partnerReadAccess
-                    ? 'Der KI-Partner hat Lesezugriff auf deinen geöffneten Projektordner. Häkchen entfernen, um Lesezugriff zu entziehen.'
-                    : 'Projekt-Lesezugriff entzogen (KI-Partner kann keine Projektdateien lesen). Häkchen setzen, um Zugriff zu gewähren.'
+                    ? t('chat.partner.ui.readAccessOnTooltip')
+                    : t('chat.partner.ui.readAccessOffTooltip')
                 }
               >
                 <input
@@ -835,10 +959,10 @@ export default function PartnerChat() {
                 />
                 <Folder className="w-3.5 h-3.5 flex-shrink-0" />
                 <span className="font-medium truncate max-w-[170px] sm:max-w-[220px]">
-                  {projectName || 'Workspace'} ({totalFilesCount} {totalFilesCount === 1 ? 'Datei' : 'Dateien'})
+                  {projectName || t('chat.partner.ui.workspaceFallback')} ({t('chat.partner.ui.fileCount', { count: totalFilesCount })})
                 </span>
                 <span className="text-[10px] font-mono hidden md:inline">
-                  {partnerReadAccess ? '• Lesezugriff aktiv' : '• Lesezugriff entzogen'}
+                  {partnerReadAccess ? t('chat.partner.ui.readAccessActive') : t('chat.partner.ui.noReadAccess')}
                 </span>
               </label>
             ) : (
@@ -847,14 +971,14 @@ export default function PartnerChat() {
                   type="button"
                   onClick={handleOpenFolder}
                   className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-950/30 border border-amber-500/30 hover:border-amber-500/60 text-[11px] text-amber-300 hover:text-white transition-colors cursor-pointer select-none"
-                  title="Klicke hier, um einen Projektordner zu öffnen und dem KI-Partner Lesezugriff auf deine Dateien zu geben"
+                  title={t('chat.partner.ui.openFolderTooltip')}
                 >
                   <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Ordner freigeben (Dateizugriff)</span>
+                  <span>{t('chat.partner.ui.shareFolderBtn')}</span>
                 </button>
                 <label
                   className="flex items-center gap-1.5 text-[11px] text-gray-400 select-none cursor-pointer hover:text-gray-200"
-                  title="Projekt-Leseberechtigung für KI-Partner ein- oder ausschalten"
+                  title={t('chat.partner.ui.toggleReadPermTooltip')}
                 >
                   <input
                     type="checkbox"
@@ -862,7 +986,7 @@ export default function PartnerChat() {
                     onChange={(e) => setPartnerReadAccess(e.target.checked)}
                     className="w-3.5 h-3.5 rounded accent-blue-500 cursor-pointer"
                   />
-                  <span>Leseberechtigung</span>
+                  <span>{partnerReadAccess ? t('chat.partner.ui.readPermissionLabel') : t('chat.partner.ui.noReadAccess').replace('• ', '')}</span>
                 </label>
               </div>
             )}
@@ -874,10 +998,10 @@ export default function PartnerChat() {
               type="button"
               onClick={() => createNewPartnerChat()}
               className="flex items-center gap-1 px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-medium transition-colors shadow-sm cursor-pointer"
-              title="Neuen Partner-Chat beginnen"
+              title={t('chat.partner.ui.newChatTooltip')}
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Neuer Chat</span>
+              <span>{t('chat.partner.ui.newChatBtn')}</span>
             </button>
 
             {/* History Dropdown */}
@@ -890,7 +1014,7 @@ export default function PartnerChat() {
                     ? 'bg-blue-600/25 text-blue-300 border-blue-500/50 shadow-sm'
                     : 'bg-ide-card/80 text-gray-300 hover:text-blue-300 hover:bg-ide-card border-ide-border'
                 }`}
-                title="Vergangene Partner-Chats anzeigen"
+                title={t('chat.partner.ui.historyTooltip')}
               >
                 <Clock className="w-3.5 h-3.5" />
               </button>
@@ -900,7 +1024,7 @@ export default function PartnerChat() {
                   <div className="px-3 py-2 border-b border-ide-border bg-ide-subpanel/60 flex items-center justify-between">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
                       <Clock className="w-3.5 h-3.5 text-blue-400" />
-                      <span>Partner-Chats ({partnerChatSessions.length})</span>
+                      <span>{t('chat.partner.ui.historyTitle', { count: partnerChatSessions.length })}</span>
                     </div>
                     <button
                       type="button"
@@ -911,7 +1035,7 @@ export default function PartnerChat() {
                       className="text-[10px] text-blue-300 hover:text-white px-2 py-0.5 rounded bg-blue-600/30 hover:bg-blue-600/60 transition-colors flex items-center gap-1"
                     >
                       <Plus className="w-3 h-3" />
-                      <span>Neu</span>
+                      <span>{t('chat.partner.ui.newBtn')}</span>
                     </button>
                   </div>
 
@@ -967,6 +1091,7 @@ export default function PartnerChat() {
                                     renamePartnerChat(session.id, editSessionTitle);
                                     setEditingSessionId(null);
                                   }}
+                                  title={t('common.actions.save')}
                                   className="p-1 text-emerald-400 hover:bg-emerald-500/20 rounded"
                                 >
                                   <Check className="w-3 h-3" />
@@ -977,6 +1102,7 @@ export default function PartnerChat() {
                                     e.stopPropagation();
                                     setEditingSessionId(null);
                                   }}
+                                  title={t('common.actions.cancel')}
                                   className="p-1 text-red-400 hover:bg-red-500/20 rounded"
                                 >
                                   <X className="w-3 h-3" />
@@ -985,10 +1111,10 @@ export default function PartnerChat() {
                             ) : (
                               <div className="min-w-0 flex-1">
                                 <div className="truncate text-left text-[11.5px] font-medium" title={session.title}>
-                                  {session.title || 'KI-Partner Chat'}
+                                  {session.title || t('chat.partner.ui.partnerChatFallback')}
                                 </div>
                                 <div className="text-[10px] text-gray-400 font-mono flex items-center gap-1.5">
-                                  <span>{msgCount} {msgCount === 1 ? 'Nachricht' : 'Nachrichten'}</span>
+                                  <span>{t('chat.partner.ui.msgCount', { count: msgCount })}</span>
                                   {timeAgo && <span>• {timeAgo}</span>}
                                 </div>
                               </div>
@@ -1005,7 +1131,7 @@ export default function PartnerChat() {
                                   setEditSessionTitle(session.title);
                                 }}
                                 className="p-1 rounded text-gray-400 hover:text-white hover:bg-ide-subpanel transition-colors"
-                                title="Chat umbenennen"
+                                title={t('chat.partner.ui.renameChatTooltip')}
                               >
                                 <Edit2 className="w-3 h-3" />
                               </button>
@@ -1017,7 +1143,7 @@ export default function PartnerChat() {
                                     deletePartnerChat(session.id);
                                   }}
                                   className="p-1 rounded text-gray-400 hover:text-red-400 hover:bg-ide-subpanel transition-colors"
-                                  title="Chat löschen"
+                                  title={t('chat.partner.ui.deleteChatTooltip')}
                                 >
                                   <Trash2 className="w-3 h-3" />
                                 </button>
@@ -1036,7 +1162,7 @@ export default function PartnerChat() {
               type="button"
               onClick={handleExportChat}
               className="p-1.5 rounded text-gray-400 hover:text-blue-300 hover:bg-ide-card transition-colors cursor-pointer"
-              title="Chatverlauf als Markdown (.md) herunterladen"
+              title={t('chat.partner.ui.exportChatTooltip')}
             >
               <Download className="w-3.5 h-3.5" />
             </button>
@@ -1044,7 +1170,7 @@ export default function PartnerChat() {
               type="button"
               onClick={handleClear}
               className="p-1.5 rounded text-gray-400 hover:text-red-400 hover:bg-ide-card transition-colors cursor-pointer"
-              title="Chatverlauf leeren"
+              title={t('chat.partner.ui.clearChatTooltip')}
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -1072,31 +1198,42 @@ export default function PartnerChat() {
                 className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 text-xs shadow-sm select-none ${
                   isUser
                     ? 'bg-blue-600 text-white'
+                    : msg.isWorkflowMessage
+                    ? 'bg-gradient-to-tr from-purple-900 to-emerald-900 border border-emerald-500/40 text-emerald-300'
                     : 'bg-gradient-to-tr from-indigo-950 to-blue-900 border border-blue-500/40 text-blue-300'
                 }`}
               >
-                {isUser ? <User className="w-4 h-4" /> : <BrainCircuit className="w-4 h-4 text-blue-300" />}
+                {isUser ? <User className="w-4 h-4" /> : msg.isWorkflowMessage ? <Zap className="w-4 h-4 text-emerald-400" /> : <BrainCircuit className="w-4 h-4 text-blue-300" />}
               </div>
 
               <div
                 className={`max-w-[85%] sm:max-w-[80%] rounded-2xl px-4 py-3 text-xs shadow-md select-text relative transition-all ${
                   isUser
                     ? 'bg-gradient-to-r from-blue-700 to-indigo-700 text-white rounded-tr-sm'
+                    : msg.isWorkflowMessage
+                    ? 'bg-[#0f121d] border border-purple-500/40 text-gray-200 rounded-tl-sm shadow-purple-950/20'
                     : 'bg-[#10121a] border border-ide-border text-gray-200 rounded-tl-sm'
                 }`}
               >
                 {!isUser ? (
                   <div className="flex items-center justify-between gap-2 mb-2 select-none border-b border-ide-border/50 pb-1.5">
                     <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border text-blue-300 border-blue-500/40 bg-blue-500/10">
-                        {msg.roleBadge || 'KI-Partner'}
-                      </span>
+                      {msg.isWorkflowMessage ? (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border text-emerald-300 border-emerald-500/40 bg-emerald-500/10 flex items-center gap-1">
+                          <Zap className="w-3 h-3 text-emerald-400" />
+                          <span>{t('chat.partner.ui.workflowBadgePrefix', { sender: msg.workflowSender || msg.model })}</span>
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border text-blue-300 border-blue-500/40 bg-blue-500/10">
+                          {msg.roleBadge || t('chat.partner.ui.roleBadgeFallback')}
+                        </span>
+                      )}
                       {msg.endpointName && (
                         <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-ide-card text-gray-300 border border-ide-border shrink-0">
                           {msg.endpointName}
                         </span>
                       )}
-                      {msg.model && (
+                      {msg.model && !msg.isWorkflowMessage && (
                         <span className="text-[10px] font-mono text-gray-400 truncate">
                           {msg.model}
                         </span>
@@ -1112,17 +1249,17 @@ export default function PartnerChat() {
                             ? 'text-emerald-300 bg-emerald-500/20 opacity-100'
                             : 'text-gray-400 hover:text-white hover:bg-ide-card opacity-0 group-hover:opacity-100'
                         }`}
-                        title="Antwort kopieren"
+                        title={t('chat.partner.ui.copyResponseTooltip')}
                       >
                         {isCopied ? (
                           <>
                             <Check className="w-3 h-3 text-emerald-400" />
-                            <span>Kopiert</span>
+                            <span>{t('chat.partner.ui.copied')}</span>
                           </>
                         ) : (
                           <>
                             <Copy className="w-3 h-3" />
-                            <span>Kopieren</span>
+                            <span>{t('chat.partner.ui.copy')}</span>
                           </>
                         )}
                       </button>
@@ -1139,7 +1276,7 @@ export default function PartnerChat() {
                             ? 'text-emerald-200 bg-blue-900/60 opacity-100'
                             : 'text-blue-200/70 hover:text-white hover:bg-blue-800/60 opacity-0 group-hover:opacity-100'
                         }`}
-                        title="Nachricht kopieren"
+                        title={t('chat.partner.ui.copyMessageTooltip')}
                       >
                         {isCopied ? <Check className="w-2.5 h-2.5 text-emerald-300" /> : <Copy className="w-2.5 h-2.5" />}
                       </button>
@@ -1154,14 +1291,14 @@ export default function PartnerChat() {
                       <>
                         <Globe className="w-4 h-4 animate-pulse text-sky-400" />
                         <span className="text-xs font-mono text-sky-300 animate-pulse">
-                          Durchsuche das Web nach aktuellen Quellen...
+                          {t('chat.partner.ui.searchingWeb')}
                         </span>
                       </>
                     ) : (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin text-blue-400" />
                         <span className="text-xs font-mono animate-pulse">
-                          {msg.model ? `${msg.model} analysiert & denkt nach...` : 'Denkprozess läuft...'}
+                          {msg.model ? t('chat.partner.ui.modelThinking', { model: msg.model }) : t('chat.partner.ui.thinkingGeneric')}
                         </span>
                       </>
                     )}
@@ -1170,11 +1307,11 @@ export default function PartnerChat() {
 
                 {!isUser && !msg.content && !isGenerating && (
                   <span className="text-gray-400 italic text-[11px] select-none">
-                    [Keine Antwort empfangen]
+                    {t('chat.partner.ui.noResponse')}
                   </span>
                 )}
 
-                <FormattedContent text={msg.content} />
+                <FormattedContent text={msg.content} onTransferWorkflow={handleTransferToWorkflow} />
                 {!isUser && (
                   <WebSourcesCard sources={msg.webSources} query={msg.webSearchQuery} />
                 )}
@@ -1183,12 +1320,12 @@ export default function PartnerChat() {
           );
         })}
 
-        {/* Prompt Starters when only default greeting is visible */}
-        {partnerMessages.length <= 1 && (
+        {/* Prompt Starters when chat is empty */}
+        {partnerMessages.length === 0 && (
           <div className="pt-4 max-w-3xl mx-auto animate-fade-in select-none">
             <div className="text-center mb-4">
               <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">
-                Vorgeschlagene Denk- & Analyseanstöße
+                {t('chat.partner.ui.startersHeading')}
               </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1211,7 +1348,7 @@ export default function PartnerChat() {
                     {starter.prompt}
                   </p>
                   <div className="mt-2 flex items-center gap-1 text-[10px] text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <span>Jetzt anfragen</span>
+                    <span>{t('chat.partner.ui.askNow')}</span>
                     <ArrowRight className="w-3 h-3" />
                   </div>
                 </button>
@@ -1229,7 +1366,7 @@ export default function PartnerChat() {
         {input.startsWith('/') && Object.keys(slashCommands || {}).length > 0 && (
           <div className="mb-2 p-1.5 bg-ide-card border border-sky-500/30 rounded-lg flex flex-wrap gap-1.5 items-center animate-in fade-in">
             <span className="text-[10px] text-sky-400 font-mono flex items-center gap-1 pl-1">
-              <Sparkles className="w-3 h-3" /> Plugin Commands:
+              <Sparkles className="w-3 h-3" /> {t('chat.partner.ui.pluginCommandsLabel')}
             </span>
             {Object.values(slashCommands)
               .filter(cmd => `/${cmd.name}`.startsWith(input.trim().split(' ')[0].toLowerCase()))
@@ -1263,7 +1400,7 @@ export default function PartnerChat() {
                 handleSend();
               }
             }}
-            placeholder="Frag deinen KI-Partner... (Enter zum Senden, Shift+Enter für Zeilenumbruch)"
+            placeholder={t('chat.partner.ui.inputPlaceholder')}
             rows={2}
             className="w-full bg-transparent p-3 text-xs text-white placeholder-gray-500 resize-none focus:outline-none"
           />
@@ -1282,12 +1419,12 @@ export default function PartnerChat() {
                   }`}
                   title={
                     webSearchEnabled
-                      ? 'Live-Websuche aktiv (durchsucht das Web via DuckDuckGo & liefert Quellen für alle Modelle)'
-                      : 'Websearch aktivieren (ohne extra API-Key, funktioniert für alle Modelle)'
+                      ? t('chat.partner.ui.webSearchOnTooltip')
+                      : t('chat.partner.ui.webSearchOffTooltip')
                   }
                 >
                   <Globe className={`w-3.5 h-3.5 ${webSearchEnabled ? 'text-sky-400' : ''}`} />
-                  <span>Websearch</span>
+                  <span>{t('chat.partner.ui.webSearchBtn')}</span>
                   {webSearchEnabled && (
                     <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />
                   )}
@@ -1297,8 +1434,8 @@ export default function PartnerChat() {
                 <BrainCircuit className="w-3 h-3 text-blue-400 flex-shrink-0" />
                 <span className="truncate">
                   {hasWebSearchPlugin && webSearchEnabled
-                    ? 'Web-Quellen werden automatisch einbezogen'
-                    : 'Analytischer KI-Partner • Fundierte Beratung & Sparring'}
+                    ? t('chat.partner.ui.webSourcesHint')
+                    : t('chat.partner.ui.partnerFooterHint')}
                 </span>
               </span>
             </div>
@@ -1310,7 +1447,7 @@ export default function PartnerChat() {
                 className="flex items-center gap-1 px-3 py-1 rounded-lg bg-red-600/80 hover:bg-red-600 text-white text-xs font-medium transition-colors cursor-pointer"
               >
                 <Square className="w-3 h-3 fill-current" />
-                <span>Stop</span>
+                <span>{t('chat.partner.ui.stopBtn')}</span>
               </button>
             ) : (
               <button
@@ -1324,7 +1461,7 @@ export default function PartnerChat() {
                 }`}
               >
                 <Send className="w-3 h-3" />
-                <span>Senden</span>
+                <span>{t('chat.partner.ui.sendBtn')}</span>
               </button>
             )}
           </div>

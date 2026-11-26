@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useApp } from '../../context/AppContext';
-import { optimizeImageForImg2Img, dataURLtoBlob } from '../../utils/maskUtils';
+import { useTranslation } from '../../context/I18nContext';
+import { optimizeImageForImg2Img, dataURLtoBlob, checkHasMaskPixels, CanvasHistoryManager, stepImageHistory } from '../../utils/maskUtils';
 import {
   Upload,
   Repeat,
@@ -23,10 +24,14 @@ import {
   Maximize2,
   Minimize2,
   Sliders,
-  Check
+  Check,
+  Undo2,
+  Redo2,
+  FlipHorizontal
 } from 'lucide-react';
 
 export default function CanvasViewport() {
+  const { t } = useTranslation();
   const {
     studioMode,
     setStudioMode,
@@ -56,19 +61,20 @@ export default function CanvasViewport() {
     clothesImage,
     setClothesImage,
     imageHistory,
+    setImageHistory,
     openImageModal,
     img2imgStrength,
     setImg2imgStrength
   } = useApp();
 
-  const isImg2ImgMode = studioMode === 'img2img' || studioMode === 'inpaint' || studioMode === 'clothes';
+  const isImg2ImgMode = studioMode === 'img2img' || studioMode === 'clothes';
 
   const currentDisplayItem = activeImageItem || (referenceImage ? {
     id: 'ref-display',
     dataUrl: referenceImage.dataUrl,
     blob: referenceImage.blob,
     name: referenceImage.name,
-    model: 'Uploaded Reference',
+    model: t('studios.image.canvas.uploadedRefModel'),
     size: '1:1',
     ratio: '1:1',
     prompt: referenceImage.name
@@ -79,9 +85,50 @@ export default function CanvasViewport() {
   const [modelDragOver, setModelDragOver] = useState(false);
   const [clothesDragOver, setClothesDragOver] = useState(false);
   const [isClothesModalOpen, setIsClothesModalOpen] = useState(false);
+  const [showClothesSetup, setShowClothesSetup] = useState(false);
 
   // In Clothes Swap mode, keep the 2 upload fields visible in the main viewport
   const isClothesSetup = studioMode === 'clothes';
+
+  // Canvas Mask Undo / Redo Manager
+  const historyMgrRef = useRef(new CanvasHistoryManager(30));
+  const [canUndoMask, setCanUndoMask] = useState(false);
+  const [canRedoMask, setCanRedoMask] = useState(false);
+
+  // Image History Undo & Redo calculations
+  const activeImageId = activeImageItem?.id;
+  const currentHistoryIdx = activeImageId != null
+    ? (imageHistory || []).findIndex((item) => item.id === activeImageId)
+    : -1;
+
+  const canUndoImage = (currentHistoryIdx !== -1 && currentHistoryIdx < (imageHistory?.length || 0) - 1)
+    || (referenceImage && activeImageItem && activeImageItem.dataUrl !== referenceImage.dataUrl);
+
+  const canRedoImage = currentHistoryIdx > 0
+    || (currentHistoryIdx === -1 && (imageHistory?.length || 0) > 0 && !activeImageItem);
+
+  const handleUndoImage = useCallback(() => {
+    const prevItem = stepImageHistory(imageHistory, activeImageId, 'back');
+    if (prevItem) {
+      setActiveImageItem(prevItem);
+    } else if (referenceImage && activeImageItem) {
+      // Revert to original uploaded reference
+      setActiveImageItem(null);
+    }
+  }, [imageHistory, activeImageId, referenceImage, activeImageItem, setActiveImageItem]);
+
+  const handleRedoImage = useCallback(() => {
+    const nextItem = stepImageHistory(imageHistory, activeImageId, 'forward');
+    if (nextItem) {
+      setActiveImageItem(nextItem);
+    }
+  }, [imageHistory, activeImageId, setActiveImageItem]);
+
+  const handleRevertToOriginalRef = useCallback(() => {
+    if (!referenceImage) return;
+    setActiveImageItem(null);
+    handleClearMask();
+  }, [referenceImage]);
 
   // Handle ESC key to close clothes modal
   useEffect(() => {
@@ -122,6 +169,71 @@ export default function CanvasViewport() {
     syncCanvas();
   }, [currentDisplayItem, studioMode, syncCanvas, isClothesModalOpen]);
 
+  // Save snapshot before any mask modification (stroke, clear, invert)
+  const saveSnapshotBeforeAction = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx || canvas.width === 0 || canvas.height === 0) return;
+    try {
+      const snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      historyMgrRef.current.push(snapshot);
+      setCanUndoMask(historyMgrRef.current.canUndo);
+      setCanRedoMask(historyMgrRef.current.canRedo);
+    } catch (e) {
+      console.error('Failed to save canvas snapshot:', e);
+    }
+  }, []);
+
+  // Clear mask undo/redo when image changes
+  useEffect(() => {
+    historyMgrRef.current.clear();
+    setCanUndoMask(false);
+    setCanRedoMask(false);
+  }, [currentDisplayItem?.id, currentDisplayItem?.dataUrl]);
+
+  // Undo mask change
+  const handleUndoMask = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !historyMgrRef.current.canUndo) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+
+    try {
+      const current = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const prev = historyMgrRef.current.undo(current);
+      if (prev) {
+        ctx.putImageData(prev, 0, 0);
+        setCanUndoMask(historyMgrRef.current.canUndo);
+        setCanRedoMask(historyMgrRef.current.canRedo);
+        setHasDrawnMask(checkHasMaskPixels(prev));
+      }
+    } catch (e) {
+      console.error('Failed to undo canvas mask:', e);
+    }
+  }, [setHasDrawnMask]);
+
+  // Redo mask change
+  const handleRedoMask = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !historyMgrRef.current.canRedo) return;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+
+    try {
+      const current = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const next = historyMgrRef.current.redo(current);
+      if (next) {
+        ctx.putImageData(next, 0, 0);
+        setCanUndoMask(historyMgrRef.current.canUndo);
+        setCanRedoMask(historyMgrRef.current.canRedo);
+        setHasDrawnMask(checkHasMaskPixels(next));
+      }
+    } catch (e) {
+      console.error('Failed to redo canvas mask:', e);
+    }
+  }, [setHasDrawnMask]);
+
   // Inpaint drawing logic
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -139,8 +251,10 @@ export default function CanvasViewport() {
     };
 
     const startDraw = (e) => {
-      if (studioMode !== 'inpaint' && studioMode !== 'clothes') return;
+      if (studioMode !== 'clothes') return;
+      if (e.button && e.button !== 0) return;
       isDrawingRef.current = true;
+      saveSnapshotBeforeAction();
       const { x, y } = getCanvasPos(e);
       lastPointRef.current = { x, y };
 
@@ -207,11 +321,12 @@ export default function CanvasViewport() {
       canvas.removeEventListener('touchmove', moveDraw);
       window.removeEventListener('touchend', stopDraw);
     };
-  }, [studioMode, brushMode, brushSize, setHasDrawnMask, isClothesModalOpen]);
+  }, [studioMode, brushMode, brushSize, setHasDrawnMask, isClothesModalOpen, saveSnapshotBeforeAction]);
 
   const handleClearMask = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    saveSnapshotBeforeAction();
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     setHasDrawnMask(false);
@@ -220,11 +335,12 @@ export default function CanvasViewport() {
   const handleInvertMask = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const w = canvas.width;
     const h = canvas.height;
     if (!w || !h) return;
 
+    saveSnapshotBeforeAction();
     const imgData = ctx.getImageData(0, 0, w, h);
     const data = imgData.data;
     for (let i = 0; i < data.length; i += 4) {
@@ -242,8 +358,45 @@ export default function CanvasViewport() {
       }
     }
     ctx.putImageData(imgData, 0, 0);
-    setHasDrawnMask(true);
+    setHasDrawnMask(checkHasMaskPixels(imgData));
   };
+
+  // Global Keyboard Shortcuts (Ctrl+Z / Ctrl+Y for mask or image undo/redo)
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (['INPUT', 'TEXTAREA'].includes(e.target?.tagName)) return;
+
+      const isMac = navigator.platform?.toUpperCase().indexOf('MAC') >= 0;
+      const isCmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;
+
+      if (isCmdOrCtrl && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          if (canRedoMask) {
+            handleRedoMask();
+          } else if (canRedoImage) {
+            handleRedoImage();
+          }
+        } else {
+          if (canUndoMask) {
+            handleUndoMask();
+          } else if (canUndoImage) {
+            handleUndoImage();
+          }
+        }
+      } else if (isCmdOrCtrl && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        if (canRedoMask) {
+          handleRedoMask();
+        } else if (canRedoImage) {
+          handleRedoImage();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [canUndoMask, canRedoMask, canUndoImage, canRedoImage, handleUndoMask, handleRedoMask, handleUndoImage, handleRedoImage]);
 
   const processModelFile = (file) => {
     if (!file || !file.type.startsWith('image/')) return;
@@ -256,7 +409,7 @@ export default function CanvasViewport() {
           name: file.name
         };
         setReferenceImage(refItem);
-        setActiveImageItem({
+        const activeItem = {
           id: Date.now(),
           dataUrl: optDataUrl,
           blob: optBlob,
@@ -265,7 +418,9 @@ export default function CanvasViewport() {
           size: '1:1',
           ratio: '1:1',
           prompt: file.name
-        });
+        };
+        setActiveImageItem(activeItem);
+        setImageHistory(prev => [activeItem, ...(prev || [])]);
         handleClearMask();
         if (clothesImage) {
           setIsClothesModalOpen(true);
@@ -311,12 +466,23 @@ export default function CanvasViewport() {
     });
   };
 
+  const handleRemoveActiveOrRef = () => {
+    const activeId = activeImageItem?.id;
+    if (activeId && imageHistory && imageHistory.some(item => item.id === activeId)) {
+      setImageHistory(prev => (prev || []).filter(item => item.id !== activeId));
+    }
+    setReferenceImage(null);
+    setActiveImageItem(null);
+    setClothesImage(null);
+    handleClearMask();
+  };
+
   const handleDownload = () => {
     const item = activeImageItem || currentDisplayItem;
     if (!item) return;
     const a = document.createElement('a');
     a.href = item.dataUrl;
-    a.download = `mosaicoder-${Date.now()}.png`;
+    a.download = `byokspace-${Date.now()}.png`;
     a.click();
   };
 
@@ -324,14 +490,14 @@ export default function CanvasViewport() {
     const item = activeImageItem || currentDisplayItem;
     if (!item) return;
     navigator.clipboard.writeText(item.dataUrl);
-    alert('Image Data URL copied to clipboard!');
+    alert(t('studios.image.canvas.copiedAlert'));
   };
 
   const handleSaveToProject = async () => {
     const item = activeImageItem || currentDisplayItem;
     if (!item) return;
     if (!rootHandle) {
-      alert('Please open a project folder in the explorer first!');
+      alert(t('studios.image.canvas.openFolderAlert'));
       return;
     }
     try {
@@ -341,9 +507,9 @@ export default function CanvasViewport() {
       const writable = await fileHandle.createWritable();
       await writable.write(blob);
       await writable.close();
-      alert(`Image saved directly into project: ${filename}`);
+      alert(t('studios.image.canvas.savedAlert', { filename }));
     } catch (err) {
-      alert(`Save failed: ${err.message}`);
+      alert(t('studios.image.canvas.saveFailedAlert', { error: err.message }));
     }
   };
 
@@ -367,7 +533,61 @@ export default function CanvasViewport() {
     <div className="flex-1 flex flex-col h-full bg-[#14151d] overflow-hidden relative">
       {/* Top Canvas Action Bar */}
       <div className="h-9 bg-ide-panel border-b border-ide-border px-3 flex items-center justify-between flex-shrink-0 select-none text-xs">
-        <div className="flex items-center gap-2" />
+        <div className="flex items-center gap-2">
+          {/* Undo / Redo buttons for image history & mask */}
+          <div className="flex items-center bg-ide-subpanel rounded-md border border-ide-border p-0.5">
+            <button
+              type="button"
+              onClick={canUndoMask ? handleUndoMask : handleUndoImage}
+              disabled={!canUndoMask && !canUndoImage}
+              className="p-1 px-1.5 rounded text-gray-300 hover:text-white hover:bg-ide-card transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed flex items-center gap-1 text-[11px]"
+              title={
+                canUndoMask
+                  ? t('studios.image.canvas.undoMaskTooltip')
+                  : canUndoImage
+                  ? t('studios.image.canvas.undoImageTooltip')
+                  : t('studios.image.canvas.undoTooltip')
+              }
+            >
+              <Undo2 className="w-3.5 h-3.5 text-purple-400" />
+              <span className="hidden sm:inline">{t('studios.image.canvas.undoBtn')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={canRedoMask ? handleRedoMask : handleRedoImage}
+              disabled={!canRedoMask && !canRedoImage}
+              className="p-1 px-1.5 rounded text-gray-300 hover:text-white hover:bg-ide-card transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed flex items-center gap-1 text-[11px]"
+              title={
+                canRedoMask
+                  ? t('studios.image.canvas.redoMaskTooltip')
+                  : canRedoImage
+                  ? t('studios.image.canvas.redoImageTooltip')
+                  : t('studios.image.canvas.redoTooltip')
+              }
+            >
+              <Redo2 className="w-3.5 h-3.5 text-purple-400" />
+              <span className="hidden sm:inline">{t('studios.image.canvas.redoBtn')}</span>
+            </button>
+          </div>
+
+          {referenceImage && currentDisplayItem?.dataUrl !== referenceImage.dataUrl && (
+            <button
+              type="button"
+              onClick={handleRevertToOriginalRef}
+              className="px-2 py-1 rounded bg-ide-subpanel border border-ide-border text-gray-300 hover:text-white hover:bg-ide-card transition-colors flex items-center gap-1 text-[11px]"
+              title={t('studios.image.canvas.revertOriginalTooltip')}
+            >
+              <RotateCcw className="w-3 h-3 text-pink-400" />
+              <span className="hidden md:inline">{t('studios.image.canvas.revertOriginalBtn')}</span>
+            </button>
+          )}
+
+          {currentHistoryIdx !== -1 && (imageHistory?.length || 0) > 1 && (
+            <span className="text-[10px] font-mono text-gray-400 hidden xl:inline px-1.5 py-0.5 rounded bg-ide-subpanel border border-ide-border/60">
+              {t('studios.image.canvas.imageIndexOfTotal', { current: currentHistoryIdx + 1, total: imageHistory.length })}
+            </span>
+          )}
+        </div>
 
         <div className="flex items-center gap-1.5">
           <input
@@ -381,10 +601,10 @@ export default function CanvasViewport() {
             type="button"
             onClick={() => fileInputRef.current?.click()}
             className="px-2 py-1 rounded bg-ide-subpanel border border-ide-border text-gray-300 hover:text-white hover:bg-ide-card flex items-center gap-1 transition-colors"
-            title="Upload Reference Image"
+            title={t('studios.image.canvas.uploadRefTooltip')}
           >
             <Upload className="w-3.5 h-3.5 text-purple-400" />
-            <span className="hidden sm:inline">Upload Ref</span>
+            <span className="hidden sm:inline">{t('studios.image.canvas.uploadRefBtn')}</span>
           </button>
 
           <button
@@ -396,10 +616,25 @@ export default function CanvasViewport() {
                 ? 'bg-ide-subpanel border-ide-border text-gray-300 hover:text-white hover:bg-ide-card'
                 : 'opacity-40 border-ide-border text-gray-500 cursor-not-allowed'
             }`}
-            title="Use active image as reference for Img2Img"
+            title={t('studios.image.canvas.useAsRefTooltip')}
           >
             <Repeat className="w-3.5 h-3.5 text-pink-400" />
-            <span className="hidden sm:inline">Use as Ref</span>
+            <span className="hidden sm:inline">{t('studios.image.canvas.useAsRefBtn')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRemoveActiveOrRef}
+            disabled={!activeImageItem && !referenceImage && !currentDisplayItem}
+            className={`px-2 py-1 rounded border transition-colors flex items-center gap-1 ${
+              activeImageItem || referenceImage || currentDisplayItem
+                ? 'bg-ide-subpanel border-ide-border text-gray-300 hover:text-red-400 hover:bg-ide-card hover:border-red-500/40'
+                : 'opacity-40 border-ide-border text-gray-500 cursor-not-allowed'
+            }`}
+            title={t('studios.image.canvas.removeTooltip')}
+          >
+            <Trash2 className="w-3.5 h-3.5 text-red-400" />
+            <span className="hidden sm:inline">{t('studios.image.canvas.removeBtn')}</span>
           </button>
 
           <div className="h-4 w-[1px] bg-ide-border mx-1" />
@@ -408,7 +643,7 @@ export default function CanvasViewport() {
             type="button"
             onClick={() => setIsZoom100(false)}
             className={`p-1 rounded text-gray-400 hover:text-white hover:bg-ide-card transition-colors ${!isZoom100 ? 'text-white bg-ide-card' : ''}`}
-            title="Fit to Screen"
+            title={t('studios.image.canvas.fitTooltip')}
           >
             <Maximize className="w-3.5 h-3.5" />
           </button>
@@ -416,7 +651,7 @@ export default function CanvasViewport() {
             type="button"
             onClick={() => setIsZoom100(true)}
             className={`p-1 rounded text-gray-400 hover:text-white hover:bg-ide-card transition-colors ${isZoom100 ? 'text-white bg-ide-card' : ''}`}
-            title="Actual Size (100%)"
+            title={t('studios.image.canvas.actualSizeTooltip')}
           >
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
@@ -425,7 +660,7 @@ export default function CanvasViewport() {
             onClick={() => currentDisplayItem && openImageModal(currentDisplayItem)}
             disabled={!currentDisplayItem}
             className="p-1 rounded text-gray-400 hover:text-white hover:bg-ide-card transition-colors disabled:opacity-40"
-            title="Im Modal vergrößern & Herunterladen"
+            title={t('studios.image.canvas.enlargeTooltip')}
           >
             <Maximize2 className="w-3.5 h-3.5 text-purple-400" />
           </button>
@@ -435,7 +670,7 @@ export default function CanvasViewport() {
             onClick={handleCopy}
             disabled={!activeImageItem}
             className="p-1 rounded text-gray-400 hover:text-white hover:bg-ide-card transition-colors disabled:opacity-40"
-            title="Copy Image URL"
+            title={t('studios.image.canvas.copyUrlTooltip')}
           >
             <Copy className="w-3.5 h-3.5" />
           </button>
@@ -444,7 +679,7 @@ export default function CanvasViewport() {
             onClick={handleDownload}
             disabled={!activeImageItem}
             className="p-1 rounded text-gray-400 hover:text-white hover:bg-ide-card transition-colors disabled:opacity-40"
-            title="Download PNG"
+            title={t('studios.image.canvas.downloadPngTooltip')}
           >
             <Download className="w-3.5 h-3.5" />
           </button>
@@ -453,95 +688,13 @@ export default function CanvasViewport() {
             onClick={handleSaveToProject}
             disabled={!activeImageItem}
             className="px-2 py-1 rounded bg-ide-accent text-white font-medium hover:bg-ide-accentHover flex items-center gap-1 transition-colors disabled:opacity-40"
-            title="Save into project folder"
+            title={t('studios.image.canvas.saveProjectTooltip')}
           >
             <Save className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Save to Project</span>
+            <span className="hidden md:inline">{t('studios.image.canvas.saveProjectBtn')}</span>
           </button>
         </div>
       </div>
-
-      {/* Floating Inpainting Brush Toolbar (Inpaint Mode only) */}
-      {studioMode === 'inpaint' && (
-        <div className="absolute top-12 left-1/2 -translate-x-1/2 z-30 bg-ide-panel/95 backdrop-blur border border-ide-border rounded-xl shadow-2xl px-3 py-1.5 flex items-center gap-3 text-xs select-none">
-          <div className="flex items-center bg-ide-card rounded-md p-0.5 border border-ide-border">
-            <button
-              type="button"
-              onClick={() => setBrushMode('brush')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs transition-colors ${
-                brushMode === 'brush' ? 'bg-ide-pink text-white font-medium' : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              <Paintbrush className="w-3.5 h-3.5" />
-              <span>Brush</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setBrushMode('eraser')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs transition-colors ${
-                brushMode === 'eraser' ? 'bg-ide-accent text-white font-medium' : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              <Eraser className="w-3.5 h-3.5" />
-              <span>Eraser</span>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-gray-400 text-[11px]">Size: {brushSize}px</span>
-            <input
-              type="range"
-              min="5"
-              max="100"
-              value={brushSize}
-              onChange={(e) => setBrushSize(parseInt(e.target.value, 10))}
-              className="w-20 cursor-pointer"
-            />
-          </div>
-
-          <div className="flex items-center bg-ide-card rounded-md p-0.5 border border-ide-border">
-            <button
-              type="button"
-              onClick={() => setMaskTarget('modify')}
-              className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] transition-colors ${
-                maskTarget === 'modify' ? 'bg-purple-600 text-white font-medium' : 'text-gray-400 hover:text-white'
-              }`}
-              title="Regenerate highlighted area"
-            >
-              <Wand2 className="w-3 h-3" />
-              <span>Modify Selected</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMaskTarget('protect')}
-              className={`flex items-center gap-1 px-2 py-1 rounded text-[11px] transition-colors ${
-                maskTarget === 'protect' ? 'bg-purple-600 text-white font-medium' : 'text-gray-400 hover:text-white'
-              }`}
-              title="Protect highlighted area"
-            >
-              <Shield className="w-3 h-3" />
-              <span>Protect Selected</span>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleInvertMask}
-            className="p-1.5 rounded hover:bg-ide-card text-gray-400 hover:text-white transition-colors"
-            title="Invert mask"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={handleClearMask}
-            className="p-1.5 rounded hover:bg-ide-card text-gray-400 hover:text-red-400 transition-colors"
-            title="Clear mask"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
 
       {/* Main Viewport Container */}
       <div
@@ -557,7 +710,7 @@ export default function CanvasViewport() {
           <div className="absolute inset-0 bg-[#0d0e14]/85 backdrop-blur-sm z-40 flex flex-col items-center justify-center p-4 text-center">
             <Loader2 className="w-10 h-10 text-pink-500 animate-spin mb-3" />
             <h3 className="text-sm font-semibold text-white mb-1">{imageLoadingMsg}</h3>
-            <p className="text-xs text-gray-400">Synthesizing pixels and artistic coherence...</p>
+            <p className="text-xs text-gray-400">{t('studios.image.canvas.synthesizingHint')}</p>
           </div>
         )}
 
@@ -570,11 +723,11 @@ export default function CanvasViewport() {
                 <div className="text-center mb-6">
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-pink-500/10 text-pink-300 border border-pink-500/20 mb-2">
                     <Shirt className="w-4 h-4 text-pink-400" />
-                    <span>Clothes Swap Studio</span>
+                    <span>{t('studios.image.canvas.clothesStudioBadge')}</span>
                   </div>
-                  <h2 className="text-lg font-bold text-white mb-1">Model & Clothes Swap</h2>
+                  <h2 className="text-lg font-bold text-white mb-1">{t('studios.image.canvas.clothesStudioTitle')}</h2>
                   <p className="text-xs text-gray-400 max-w-md mx-auto">
-                    Füge hier jeweils ein Foto für <strong>Model</strong> und <strong>Clothes</strong> hinzu:
+                    {t('studios.image.canvas.clothesStudioSubtitlePre')}<strong>{t('studios.image.canvas.modelLabel')}</strong>{t('studios.image.canvas.clothesStudioSubtitleMid')}<strong>{t('studios.image.canvas.clothesLabel')}</strong>{t('studios.image.canvas.clothesStudioSubtitlePost')}
                   </p>
                 </div>
 
@@ -615,9 +768,9 @@ export default function CanvasViewport() {
                       <div className="flex items-center justify-between w-full mb-3">
                         <span className="text-xs font-bold uppercase tracking-wider text-purple-400 flex items-center gap-1.5 bg-purple-500/10 px-2.5 py-0.5 rounded-full border border-purple-500/20">
                           <User className="w-3.5 h-3.5" />
-                          <span>Model</span>
+                          <span>{t('studios.image.canvas.modelLabel')}</span>
                         </span>
-                        <span className="text-[11px] text-gray-400">Person / Porträt</span>
+                        <span className="text-[11px] text-gray-400">{t('studios.image.canvas.modelSublabel')}</span>
                       </div>
 
                       {referenceImage || activeImageItem ? (
@@ -636,12 +789,12 @@ export default function CanvasViewport() {
                               handleClearMask();
                             }}
                             className="absolute top-2 right-2 p-1 rounded-full bg-black/75 text-white hover:bg-red-600 transition-colors z-20"
-                            title="Model entfernen"
+                            title={t('studios.image.canvas.removeModelTooltip')}
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
                           <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center gap-2 pointer-events-none">
-                            <span className="text-xs text-white font-medium bg-black/70 px-2.5 py-1 rounded">Model ersetzen</span>
+                            <span className="text-xs text-white font-medium bg-black/70 px-2.5 py-1 rounded">{t('studios.image.canvas.replaceModelOverlay')}</span>
                           </div>
                         </div>
                       ) : (
@@ -649,9 +802,9 @@ export default function CanvasViewport() {
                           <div className="w-14 h-14 rounded-2xl bg-purple-600/20 border border-purple-500/30 flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform shadow-md">
                             <User className="w-7 h-7 text-purple-300" />
                           </div>
-                          <h3 className="text-sm font-semibold text-white mb-1">Model</h3>
+                          <h3 className="text-sm font-semibold text-white mb-1">{t('studios.image.canvas.modelLabel')}</h3>
                           <p className="text-xs text-gray-400 max-w-[200px] mx-auto">
-                            Foto der Person hierher ziehen oder auswählen
+                            {t('studios.image.canvas.dragModelHint')}
                           </p>
                         </div>
                       )}
@@ -666,7 +819,7 @@ export default function CanvasViewport() {
                       className="w-full py-2 px-3 rounded-xl bg-purple-600/80 hover:bg-purple-600 text-white text-xs font-medium flex items-center justify-center gap-1.5 transition-colors mt-2"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      <span>{referenceImage || activeImageItem ? 'Model ersetzen' : 'Model hochladen'}</span>
+                      <span>{referenceImage || activeImageItem ? t('studios.image.canvas.replaceModelOverlay') : t('studios.image.canvas.uploadModelBtn')}</span>
                     </button>
                   </div>
 
@@ -706,9 +859,9 @@ export default function CanvasViewport() {
                       <div className="flex items-center justify-between w-full mb-3">
                         <span className="text-xs font-bold uppercase tracking-wider text-pink-400 flex items-center gap-1.5 bg-pink-500/10 px-2.5 py-0.5 rounded-full border border-pink-500/20">
                           <Shirt className="w-3.5 h-3.5" />
-                          <span>Clothes</span>
+                          <span>{t('studios.image.canvas.clothesLabel')}</span>
                         </span>
-                        <span className="text-[11px] text-gray-400">Outfit / Kleidungsstück</span>
+                        <span className="text-[11px] text-gray-400">{t('studios.image.canvas.clothesSublabel')}</span>
                       </div>
 
                       {clothesImage ? (
@@ -725,12 +878,12 @@ export default function CanvasViewport() {
                               setClothesImage(null);
                             }}
                             className="absolute top-2 right-2 p-1 rounded-full bg-black/75 text-white hover:bg-red-600 transition-colors z-20"
-                            title="Clothes entfernen"
+                            title={t('studios.image.canvas.removeClothesTooltip')}
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
                           <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/thumb:opacity-100 transition-opacity flex items-center justify-center gap-2 pointer-events-none">
-                            <span className="text-xs text-white font-medium bg-black/70 px-2.5 py-1 rounded">Clothes ersetzen</span>
+                            <span className="text-xs text-white font-medium bg-black/70 px-2.5 py-1 rounded">{t('studios.image.canvas.replaceClothesOverlay')}</span>
                           </div>
                         </div>
                       ) : (
@@ -738,9 +891,9 @@ export default function CanvasViewport() {
                           <div className="w-14 h-14 rounded-2xl bg-pink-600/20 border border-pink-500/30 flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform shadow-md">
                             <Shirt className="w-7 h-7 text-pink-300" />
                           </div>
-                          <h3 className="text-sm font-semibold text-white mb-1">Clothes</h3>
+                          <h3 className="text-sm font-semibold text-white mb-1">{t('studios.image.canvas.clothesLabel')}</h3>
                           <p className="text-xs text-gray-400 max-w-[200px] mx-auto">
-                            Foto der Kleidung hierher ziehen oder auswählen
+                            {t('studios.image.canvas.dragClothesHint')}
                           </p>
                         </div>
                       )}
@@ -755,7 +908,7 @@ export default function CanvasViewport() {
                       className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white text-xs font-medium flex items-center justify-center gap-1.5 transition-all mt-2"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      <span>{clothesImage ? 'Clothes ersetzen' : 'Clothes hochladen'}</span>
+                      <span>{clothesImage ? t('studios.image.canvas.replaceClothesOverlay') : t('studios.image.canvas.uploadClothesBtn')}</span>
                     </button>
                   </div>
                 </div>
@@ -767,8 +920,8 @@ export default function CanvasViewport() {
                       <Sparkles className="w-4 h-4 text-pink-400 shrink-0" />
                       <span>
                         {clothesImage
-                          ? 'Model & Clothes sind geladen! Klicke auf "Im Canvas öffnen" zum Starten.'
-                          : 'Model ist geladen! Füge noch das gewünschte Kleidungsstück hinzu.'}
+                          ? t('studios.image.canvas.clothesBothReady')
+                          : t('studios.image.canvas.clothesNeedClothes')}
                       </span>
                     </span>
                     <button
@@ -781,7 +934,7 @@ export default function CanvasViewport() {
                       }`}
                     >
                       <Maximize2 className="w-4 h-4" />
-                      <span>Im Canvas öffnen</span>
+                      <span>{t('studios.image.canvas.openInCanvasBtn')}</span>
                     </button>
                   </div>
                 )}
@@ -790,10 +943,10 @@ export default function CanvasViewport() {
                 {activeImageItem && activeImageItem.model?.includes('Clothes') && (
                   <div className="mt-3 p-3 rounded-xl bg-purple-950/30 border border-purple-500/30 flex items-center justify-between shadow-md">
                     <div className="flex items-center gap-3">
-                      <img src={activeImageItem.dataUrl} alt="Ergebnis" className="w-11 h-11 rounded-lg object-cover border border-purple-500/40 shrink-0" />
+                      <img src={activeImageItem.dataUrl} alt="Result" className="w-11 h-11 rounded-lg object-cover border border-purple-500/40 shrink-0" />
                       <div>
-                        <span className="text-xs font-semibold text-white block">Letztes Clothes Swap Ergebnis</span>
-                        <span className="text-[11px] text-gray-400 font-mono">{activeImageItem.timestamp || 'Neu generiert'}</span>
+                        <span className="text-xs font-semibold text-white block">{t('studios.image.canvas.latestClothesResult')}</span>
+                        <span className="text-[11px] text-gray-400 font-mono">{activeImageItem.timestamp || t('studios.image.canvas.newlyGenerated')}</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -803,7 +956,7 @@ export default function CanvasViewport() {
                         className="px-3 py-1.5 rounded-lg bg-ide-card hover:bg-ide-subpanel text-white text-xs border border-ide-border transition-colors flex items-center gap-1.5"
                       >
                         <Maximize2 className="w-3.5 h-3.5 text-pink-400" />
-                        <span>Im Canvas ansehen</span>
+                        <span>{t('studios.image.canvas.viewInCanvasBtn')}</span>
                       </button>
                       <button
                         type="button"
@@ -811,7 +964,7 @@ export default function CanvasViewport() {
                         className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-medium transition-colors flex items-center gap-1.5 shadow"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>Vollbild & Download</span>
+                        <span>{t('studios.image.canvas.fullscreenDownloadBtn')}</span>
                       </button>
                     </div>
                   </div>
@@ -829,17 +982,8 @@ export default function CanvasViewport() {
               >
                 {/* Mode-specific Badge */}
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium mb-4 bg-ide-card border border-ide-border text-gray-300">
-                  {studioMode === 'inpaint' ? (
-                    <>
-                      <Paintbrush className="w-3.5 h-3.5 text-pink-400" />
-                      <span>Inpaint & Mask Modus</span>
-                    </>
-                  ) : (
-                    <>
-                      <Repeat className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Image to Image Modus</span>
-                    </>
-                  )}
+                  <Repeat className="w-3.5 h-3.5 text-purple-400" />
+                  <span>{t('studios.image.canvas.img2imgModeBadge')}</span>
                 </div>
 
                 {/* Glowing Upload Icon */}
@@ -849,16 +993,12 @@ export default function CanvasViewport() {
 
                 {/* Title */}
                 <h2 className="text-base font-semibold text-white mb-2">
-                  {studioMode === 'inpaint'
-                    ? 'Bild für Inpainting & Maskieren hochladen'
-                    : 'Ausgangsbild für Image-to-Image hochladen'}
+                  {t('studios.image.canvas.img2imgTitle')}
                 </h2>
 
                 {/* Description */}
                 <p className="text-xs text-gray-400 max-w-md mx-auto mb-6 leading-relaxed">
-                  {studioMode === 'inpaint'
-                    ? 'Ziehe ein Bild hierher oder klicke zum Auswählen. Danach kannst du mit dem Pinsel gezielt Bildbereiche markieren, die neu generiert werden sollen.'
-                    : 'Ziehe ein Referenzbild hierher oder klicke zum Auswählen, um Stil, Farben oder Bildinhalte per Prompt zu transformieren.'}
+                  {t('studios.image.canvas.img2imgDesc')}
                 </p>
 
                 {/* Primary Upload Button */}
@@ -872,7 +1012,7 @@ export default function CanvasViewport() {
                     className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-medium text-xs shadow-lg shadow-purple-900/40 flex items-center gap-2 transition-all transform group-hover:scale-105"
                   >
                     <Upload className="w-4 h-4" />
-                    <span>Bild auswählen</span>
+                    <span>{t('studios.image.canvas.selectImageBtn')}</span>
                   </button>
                 </div>
 
@@ -880,15 +1020,15 @@ export default function CanvasViewport() {
                 <div className="mt-5 pt-4 border-t border-ide-border/60 flex items-center justify-center gap-3 text-[11px] text-gray-500">
                   <span>PNG, JPG, WEBP</span>
                   <span>•</span>
-                  <span>Drag & Drop aktiv</span>
+                  <span>{t('studios.image.canvas.dragDropActive')}</span>
                   <span>•</span>
-                  <span>Automatisch optimiert</span>
+                  <span>{t('studios.image.canvas.autoOptimized')}</span>
                 </div>
 
                 {/* Quick History Picker */}
                 {imageHistory && imageHistory.length > 0 && (
                   <div className="mt-4 pt-3 border-t border-ide-border/40" onClick={(e) => e.stopPropagation()}>
-                    <span className="text-[11px] text-gray-400 block mb-2 font-medium">Oder aus bisherigen Bildern wählen:</span>
+                    <span className="text-[11px] text-gray-400 block mb-2 font-medium">{t('studios.image.canvas.orPickHistory')}</span>
                     <div className="flex items-center justify-center gap-2 overflow-x-auto py-1">
                       {imageHistory.slice(0, 5).map((histItem) => (
                         <button
@@ -898,7 +1038,7 @@ export default function CanvasViewport() {
                             openImageModal(histItem);
                           }}
                           className="w-10 h-10 rounded-lg overflow-hidden border border-ide-border hover:border-purple-500 hover:scale-110 transition-all opacity-70 hover:opacity-100 flex-shrink-0"
-                          title={histItem.prompt ? `${histItem.prompt} - Klicken zum Öffnen & Herunterladen` : 'Im Modal öffnen & Herunterladen'}
+                          title={histItem.prompt ? t('studios.image.canvas.openDownloadPromptTooltip', { prompt: histItem.prompt }) : t('studios.image.canvas.openDownloadTooltip')}
                         >
                           <img src={histItem.dataUrl} alt="History" className="w-full h-full object-cover" />
                         </button>
@@ -914,9 +1054,9 @@ export default function CanvasViewport() {
               <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-purple-600 to-pink-600 flex items-center justify-center mx-auto mb-3 text-white shadow-lg shadow-purple-900/40">
                 <Sparkles className="w-6 h-6" />
               </div>
-              <h2 className="text-base font-semibold text-white mb-1">AI Image Creation Studio</h2>
+              <h2 className="text-base font-semibold text-white mb-1">{t('studios.image.canvas.emptyStudioTitle')}</h2>
               <p className="text-xs text-gray-400 mb-4">
-                Wähle einen Modus oder gib unten einen Prompt ein, um beeindruckende Bilder zu generieren.
+                {t('studios.image.canvas.emptyStudioDesc')}
               </p>
               <div className="grid grid-cols-2 gap-2 text-left">
                 <div className="p-2.5 rounded-lg bg-ide-card border border-ide-border hover:border-purple-500 transition-colors cursor-pointer">
@@ -959,7 +1099,7 @@ export default function CanvasViewport() {
                 <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                   <span className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 text-white text-xs font-medium shadow-md flex items-center gap-1.5">
                     <Maximize2 className="w-3.5 h-3.5" />
-                    <span>Im Modal öffnen & Download</span>
+                    <span>{t('studios.image.canvas.openDownloadTooltip')}</span>
                   </span>
                 </div>
               </div>
@@ -987,14 +1127,14 @@ export default function CanvasViewport() {
                   <>
                     <img src={clothesImage.dataUrl} alt="Clothes" className="w-8 h-8 rounded-lg object-cover border border-pink-500/50" />
                     <div className="text-left">
-                      <span className="text-[10px] text-pink-400 font-bold block uppercase leading-tight">Clothes</span>
+                      <span className="text-[10px] text-pink-400 font-bold block uppercase leading-tight">{t('studios.image.canvas.clothesLabel')}</span>
                       <span className="text-[11px] text-gray-200 font-mono truncate max-w-[120px] block leading-tight">{clothesImage.name}</span>
                     </div>
                     <button
                       type="button"
-                      onClick={() => setShowClothesSetup(true)}
+                      onClick={() => setIsClothesModalOpen(true)}
                       className="ml-1 p-1 rounded hover:bg-white/10 text-gray-400 hover:text-white"
-                      title="Model & Clothes verwalten"
+                      title={t('studios.image.canvas.manageModelClothesTooltip')}
                     >
                       <RotateCcw className="w-3 h-3" />
                     </button>
@@ -1002,21 +1142,21 @@ export default function CanvasViewport() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setShowClothesSetup(true)}
+                    onClick={() => setIsClothesModalOpen(true)}
                     className="flex items-center gap-1.5 text-pink-300 hover:text-white font-medium text-[11px] px-1"
                   >
                     <Shirt className="w-3.5 h-3.5 text-pink-400 animate-pulse" />
-                    <span>+ Clothes Foto hinzufügen</span>
+                    <span>{t('studios.image.canvas.addClothesPhotoBtn')}</span>
                   </button>
                 )}
               </div>
             )}
 
-            {/* Inpainting Mask Canvas */}
+            {/* Mask Canvas (Clothes Swap mode only) */}
             <canvas
               ref={canvasRef}
               className={`absolute inset-0 w-full h-full cursor-crosshair z-10 ${
-                studioMode === 'inpaint' || studioMode === 'clothes' ? 'block' : 'hidden'
+                studioMode === 'clothes' ? 'block' : 'hidden'
               }`}
             />
 
@@ -1026,30 +1166,30 @@ export default function CanvasViewport() {
                 type="button"
                 onClick={() => currentDisplayItem && openImageModal(currentDisplayItem)}
                 className="px-2.5 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-gradient-to-r hover:from-purple-600 hover:to-pink-600 transition-all shadow flex items-center gap-1"
-                title="Im Modal öffnen & Herunterladen"
+                title={t('studios.image.canvas.openDownloadTooltip')}
               >
                 <Maximize2 className="w-3 h-3 text-pink-400" />
-                <span>Vorschau & Download</span>
+                <span>{t('studios.image.canvas.previewDownloadBtn')}</span>
               </button>
               {studioMode === 'clothes' ? (
                 <button
                   type="button"
-                  onClick={() => setShowClothesSetup(true)}
+                  onClick={() => setIsClothesModalOpen(true)}
                   className="px-2.5 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-pink-600 transition-colors shadow flex items-center gap-1"
-                  title="Model & Clothes 2-Felder-Ansicht"
+                  title={t('studios.image.canvas.twoFieldViewTooltip')}
                 >
                   <Shirt className="w-3 h-3 text-pink-400" />
-                  <span>Model & Clothes</span>
+                  <span>{t('studios.image.canvas.clothesStudioTitle')}</span>
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   className="px-2.5 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-purple-600 transition-colors shadow flex items-center gap-1"
-                  title="Neues Bild hochladen / ersetzen"
+                  title={t('studios.image.canvas.replaceImageTooltip')}
                 >
                   <Upload className="w-3 h-3 text-purple-300" />
-                  <span>Bild ersetzen</span>
+                  <span>{t('studios.image.canvas.replaceImageBtn')}</span>
                 </button>
               )}
               <button
@@ -1061,7 +1201,7 @@ export default function CanvasViewport() {
                   handleClearMask();
                 }}
                 className="p-1.5 rounded-md bg-black/80 backdrop-blur text-white text-xs hover:bg-red-600 transition-colors shadow"
-                title="Bilder entfernen"
+                title={t('studios.image.canvas.removeImagesTooltip')}
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -1069,28 +1209,19 @@ export default function CanvasViewport() {
                 type="button"
                 onClick={handleUseActiveAsRef}
                 className="px-2 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-purple-600 transition-colors shadow flex items-center gap-1"
-                title="Als Referenz für Img2Img verwenden"
+                title={t('studios.image.canvas.useAsRefTooltip')}
               >
                 <Repeat className="w-3 h-3" />
-                <span>Remix</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setStudioMode('inpaint')}
-                className="px-2 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-pink-600 transition-colors shadow flex items-center gap-1"
-                title="Maske zeichnen / Inpainting"
-              >
-                <Paintbrush className="w-3 h-3" />
-                <span>Inpaint</span>
+                <span>{t('studios.image.canvas.remixBtn')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setStudioMode('clothes')}
                 className="px-2 py-1 rounded-md bg-black/80 backdrop-blur text-white text-xs font-medium hover:bg-indigo-600 transition-colors shadow flex items-center gap-1"
-                title="Kleidung wechseln"
+                title={t('studios.image.canvas.changeClothesTooltip')}
               >
                 <Shirt className="w-3 h-3" />
-                <span>Clothes</span>
+                <span>{t('studios.image.canvas.clothesLabel')}</span>
               </button>
             </div>
 
@@ -1098,7 +1229,7 @@ export default function CanvasViewport() {
             <div className="absolute bottom-2 left-2 px-2 py-1 rounded-md bg-black/70 backdrop-blur text-[10px] font-mono text-gray-300 flex items-center gap-2 z-20">
               <span>{currentDisplayItem.ratio || currentDisplayItem.size || '1:1'}</span>
               <span>•</span>
-              <span className="text-purple-300">{currentDisplayItem.model || 'Reference Image'}</span>
+              <span className="text-purple-300">{currentDisplayItem.model || t('studios.image.canvas.refImageFallback')}</span>
             </div>
           </div>
         )}
@@ -1119,14 +1250,14 @@ export default function CanvasViewport() {
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-pink-500/15 border border-pink-500/30 text-pink-300 font-semibold text-xs">
                   <Shirt className="w-4 h-4 text-pink-400" />
-                  <span>Clothes Swap Canvas</span>
+                  <span>{t('studios.image.canvas.clothesCanvasTitle')}</span>
                 </div>
 
                 <div className="hidden sm:flex items-center gap-2 text-xs">
                   {/* Model Pill */}
                   <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-300 text-[11px]">
                     <User className="w-3 h-3" />
-                    <span className="truncate max-w-[120px]">{referenceImage?.name || activeImageItem?.name || 'Model'}</span>
+                    <span className="truncate max-w-[120px]">{referenceImage?.name || activeImageItem?.name || t('studios.image.canvas.modelLabel')}</span>
                   </span>
 
                   {/* Clothes Pill */}
@@ -1146,10 +1277,10 @@ export default function CanvasViewport() {
                   type="button"
                   onClick={() => setIsZoom100(!isZoom100)}
                   className="p-1.5 rounded-lg bg-ide-card hover:bg-ide-subpanel text-gray-400 hover:text-white border border-ide-border transition-colors text-xs flex items-center gap-1"
-                  title={isZoom100 ? "Zoom anpassen" : "100% Zoom"}
+                  title={isZoom100 ? t('studios.image.canvas.adjustZoomTooltip') : t('studios.image.canvas.zoom100Tooltip')}
                 >
                   {isZoom100 ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-                  <span className="text-[11px] hidden sm:inline">{isZoom100 ? 'Fit' : '100%'}</span>
+                  <span className="text-[11px] hidden sm:inline">{isZoom100 ? t('studios.image.canvas.fitLabel') : '100%'}</span>
                 </button>
 
                 {/* Close Modal */}
@@ -1157,7 +1288,7 @@ export default function CanvasViewport() {
                   type="button"
                   onClick={() => setIsClothesModalOpen(false)}
                   className="p-1.5 rounded-lg bg-ide-card hover:bg-red-500/20 text-gray-400 hover:text-red-400 border border-ide-border transition-colors"
-                  title="Schließen"
+                  title={t('studios.image.canvas.closeBtn')}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1176,7 +1307,7 @@ export default function CanvasViewport() {
                     }`}
                   >
                     <Paintbrush className="w-3.5 h-3.5" />
-                    <span>Pinsel</span>
+                    <span>{t('studios.image.canvas.brushBtn')}</span>
                   </button>
                   <button
                     type="button"
@@ -1186,7 +1317,7 @@ export default function CanvasViewport() {
                     }`}
                   >
                     <Eraser className="w-3.5 h-3.5" />
-                    <span>Radierer</span>
+                    <span>{t('studios.image.canvas.eraserBtn')}</span>
                   </button>
                 </div>
 
@@ -1202,22 +1333,46 @@ export default function CanvasViewport() {
                   />
                 </div>
 
+                {/* Undo & Redo in Modal */}
+                <div className="flex items-center bg-ide-card rounded-md p-0.5 border border-ide-border">
+                  <button
+                    type="button"
+                    onClick={handleUndoMask}
+                    disabled={!canUndoMask}
+                    className="flex items-center gap-1 px-2 py-1 rounded text-xs text-gray-300 hover:text-white disabled:opacity-30 disabled:hover:text-gray-300 disabled:cursor-not-allowed transition-colors"
+                    title={t('studios.image.canvas.undoMaskTooltip')}
+                  >
+                    <Undo2 className="w-3.5 h-3.5 text-pink-400" />
+                    <span>{t('studios.image.canvas.undoBtn')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRedoMask}
+                    disabled={!canRedoMask}
+                    className="flex items-center gap-1 px-2 py-1 rounded text-xs text-gray-300 hover:text-white disabled:opacity-30 disabled:hover:text-gray-300 disabled:cursor-not-allowed transition-colors"
+                    title={t('studios.image.canvas.redoMaskTooltip')}
+                  >
+                    <Redo2 className="w-3.5 h-3.5 text-pink-400" />
+                    <span>{t('studios.image.canvas.redoBtn')}</span>
+                  </button>
+                </div>
+
                 {hasDrawnMask && (
                   <button
                     type="button"
                     onClick={handleClearMask}
                     className="px-2 py-1 rounded bg-ide-card hover:bg-red-500/20 text-gray-300 hover:text-red-300 border border-ide-border text-[11px] flex items-center gap-1 transition-colors"
-                    title="Maske zurücksetzen"
+                    title={t('studios.image.canvas.clearMaskTooltip')}
                   >
-                    <RotateCcw className="w-3 h-3" />
-                    <span>Maske löschen</span>
+                    <Trash2 className="w-3 h-3" />
+                    <span>{t('studios.image.canvas.clearMaskBtn')}</span>
                   </button>
                 )}
               </div>
 
               <span className="text-[11px] text-gray-400 flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-pink-400" />
-                <span>Auto-Erkennung aktiv (Maskieren ist optional)</span>
+                <span>{t('studios.image.canvas.autoDetectionHint')}</span>
               </span>
             </div>
 
@@ -1228,7 +1383,7 @@ export default function CanvasViewport() {
                 <div className="absolute inset-0 bg-black/80 backdrop-blur-sm z-30 flex flex-col items-center justify-center p-4 text-center">
                   <Loader2 className="w-10 h-10 text-pink-500 animate-spin mb-3" />
                   <h3 className="text-sm font-semibold text-white mb-1">{imageLoadingMsg}</h3>
-                  <p className="text-xs text-gray-400">Kleidungstausch wird ausgeführt...</p>
+                  <p className="text-xs text-gray-400">{t('studios.image.canvas.swappingClothesSubtitle')}</p>
                 </div>
               )}
 
@@ -1257,7 +1412,7 @@ export default function CanvasViewport() {
                       className="w-10 h-10 rounded-lg object-cover border border-pink-500/50"
                     />
                     <div className="text-left">
-                      <span className="text-[10px] text-pink-400 font-bold uppercase tracking-wider block">Outfit</span>
+                      <span className="text-[10px] text-pink-400 font-bold uppercase tracking-wider block">{t('studios.image.canvas.outfitBadge')}</span>
                       <span className="text-xs text-gray-200 font-medium truncate max-w-[130px] block leading-tight">{clothesImage.name}</span>
                     </div>
                   </div>
@@ -1272,7 +1427,7 @@ export default function CanvasViewport() {
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-gray-400 flex items-center gap-1">
                     <Sliders className="w-3.5 h-3.5 text-pink-400" />
-                    <span>Strength:</span>
+                    <span>{t('studios.image.promptDock.strengthLabel')}</span>
                   </span>
                   <span className="text-xs font-mono text-purple-300 font-semibold w-8 text-center">
                     {img2imgStrength.toFixed(2)}
@@ -1303,10 +1458,10 @@ export default function CanvasViewport() {
                       document.body.removeChild(a);
                     }}
                     className="px-3.5 py-2 rounded-xl bg-ide-card hover:bg-ide-subpanel text-white text-xs border border-ide-border transition-colors flex items-center gap-1.5"
-                    title="Ergebnis herunterladen"
+                    title={t('studios.image.canvas.downloadResultTooltip')}
                   >
                     <Download className="w-3.5 h-3.5 text-pink-400" />
-                    <span>Download</span>
+                    <span>{t('studios.image.canvas.downloadBtn')}</span>
                   </button>
                 )}
 
@@ -1315,7 +1470,7 @@ export default function CanvasViewport() {
                   onClick={() => setIsClothesModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-ide-card hover:bg-ide-subpanel text-gray-300 hover:text-white border border-ide-border text-xs font-medium transition-colors"
                 >
-                  Schließen
+                  {t('studios.image.canvas.closeBtn')}
                 </button>
 
                 <button
@@ -1335,7 +1490,7 @@ export default function CanvasViewport() {
                   ) : (
                     <Wand2 className="w-4 h-4" />
                   )}
-                  <span>{isGeneratingImage ? 'Tausche Kleidung...' : 'Swap Clothes ausführen'}</span>
+                  <span>{isGeneratingImage ? t('studios.image.canvas.swappingClothesBtn') : t('studios.image.canvas.runClothesSwapBtn')}</span>
                 </button>
               </div>
             </div>

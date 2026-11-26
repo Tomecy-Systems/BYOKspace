@@ -11,14 +11,17 @@ import {
   Check,
   Film
 } from 'lucide-react';
+import { useTranslation } from '../../context/I18nContext';
 
 export default function VideoPlayer({
   src,
   poster = null,
-  title = 'Video Vorschau',
+  title,
   aspectRatio = '16:9',
   onDownload = null
 }) {
+  const { t } = useTranslation();
+  const displayTitle = title ?? t('studios.video.player.defaultTitle');
   const videoRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -108,8 +111,8 @@ export default function VideoPlayer({
     return (
       <div className="w-full aspect-video rounded-xl bg-ide-panel/60 border border-dashed border-ide-border flex flex-col items-center justify-center text-gray-500 p-6 text-center">
         <Film className="w-12 h-12 text-gray-600 mb-2 stroke-1" />
-        <p className="text-xs font-medium text-gray-400">Kein Video geladen</p>
-        <p className="text-[11px] text-gray-500 mt-1">Generiere ein Video per Text-to-Video oder Image-to-Video</p>
+        <p className="text-xs font-medium text-gray-400">{t('studios.video.player.emptyTitle')}</p>
+        <p className="text-[11px] text-gray-500 mt-1">{t('studios.video.player.emptyHint')}</p>
       </div>
     );
   }
@@ -123,7 +126,7 @@ export default function VideoPlayer({
   return (
     <div className="w-full rounded-xl overflow-hidden bg-black/90 border border-ide-border shadow-xl flex flex-col">
       {/* Video Container */}
-      <div className={`relative ${aspectClass} bg-black flex items-center justify-center group`}>
+      <div className={`relative ${aspectClass} bg-black flex items-center justify-center group`} title={displayTitle}>
         <video
           ref={videoRef}
           src={src}
@@ -141,7 +144,7 @@ export default function VideoPlayer({
             type="button"
             onClick={togglePlay}
             className="absolute inset-0 m-auto w-16 h-16 rounded-full bg-purple-600/90 text-white flex items-center justify-center shadow-2xl hover:bg-purple-500 hover:scale-110 transition-all pointer-events-auto"
-            title="Abspielen"
+            title={t('studios.video.player.playTooltip')}
           >
             <Play className="w-8 h-8 fill-current ml-1" />
           </button>
@@ -172,7 +175,7 @@ export default function VideoPlayer({
               type="button"
               onClick={togglePlay}
               className="p-1.5 rounded-lg bg-ide-subpanel hover:bg-purple-600 text-white transition-colors"
-              title={isPlaying ? 'Pause' : 'Play'}
+              title={isPlaying ? t('studios.video.player.pauseTooltip') : t('studios.video.player.playTooltip')}
             >
               {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
             </button>
@@ -183,7 +186,7 @@ export default function VideoPlayer({
                 if (videoRef.current) videoRef.current.currentTime = 0;
               }}
               className="p-1.5 rounded-lg bg-ide-subpanel hover:bg-ide-card text-gray-400 hover:text-white transition-colors"
-              title="Neu starten"
+              title={t('studios.video.player.restartTooltip')}
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
@@ -196,9 +199,9 @@ export default function VideoPlayer({
                   ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
                   : 'bg-ide-subpanel text-gray-400 border-ide-border'
               }`}
-              title="Endlosschleife"
+              title={t('studios.video.player.loopTooltip')}
             >
-              Loop
+              {t('studios.video.player.loopLabel')}
             </button>
 
             {/* Playback speed selector */}
@@ -225,7 +228,7 @@ export default function VideoPlayer({
               type="button"
               onClick={toggleMute}
               className="p-1.5 rounded-lg bg-ide-subpanel hover:bg-ide-card text-gray-400 hover:text-white transition-colors"
-              title={isMuted ? 'Ton an' : 'Stumm'}
+              title={isMuted ? t('studios.video.player.unmuteTooltip') : t('studios.video.player.muteTooltip')}
             >
               {isMuted ? <VolumeX className="w-4 h-4 text-red-400" /> : <Volume2 className="w-4 h-4" />}
             </button>
@@ -234,27 +237,27 @@ export default function VideoPlayer({
               type="button"
               onClick={handleCopyLink}
               className="p-1.5 rounded-lg bg-ide-subpanel hover:bg-ide-card text-gray-400 hover:text-white transition-colors"
-              title="Link kopieren"
+              title={t('studios.video.player.copyLinkTooltip')}
             >
               {isCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4" />}
             </button>
 
             <a
               href={src}
-              download="mosaicoder_generated_video.mp4"
+              download="byokspace_generated_video.mp4"
               onClick={onDownload}
               className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-medium transition-colors"
-              title="Video herunterladen (MP4)"
+              title={t('studios.video.player.downloadTooltip')}
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Download</span>
+              <span className="hidden sm:inline">{t('studios.video.player.downloadLabel')}</span>
             </a>
 
             <button
               type="button"
               onClick={handleFullscreen}
               className="p-1.5 rounded-lg bg-ide-subpanel hover:bg-ide-card text-gray-400 hover:text-white transition-colors"
-              title="Vollbild"
+              title={t('studios.video.player.fullscreenTooltip')}
             >
               <Maximize2 className="w-4 h-4" />
             </button>

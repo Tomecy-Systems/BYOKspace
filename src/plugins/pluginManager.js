@@ -1,5 +1,5 @@
 /**
- * Mosaicoder Plugin Manager
+ * Byokspace Plugin Manager
  * Verwaltet den gesamten Lebenszyklus aller installierten Plugins.
  */
 
@@ -8,8 +8,12 @@ import { createPluginAPI } from './pluginAPI.js';
 import { pluginBus } from './pluginBus.js';
 import { PluginStorage } from './pluginStorage.js';
 import { inspectPluginInSandbox, createSandboxedPluginRuntime } from './pluginSandbox.js';
+import { t as i18nT } from '../i18n/index.js';
 
-const PLUGINS_STORAGE_KEY = 'mosaicoder_installed_plugins_v1';
+const PLUGINS_STORAGE_KEY = 'byokspace_installed_plugins_v1';
+const LEGACY_PLUGINS_STORAGE_KEY = 'mosaicoder_installed_plugins_v1';
+const CORE_STATE_STORAGE_KEY = 'byokspace_core_plugins_state_v1';
+const LEGACY_CORE_STATE_STORAGE_KEY = 'mosaicoder_core_plugins_state_v1';
 
 export class PluginManager {
   constructor(bridge) {
@@ -51,7 +55,7 @@ export class PluginManager {
   }
 
   _buildRecord(instance, rawCode, source = 'custom', enabled = true, options = {}) {
-    const isVerified = source === 'catalog' || String(instance.id || '').startsWith('com.mosaicoder.');
+    const isVerified = source === 'catalog' || String(instance.id || '').startsWith('com.byokspace.') || String(instance.id || '').startsWith('com.mosaicoder.');
     const defaultSandboxed = !isVerified && this._isExternalSource(source);
     const sandboxed = options.sandboxed !== undefined ? Boolean(options.sandboxed) : defaultSandboxed;
 
@@ -59,7 +63,7 @@ export class PluginManager {
       id: instance.id,
       name: instance.name,
       version: instance.version || '1.0.0',
-      author: instance.author || 'Unbekannt',
+      author: instance.author || i18nT('plugins.runtime.manager.unknownAuthor'),
       description: instance.description || '',
       icon: instance.icon || 'Puzzle',
       permissions: instance.permissions || [],
@@ -87,7 +91,7 @@ export class PluginManager {
       id: p.id,
       name: p.name,
       version: p.version || '1.0.0',
-      author: p.author || 'Unbekannt',
+      author: p.author || i18nT('plugins.runtime.manager.unknownAuthor'),
       description: p.description || '',
       icon: p.icon || 'Puzzle',
       permissions: p.permissions || [],
@@ -96,7 +100,8 @@ export class PluginManager {
       minAppVersion: p.minAppVersion || '',
       pricing: p.pricing || 'free',
       tags: p.tags || [],
-      verified: Boolean(p.verified || p.source === 'catalog' || String(p.id || '').startsWith('com.mosaicoder.')),
+      verified: Boolean(p.verified || p.source === 'catalog' || p.isCore || String(p.id || '').startsWith('com.byokspace.') || String(p.id || '').startsWith('com.mosaicoder.')),
+      isCore: Boolean(p.isCore),
       sandboxed: Boolean(p.sandboxed),
       enabled: p.enabled,
       status: p.status, // 'active' | 'disabled' | 'error'
@@ -107,40 +112,88 @@ export class PluginManager {
   }
 
   /**
-   * Initialisiert und lädt alle gespeicherten Plugins beim Start.
+   * Initialisiert und lädt alle gespeicherten Plugins sowie Core-Plugins beim Start.
+   * @param {Array} [corePlugins=[]]
    */
-  async init() {
+  async init(corePlugins = []) {
     try {
-      const savedRaw = localStorage.getItem(PLUGINS_STORAGE_KEY);
-      if (!savedRaw) return;
+      // 1. Core-Plugins laden & Zustand synchronisieren
+      let coreStates = {};
+      try {
+        const savedCoreStates = localStorage.getItem(CORE_STATE_STORAGE_KEY) || localStorage.getItem(LEGACY_CORE_STATE_STORAGE_KEY);
+        if (savedCoreStates) {
+          coreStates = JSON.parse(savedCoreStates);
+        }
+      } catch (err) {
+        console.warn('[PluginManager] Fehler beim Lesen des Core-Plugin-Zustands:', err);
+      }
 
-      const savedList = JSON.parse(savedRaw);
-      for (const item of savedList) {
-        try {
-          const useSandbox = Boolean(item.sandboxed) && typeof document !== 'undefined';
-          const instance = useSandbox
-            ? await inspectPluginInSandbox(item.rawCode)
-            : await loadPluginFromSource(item.rawCode);
-          const record = this._buildRecord(
-            instance,
-            item.rawCode,
-            item.source || 'custom',
-            item.enabled !== false,
-            { sandboxed: item.sandboxed }
-          );
+      for (const cp of (corePlugins || [])) {
+        if (!cp || !cp.id) continue;
+        const isEnabled = coreStates[cp.id] !== undefined ? Boolean(coreStates[cp.id]) : true;
+        const record = {
+          id: cp.id,
+          name: cp.name,
+          version: cp.version || '1.0.0',
+          author: cp.author || 'Byokspace Core',
+          description: cp.description || '',
+          icon: cp.icon || 'Puzzle',
+          permissions: cp.permissions || [],
+          homepage: cp.homepage || '',
+          updateUrl: '',
+          minAppVersion: cp.minAppVersion || '',
+          pricing: 'free',
+          tags: cp.tags || ['Core', 'Studio'],
+          verified: true,
+          isCore: true,
+          sandboxed: false,
+          instance: cp,
+          rawCode: '',
+          source: 'core',
+          enabled: isEnabled,
+          status: 'disabled',
+          error: null
+        };
 
-          this.plugins.set(record.id, record);
+        this.plugins.set(record.id, record);
 
-          if (record.enabled) {
-            await this.activatePlugin(record.id);
+        if (isEnabled) {
+          await this.activatePlugin(record.id);
+        }
+      }
+
+      // 2. Gespeicherte Community & Custom Plugins laden
+      const savedRaw = localStorage.getItem(PLUGINS_STORAGE_KEY) || localStorage.getItem(LEGACY_PLUGINS_STORAGE_KEY);
+      if (savedRaw) {
+        const savedList = JSON.parse(savedRaw);
+        for (const item of savedList) {
+          if (this.plugins.has(item.id)) continue;
+          try {
+            const useSandbox = Boolean(item.sandboxed) && typeof document !== 'undefined';
+            const instance = useSandbox
+              ? await inspectPluginInSandbox(item.rawCode)
+              : await loadPluginFromSource(item.rawCode);
+            const record = this._buildRecord(
+              instance,
+              item.rawCode,
+              item.source || 'custom',
+              item.enabled !== false,
+              { sandboxed: item.sandboxed }
+            );
+
+            this.plugins.set(record.id, record);
+
+            if (record.enabled) {
+              await this.activatePlugin(record.id);
+            }
+          } catch (loadErr) {
+            console.error(`[PluginManager] Fehler beim Wiederherstellen von Plugin ${item.id}:`, loadErr);
+            this.plugins.set(item.id, {
+              ...item,
+              status: 'error',
+              error: loadErr.message
+            });
           }
-        } catch (loadErr) {
-          console.error(`[PluginManager] Fehler beim Wiederherstellen von Plugin ${item.id}:`, loadErr);
-          this.plugins.set(item.id, {
-            ...item,
-            status: 'error',
-            error: loadErr.message
-          });
         }
       }
       this._notify();
@@ -151,26 +204,37 @@ export class PluginManager {
 
   _persist() {
     try {
-      const toSave = Array.from(this.plugins.values()).map(p => ({
-        id: p.id,
-        name: p.name,
-        version: p.version,
-        author: p.author,
-        description: p.description,
-        icon: p.icon,
-        permissions: p.permissions,
-        homepage: p.homepage,
-        updateUrl: p.updateUrl,
-        minAppVersion: p.minAppVersion,
-        pricing: p.pricing,
-        tags: p.tags,
-        verified: p.verified,
-        sandboxed: Boolean(p.sandboxed),
-        enabled: p.enabled,
-        source: p.source,
-        rawCode: p.rawCode
-      }));
-      localStorage.setItem(PLUGINS_STORAGE_KEY, JSON.stringify(toSave));
+      const coreStates = {};
+      const customList = [];
+
+      for (const p of this.plugins.values()) {
+        if (p.isCore) {
+          coreStates[p.id] = Boolean(p.enabled);
+        } else {
+          customList.push({
+            id: p.id,
+            name: p.name,
+            version: p.version,
+            author: p.author,
+            description: p.description,
+            icon: p.icon,
+            permissions: p.permissions,
+            homepage: p.homepage,
+            updateUrl: p.updateUrl,
+            minAppVersion: p.minAppVersion,
+            pricing: p.pricing,
+            tags: p.tags,
+            verified: p.verified,
+            sandboxed: Boolean(p.sandboxed),
+            enabled: p.enabled,
+            source: p.source,
+            rawCode: p.rawCode
+          });
+        }
+      }
+
+      localStorage.setItem(CORE_STATE_STORAGE_KEY, JSON.stringify(coreStates));
+      localStorage.setItem(PLUGINS_STORAGE_KEY, JSON.stringify(customList));
     } catch (e) {
       console.error('[PluginManager] Fehler beim Persistieren der Plugins:', e);
     }
@@ -225,14 +289,14 @@ export class PluginManager {
    */
   async updatePlugin(pluginId) {
     const record = this.plugins.get(pluginId);
-    if (!record) throw new Error('Plugin nicht gefunden.');
+    if (!record) throw new Error(i18nT('plugins.runtime.manager.pluginNotFound'));
     const targetUrl = record.updateUrl || (record.source?.startsWith('url:') ? record.source.slice(4) : '');
     if (!targetUrl) {
-      throw new Error('Dieses Plugin besitzt keine Update-URL.');
+      throw new Error(i18nT('plugins.runtime.manager.noUpdateUrl'));
     }
     const { plugin: nextPlugin, rawCode } = await loadPluginFromUrl(targetUrl);
     if (nextPlugin.id !== record.id) {
-      throw new Error(`Update-ID (${nextPlugin.id}) stimmt nicht mit "${record.id}" überein.`);
+      throw new Error(i18nT('plugins.runtime.manager.updateIdMismatch', { nextId: nextPlugin.id, id: record.id }));
     }
     await this.install(rawCode, record.source || `url:${targetUrl}`);
     return this.plugins.get(record.id);
@@ -302,7 +366,7 @@ export class PluginManager {
       this._runCleanups(pluginId);
       console.error(`[PluginManager] Fehler beim Aktivieren von ${pluginId}:`, err);
       record.status = 'error';
-      record.error = err.message || 'Unbekannter Aktivierungsfehler';
+      record.error = err.message || i18nT('plugins.runtime.manager.unknownActivationError');
       this._persist();
       this._notify();
       return false;
@@ -400,6 +464,12 @@ export class PluginManager {
   async uninstall(pluginId, deleteStorage = true) {
     const record = this.plugins.get(pluginId);
     if (!record) return;
+
+    // Core-Plugins können nicht vollständig deinstalliert werden, sondern werden nur deaktiviert
+    if (record.isCore) {
+      await this.deactivatePlugin(pluginId);
+      return;
+    }
 
     // 1. Deaktivieren & Aufräumen
     await this.deactivatePlugin(pluginId);

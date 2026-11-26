@@ -3,6 +3,8 @@
  * and looking up model metadata / AIR on Civitai (Solution B).
  */
 
+import { t as i18nT } from '../i18n/index.js';
+
 /**
  * Formats byte size into human readable string
  */
@@ -214,10 +216,10 @@ function parseCivitaiModelVersion(data) {
  * High-level processor for an uploaded or selected .safetensors file from disk
  */
 export async function processSafetensorsFile(file, onProgress = () => {}) {
-  onProgress({ step: 'reading_header', message: 'Lese Safetensors-Header vom Laufwerk...' });
+  onProgress({ step: 'reading_header', message: i18nT('services.safetensor.readingHeader') });
   const meta = await readSafetensorsMetadata(file);
 
-  onProgress({ step: 'hashing', message: 'Berechne digitalen Fingerabdruck (Hash)...' });
+  onProgress({ step: 'hashing', message: i18nT('services.safetensor.hashing') });
   
   // 1. Try fast AutoV1 hash first
   const autoV1 = await calculateAutoV1Hash(file);
@@ -225,17 +227,17 @@ export async function processSafetensorsFile(file, onProgress = () => {}) {
   let hashUsed = autoV1;
 
   if (autoV1) {
-    onProgress({ step: 'checking_civitai', message: `Prüfe Civitai-Katalog (Hash: ${autoV1})...` });
+    onProgress({ step: 'checking_civitai', message: i18nT('services.safetensor.checkingCivitai', { hash: autoV1 }) });
     civitaiMatch = await lookupCivitaiByHash(autoV1);
   }
 
   // 2. If AutoV1 didn't match and file is <= 256MB, try full SHA-256
   if (!civitaiMatch && file.size <= 256 * 1024 * 1024) {
-    onProgress({ step: 'sha256', message: 'Berechne vollständigen SHA-256...' });
+    onProgress({ step: 'sha256', message: i18nT('services.safetensor.sha256') });
     const fullSha = await calculateSha256(file);
     if (fullSha) {
       hashUsed = fullSha;
-      onProgress({ step: 'checking_civitai', message: `Prüfe Civitai mit SHA-256...` });
+      onProgress({ step: 'checking_civitai', message: i18nT('services.safetensor.checkingCivitaiSha') });
       civitaiMatch = await lookupCivitaiByHash(fullSha);
     }
   }
@@ -252,7 +254,7 @@ export async function processSafetensorsFile(file, onProgress = () => {}) {
       'base', 'output', 'latest'
     ]);
     if (cleanName.length > 3 && !genericNames.has(cleanName.toLowerCase())) {
-      onProgress({ step: 'searching', message: `Suche "${cleanName}" im Civitai-Katalog...` });
+      onProgress({ step: 'searching', message: i18nT('services.safetensor.searchingCivitai', { name: cleanName }) });
       const searchResults = await searchCivitaiByName(cleanName);
       if (searchResults && searchResults.length > 0) {
         const top = searchResults[0];
