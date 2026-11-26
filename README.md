@@ -1,11 +1,12 @@
 # 🌌 Byokspace v2.5
 
-> **Portable Web-based Code Studio & Creative AI Workspace** mit nativem Dateisystem-Zugriff (Chromium File System Access API), KI-Pair-Programmer mit nativem **Tool Calling (`write_file`)**, automatischer **Token-Limit-Fortsetzung**, **Snapshot-Undo-System** und vollwertigem **Creative Image Studio**.
+> **Portable Web-based AI Operating Environment & Creative Studio** mit nativem Dateisystem-Zugriff (Chromium File System Access API), KI-Pair-Programmer mit nativem **Tool Calling (`write_file`)**, automatischer **Token-Limit-Fortsetzung**, **Snapshot-Undo-System**, **Workflow Hub (Node-Engine / n8n-Adapter)** und einer vollständigen Suite für **Image, Voice, Video & Music Studio**.
 
 [![React](https://img.shields.io/badge/React-18.3-61dafb?logo=react&logoColor=black)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-6.0-646cff?logo=vite&logoColor=white)](https://vitejs.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4-38bdf8?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![CodeMirror](https://img.shields.io/badge/CodeMirror-6-d33a2c?logo=codemirror&logoColor=white)](https://codemirror.net/)
+[![i18n](https://img.shields.io/badge/i18n-EN%20%7C%20DE%20%7C%20PL%20%7C%20ES-success)](#-mehrsprachigkeit-i18n)
 [![License: Source-Available](https://img.shields.io/badge/License-Source--Available%20(Non--Commercial)-blue.svg)](LICENSE)
 
 ---
@@ -34,11 +35,16 @@
 
 - [Datenschutz & Transparenz (Kein Zugriff auf Keys/Daten)](#-100-datenschutz--transparenz-wo-liegen-daten--keys)
 - [Überblick & Highlights](#-überblick--highlights)
-- [Architektur & Dual-Mode Studio](#-architektur--dual-mode-studio)
+- [Architektur & Studios](#-architektur--studios)
   - [1. Code Studio & AI Coding Partner](#1-code-studio--ai-coding-partner)
   - [2. Creative Image Studio](#2-creative-image-studio)
+  - [3. Voice Studio (Speech-to-Text, Cloud TTS & ElevenLabs)](#3-voice-studio)
+  - [4. Video Studio (Text-to-Video, Image-to-Video & Kling/Runway/Luma)](#4-video-studio)
+  - [5. Music Studio & Sound FX (Suno AI, Stem Separator & Audio Analysis)](#5-music-studio--sound-fx)
+  - [6. Workflow Hub (Node DAG Engine & n8n Adapter)](#6-workflow-hub)
 - [Autonomes AI-Pair-Programming (Tool Calling & Auto-Continue)](#-autonomes-ai-pair-programming-tool-calling--auto-continue)
 - [Coding-Rollen & Multi-Modell-Workflows](#-coding-rollen--multi-modell-workflows)
+- [Mehrsprachigkeit (i18n)](#-mehrsprachigkeit-i18n)
 - [Smarte Modelfilterung & Schutz](#-smarte-modelfilterung--schutz)
 - [Unterstützte AI-Provider & Endpunkte (BYOK)](#-unterstützte-ai-provider--endpunkte-byok)
 - [Plugin-Ökosystem](#-plugin-ökosystem)
@@ -51,13 +57,16 @@
 
 ## 🌟 Überblick & Highlights
 
-Byokspace vereint zwei mächtige Werkzeuge in einer einzigen performanten Webanwendung:
+Byokspace vereint modernste generative KI-Werkzeuge und Entwicklertools in einer einzigen performanten Webanwendung:
 
-1. **Vollwertiger Web-Code-Editor** mit nativem Lese- und Schreibzugriff auf dein lokales Dateisystem ohne Server-Upload.
-2. **KI-Pair-Programmer der nächsten Generation** mit **nativem OpenAI/DeepSeek Tool Calling (`write_file`)**, automatischer **Token-Limit-Fortsetzung** und **Snapshot-Undo**.
-3. **Multi-Modell-Zusammenarbeit (Dual- & Parallel-Mode)**: Lass einen Software-Architekten (z. B. o3-mini oder Claude 3.7) das System planen und den Lead-Coder (z. B. DeepSeek V3 / Coder) die Dateien autonom umsetzen.
+1. **Vollwertiger Web-Code-Editor** mit nativem Lese- und Schreibzugriff auf dein lokales Dateisystem ohne Server-Upload (Chromium File System Access API).
+2. **KI-Pair-Programmer der nächsten Generation** mit **nativem Tool Calling (`write_file`, `read_file`, `list_files`)**, automatischer **Token-Limit-Fortsetzung** und **Snapshot-Undo**.
+3. **Multi-Modell-Zusammenarbeit (Dual- & Parallel-Mode)**: Lass einen Architekten (z. B. o3-mini oder Claude 3.7) das System planen und den Lead-Coder (z. B. DeepSeek V3 / Coder) die Dateien autonom umsetzen.
 4. **Professionelles Creative Image Studio** für moderne Bildmodelle mit Inpainting-Pinsel, Clothes Swap (Virtual Wardrobe), Image-to-Image und LoRA/Safetensors-Steuerung.
-5. **BYOK (Bring Your Own Key):** Keine erzwungenen Abonnements. Nutze deine eigenen Keys oder komplett kostenfreie lokale Modelle via Ollama / LM Studio.
+5. **Creative Multi-Modal Suite:** Dedizierte Studios für **Voice** (Whisper STT & ElevenLabs TTS), **Video** (Kling, Runway, Luma, MiniMax) und **Music & SFX** (Suno AI, Stem Separator & Audio Analysis).
+6. **Workflow Hub (ByokFlow / n8n Adapter):** Visuelle Canvas-Oberfläche für DAG-Automatisierungen zwischen Code, Studios und KI-Modellen.
+7. **BYOK (Bring Your Own Key):** Keine erzwungenen Abonnements. Nutze deine eigenen Keys oder komplett kostenfreie lokale Modelle via Ollama / LM Studio.
+8. **100% Mehrsprachig (i18n):** Vollständig lokalisiert in Englisch, Deutsch, Polnisch und Spanisch mit dynamischer Sprachumschaltung.
 
 ---
 
@@ -99,26 +108,44 @@ Frühere AI-Chat-Oberflächen scheitern oft an großen Programmieraufgaben: Werd
 
 ---
 
-## 🚀 Architektur & Dual-Mode Studio
+## 🚀 Architektur & Studios
 
-Im oberen Header kann nahtlos zwischen Code Studio und Image Studio gewechselt werden:
+Im oberen Header kann nahtlos zwischen allen Studios und Arbeitsbereichen gewechselt werden:
 
 ```mermaid
-flowchart LR
-    A["Byokspace Header"] --> B["💻 Code Studio"]
+flowchart TD
+    A["Byokspace Navigation"] --> B["💻 Code Studio"]
     A --> C["🎨 Image Studio"]
+    A --> D["🎙️ Voice Studio"]
+    A --> E["🎬 Video Studio"]
+    A --> F["🎵 Music & SFX Studio"]
+    A --> G["⚡ Workflow Hub"]
 
     B --> B1["Chromium File System API"]
     B --> B2["CodeMirror 6 Editor"]
     B --> B3["Tool Calling (write_file)"]
-    B --> B4["Auto-Continue Engine"]
-    B --> B5["Snapshot Revert System"]
+    B --> B4["Snapshot Undo System"]
 
-    C --> C1["Text to Image"]
-    C --> C2["Image to Image"]
-    C --> C3["Inpaint & Mask (Canvas)"]
-    C --> C4["Clothes Swap (Wardrobe)"]
-    C --> C5["LoRA & Safetensors"]
+    C --> C1["txt2img & img2img"]
+    C --> C2["Inpainting & Auto-Masking"]
+    C --> C3["Virtual Wardrobe (Clothes Swap)"]
+    C --> C4["LoRA & Safetensors"]
+
+    D --> D1["Whisper Speech-to-Text"]
+    D --> D2["ElevenLabs & Cloud TTS"]
+    D --> D3["Voice Archive & History"]
+
+    E --> E1["Text-to-Video & Image-to-Video"]
+    E --> E2["Kling / Runway / Luma Dream Machine"]
+    E --> E3["Task Polling & Video Player"]
+
+    F --> F1["Suno AI Text-to-Music (v3.5 / v4)"]
+    F --> F2["AI Lyrics Generator & Suno Tags"]
+    F --> F3["Stem Splitter & Audio Analysis"]
+
+    G --> G1["React Flow Canvas"]
+    G --> G2["n8n Workflow Adapter (Import/Export)"]
+    G --> G3["DAG Runner Engine"]
 ```
 
 ---
@@ -183,6 +210,84 @@ Das Image Studio bietet 4 spezialisierte Workflows:
 
 ---
 
+### 3. Voice Studio
+Das Voice Studio integriert moderne Sprach- und Audiomodelle für Audio-Transkription und Sprachsynthese:
+
+* **Speech-to-Text (Transkription):**
+  * Aufnahme direkt über das Mikrofon oder Datei-Upload (MP3, WAV, M4A, OGG, WebM).
+  * Leistungsstarke Transkription via **OpenAI Whisper** oder kompatible Endpunkte mit Zeitstempeln und automatischer Spracherkennung.
+  * 1-Klick-Übergabe des transkribierten Textes direkt in den KI-Chat oder Editor.
+* **Text-to-Speech (Synthese):**
+  * Unterstützung für **ElevenLabs** (Multilingual v2, Turbo 2.5, Dialogue v3), **OpenAI TTS** (tts-1, tts-1-hd) sowie **Kie.ai**-Modelle.
+  * Feineinstellung von Voice-Settings: Stability, Similarity Boost, Style Exaggeration und Speaker Boost.
+  * Browser-interne Web Speech API als kostenloser Offline-Fallback.
+* **Integrierter Audio-Player & History:**
+  * Wellenform-Visualisierung, Playback-Speed, Loop-Funktion und MP3-Download.
+  * Lokale Speicherung aller Sprachgenerierungen in IndexedDB (`Byokspace_VoiceDB_v1`).
+
+---
+
+### 4. Video Studio
+Generiere hochdynamische Videos direkt aus Text oder Bildern:
+
+* **Text-to-Video & Image-to-Video:**
+  * Unterstützte Spitzenmodelle: **Kling 1.5 Video**, **Runway Gen-3 Alpha**, **Luma Dream Machine**, **Hailuo MiniMax** und **Wan 2.1**.
+  * Parameterkontrolle: Prompt, Negative Prompt, Seitenverhältnis (`16:9`, `9:16`, `1:1`), Dauer (5s / 10s) und Bewegungskontrolle.
+* **Asynchrones Task-Polling:**
+  * Automatische Hintergrundabfrage des Renderstatus via Task-IDs ohne Blockieren der UI.
+* **Cinema Video Player:**
+  * Fullscreen-Modus, Frame-by-Frame Scrubbing, Loop und MP4-Direktdownload.
+  * Persistente Speicherung in IndexedDB (`Byokspace_VideoDB_v1`).
+
+---
+
+### 5. Music Studio & Sound FX
+Ein vollwertiges Studio für musikalische Komposition und Audiobearbeitung:
+
+* **Text-to-Song (Suno AI Integration):**
+  * Komponiere vollständige Songs mit Gesang und Instrumentierung über **Suno v3.5** und **Suno v4** (via Kie.ai).
+  * Genre-Presets (Lo-Fi, Synthwave, Cinematic Orchestral, Cyberpunk Rock, Chillhop etc.).
+* **AI Lyrics Generator & Suno Tags Catalog:**
+  * Strukturierter Songtext-Editor mit automatischer Tag-Injektion (`[Verse]`, `[Chorus]`, `[Drop]`, `[Bridge]`, `[Guitar Solo]`, `[Outro]`).
+  * KI-gestütztes Verfassen von Songtexten zu einem vorgegebenen Thema.
+* **Sound FX Synthese:**
+  * Kurze Geräuscheffekte und Ambient-Sounds für Spiele, Apps oder Videos (AudioGen, Stable Audio).
+* **Stem Separator & Demucs-Schnittstelle:**
+  * Trennung von Audio-Tracks in Einzelspuren: Vocals, Drums, Bass und sonstige Instrumente.
+* **Audio-to-Prompt & Musikanalyse:**
+  * Analysiere existierende Musikstücke auf Tempo (BPM), Tonart, Stimmung und Instrumente für gezieltes Prompting.
+
+---
+
+### 6. Workflow Hub
+Visuelle Knoten-basierte Automatisierungsbühne:
+
+* **React Flow Canvas:**
+  * Visuelles Erstellen komplexer Pipelines mit Drag-and-Drop Verbindungen.
+  * Node-Typen: `Trigger`, `LLM`, `Chat`, `File` (Dateisystem lesen/schreiben), `Studio` (Bilder generieren), `Logic` (If/Else-Bedingungen), `Http` (externe APIs) und `Section` (optische Gruppierung).
+* **n8n Workflow Adapter:**
+  * 100% kompatibler Import und Export von n8n-Workflow-JSONs.
+  * Nahtlose Portierbarkeit von Automatisierungen zwischen n8n und Byokspace.
+* **Autonomer Workflow Runner (DAG Engine):**
+  * Führt Workflows Schritt für Schritt aus, löst Abhängigkeiten auf und übergibt Ergebnisse dynamisch zwischen Code-Editor, Studios und Chat.
+* **Smart Detour Edge Routing:**
+  * Wähle zwischen klassischen Bezier-Kurven oder intelligentem Hindernis-Routing, um überlappende Verbindungen automatisch zu umgehen.
+
+---
+
+## 🌐 Mehrsprachigkeit (i18n)
+
+Byokspace ist von Grund auf internationalisiert und bietet vollwertige Übersetzungen für:
+
+* 🇬🇧 **English (en)**
+* 🇩🇪 **Deutsch (de)**
+* 🇵🇱 **Polski (pl)**
+* 🇪🇸 **Español (es)**
+
+Die Sprache kann jederzeit über den Globus-Button im Header gewechselt werden. Datumsformate, Pluralregeln und studio-spezifische Fachbegriffe passen sich in Echtzeit an.
+
+---
+
 ## 🎯 Smarte Modelfilterung & Schutz
 
 Um Fehlaufrufe und fehlerhafte Generierungen zu verhindern, besitzt Byokspace eine strikte **Capability-Engine**:
@@ -229,33 +334,46 @@ Ausführliche Dokumentation, API-Referenz und Beispiel-Plugins findest du in [PL
 ```text
 Byokspace/
 ├── api/
-│   └── chat.js                   # Vercel Serverless Edge Relay (SSRF-Schutz & CORS Proxy)
+│   ├── chat.js                   # Vercel Serverless Edge Relay (SSRF-Schutz & CORS Proxy)
+│   ├── search.js                 # Live DuckDuckGo Websearch Endpoint
+│   └── verify-license.js         # Lemonsqueezy Lizenzprüfungs-Endpoint
 ├── src/
 │   ├── components/
-│   │   ├── ImageStudio/          # Image Studio Komponenten (Canvas, Filmstrip, Wardrobe etc.)
-│   │   ├── Modals/               # Einstellungs- und Plugin-Dialoge
-│   │   ├── Chat.jsx              # AI Coding Partner mit Tool Calling & Snapshot-Undo
-│   │   ├── Editor.jsx            # CodeMirror 6 Editor mit Syntax-Highlighting
-│   │   ├── Header.jsx            # Kopfleiste mit Mode-Switcher & Sicherheitsstatus
-│   │   ├── PartnerChat.jsx       # Analytischer Partner-Chat
-│   │   └── Sidebar.jsx           # Dateibaum & Navigation
+│   │   ├── ImageStudio/          # Image Studio (Canvas, Inpainting, Wardrobe, LoRA)
+│   │   ├── VoiceStudio/          # Voice Studio (Whisper STT, ElevenLabs TTS, Player)
+│   │   ├── VideoStudio/          # Video Studio (Kling, Runway, Luma, Cinema Player)
+│   │   ├── MusicStudio/          # Music Studio (Suno AI, Stem Separator, Lyrics Gen)
+│   │   ├── Modals/               # Einstellungen, Profile, Plugins & FAQ Dialoge
+│   │   ├── Chat.jsx              # AI Pair Programmer (Tool Calling & Undo)
+│   │   ├── Editor.jsx            # CodeMirror 6 Multi-Tab Editor
+│   │   ├── Header.jsx            # Marken-Navigation, Studios & Sprachauswahl
+│   │   ├── PartnerChat.jsx       # Analytischer Multi-Modell Chat
+│   │   └── Sidebar.jsx           # Dateibaum, Workflow-Explorer & Navigation
 │   ├── context/
-│   │   ├── AppContext.jsx        # Globaler Zustand (Dateisystem, Provider, Keys, Settings)
-│   │   └── PluginContext.jsx     # Plugin-Lebenszyklus & EventBus
-│   ├── plugins/                  # Plugin-Architektur & Sandbox
+│   │   ├── AppContext.jsx        # Globaler State (Keys, Endpoints, Snapshots)
+│   │   ├── I18nContext.jsx       # Lokalisierung (en, de, pl, es)
+│   │   ├── NavigationContext.jsx # URL Routing & Tab-Wechsel
+│   │   └── PluginContext.jsx     # Plugin-Lebenszyklus & Registrierungen
+│   ├── i18n/                     # Sprachkataloge & Übersetzungen
+│   ├── plugins/
+│   │   ├── builtin/              # Core-Plugins (Chat, Studios, Workflow Hub)
+│   │   ├── workflow-hub/         # ByokFlow Engine, n8n-Adapter & Canvas
+│   │   ├── pluginAPI.js          # Berechtigungs-Facade für Plugins
+│   │   ├── pluginManager.js      # Plugin-Lebenszyklus & Storage
+│   │   └── pluginSandbox.js      # Isolierte iframe-Sandbox & RPC
 │   ├── utils/
-│   │   ├── aiTools.js            # Workspace Tools (write_file, read_file, list_files)
-│   │   ├── api.js                # AI Client mit Streaming, Tool-Call Parsing & Auto-Continue
-│   │   ├── fileParser.js         # Hybrid-Parser für Tool-Calls & <<<FILE:>>> Blöcke
-│   │   ├── fileSystem.js         # Chromium File System Access API Wrapper
-│   │   ├── localDB.js            # IndexedDB Speicherung (Sessions, Snapshots, Bilder)
-│   │   ├── maskUtils.js          # Canvas-Masken & Bayer-Dithering
-│   │   └── safetensorUtils.js    # Safetensor-Header-Parser & LoRA-Erkennung
-│   ├── App.jsx                   # Haupt-App-Container
-│   ├── index.css                 # Tailwind CSS Basis
+│   │   ├── aiTools.js            # Workspace Tool-Calling (write_file, read_file)
+│   │   ├── api.js                # AI Multi-Provider Client mit Streaming
+│   │   ├── fileSystem.js         # Chromium File System Access API
+│   │   ├── localDB.js            # IndexedDB Speicherung
+│   │   ├── musicService.js       # Suno & Audio Services
+│   │   ├── videoService.js       # Video Generation Task Engine
+│   │   └── voiceUtils.js         # Audio & Voice Processing
+│   ├── App.jsx                   # Hauptlayout & Bühnen-Manager
 │   └── main.jsx                  # React 18 Entry Point
+├── tests/                        # Node.js Unit- & Integrationstests
 ├── package.json                  # Projektabhängigkeiten & Scripts
-├── PLUGINS.md                    # Plugin-Entwicklerhandbuch
+├── PLUGINS.md                    # Ausführliches Plugin-Entwicklerhandbuch
 └── README.md                     # Diese Dokumentation
 ```
 
