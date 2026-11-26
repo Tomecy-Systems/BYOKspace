@@ -300,8 +300,8 @@ export default function SettingsView() {
           {/* Settings Sidebar Header */}
           <div className="p-4 border-b border-ide-border/80 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-lg overflow-hidden flex items-center justify-center bg-purple-950/40 border border-purple-500/30 shadow-sm">
-                <img src="/byokspace_logo.png" alt="Byokspace Logo" className="w-full h-full object-cover" />
+              <div className="flex items-center justify-center">
+                <img src="/byokspace_logo_white.png" alt="Byokspace Logo" style={{ height: '2rem' }} className="w-auto object-contain" />
               </div>
               <div>
                 <h2 className="text-sm font-semibold text-white">{t('settings.view.sidebarTitle')}</h2>

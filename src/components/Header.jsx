@@ -48,14 +48,15 @@ export default function Header() {
       {/* Left: Brand & Primary Mode Switcher */}
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2 pr-2 border-r border-ide-border">
-          <div className="h-7 flex items-center">
+          <div className="flex items-center">
             <img
-              src="/byokspace_logo.png"
+              src="/byokspace_logo_white.png"
               alt="Byokspace"
-              className="h-6 w-auto object-contain select-none"
+              style={{ height: '2.5rem' }}
+              className="w-auto object-contain select-none"
             />
           </div>
-          <span className="text-[10px] text-gray-500 font-mono hidden md:inline self-end mb-0.5">
+          <span className="text-[10px] text-gray-500 font-mono hidden md:inline self-end mb-1">
             v0.25
           </span>
         </div>
