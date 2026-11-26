@@ -1,116 +1,80 @@
 # 🌌 Byokspace v2.5
 
-> **Portable Web-based AI Operating Environment & Creative Studio** mit nativem Dateisystem-Zugriff (Chromium File System Access API), KI-Pair-Programmer mit nativem **Tool Calling (`write_file`)**, automatischer **Token-Limit-Fortsetzung**, **Snapshot-Undo-System**, **Workflow Hub (Node-Engine / n8n-Adapter)** und einer vollständigen Suite für **Image, Voice, Video & Music Studio**.
+> **Portable Web-based AI Operating Environment & Creative Studio** featuring native local file system access (Chromium File System Access API), an AI Pair Programmer with native **Tool Calling (`write_file`)**, automatic **Token Limit Continuation**, **Snapshot Undo System**, visual **Workflow Hub (Node DAG Engine / n8n Adapter)**, and a complete creative suite for **Image, Voice, Video & Music Studio**.
 
 [![React](https://img.shields.io/badge/React-18.3-61dafb?logo=react&logoColor=black)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-6.0-646cff?logo=vite&logoColor=white)](https://vitejs.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4-38bdf8?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![CodeMirror](https://img.shields.io/badge/CodeMirror-6-d33a2c?logo=codemirror&logoColor=white)](https://codemirror.net/)
-[![i18n](https://img.shields.io/badge/i18n-EN%20%7C%20DE%20%7C%20PL%20%7C%20ES-success)](#-mehrsprachigkeit-i18n)
+[![i18n](https://img.shields.io/badge/i18n-EN%20%7C%20DE%20%7C%20PL%20%7C%20ES-success)](#-multilingual-support-i18n)
 [![License: Source-Available](https://img.shields.io/badge/License-Source--Available%20(Non--Commercial)-blue.svg)](LICENSE)
 
 ---
 
-## 🔒 100% Datenschutz & Transparenz: Wo liegen Daten & Keys?
+## 🔒 100% Privacy & Transparency: Where Are Your Keys & Data Stored?
 
 > [!IMPORTANT]
-> **Wichtigste Klarstellung vorab:**
-> **Der Entwickler / Betreiber von Byokspace hat zu keinem Zeitpunkt Zugriff auf deine Daten, deinen Quellcode, deine Prompts oder deine API-Keys!**
-> Es existiert **kein externes Nutzerkonto**, **kein zentraler Datenserver** und **keine Telemetrie-Datenbank**. Die App läuft vollständig clientseitig in deinem Browser (bzw. auf deinem Rechner).
+> **Key Statement Upfront:**
+> **The developer / operator of Byokspace has zero access to your data, your source code, your prompts, or your API keys at any time!**
+> There is **no external user account**, **no central data backend**, and **no telemetry database**. The application executes completely client-side inside your browser (on your machine).
 
-### 🔍 Detaillierte Transparenz-Übersicht (Wo wird was gespeichert?)
+### 🔍 Detailed Transparency Matrix (Storage Locations)
 
-| Datenart | Speicherort | Zweck & Zugriff |
+| Data Type | Storage Location | Purpose & Access |
 | :--- | :--- | :--- |
-| **API-Keys (OpenAI, DeepSeek, Kie, Anthropic etc.)** | **`localStorage` deines Browsers** (z. B. `vibe_key_openai`, `vibe_endpoints_v3`) | Verbleibt exklusiv in deinem Browser. Keys werden ausschließlich direkt an den von dir konfigurierten KI-Endpunkt gesendet (als Authorization-Header). |
-| **Dein Quellcode & Projektordner** | **Ausschließlich auf deiner lokalen Festplatte** | Zugriff erfolgt über die offizielle `Chromium File System Access API`. Es findet **kein Upload** deiner Projektdateien auf fremde Server statt. |
-| **Chat-Verlauf & AI-Konversationen** | **`IndexedDB` deines Browsers** (`vibe_db / chat_sessions`) | Deine Chats liegen lokal in deiner Browser-Datenbank. Du kannst Sessions jederzeit lokal exportieren oder löschen. |
-| **Datei-Snapshots (Undo/Revert-Historie)** | **Lokaler React-State & IndexedDB** | Wenn die KI Dateien ändert, wird der vorherige Stand lokal zwischengespeichert, damit du per Klick auf `↩️ Alle Änderungen rückgängig` zum Originalzustand zurückkehren kannst. |
-| **Generierte Bilder & Masken** | **`IndexedDB` deines Browsers** (`vibe_db / image_generations`) | Generierte Bilder verbleiben lokal. Über den Button `In Projekt speichern` werden sie direkt in deinen lokalen Ordner geschrieben. |
-| **Optionale Relay-Funktion (`/api/chat`)** | **Flüchtige Vercel Edge Function (Stateless)** | Dient rein als CORS-Tunnel zur Umgehung von Browser-CORS-Restriktionen bei bestimmten Cloud-APIs. Es wird **nichts geloggt, gecacht oder persistiert**. Direkte lokale Endpunkte (Ollama, LM Studio) kontaktieren deinen Rechner immer direkt ohne Relay. |
+| **API Keys (OpenAI, DeepSeek, Kie, Anthropic, etc.)** | **Browser `localStorage`** (e.g. `vibe_key_openai`, `vibe_endpoints_v3`) | Stored exclusively inside your local browser. Keys are only sent directly to the AI endpoint configured by you (as an `Authorization` header). |
+| **Source Code & Workspace Files** | **Exclusively on your local disk** | Access is granted via the official `Chromium File System Access API`. There is **no upload** of your workspace files to remote servers. |
+| **Chat History & AI Conversations** | **Browser `IndexedDB`** (`Byokspace_Storage_v1` / `chats`) | Your conversation sessions reside in your local browser database. You can export or delete sessions locally at any time. |
+| **File Snapshots (Undo / Revert History)** | **Local React State & IndexedDB** | Before AI modifies files, previous file versions are snapshotted in local memory so you can click `↩️ Revert All Changes` to return to the original state. |
+| **Generated Media (Images, Audio, Video)** | **Browser `IndexedDB`** (`Byokspace_*DB_v1`) | Generated assets remain local. Using the `Save to Project` button writes them straight into your local directory. |
+| **Optional Relay Function (`/api/chat`)** | **Stateless Vercel Edge Function** | Acts solely as a transparent CORS tunnel to bypass browser CORS restrictions on certain third-party cloud APIs. **Nothing is logged, cached, or persisted**. Local endpoints (Ollama, LM Studio) connect straight to your machine without any relay. |
 
 ---
 
-## 📑 Inhaltsverzeichnis
+## 📑 Table of Contents
 
-- [Datenschutz & Transparenz (Kein Zugriff auf Keys/Daten)](#-100-datenschutz--transparenz-wo-liegen-daten--keys)
-- [Überblick & Highlights](#-überblick--highlights)
-- [Architektur & Studios](#-architektur--studios)
+- [Privacy & Transparency (Zero Third-Party Access)](#-100-privacy--transparency-where-are-your-keys--data-stored)
+- [Overview & Highlights](#-overview--highlights)
+- [Architecture & Studios](#-architecture--studios)
   - [1. Code Studio & AI Coding Partner](#1-code-studio--ai-coding-partner)
   - [2. Creative Image Studio](#2-creative-image-studio)
-  - [3. Voice Studio (Speech-to-Text, Cloud TTS & ElevenLabs)](#3-voice-studio)
-  - [4. Video Studio (Text-to-Video, Image-to-Video & Kling/Runway/Luma)](#4-video-studio)
-  - [5. Music Studio & Sound FX (Suno AI, Stem Separator & Audio Analysis)](#5-music-studio--sound-fx)
+  - [3. Voice Studio (Speech-to-Text & Cloud TTS)](#3-voice-studio)
+  - [4. Video Studio (Text-to-Video & Image-to-Video)](#4-video-studio)
+  - [5. Music Studio & Sound FX (Suno AI, Stems & Audio Analysis)](#5-music-studio--sound-fx)
   - [6. Workflow Hub (Node DAG Engine & n8n Adapter)](#6-workflow-hub)
-- [Autonomes AI-Pair-Programming (Tool Calling & Auto-Continue)](#-autonomes-ai-pair-programming-tool-calling--auto-continue)
-- [Coding-Rollen & Multi-Modell-Workflows](#-coding-rollen--multi-modell-workflows)
-- [Mehrsprachigkeit (i18n)](#-mehrsprachigkeit-i18n)
-- [Smarte Modelfilterung & Schutz](#-smarte-modelfilterung--schutz)
-- [Unterstützte AI-Provider & Endpunkte (BYOK)](#-unterstützte-ai-provider--endpunkte-byok)
-- [Plugin-Ökosystem](#-plugin-ökosystem)
-- [Projektstruktur](#-projektstruktur)
-- [Installation & Lokale Entwicklung](#-installation--lokale-entwicklung)
+- [Autonomous AI Pair Programming (Tool Calling & Auto-Continue)](#-autonomous-ai-pair-programming-tool-calling--auto-continue)
+- [Coding Roles & Multi-Model Workflows](#-coding-roles--multi-model-workflows)
+- [Multilingual Support (i18n)](#-multilingual-support-i18n)
+- [Smart Model Capability Engine](#-smart-model-capability-engine)
+- [Supported AI Providers & Endpoints (BYOK)](#-supported-ai-providers--endpoints-byok)
+- [Modular Plugin Ecosystem & Core Architecture](#-modular-plugin-ecosystem--core-architecture)
+  - [Modules as Toggable Plugins](#-modules-as-toggable-plugins)
+  - [Authoring Custom Plugins](#-authoring-custom-plugins)
+- [Project Structure](#-project-structure)
+- [Installation & Local Development](#-installation--local-development)
 - [Deployment (Vercel) & Edge Relay](#-deployment-vercel--edge-relay)
-- [Lizenz](#-lizenz)
+- [License](#-license)
 
 ---
 
-## 🌟 Überblick & Highlights
+## 🌟 Overview & Highlights
 
-Byokspace vereint modernste generative KI-Werkzeuge und Entwicklertools in einer einzigen performanten Webanwendung:
+Byokspace unifies cutting-edge generative AI models and production developer tooling inside a single lightweight, high-performance web workspace:
 
-1. **Vollwertiger Web-Code-Editor** mit nativem Lese- und Schreibzugriff auf dein lokales Dateisystem ohne Server-Upload (Chromium File System Access API).
-2. **KI-Pair-Programmer der nächsten Generation** mit **nativem Tool Calling (`write_file`, `read_file`, `list_files`)**, automatischer **Token-Limit-Fortsetzung** und **Snapshot-Undo**.
-3. **Multi-Modell-Zusammenarbeit (Dual- & Parallel-Mode)**: Lass einen Architekten (z. B. o3-mini oder Claude 3.7) das System planen und den Lead-Coder (z. B. DeepSeek V3 / Coder) die Dateien autonom umsetzen.
-4. **Professionelles Creative Image Studio** für moderne Bildmodelle mit Inpainting-Pinsel, Clothes Swap (Virtual Wardrobe), Image-to-Image und LoRA/Safetensors-Steuerung.
-5. **Creative Multi-Modal Suite:** Dedizierte Studios für **Voice** (Whisper STT & ElevenLabs TTS), **Video** (Kling, Runway, Luma, MiniMax) und **Music & SFX** (Suno AI, Stem Separator & Audio Analysis).
-6. **Workflow Hub (ByokFlow / n8n Adapter):** Visuelle Canvas-Oberfläche für DAG-Automatisierungen zwischen Code, Studios und KI-Modellen.
-7. **BYOK (Bring Your Own Key):** Keine erzwungenen Abonnements. Nutze deine eigenen Keys oder komplett kostenfreie lokale Modelle via Ollama / LM Studio.
-8. **100% Mehrsprachig (i18n):** Vollständig lokalisiert in Englisch, Deutsch, Polnisch und Spanisch mit dynamischer Sprachumschaltung.
-
----
-
-## 🤖 Autonomes AI-Pair-Programming (Tool Calling & Auto-Continue)
-
-Frühere AI-Chat-Oberflächen scheitern oft an großen Programmieraufgaben: Werden mehrere Dateien auf einmal ausgegeben, reißt die Antwort mitten im Code ab, weil das Token-Limit erreicht ist. Byokspace löst dies mit einer modernen Agenten-Architektur:
-
-### 1. Natives Tool Calling (`write_file`, `read_file`, `list_files`)
-- Anstelle riesiger unformatierter Codeblöcke im Chat ruft das Modell die Funktion `write_file(path, content)` auf.
-- **Einzelübertragung pro Datei:** Jede Datei wird als eigenständiger strukturierter Schritt übergeben. Selbst 10 oder 20 Dateien in einem Auftrag überfordern das Modell nicht mehr.
-- **Hybrid-Fallback:** Für ältere Modelle oder Server ohne Tool-Unterstützung bleibt der Textblock-Parser (`<<<FILE: pfad>>>...<<<END_FILE>>>`) voll erhalten.
-- **Visuelle Kennzeichnung:** Generierte Dateien werden im Chat mit der Plakette `⚡ Tool-Call` gekennzeichnet.
-
-### 2. Automatische Token-Limit-Fortsetzung (`finish_reason === "length"`)
-- Wenn ein Modell während einer sehr langen Generierung das Ausgabetoken-Limit erreicht, meldet die API `finish_reason: "length"`.
-- Byokspace erkennt diesen Statuscode im Stream automatisch und sendet im Hintergrund nahtlos einen Folgeaufruf, um den Code exakt an der Abbruchkante fortzusetzen.
-- Kein manuelles Tippen von *"bist du fertig?"* oder *"weiter"* mehr nötig.
-
-### 3. Snapshot-Undo-System (Änderungshistorie)
-- Bevor eine Datei durch die KI überschrieben oder angelegt wird, erstellt Byokspace einen automatischen Speicher-Snapshot des vorherigen Stands.
-- Über den Button **`↩️ Alle Änderungen rückgängig`** (oder dateiweise über den Revert-Button an der Dateikarte) kann jeder Schritt sofort auf den Originalzustand zurückgesetzt werden.
+1. **Full Web-Based Code Editor** with native read/write access to your local file system without remote uploads (Chromium File System Access API).
+2. **Next-Generation AI Pair Programmer** with **native Tool Calling (`write_file`, `read_file`, `list_files`)**, automatic **Token Limit Continuation**, and **Snapshot Undo**.
+3. **Multi-Model Collaboration (Dual & Parallel Modes)**: Let an Architect (e.g., o3-mini or Claude 3.7) design the architecture, and hand over the plan to the Lead Coder (e.g., DeepSeek V3 / Coder) to generate all files autonomously.
+4. **Professional Creative Image Studio** supporting modern image models with Inpainting brush, Clothes Swap (Virtual Wardrobe), Image-to-Image, and LoRA/Safetensors management.
+5. **Creative Multi-Modal Suite:** Dedicated studios for **Voice** (Whisper STT & ElevenLabs TTS), **Video** (Kling, Runway, Luma, MiniMax, Wan 2.1), and **Music & SFX** (Suno AI, Stem Separator & Audio Analysis).
+6. **Workflow Hub (ByokFlow / n8n Adapter):** Visual canvas for node-based DAG automations connecting code, studios, and AI models.
+7. **BYOK (Bring Your Own Key):** No mandatory subscriptions. Use your own API keys or run completely free and offline with Ollama or LM Studio.
+8. **100% Multilingual (i18n):** Fully localized in English, German, Polish, and Spanish with live language switching.
 
 ---
 
-## 👥 Coding-Rollen & Multi-Modell-Workflows
+## 🚀 Architecture & Studios
 
-Über die Rollenauswahl lässt sich das Verhalten der KI präzise steuern:
-
-* 🏛️ **Architekt & Planer:** Analysiert das Problem gründlich und entwirft eine modulare Architektur. Schreibt keinen Code, sondern übergibt den Plan strukturiert.
-* 💻 **Lead Developer / Coder:** Implementiert den fertigen Code vollständig, sauber und modular über Tool Calling.
-* 🔍 **Code Reviewer & Quality:** Prüft Code kritisch auf Bugs, Grenzfälle und Performance.
-* 🛡️ **Security & Auditor:** Analysiert Sicherheitsrisiken (XSS, Injection, unsichere Abhängigkeiten).
-* 🧪 **QA & Test Engineer:** Erstellt Unit-Tests und Mock-Szenarien.
-
-### Betriebsmodi:
-* **Single Mode:** Ein Modell übernimmt die gewählte Rolle.
-* **Dual Mode (Architekt ➔ Coder Übergabe):** Modell 1 (Architekt) plant. Anschließend erfolgt eine interaktive Übergabe an Modell 2 (Lead Developer), das alle Dateien autonom schreibt.
-* **Parallel Mode (Simultan-Vergleich):** Zwei verschiedene Modelle (z. B. Claude vs. DeepSeek) bearbeiten dieselbe Anfrage gleichzeitig für den direkten Qualitätsvergleich.
-
----
-
-## 🚀 Architektur & Studios
-
-Im oberen Header kann nahtlos zwischen allen Studios und Arbeitsbereichen gewechselt werden:
+Switch seamlessly between all studios and workspaces using the top navigation header:
 
 ```mermaid
 flowchart TD
@@ -172,212 +136,249 @@ flowchart TD
 
 ### 1. Code Studio & AI Coding Partner
 
-* **Echter lokaler Dateisystem-Zugriff:** Nutzt die moderne Chromium `File System Access API`. Öffne einen beliebigen Projektordner auf deinem PC – Dateien werden direkt auf deiner Festplatte geöffnet, gespeichert und verwaltet.
-* **Granulares Berechtigungssystem:** 
-  * 🟢 **Vollzugriff (Read/Write):** Änderungen werden direkt auf die Festplatte geschrieben.
-  * 🔒 **Geschützt (Read-Only):** Sicheres Inspizieren fremder Codebases ohne Überschreibrisiko.
+* **Real Local File System Access:** Built upon the modern Chromium `File System Access API`. Open any project directory on your machine — files are read, edited, and saved straight to your local drive.
+* **Granular Permission States:**
+  * 🟢 **Full Access (Read/Write):** Code changes write directly to your disk.
+  * 🔒 **Protected (Read-Only):** Safely inspect untrusted repositories without overwrite risks.
 * **CodeMirror 6 Multi-Tab Editor:**
-  * Syntax-Highlighting für **JavaScript, HTML, CSS, JSON und Python**.
-  * Dunkles OneDark-Theme, Zeilennummern, Einrückungshilfen, Dirty-Indicator (ungespeicherte Änderungen).
-  * Tastenkombinationen (z. B. `Strg + S` zum direkten Speichern).
-* **Zentraler KI-Chat (Conversational Partner):**
-  * Streaming-Antworten in Echtzeit.
-  * Automatische Datei-Kontextübergabe (die aktive Datei wird der KI auf Knopfdruck bereitgestellt).
-  * Formatierte Code-Blöcke mit 1-Klick-Kopieren.
-  * Flexible Ansichten: **Split View** (Chat & Code nebeneinander), **Center Chat** (Fokus auf Konversation) oder **Full Stage** (Maximaler Codebereich).
+  * Syntax highlighting for **JavaScript, HTML, CSS, JSON, and Python**.
+  * Dark OneDark theme, line numbers, indentation guides, dirty indicators (unsaved changes).
+  * Standard shortcuts (e.g. `Ctrl + S` to save immediately).
+* **Central AI Chat (Conversational Partner):**
+  * Real-time streaming responses.
+  * Automatic active-file context attachment at the click of a button.
+  * Formatted code blocks with one-click copy and diff inspection.
+  * Flexible view layouts: **Split View** (Chat & Code side-by-side), **Center Chat** (focused dialogue), or **Full Stage** (maximized code viewport).
 
 ---
 
 ### 2. Creative Image Studio
 
-Das Image Studio bietet 4 spezialisierte Workflows:
+The Image Studio offers specialized workflows for generative artwork:
 
 #### A. Text to Image (txt2img)
-* Synthese hochauflösender Bilder aus reinem Text.
-* **Format- & Seitenverhältnis-Wahl:** `1:1`, `16:9`, `9:16`, `4:3`, `3:2`, `21:9` oder benutzerdefinierte Pixel-Dimensionen.
-* **Stil-Presets:** Cinematic, Anime, Photorealistic, Oil Painting, Watercolor, Pixel Art, Gothic u.v.m.
-* **Erweiterte Parameter:** Negative Prompt, CFG Scale (Guidance), Seed (Reproduzierbarkeit) und Batch-Generierung (bis zu 4 Bilder parallel).
-* **AI Prompt Enhancer:** Verbessert kurze Prompts per Knopfdruck mithilfe des angeschlossenen Chat-Modells.
+* Synthesize high-resolution imagery from natural language prompts.
+* **Aspect Ratios & Dimensions:** `1:1`, `16:9`, `9:16`, `4:3`, `3:2`, `21:9`, or custom pixel resolutions.
+* **Style Presets:** Cinematic, Anime, Photorealistic, Oil Painting, Watercolor, Pixel Art, Gothic, and more.
+* **Fine-Tuning:** Negative Prompt, CFG Scale (Guidance), Seed (reproducibility), and parallel batch generation (up to 4 images).
+* **AI Prompt Enhancer:** Expand concise prompts into detailed prompt engineering descriptions using your connected chat model.
 
 #### B. Image to Image (img2img)
-* Verwandle vorhandene Bilder in neue Kunstwerke.
-* **Denoising Strength Slider:** Bestimme stufenlos, wie stark die KI vom Originalbild abweichen darf.
-* **Dithered Anchor Matrix:** Spezielle Bayer-Dithering-Maske verankert wichtige Pixelanker, damit Gesichtsausdruck, Komposition und Farben bei Modellen wie DALL-E 2 optimal erhalten bleiben.
-* Drag & Drop, Zwischenablage (`Strg + V`) oder 1-Klick **"Use as Ref"** direkt aus der Historie.
+* Transform existing graphics and sketches into new artwork.
+* **Denoising Strength Slider:** Choose precisely how much freedom the AI has to deviate from the reference image.
+* **Dithered Anchor Matrix:** Special Bayer dithering mask anchors key pixel references to maintain facial expressions, composition, and colors across models like DALL-E 2.
+* Drag & drop, clipboard paste (`Ctrl + V`), or 1-click **"Use as Ref"** from the session history.
 
-#### C. Inpaint & Mask (Zeichnen)
-* **Interaktiver Zeichen-Canvas:** Markiere mit dem Pinsel exakt den Bereich des Bildes, der neu generiert werden soll.
-* **Pinselwerkzeuge:** Stufenlose Pinselgröße, Maske löschen (Clear), Maske invertieren (Invert).
-* **Canvas-Steuerung:** Fit to Screen, 100%-Originalgröße, Zoom & Pan.
-* **Duale Masken-Architektur:** Erzeugt automatisch sowohl transparente Alpha-PNGs (für die OpenAI DALL-E 2 Edit API) als auch Schwarz-Weiß-Masken (für Stable Diffusion 1.5 Inpainting auf Cloudflare).
+#### C. Inpaint & Mask (Canvas Editor)
+* **Interactive Drawing Canvas:** Paint brush strokes precisely over areas you want the model to regenerate.
+* **Brush Controls:** Variable brush radius, clear mask, invert mask.
+* **Canvas Navigation:** Fit to screen, 100% original size, zoom & pan.
+* **Dual Mask Architecture:** Automatically renders transparent alpha PNGs (for OpenAI DALL-E 2 Edit API) as well as black-and-white mask buffers (for Stable Diffusion Inpainting on Cloudflare).
 
-#### D. Clothes Swap (Virtual Wardrobe & Kleiderwechsel)
-* **2-Felder-Setup:** Lade jeweils ein Foto für **Model** (Person/Porträt) und **Clothes** (Referenzkleidung) hoch.
-* **Intelligentes Auto-Masking:** Erkennt und maskiert automatisch die Rumpf- und Kleidungszone, während Kopf, Haare, Gesicht und Hintergrund geschützt werden.
-* **Integrierte Virtual Wardrobe:** Schnellauswahl beliebter Outfits (Business Suit, Cyberpunk Jacket, Summer Dress, Streetwear Hoodie, Silk Kimono, Evening Gown, Spacesuit etc.).
-* **Farb- & Stoffwähler:** Individualisiere Outfits mit Farben (Royal Gold, Emerald Green, Crimson Red, Navy Blue) und Materialien (Seide, Leder, Denim, Leinen, Samt, Satin).
+#### D. Clothes Swap (Virtual Wardrobe)
+* **Dual Upload Setup:** Upload one photo for **Model** (portrait/person) and one for **Clothes** (garment reference).
+* **Intelligent Auto-Masking:** Automatically detects and isolates torso and clothing zones while keeping face, hair, skin, and backdrop untouched.
+* **Built-in Virtual Wardrobe:** Quick selection of popular outfits (Business Suit, Cyberpunk Jacket, Summer Dress, Streetwear Hoodie, Silk Kimono, Evening Gown, Spacesuit, etc.).
+* **Material & Color Selectors:** Customize fabric textures (Silk, Leather, Denim, Linen, Velvet, Satin) and color palettes.
 
 #### E. Safetensors & LoRA Studio
-* Lokale `.safetensors`-, `.ckpt`- oder `.pt`-Modelldateien per Drag & Drop direkt im Browser einlesen.
-* Extrahiert automatisch Header-Metadaten, Basismodell-Architektur (SD 1.5, SDXL, Flux) und Trigger-Wörter.
-* Schalte aktive LoRAs ein/aus und justiere ihre Stärke (Weight) stufenlos.
-* LoRAs werden automatisch in den Prompt injiziert (z. B. `<lora:mein_style:0.85>`).
+* Parse local `.safetensors`, `.ckpt`, or `.pt` files directly in your browser via drag & drop.
+* Automatically extracts header metadata, base model architecture (SD 1.5, SDXL, Flux), and trigger keywords.
+* Toggle active LoRAs and adjust their weight sliders smoothly.
+* LoRAs are injected directly into the generation prompt (e.g. `<lora:my_style:0.85>`).
 
-#### F. Filmstrip & Projekt-Export
-* **Session Filmstrip:** Schneller Überblick über alle generierten Bilder einer Sitzung.
-* **1-Klick In-Project Save:** Speichert das generierte Bild direkt im aktuell geöffneten lokalen Projektordner (z. B. als `generation-17309000.png`).
-* **Download & Referenz-Recycling:** Lade Bilder lokal herunter oder nutze ein Ergebnis mit einem Klick als Referenz für den nächsten Bearbeitungsschritt.
+#### F. Filmstrip & Project Export
+* **Session Filmstrip:** Timeline overview of all images generated during your session.
+* **1-Click In-Project Save:** Writes generated images straight to your local workspace directory (e.g., `generation-17309000.png`).
+* **Download & Reference Recycling:** Download media locally or use any output as reference for subsequent generation passes.
 
 ---
 
 ### 3. Voice Studio
-Das Voice Studio integriert moderne Sprach- und Audiomodelle für Audio-Transkription und Sprachsynthese:
+Modern speech processing and vocal synthesis tools:
 
-* **Speech-to-Text (Transkription):**
-  * Aufnahme direkt über das Mikrofon oder Datei-Upload (MP3, WAV, M4A, OGG, WebM).
-  * Leistungsstarke Transkription via **OpenAI Whisper** oder kompatible Endpunkte mit Zeitstempeln und automatischer Spracherkennung.
-  * 1-Klick-Übergabe des transkribierten Textes direkt in den KI-Chat oder Editor.
-* **Text-to-Speech (Synthese):**
-  * Unterstützung für **ElevenLabs** (Multilingual v2, Turbo 2.5, Dialogue v3), **OpenAI TTS** (tts-1, tts-1-hd) sowie **Kie.ai**-Modelle.
-  * Feineinstellung von Voice-Settings: Stability, Similarity Boost, Style Exaggeration und Speaker Boost.
-  * Browser-interne Web Speech API als kostenloser Offline-Fallback.
-* **Integrierter Audio-Player & History:**
-  * Wellenform-Visualisierung, Playback-Speed, Loop-Funktion und MP3-Download.
-  * Lokale Speicherung aller Sprachgenerierungen in IndexedDB (`Byokspace_VoiceDB_v1`).
+* **Speech-to-Text (Transcription):**
+  * Record directly from your microphone or upload audio files (MP3, WAV, M4A, OGG, WebM).
+  * High-accuracy transcription using **OpenAI Whisper** or compatible endpoints with timestamps and automatic language detection.
+  * 1-click transfer of transcribed text into the AI Chat or Code Editor.
+* **Text-to-Speech (Synthesis):**
+  * Support for **ElevenLabs** (Multilingual v2, Turbo 2.5, Dialogue v3), **OpenAI TTS** (tts-1, tts-1-hd), and **Kie.ai** voice models.
+  * Voice controls: Stability, Similarity Boost, Style Exaggeration, and Speaker Boost.
+  * Browser-native Web Speech API as a 100% free offline fallback.
+* **Audio Player & Voice History:**
+  * Waveform playback, speed adjustments, looping, and MP3 export.
+  * Persistent storage in browser IndexedDB (`Byokspace_VoiceDB_v1`).
 
 ---
 
 ### 4. Video Studio
-Generiere hochdynamische Videos direkt aus Text oder Bildern:
+Generate dynamic cinematics from text descriptions or still images:
 
 * **Text-to-Video & Image-to-Video:**
-  * Unterstützte Spitzenmodelle: **Kling 1.5 Video**, **Runway Gen-3 Alpha**, **Luma Dream Machine**, **Hailuo MiniMax** und **Wan 2.1**.
-  * Parameterkontrolle: Prompt, Negative Prompt, Seitenverhältnis (`16:9`, `9:16`, `1:1`), Dauer (5s / 10s) und Bewegungskontrolle.
-* **Asynchrones Task-Polling:**
-  * Automatische Hintergrundabfrage des Renderstatus via Task-IDs ohne Blockieren der UI.
+  * Supported state-of-the-art models: **Kling 1.5 Video**, **Runway Gen-3 Alpha**, **Luma Dream Machine**, **Hailuo MiniMax**, and **Wan 2.1**.
+  * Motion parameters: Prompt, Negative Prompt, Aspect Ratio (`16:9`, `9:16`, `1:1`), duration (5s / 10s), and camera motion dynamics.
+* **Asynchronous Task Polling:**
+  * Non-blocking background status checking using task IDs.
 * **Cinema Video Player:**
-  * Fullscreen-Modus, Frame-by-Frame Scrubbing, Loop und MP4-Direktdownload.
-  * Persistente Speicherung in IndexedDB (`Byokspace_VideoDB_v1`).
+  * Fullscreen mode, frame-by-frame scrubbing, loop controls, and MP4 direct download.
+  * Persistent storage in IndexedDB (`Byokspace_VideoDB_v1`).
 
 ---
 
 ### 5. Music Studio & Sound FX
-Ein vollwertiges Studio für musikalische Komposition und Audiobearbeitung:
+A dedicated environment for song composition and audio engineering:
 
 * **Text-to-Song (Suno AI Integration):**
-  * Komponiere vollständige Songs mit Gesang und Instrumentierung über **Suno v3.5** und **Suno v4** (via Kie.ai).
-  * Genre-Presets (Lo-Fi, Synthwave, Cinematic Orchestral, Cyberpunk Rock, Chillhop etc.).
+  * Generate complete tracks with vocals and instrumentation via **Suno v3.5** and **Suno v4** (via Kie.ai).
+  * Genre presets (Lo-Fi, Synthwave, Cinematic Orchestral, Cyberpunk Rock, Chillhop, etc.).
 * **AI Lyrics Generator & Suno Tags Catalog:**
-  * Strukturierter Songtext-Editor mit automatischer Tag-Injektion (`[Verse]`, `[Chorus]`, `[Drop]`, `[Bridge]`, `[Guitar Solo]`, `[Outro]`).
-  * KI-gestütztes Verfassen von Songtexten zu einem vorgegebenen Thema.
-* **Sound FX Synthese:**
-  * Kurze Geräuscheffekte und Ambient-Sounds für Spiele, Apps oder Videos (AudioGen, Stable Audio).
-* **Stem Separator & Demucs-Schnittstelle:**
-  * Trennung von Audio-Tracks in Einzelspuren: Vocals, Drums, Bass und sonstige Instrumente.
-* **Audio-to-Prompt & Musikanalyse:**
-  * Analysiere existierende Musikstücke auf Tempo (BPM), Tonart, Stimmung und Instrumente für gezieltes Prompting.
+  * Structured lyrics editor with automatic structural tags (`[Verse]`, `[Chorus]`, `[Drop]`, `[Bridge]`, `[Guitar Solo]`, `[Outro]`).
+  * AI-assisted lyric generation based on custom themes or stories.
+* **Sound FX Synthesis:**
+  * Short sound effects and ambient atmospheric layers for apps, games, or videos (AudioGen, Stable Audio).
+* **Stem Separator (Demucs Integration):**
+  * Split full audio tracks into isolated stems: Vocals, Drums, Bass, and Other Instruments.
+* **Audio-to-Prompt & Music Analysis:**
+  * Analyze existing tracks for tempo (BPM), musical key, mood, and instrument composition to craft matching prompts.
 
 ---
 
 ### 6. Workflow Hub
-Visuelle Knoten-basierte Automatisierungsbühne:
+Visual node-based orchestration stage:
 
 * **React Flow Canvas:**
-  * Visuelles Erstellen komplexer Pipelines mit Drag-and-Drop Verbindungen.
-  * Node-Typen: `Trigger`, `LLM`, `Chat`, `File` (Dateisystem lesen/schreiben), `Studio` (Bilder generieren), `Logic` (If/Else-Bedingungen), `Http` (externe APIs) und `Section` (optische Gruppierung).
+  * Construct multi-step pipelines using drag-and-drop node connections.
+  * Node types: `Trigger`, `LLM`, `Chat`, `File` (workspace read/write), `Studio` (image synthesis), `Logic` (If/Else branches), `Http` (external webhooks/APIs), and `Section` (visual grouping).
 * **n8n Workflow Adapter:**
-  * 100% kompatibler Import und Export von n8n-Workflow-JSONs.
-  * Nahtlose Portierbarkeit von Automatisierungen zwischen n8n und Byokspace.
-* **Autonomer Workflow Runner (DAG Engine):**
-  * Führt Workflows Schritt für Schritt aus, löst Abhängigkeiten auf und übergibt Ergebnisse dynamisch zwischen Code-Editor, Studios und Chat.
+  * 100% compatible import and export for n8n workflow JSON files.
+  * Seamlessly migrate automation flows between n8n and Byokspace.
+* **Autonomous Workflow Runner (DAG Engine):**
+  * Executes directed acyclic graphs step-by-step, resolves dependencies, and bridges data between Code, Studios, and Chat.
 * **Smart Detour Edge Routing:**
-  * Wähle zwischen klassischen Bezier-Kurven oder intelligentem Hindernis-Routing, um überlappende Verbindungen automatisch zu umgehen.
+  * Choose between smooth Bezier curves or intelligent obstacle-avoidance routing that prevents overlapping connections.
 
 ---
 
-## 🌐 Mehrsprachigkeit (i18n)
+## 🤖 Autonomous AI Pair Programming (Tool Calling & Auto-Continue)
 
-Byokspace ist von Grund auf internationalisiert und bietet vollwertige Übersetzungen für:
+Legacy AI chat interfaces often fail on large coding assignments: when printing multiple files, the response abruptly stops mid-file because the model hits token output caps. Byokspace solves this with a modern agent architecture:
+
+### 1. Native Tool Calling (`write_file`, `read_file`, `list_files`)
+- Instead of printing enormous markdown code fences, the model calls structured functions like `write_file(path, content)`.
+- **Per-File Execution:** Every file is transferred as an independent, validated tool execution step. Large requests creating 10+ files no longer overflow token boundaries.
+- **Hybrid Parser Fallback:** For older models or providers without tool-calling endpoints, the legacy block parser (`<<<FILE: path>>>...<<<END_FILE>>>`) remains active as a fallback.
+- **Visual Badges:** Tool-generated files are highlighted with the `⚡ Tool-Call` indicator.
+
+### 2. Automatic Token Limit Continuation (`finish_reason === "length"`)
+- When an AI model reaches its token cap during generation, the API returns `finish_reason: "length"`.
+- Byokspace intercepts this stream status code automatically and issues a background continuation call, resuming generation right at the cutoff point.
+- No need to prompt *"are you done?"* or *"continue"* manually.
+
+### 3. Snapshot Undo System (Reversion History)
+- Before any file is modified or created by the AI, Byokspace creates an automatic in-memory snapshot of the previous workspace state.
+- Clicking **`↩️ Revert All Changes`** (or using the file-level revert button on individual cards) immediately restores your files to their original state.
+
+---
+
+## 👥 Coding Roles & Multi-Model Workflows
+
+Fine-tune the model's behavior and reasoning approach using role personas:
+
+* 🏛️ **Architect & Planner:** Analyzes problems in depth and designs modular architectures without jumping straight into raw code.
+* 💻 **Lead Developer / Coder:** Implements complete, clean, and modular code files via tool calling.
+* 🔍 **Code Reviewer & Quality:** Critically analyzes code for bugs, edge cases, and performance regressions.
+* 🛡️ **Security Auditor:** Inspects code for security vulnerabilities (XSS, injections, unsafe dependencies).
+* 🧪 **QA & Test Engineer:** Authors comprehensive test suites, mocks, and edge-case validations.
+
+### Operating Modes:
+* **Single Mode:** One model handles the active role.
+* **Dual Mode (Architect ➔ Coder Handover):** Model 1 (Architect) plans the structure. Once reviewed, an interactive handoff triggers Model 2 (Lead Developer) to implement the plan autonomously.
+* **Parallel Mode (Side-by-Side Comparison):** Send identical prompts to two different models simultaneously (e.g., Claude vs. DeepSeek) for immediate output comparison.
+
+---
+
+## 🌐 Multilingual Support (i18n)
+
+Byokspace is built from the ground up with native internationalization:
 
 * 🇬🇧 **English (en)**
 * 🇩🇪 **Deutsch (de)**
 * 🇵🇱 **Polski (pl)**
 * 🇪🇸 **Español (es)**
 
-Die Sprache kann jederzeit über den Globus-Button im Header gewechselt werden. Datumsformate, Pluralregeln und studio-spezifische Fachbegriffe passen sich in Echtzeit an.
+Switch languages on the fly using the globe icon in the navigation header. Plural rules, date formats, and studio terms adapt instantly.
 
 ---
 
-## 🎯 Smarte Modelfilterung & Schutz
+## 🎯 Smart Model Capability Engine
 
-Um Fehlaufrufe und fehlerhafte Generierungen zu verhindern, besitzt Byokspace eine strikte **Capability-Engine**:
+To prevent invalid API requests and model misuse, Byokspace features an automatic **Capability Engine**:
 
-| Modus | Erlaubte Modelle | Ausgeschlossene Modelle |
+| Mode | Allowed Models | Excluded Models |
 | :--- | :--- | :--- |
-| **Text to Image** | SDXL Base 1.0, SDXL Lightning, Flux 1 Schnell, DALL-E 3, DALL-E 2 | Reine Inpainting-Modelle (verlangen zwingend Maske) |
-| **Image to Image** | SDXL Base 1.0 (CF), DALL-E 2 (OpenAI), civitai/stability SDXL | DALL-E 3, SDXL Lightning (CF), Flux Schnell (CF), reine Inpaint-Modelle |
-| **Inpaint & Mask** | SD 1.5 Inpainting (`@cf/runwayml/stable-diffusion-v1-5-inpainting`), DALL-E 2 | SDXL Lightning, Flux Schnell, DALL-E 3 (kein Inpainting-Support) |
-| **Clothes Swap** | SD 1.5 Inpainting, DALL-E 2 | Modelle ohne Masken-Support |
+| **Text to Image** | SDXL Base 1.0, SDXL Lightning, Flux 1 Schnell, DALL-E 3, DALL-E 2 | Inpaint-only models (require image mask) |
+| **Image to Image** | SDXL Base 1.0 (CF), DALL-E 2 (OpenAI), civitai/stability SDXL | DALL-E 3, SDXL Lightning (CF), Flux Schnell, pure inpainting models |
+| **Inpaint & Mask** | SD 1.5 Inpainting (`@cf/runwayml/stable-diffusion-v1-5-inpainting`), DALL-E 2 | SDXL Lightning, Flux Schnell, DALL-E 3 (no inpainting endpoint) |
+| **Clothes Swap** | SD 1.5 Inpainting, DALL-E 2 | Models lacking mask support |
 
 ---
 
-## 🔌 Unterstützte AI-Provider & Endpunkte (BYOK)
+## 🔌 Supported AI Providers & Endpoints (BYOK)
 
-Alle Schlüssel verbleiben lokal in deinem Browser (`localStorage`) und werden niemals an Dritte übermittelt:
+All credentials remain stored strictly on your local browser (`localStorage`) and are never sent to third-party tracking servers:
 
 * 🟢 **OpenAI Direct:** `gpt-4o`, `gpt-4o-mini`, `o1`, `o3-mini`, `dall-e-3`, `dall-e-2`
-* 🐳 **DeepSeek:** `deepseek-chat` (V3), `deepseek-reasoner` (R1) mit voller Tool-Calling-Unterstützung
+* 🐳 **DeepSeek:** `deepseek-chat` (V3), `deepseek-reasoner` (R1) with native tool calling
 * 🧠 **Anthropic Claude:** `claude-3-7-sonnet`, `claude-3-5-sonnet`, `claude-3-5-haiku`
 * ⚡ **Cloudflare Workers AI:** SDXL Base, SDXL Lightning, Flux Schnell, SD 1.5 Inpainting, Llama 3.3, Qwen 2.5 Coder
-* 🌐 **Requesty AI:** Universeller API-Router für alle Top-Modelle
-* 🎨 **Civitai & Stability AI:** Checkpoints (SD 1.5 / SDXL) und REST API
-* 💻 **Lokale & Custom Endpoints (100% Offline-fähig):** Volle Kompatibilität mit **Ollama**, **LM Studio**, **LocalAI**, **vLLM**
+* 🌐 **Requesty AI:** Universal multi-model router for all leading models
+* 🎨 **Civitai & Stability AI:** Checkpoints (SD 1.5 / SDXL) and REST endpoints
+* 💻 **Local & Custom Endpoints (100% Offline):** Full compatibility with **Ollama**, **LM Studio**, **LocalAI**, **vLLM**
 
 ---
 
-## 🧩 Modulares Plugin-Ökosystem & Core-Architektur
+## 🧩 Modular Plugin Ecosystem & Core Architecture
 
-Byokspace basiert auf einer **konsequent modularen Micro-Plugin-Architektur**. Fast alle großen Anwendungsbereiche der Plattform sind selbst als eigenständige Core-Plugins implementiert – das bedeutet: **Volle Modularität und Anpassungsfähigkeit für jeden Nutzer!**
+Byokspace is built upon a **modular micro-plugin architecture**. Most major studios and interface features are implemented as independent Core Plugins — giving users complete control over their workspace environment!
 
-### 🔌 Module als Plugins ein- und ausschalten
-Sämtliche Studio- und Interaktionsmodule sind als Core-Plugins registriert und können im **Plugin Manager** (`🧩` Icon im Header) per Klick individuell **aktiviert oder deaktiviert** werden:
+### 🔌 Modules as Toggable Plugins
+All major studios and interaction tools can be **toggled on or off** directly in the **Plugin Manager** (`🧩` icon in the header):
 
-* 💬 **Chat (`com.byokspace.chat`):** Der AI Pair Programmer und Konversationspartner. Brauchst du nur den Code-Editor oder die Studios? Deaktiviere den Chat mit einem Klick.
-* 🎨 **Image Studio (`com.byokspace.image-studio`):** Schaltet die gesamte Bilderzeugung (txt2img, img2img, Inpainting, Clothes Swap) bei Bedarf ein oder aus.
-* 🎙️ **Voice Studio (`com.byokspace.voice-studio`):** Sprachaufnahme, Whisper STT und ElevenLabs TTS.
-* 🎬 **Video Studio (`com.byokspace.video-studio`):** KI-Videogenerierung und Cinema Player.
-* 🎵 **Music Studio (`com.byokspace.music-studio`):** Suno Song-Generierung, Stem Splitter & Audio-Analyse.
-* ⚡ **Workflow Hub (`com.byokspace.workflow-hub`):** Der visuelle n8n-kompatible Flow Canvas.
+* 💬 **Chat (`com.byokspace.chat`):** The AI Pair Programmer and chat assistant. Want a pure code editor or studio without chat? Turn it off in one click.
+* 🎨 **Image Studio (`com.byokspace.image-studio`):** Toggles the entire image generation suite (txt2img, img2img, Inpainting, Clothes Swap).
+* 🎙️ **Voice Studio (`com.byokspace.voice-studio`):** Audio recording, Whisper transcription, and ElevenLabs speech synthesis.
+* 🎬 **Video Studio (`com.byokspace.video-studio`):** Video generation and playback theater.
+* 🎵 **Music Studio (`com.byokspace.music-studio`):** Suno song generation, stem splitting, and audio analysis.
+* ⚡ **Workflow Hub (`com.byokspace.workflow-hub`):** Visual n8n-compatible automation canvas.
 
 > [!TIP]
-> Deaktivierte Module werden komplett aus der Benutzeroberfläche (Header-Tabs, Sidebars, Shortcuts und Hintergrund-Routinen) entfernt. So konfigurierst du Byokspace genau zu der schlanken Arbeitsumgebung, die du aktuell benötigst!
+> Disabled modules are cleanly removed from the UI (header tabs, sidebars, shortcuts, and background timers). This allows you to configure Byokspace as a lightweight, distraction-free environment tailored to your exact needs!
 
 ---
 
-### 🛠️ Eigene Plugins programmieren & erweitern
+### 🛠️ Authoring Custom Plugins
 
-Entwickler können mit gewöhnlichem modernem JavaScript (ES-Modulen) in wenigen Minuten eigene Erweiterungen schreiben. Plugins laufen in einer sicheren, isolierten Sandbox und können zur Laufzeit ohne Neustart der App geladen und getestet werden:
+Developers can author custom plugins using standard JavaScript (ES Modules). Plugins run inside an isolated iframe sandbox and load instantly at runtime without restarting the app:
 
-* **Eigene Bühnen-Tabs (Stage Tabs):** Erstelle völlig neue Hauptbereiche im Header (wie ein eigenes 3D-Studio, Datenbank-Viewer oder API-Tester).
-* **Sidebar-Panels:** Integriere benutzerdefinierte Werkzeuge, Dateibäume oder Notizblöcke in die linke Seitenleiste.
-* **Header-Aktionen:** Platziere 1-Klick-Buttons im oberen Header (z. B. für Code-Formatierung, Git-Sync oder Schnellanalysen).
-* **Eigene Slash-Befehle (`/commands`):** Registriere individuelle Chat-Befehle (z. B. `/refactor`, `/todos`, `/deploy`, `/audit`), die Prompts manipulieren oder Aktionen auslösen.
-* **Dateisystem & Editor API:** Lese oder bearbeite Dateien im geöffneten Workspace sicher über das granulare Berechtigungssystem (`editor:read`, `editor:write`, `workspace:read`, `workspace:write`).
-* **KI & Image Generierung:** Nutze die vom Anwender konfigurierten KI-Modelle direkt in deinen Plugins (`api.ai.complete`, `api.ai.stream`, `api.image.generate`).
-* **Isolierter Speicher & Events:** Jedes Plugin erhält einen eigenen `api.storage`-Bereich und kann über `api.events` auf System- und Nutzeraktionen lauschen.
+* **Stage Tabs:** Register completely new main workspaces in the top header (e.g. 3D viewers, database explorers, or API inspectors).
+* **Sidebar Panels:** Add custom utilities, tree views, or notes directly to the left sidebar.
+* **Header Actions:** Place 1-click action buttons in the top header (e.g., code formatters, Git sync, quick analyzers).
+* **Slash Commands (`/commands`):** Create custom chat commands (e.g. `/refactor`, `/todos`, `/deploy`) that trigger custom logic or manipulate chat prompts.
+* **File System & Editor API:** Safely inspect or edit workspace files using granular permission scopes (`editor:read`, `editor:write`, `workspace:read`, `workspace:write`).
+* **AI & Image Synthesis:** Tap into the user's configured models directly from your plugin code (`api.ai.complete`, `api.ai.stream`, `api.image.generate`).
+* **Isolated Storage & Events:** Each plugin gets a dedicated `api.storage` bucket and can listen to workspace events via `api.events`.
 
-#### Minimales Plugin-Beispiel:
+#### Minimal Plugin Example:
 ```javascript
 export default {
   id: "com.developer.quick-format",
   name: "Quick Formatter",
   version: "1.0.0",
-  author: "Dein Name",
-  description: "Fügt einen Format-Button in den Header ein.",
+  author: "Your Name",
+  description: "Adds a code formatting button to the top header.",
   permissions: ["ui:header", "editor:read", "editor:write"],
 
   activate(api) {
-    // Button im oberen Header registrieren
     return api.ui.registerHeaderAction({
       id: "format-code",
       title: "Format Code",
@@ -393,82 +394,82 @@ export default {
 };
 ```
 
-* **1-Klick-Installation:** Per URL (GitHub Raw/Gist), lokaler `.js`-Datei oder über das integrierte **Developer Studio** mit Live-Preview.
+* **1-Click Installation:** Install plugins via URL (GitHub Raw/Gist), local `.js` files, or author them live inside the built-in **Developer Studio**.
 
-Ausführliche Dokumentation, alle verfügbaren API-Methoden, Berechtigungen und schlüsselfertige Vorlagen findest du im [PLUGINS.md Entwicklerhandbuch](PLUGINS.md).
+For complete API references, permission scopes, and ready-to-use templates, consult the [PLUGINS.md Developer Guide](PLUGINS.md).
 
 ---
 
-## 📁 Projektstruktur
+## 📁 Project Structure
 
 ```text
 Byokspace/
 ├── api/
-│   ├── chat.js                   # Vercel Serverless Edge Relay (SSRF-Schutz & CORS Proxy)
-│   ├── search.js                 # Live DuckDuckGo Websearch Endpoint
-│   └── verify-license.js         # Lemonsqueezy Lizenzprüfungs-Endpoint
+│   ├── chat.js                   # Vercel Serverless Edge Relay (SSRF protection & CORS proxy)
+│   ├── search.js                 # Live DuckDuckGo websearch endpoint
+│   └── verify-license.js         # Lemon Squeezy license verification endpoint
 ├── src/
 │   ├── components/
 │   │   ├── ImageStudio/          # Image Studio (Canvas, Inpainting, Wardrobe, LoRA)
 │   │   ├── VoiceStudio/          # Voice Studio (Whisper STT, ElevenLabs TTS, Player)
 │   │   ├── VideoStudio/          # Video Studio (Kling, Runway, Luma, Cinema Player)
 │   │   ├── MusicStudio/          # Music Studio (Suno AI, Stem Separator, Lyrics Gen)
-│   │   ├── Modals/               # Einstellungen, Profile, Plugins & FAQ Dialoge
+│   │   ├── Modals/               # Settings, Profiles, Plugins & FAQ dialogs
 │   │   ├── Chat.jsx              # AI Pair Programmer (Tool Calling & Undo)
 │   │   ├── Editor.jsx            # CodeMirror 6 Multi-Tab Editor
-│   │   ├── Header.jsx            # Marken-Navigation, Studios & Sprachauswahl
-│   │   ├── PartnerChat.jsx       # Analytischer Multi-Modell Chat
-│   │   └── Sidebar.jsx           # Dateibaum, Workflow-Explorer & Navigation
+│   │   ├── Header.jsx            # Brand Navigation, Studio switchers & Language selector
+│   │   ├── PartnerChat.jsx       # Multi-Model Analytical Chat
+│   │   └── Sidebar.jsx           # File tree, Workflow Explorer & Navigation
 │   ├── context/
-│   │   ├── AppContext.jsx        # Globaler State (Keys, Endpoints, Snapshots)
-│   │   ├── I18nContext.jsx       # Lokalisierung (en, de, pl, es)
-│   │   ├── NavigationContext.jsx # URL Routing & Tab-Wechsel
-│   │   └── PluginContext.jsx     # Plugin-Lebenszyklus & Registrierungen
-│   ├── i18n/                     # Sprachkataloge & Übersetzungen
+│   │   ├── AppContext.jsx        # Global State (Keys, Endpoints, Snapshots)
+│   │   ├── I18nContext.jsx       # Localization provider (en, de, pl, es)
+│   │   ├── NavigationContext.jsx # URL routing & stage tab state
+│   │   └── PluginContext.jsx     # Plugin lifecycle & registry
+│   ├── i18n/                     # Language dictionaries and locale catalogs
 │   ├── plugins/
-│   │   ├── builtin/              # Core-Plugins (Chat, Studios, Workflow Hub)
-│   │   ├── workflow-hub/         # ByokFlow Engine, n8n-Adapter & Canvas
-│   │   ├── pluginAPI.js          # Berechtigungs-Facade für Plugins
-│   │   ├── pluginManager.js      # Plugin-Lebenszyklus & Storage
-│   │   └── pluginSandbox.js      # Isolierte iframe-Sandbox & RPC
+│   │   ├── builtin/              # Core plugins (Chat, Studios, Workflow Hub)
+│   │   ├── workflow-hub/         # ByokFlow engine, n8n adapter & canvas components
+│   │   ├── pluginAPI.js          # Permission-checked plugin API facade
+│   │   ├── pluginManager.js      # Plugin lifecycle and storage manager
+│   │   └── pluginSandbox.js      # Isolated iframe sandbox & RPC bridge
 │   ├── utils/
-│   │   ├── aiTools.js            # Workspace Tool-Calling (write_file, read_file)
-│   │   ├── api.js                # AI Multi-Provider Client mit Streaming
-│   │   ├── fileSystem.js         # Chromium File System Access API
-│   │   ├── localDB.js            # IndexedDB Speicherung
-│   │   ├── musicService.js       # Suno & Audio Services
-│   │   ├── videoService.js       # Video Generation Task Engine
-│   │   └── voiceUtils.js         # Audio & Voice Processing
-│   ├── App.jsx                   # Hauptlayout & Bühnen-Manager
-│   └── main.jsx                  # React 18 Entry Point
-├── tests/                        # Node.js Unit- & Integrationstests
-├── package.json                  # Projektabhängigkeiten & Scripts
-├── PLUGINS.md                    # Ausführliches Plugin-Entwicklerhandbuch
-└── README.md                     # Diese Dokumentation
+│   │   ├── aiTools.js            # Workspace tool calling (write_file, read_file)
+│   │   ├── api.js                # Multi-provider streaming AI client
+│   │   ├── fileSystem.js         # Chromium File System Access API wrapper
+│   │   ├── localDB.js            # IndexedDB persistent storage
+│   │   ├── musicService.js       # Suno AI & audio processing helpers
+│   │   ├── videoService.js       # Video generation polling engine
+│   │   └── voiceUtils.js         # Audio recording and speech processing
+│   ├── App.jsx                   # Main layout container
+│   └── main.jsx                  # React 18 entry point
+├── tests/                        # Node.js test suites
+├── package.json                  # Dependencies & scripts
+├── PLUGINS.md                    # In-depth Plugin Developer Guide
+└── README.md                     # Documentation
 ```
 
 ---
 
-## 💻 Installation & Lokale Entwicklung
+## 💻 Installation & Local Development
 
-### Voraussetzungen
-* [Node.js](https://nodejs.org/) (Version 18 oder höher empfohlen)
-* Ein Chromium-basierter Browser (Google Chrome, Microsoft Edge, Brave, Opera) für die native `File System Access API`.
+### Prerequisites
+* [Node.js](https://nodejs.org/) (Version 18 or higher recommended)
+* A Chromium-based browser (Google Chrome, Microsoft Edge, Brave, Opera) for native `File System Access API` support.
 
-### 1. Repository klonen & installieren
+### 1. Clone Repository & Install Dependencies
 ```bash
 git clone https://github.com/Tomecy-Systems/Byokspace.git
 cd Byokspace
 npm install
 ```
 
-### 2. Entwicklungsserver starten
+### 2. Start Development Server
 ```bash
 npm run dev
 ```
-Öffne [http://localhost:5173](http://localhost:5173) in deinem Chromium-Browser.
+Open [http://localhost:5173](http://localhost:5173) in your Chromium browser.
 
-### 3. Produktions-Build erstellen
+### 3. Build for Production
 ```bash
 npm run build
 ```
@@ -477,21 +478,21 @@ npm run build
 
 ## 🌐 Deployment (Vercel) & Edge Relay
 
-Byokspace kann mit einem Klick auf **Vercel** bereitgestellt werden:
-1. Repository auf [vercel.com](https://vercel.com) importieren.
-2. Framework-Preset: **Vite**.
-3. Auf **Deploy** klicken.
+Byokspace can be deployed to **Vercel** with a single click:
+1. Import the repository on [vercel.com](https://vercel.com).
+2. Framework Preset: **Vite**.
+3. Click **Deploy**.
 
-Die Serverless Edge Function `api/chat.js` fungiert als transparenter Relay-Proxy zur Umgehung von Browser-CORS-Restriktionen bei Cloud-APIs mit integriertem SSRF-Schutz.
+The serverless edge function `api/chat.js` acts as a transparent relay proxy to bypass browser CORS restrictions for cloud AI providers, complete with built-in SSRF protection.
 
 ---
 
-## 📄 Lizenz
+## 📄 License
 
-Dieses Projekt ist unter einer **Source-Available Non-Commercial Lizenz (mit Plugin-Klausel)** lizenziert:
-* 👁️ **Quellcode einsehbar:** Jeder darf den Code einsehen, prüfen und für Sicherheits-Audits untersuchen.
-* 🆓 **Freie nicht-kommerzielle Nutzung:** Kostenlos für private, pädagogische und Evaluierungszwecke.
-* 🧩 **Plugin-Erweiterungen erlaubt:** Eigene Plugins dürfen über die dokumentierte Schnittstelle ([PLUGINS.md](PLUGINS.md)) geschrieben, genutzt und geteilt werden.
-* 🚫 **Keine Veränderung des Kerncodes & keine kommerzielle Nutzung:** Der Kernquellcode darf nicht modifiziert, geforkt oder für kommerzielle Zwecke bzw. als Bezahl-SaaS angeboten werden.
+This project is licensed under the **Byokspace Source-Available Non-Commercial License (BSNC-1.0 with Plugin & Extension Grant)**:
+* 👁️ **Source-Available:** Anyone can inspect, audit, and evaluate the source code.
+* 🆓 **Free Non-Commercial Use:** Completely free for personal, educational, and non-commercial workflows.
+* 🧩 **Plugin Extensions Permitted:** Custom plugins may be authored, shared, and executed via the documented interface ([PLUGINS.md](PLUGINS.md)).
+* 🚫 **No Core Alterations & No Commercial Exploitation:** You may not modify core source files, distribute modified forks, or offer the software as a paid hosted SaaS service.
 
-Vollständiger Wortlaut siehe [LICENSE](LICENSE).
+See the full text in [LICENSE](LICENSE).
