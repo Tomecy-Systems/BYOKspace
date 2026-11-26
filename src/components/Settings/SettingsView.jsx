@@ -221,10 +221,27 @@ export default function SettingsView() {
 
   // Export configuration
   const handleExport = () => {
+    const hasKeys = endpoints.some(e => e.apiKey && e.apiKey.trim());
+    let includeKeys = false;
+    if (hasKeys) {
+      includeKeys = window.confirm(
+        'Sollen deine geheimen API-Keys in die Export-Datei aufgenommen werden?\n\n' +
+        '• OK = MIT API-Keys exportieren (vertrauliches Backup, niemals veröffentlichen!)\n' +
+        '• Abbrechen = SICHER OHNE API-Keys exportieren (empfohlen zum Teilen von Profilen)'
+      );
+    }
+
+    const safeEndpoints = endpoints.map(ep => {
+      if (includeKeys) return ep;
+      const { apiKey: _k, ...rest } = ep || {};
+      return { ...rest, apiKey: '' };
+    });
+
     const exportData = {
       version: '2.0',
       exportedAt: new Date().toISOString(),
-      endpoints,
+      includesApiKeys: includeKeys,
+      endpoints: safeEndpoints,
       primaryEndpointId,
       secondaryEndpointId,
       imageEndpointId,
@@ -283,8 +300,8 @@ export default function SettingsView() {
           {/* Settings Sidebar Header */}
           <div className="p-4 border-b border-ide-border/80 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400">
-                <SettingsIcon className="w-4 h-4" />
+              <div className="w-7 h-7 rounded-lg overflow-hidden flex items-center justify-center bg-purple-950/40 border border-purple-500/30 shadow-sm">
+                <img src="/byokspace_logo.png" alt="Byokspace Logo" className="w-full h-full object-cover" />
               </div>
               <div>
                 <h2 className="text-sm font-semibold text-white">{t('settings.view.sidebarTitle')}</h2>

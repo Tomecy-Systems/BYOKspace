@@ -1,4 +1,4 @@
-# 🌌 Byokspace v0.25 (Beta)
+# <img src="byokspace_logo.png" alt="Byokspace Logo" width="36" height="36" style="vertical-align: middle; display: inline-block; margin-right: 8px; border-radius: 8px;" /> Byokspace v0.25 (Beta)
 
 > **Portable Web-based AI Operating Environment & Creative Studio** featuring native local file system access (Chromium File System Access API), an AI Pair Programmer with native **Tool Calling (`write_file`)**, automatic **Token Limit Continuation**, **Snapshot Undo System**, visual **Workflow Hub (Node DAG Engine / n8n Adapter)**, and a complete creative suite for **Image, Voice, Video & Music Studio**.
 

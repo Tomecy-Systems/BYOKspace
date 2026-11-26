@@ -2,31 +2,98 @@ export const config = {
   runtime: 'edge',
 };
 
-function isPrivateHost(hostname) {
-  const host = hostname.toLowerCase();
+function isPrivateHost(rawHostname) {
+  if (!rawHostname || typeof rawHostname !== 'string') return true;
+  let host = rawHostname.toLowerCase().trim();
+
+  // Strip IPv6 enclosing brackets [::1] -> ::1
+  if (host.startsWith('[') && host.endsWith(']')) {
+    host = host.slice(1, -1);
+  }
+
+  // Exact names and cloud metadata endpoints
+  const blockedHosts = [
+    'localhost',
+    '127.0.0.1',
+    '0.0.0.0',
+    '::1',
+    '::',
+    '169.254.169.254',
+    'metadata.google.internal',
+    'metadata.azure.com',
+    'instance-data',
+  ];
+  if (blockedHosts.includes(host)) return true;
+
+  // Block local / internal TLDs
   if (
-    host === 'localhost' ||
-    host === '127.0.0.1' ||
-    host === '0.0.0.0' ||
-    host === '::1' ||
-    host === '169.254.169.254' ||
-    host === 'metadata.google.internal' ||
     host.endsWith('.local') ||
     host.endsWith('.internal') ||
-    host.endsWith('.lan')
+    host.endsWith('.lan') ||
+    host.endsWith('.home') ||
+    host.endsWith('.corp') ||
+    host.endsWith('.intra')
   ) {
     return true;
   }
+
+  // Block DNS rebinding wildcards commonly used in SSRF attacks
+  if (
+    host.endsWith('.nip.io') ||
+    host.endsWith('.sslip.io') ||
+    host.endsWith('.localtest.me') ||
+    host.endsWith('.lvh.me') ||
+    host.endsWith('.vcap.me') ||
+    host.endsWith('.fwh.is')
+  ) {
+    return true;
+  }
+
+  // Pure integer / hex IP addresses (e.g. 2130706433 or 0x7f000001)
+  if (/^\d+$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) {
+    return true;
+  }
+
+  // IPv6 checks (Link-local, Unique-local, IPv4-mapped, Loopback)
+  if (host.includes(':')) {
+    if (host === '::1' || host === '::') return true;
+    if (/^fe[89ab]/i.test(host)) return true;
+    if (/^f[cd]/i.test(host)) return true;
+    if (host.startsWith('::ffff:')) {
+      const ipv4Part = host.slice(7);
+      return isPrivateHost(ipv4Part);
+    }
+    if (host.startsWith('::') || host.endsWith('::')) return true;
+  }
+
+  // IPv4 dotted quad check
   const ipMatch = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
   if (ipMatch) {
-    const a = parseInt(ipMatch[1], 10);
-    const b = parseInt(ipMatch[2], 10);
+    const [_, sA, sB, sC, sD] = ipMatch;
+    // Prevent octal bypass (leading zeros like 0177.0.0.1)
+    if (/^0\d+/.test(sA) || /^0\d+/.test(sB) || /^0\d+/.test(sC) || /^0\d+/.test(sD)) {
+      return true;
+    }
+    const a = parseInt(sA, 10);
+    const b = parseInt(sB, 10);
+    const c = parseInt(sC, 10);
+    const d = parseInt(sD, 10);
+
+    if (a > 255 || b > 255 || c > 255 || d > 255) return true;
+
+    if (a === 0) return true;
     if (a === 10) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 127 || a === 0) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a === 127) return true;
     if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 0) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 198 && (b === 18 || b === 19 || b === 51)) return true;
+    if (a === 203 && b === 0 && c === 113) return true;
+    if (a >= 224) return true;
   }
+
   return false;
 }
 
@@ -35,23 +102,46 @@ function isAllowedUrl(urlString) {
     if (!urlString || typeof urlString !== 'string') return false;
     const cleanUrl = urlString.trim();
     const url = new URL(cleanUrl);
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
+    // Enforce HTTPS to prevent transmitting API keys over unencrypted HTTP
+    if (url.protocol !== 'https:') return false;
     return !isPrivateHost(url.hostname);
   } catch {
     return false;
   }
 }
 
-export default async function handler(req) {
-  const origin = req.headers.get('origin') || '*';
+function getSafeCorsHeaders(req) {
+  const origin = req.headers.get('origin');
+  const host = req.headers.get('host');
 
-  // Standard CORS headers
-  const corsHeaders = {
-    'Access-Control-Allow-Origin': origin,
+  let allowOrigin = origin || '*';
+  if (origin) {
+    try {
+      const originUrl = new URL(origin);
+      if (
+        originUrl.host === host ||
+        originUrl.hostname === 'localhost' ||
+        originUrl.hostname === '127.0.0.1' ||
+        originUrl.hostname.endsWith('.vercel.app')
+      ) {
+        allowOrigin = origin;
+      }
+    } catch {
+      allowOrigin = 'null';
+    }
+  }
+
+  return {
+    'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-api-endpoint',
     'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
   };
+}
+
+export default async function handler(req) {
+  const corsHeaders = getSafeCorsHeaders(req);
 
   // Preflight
   if (req.method === 'OPTIONS') {

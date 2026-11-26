@@ -54,7 +54,7 @@ export default function FaqModal() {
       {
         id: 'what-is-mosaicoder',
         category: 'features',
-        icon: Sparkles,
+        icon: () => <img src="/byokspace_logo.png" alt="Byokspace Logo" className="w-4 h-4 rounded object-cover" />,
         iconColor: 'text-purple-400',
         question: t('settings.faqModal.items.whatIsMosaicoder.question'),
         summary: t('settings.faqModal.items.whatIsMosaicoder.summary'),

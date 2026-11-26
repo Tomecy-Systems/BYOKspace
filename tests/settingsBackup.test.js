@@ -60,6 +60,21 @@ test('buildFullSettingsBackup exports all localStorage keys across all Mosaicode
   assert.equal(backup.localStorage.workflow_edge_routing_mode, 'smart');
 });
 
+test('buildFullSettingsBackup strips API keys when includeApiKeys is false', () => {
+  const storage = createMockStorage({
+    vibe_endpoints_v3: JSON.stringify([{ id: 'ep1', name: 'OpenAI', apiKey: 'sk-secret123' }]),
+    vibe_key_openai: 'sk-secret123',
+    vibe_coding_mode: 'dual'
+  });
+
+  const safeBackup = buildFullSettingsBackup(storage, { includeApiKeys: false });
+  assert.equal(safeBackup.includesApiKeys, false);
+  assert.equal(safeBackup.endpoints[0].apiKey, '');
+  assert.equal(safeBackup.localStorage.vibe_key_openai, undefined);
+  const parsedEndpoints = JSON.parse(safeBackup.localStorage.vibe_endpoints_v3);
+  assert.equal(parsedEndpoints[0].apiKey, '');
+});
+
 test('summarizeStorageAreas counts real endpoints, plugins, workflows, and studio/app entries', () => {
   const storage = createMockStorage({
     vibe_endpoints_v3: JSON.stringify([{ id: 'ep1' }, { id: 'ep2' }, { id: 'ep3' }, { id: 'ep4' }]),

@@ -81,6 +81,16 @@ export async function createNewFileInDirectory(dirHandle, filename) {
   return fileHandle;
 }
 
+function sanitizeAndValidateSegments(normalizedPath) {
+  const segments = normalizedPath.split('/').filter(Boolean);
+  for (const seg of segments) {
+    if (seg === '.' || seg === '..' || seg.includes('\0')) {
+      throw new Error(i18nT('services.fileSystem.invalidFilePath') || 'Invalid path: directory traversal not allowed.');
+    }
+  }
+  return segments;
+}
+
 /**
  * Saves a file to any relative path within rootHandle, creating missing subdirectories automatically.
  */
@@ -92,7 +102,7 @@ export async function saveFileToPath(rootHandle, relativePath, content) {
   if (!normalized) {
     throw new Error(i18nT('services.fileSystem.invalidFilePath'));
   }
-  const segments = normalized.split('/').filter(Boolean);
+  const segments = sanitizeAndValidateSegments(normalized);
   const filename = segments.pop();
   if (!filename) {
     throw new Error(i18nT('services.fileSystem.invalidFileName'));
@@ -117,7 +127,12 @@ export async function saveFileToPath(rootHandle, relativePath, content) {
 export async function readFileFromPath(rootHandle, relativePath) {
   if (!rootHandle) return null;
   const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '').trim();
-  const segments = normalized.split('/').filter(Boolean);
+  let segments;
+  try {
+    segments = sanitizeAndValidateSegments(normalized);
+  } catch {
+    return null;
+  }
   const filename = segments.pop();
   if (!filename) return null;
 
@@ -143,7 +158,7 @@ export async function removeFileFromPath(rootHandle, relativePath) {
     throw new Error(i18nT('services.fileSystem.noFolderOpen'));
   }
   const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '').trim();
-  const segments = normalized.split('/').filter(Boolean);
+  const segments = sanitizeAndValidateSegments(normalized);
   const filename = segments.pop();
   if (!filename) {
     throw new Error(i18nT('services.fileSystem.invalidDeleteFileName'));

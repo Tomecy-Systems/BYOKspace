@@ -20,11 +20,17 @@ function safeJsonParse(raw, fallback = null) {
 
 /**
  * Collects all localStorage entries and key metadata into a portable backup object.
+ * Supports options.includeApiKeys (default true for backward-compatibility, false to strip secrets).
  */
-export function buildFullSettingsBackup(storage = typeof window !== 'undefined' ? window.localStorage : null) {
+export function buildFullSettingsBackup(
+  storage = typeof window !== 'undefined' ? window.localStorage : null,
+  options = {}
+) {
   if (!storage) {
     throw new Error('localStorage ist in dieser Umgebung nicht verfügbar.');
   }
+
+  const { includeApiKeys = true } = options;
 
   const localStorageData = {};
   const keys = [];
@@ -37,17 +43,29 @@ export function buildFullSettingsBackup(storage = typeof window !== 'undefined' 
   for (const key of keys) {
     const val = storage.getItem(key);
     if (val !== null) {
+      if (!includeApiKeys && (key.startsWith('vibe_key_') || key.startsWith('vibe_api_key'))) {
+        continue;
+      }
       localStorageData[key] = val;
     }
   }
 
-  const endpoints = safeJsonParse(localStorageData.vibe_endpoints_v3, []);
+  let endpoints = safeJsonParse(localStorageData.vibe_endpoints_v3, []);
+  if (!includeApiKeys && Array.isArray(endpoints)) {
+    endpoints = endpoints.map(ep => {
+      if (!ep || typeof ep !== 'object') return ep;
+      const { apiKey: _k, ...rest } = ep;
+      return { ...rest, apiKey: '' };
+    });
+    localStorageData.vibe_endpoints_v3 = JSON.stringify(endpoints);
+  }
 
   return {
     format: FULL_BACKUP_FORMAT,
     version: FULL_BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
-    totalKeys: keys.length,
+    includesApiKeys: Boolean(includeApiKeys),
+    totalKeys: Object.keys(localStorageData).length,
     endpoints: Array.isArray(endpoints) ? endpoints : [],
     primaryEndpointId: localStorageData.vibe_primary_endpoint_id || '',
     secondaryEndpointId: localStorageData.vibe_secondary_endpoint_id || '',

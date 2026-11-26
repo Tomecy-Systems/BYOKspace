@@ -327,14 +327,103 @@ async function executeHttpNode(data, inputPayload) {
 /**
  * 5. Logic Node Executor (Bedingte Verzweigungen)
  */
+const RESTRICTED_GLOBALS = [
+  'window',
+  'document',
+  'localStorage',
+  'sessionStorage',
+  'indexedDB',
+  'cookieStore',
+  'fetch',
+  'XMLHttpRequest',
+  'WebSocket',
+  'navigator',
+  'location',
+  'parent',
+  'top',
+  'opener',
+  'globalThis',
+  'process',
+  'Function'
+];
+
+async function runSandboxedScript(code, inputPayload, timeoutMs = 3000) {
+  // 1. Try Web Worker execution in browser environments (isolated thread, no DOM/Storage)
+  if (typeof window !== 'undefined' && typeof Worker !== 'undefined' && typeof Blob !== 'undefined') {
+    try {
+      return await new Promise((resolve, reject) => {
+        let timer;
+        const workerSource = `
+          self.onmessage = function(e) {
+            'use strict';
+            var _post = self.postMessage.bind(self);
+            var input = e.data;
+            var fetch = undefined, XMLHttpRequest = undefined, WebSocket = undefined, indexedDB = undefined;
+            var self = undefined, postMessage = undefined, importScripts = undefined;
+            try {
+              var fn = new Function('input', ${JSON.stringify(code)});
+              var res = fn(input);
+              _post({ ok: true, result: res });
+            } catch (err) {
+              _post({ ok: false, error: err.message });
+            }
+          };
+        `;
+        const blob = new Blob([workerSource], { type: 'application/javascript' });
+        const url = URL.createObjectURL(blob);
+        const worker = new Worker(url);
+
+        timer = setTimeout(() => {
+          worker.terminate();
+          URL.revokeObjectURL(url);
+          reject(new Error('Execution timed out (exceeded ' + timeoutMs + 'ms)'));
+        }, timeoutMs);
+
+        worker.onmessage = (e) => {
+          clearTimeout(timer);
+          worker.terminate();
+          URL.revokeObjectURL(url);
+          if (e.data && e.data.ok) {
+            resolve(e.data.result);
+          } else {
+            reject(new Error(e.data?.error || 'Worker execution error'));
+          }
+        };
+
+        worker.onerror = (err) => {
+          clearTimeout(timer);
+          worker.terminate();
+          URL.revokeObjectURL(url);
+          reject(new Error(err.message || 'Worker syntax error'));
+        };
+
+        worker.postMessage(inputPayload);
+      });
+    } catch {
+      // Fallback if Worker fails to initialize
+    }
+  }
+
+  // 2. Strict scoped isolation fallback (Node.js test environment or Worker disabled)
+  const undefinedArgs = new Array(RESTRICTED_GLOBALS.length).fill(undefined);
+  const wrappedCode = `'use strict';\n${code}`;
+  const fn = new Function('input', ...RESTRICTED_GLOBALS, wrappedCode);
+  let safeInput = inputPayload;
+  try {
+    if (inputPayload !== undefined) {
+      safeInput = JSON.parse(JSON.stringify(inputPayload));
+    }
+  } catch {}
+  return fn(safeInput, ...undefinedArgs);
+}
+
 async function executeLogicNode(data, inputPayload) {
   const expression = data.expression || 'Boolean(input)';
   let isTrue = false;
 
   try {
-    // Sichere clientseitige Auswertung des Expressions
-    const evalFn = new Function('input', `return Boolean(${expression});`);
-    isTrue = evalFn(inputPayload);
+    const wrappedCode = `return Boolean(${expression});`;
+    isTrue = Boolean(await runSandboxedScript(wrappedCode, inputPayload, 1500));
   } catch (err) {
     console.warn('[Workflow Logic] Fehler bei Expression-Auswertung:', err);
     isTrue = false;
@@ -354,8 +443,7 @@ async function executeCodeNode(data, inputPayload) {
   const code = data.code || 'return input;';
   
   try {
-    const fn = new Function('input', code);
-    const result = fn(inputPayload);
+    const result = await runSandboxedScript(code, inputPayload, 3000);
     return result !== undefined ? result : inputPayload;
   } catch (err) {
     throw new Error(i18nT('workflows.executors.codeNodeError', { error: err.message }));

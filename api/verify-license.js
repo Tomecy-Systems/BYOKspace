@@ -6,14 +6,38 @@ export const config = {
  * Stateless license verification relay for LemonSqueezy and Gumroad Pro plugins.
  * Never logs or persists user license keys.
  */
-export default async function handler(req) {
-  const origin = req.headers.get('origin') || '*';
-  const corsHeaders = {
-    'Access-Control-Allow-Origin': origin,
+function getSafeCorsHeaders(req) {
+  const origin = req.headers.get('origin');
+  const host = req.headers.get('host');
+
+  let allowOrigin = origin || '*';
+  if (origin) {
+    try {
+      const originUrl = new URL(origin);
+      if (
+        originUrl.host === host ||
+        originUrl.hostname === 'localhost' ||
+        originUrl.hostname === '127.0.0.1' ||
+        originUrl.hostname.endsWith('.vercel.app')
+      ) {
+        allowOrigin = origin;
+      }
+    } catch {
+      allowOrigin = 'null';
+    }
+  }
+
+  return {
+    'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
   };
+}
+
+export default async function handler(req) {
+  const corsHeaders = getSafeCorsHeaders(req);
 
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders });
@@ -28,10 +52,10 @@ export default async function handler(req) {
 
   try {
     const body = await req.json().catch(() => null);
-    const licenseKey = String(body?.licenseKey || '').trim();
-    const provider = String(body?.provider || 'lemonsqueezy').toLowerCase().trim();
-    const productId = String(body?.productId || '').trim();
-    const instanceName = String(body?.instanceName || 'Byokspace Browser').trim();
+    const licenseKey = String(body?.licenseKey || '').trim().slice(0, 256);
+    const provider = String(body?.provider || 'lemonsqueezy').toLowerCase().trim().slice(0, 50);
+    const productId = String(body?.productId || '').trim().slice(0, 100);
+    const instanceName = String(body?.instanceName || 'Byokspace Browser').trim().slice(0, 100);
 
     if (!licenseKey) {
       return new Response(JSON.stringify({ valid: false, error: 'Kein Lizenzschlüssel angegeben.' }), {

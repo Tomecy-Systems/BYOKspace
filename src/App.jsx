@@ -1,4 +1,4 @@
-import React, { Component } from 'react';
+import React, { Component, useState, useEffect } from 'react';
 import { useApp } from './context/AppContext';
 import { usePlugins } from './context/PluginContext';
 import { t, getLocaleBcp47, subscribeLanguage } from './i18n';
@@ -220,6 +220,7 @@ export class ErrorBoundary extends Component {
 function AppContent() {
   const { appMode, viewMode, apiProfileModalState, closeApiProfileModal } = useApp();
   const { plugins, stageTabs, activeStageTabId } = usePlugins();
+
   const activeStageTab = appMode !== 'settings' && activeStageTabId
     ? stageTabs.find(t => t.id === activeStageTabId || t.rawId === activeStageTabId || t.id?.endsWith(`:${activeStageTabId}`))
     : null;

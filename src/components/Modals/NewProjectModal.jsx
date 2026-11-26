@@ -90,8 +90,8 @@ export default function NewProjectModal() {
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-ide-border bg-[#181926]">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 to-pink-500 flex items-center justify-center shadow-lg shadow-purple-900/40">
-              <Sparkles className="w-5 h-5 text-white" />
+            <div className="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center shadow-lg shadow-purple-900/40 bg-purple-950/40 border border-purple-500/20">
+              <img src="/byokspace_logo.png" alt="Byokspace Logo" className="w-full h-full object-cover" />
             </div>
             <div>
               <h2 className="text-base font-semibold text-white">{t('settings.newProjectModal.title')}</h2>

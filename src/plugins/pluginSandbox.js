@@ -19,29 +19,82 @@ function getSandboxLabels() {
  */
 export function sanitizePluginHtml(html = '') {
   if (typeof html !== 'string' || !html) return '';
+
+  const isDangerousUrl = (rawVal = '') => {
+    // Strip control characters, spaces, and decode basic percent entities
+    const clean = rawVal.replace(/[\x00-\x20\s]+/g, '').toLowerCase();
+    if (clean.startsWith('javascript:') || clean.startsWith('vbscript:') || clean.startsWith('file:')) {
+      return true;
+    }
+    // Block data: URIs except safe image formats
+    if (clean.startsWith('data:') && !clean.startsWith('data:image/')) {
+      return true;
+    }
+    return false;
+  };
+
   if (typeof DOMParser === 'undefined') {
     return html
       .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
       .replace(/<iframe[\s\S]*?>[\s\S]*?<\/iframe>/gi, '')
-      .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/<object[\s\S]*?>[\s\S]*?<\/object>/gi, '')
+      .replace(/<embed[\s\S]*?>[\s\S]*?<\/embed>/gi, '')
+      .replace(/<form[\s\S]*?>[\s\S]*?<\/form>/gi, '')
+      .replace(/<base[\s\S]*?>/gi, '')
+      .replace(/\son[a-z0-9_-]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/(href|src|action|formaction|xlink:href)\s*=\s*(['"])\s*(?:javascript|vbscript|data(?!\s*:\s*image)):/gi, '$1=$2blocked:')
       .replace(/javascript:/gi, 'blocked:');
   }
 
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  doc.querySelectorAll('script, iframe, object, embed, link[rel="import"], base').forEach(el => el.remove());
+
+  // Remove dangerous executable / embedding tags
+  const DANGEROUS_TAGS = [
+    'script', 'iframe', 'object', 'embed', 'link', 'base', 'meta', 'applet',
+    'form', 'frame', 'frameset', 'foreignobject', 'animate', 'set'
+  ];
+  doc.querySelectorAll(DANGEROUS_TAGS.join(', ')).forEach(el => el.remove());
 
   const allElements = doc.body.querySelectorAll('*');
   for (const el of allElements) {
+    const tagName = el.tagName.toLowerCase();
+    if (DANGEROUS_TAGS.includes(tagName)) {
+      el.remove();
+      continue;
+    }
+
     for (const attr of Array.from(el.attributes)) {
       const name = attr.name.toLowerCase();
-      const val = String(attr.value || '').trim().toLowerCase();
+      const val = String(attr.value || '').trim();
+
+      // Remove inline event handlers (onclick, onload, onerror, etc.)
       if (name.startsWith('on')) {
         el.removeAttribute(attr.name);
-      } else if ((name === 'href' || name === 'src' || name === 'action') && val.startsWith('javascript:')) {
+        continue;
+      }
+
+      // Remove form / interaction hijacking attributes
+      if (name === 'formaction' || name === 'autofocus' || name === 'srcdoc' || name === 'ping') {
         el.removeAttribute(attr.name);
+        continue;
+      }
+
+      // Check URL-like attributes
+      if (
+        name === 'href' ||
+        name === 'src' ||
+        name === 'action' ||
+        name === 'data' ||
+        name === 'poster' ||
+        name === 'xlink:href'
+      ) {
+        if (isDangerousUrl(val)) {
+          el.removeAttribute(attr.name);
+        }
       }
     }
   }
+
   return doc.body.innerHTML;
 }
 

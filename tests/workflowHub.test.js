@@ -304,6 +304,37 @@ describe('Workflow Hub - WorkflowRunner (DAG Engine)', () => {
     assert.match(res.outputs['llm-coder'].model, /claude-3-7-sonnet/);
   });
 
+  it('sandboxes code execution and shadows sensitive globals', async () => {
+    const nodes = [
+      { id: 't-1', type: 'triggerNode', data: {} },
+      {
+        id: 'c-security',
+        type: 'codeNode',
+        data: {
+          code: `
+            return {
+              hasWindow: typeof window !== 'undefined' && window !== null,
+              hasLocalStorage: typeof localStorage !== 'undefined' && localStorage !== null,
+              hasDocument: typeof document !== 'undefined' && document !== null,
+              hasProcess: typeof process !== 'undefined' && process !== null,
+              hasFetch: typeof fetch !== 'undefined' && fetch !== null
+            };
+          `
+        }
+      }
+    ];
+
+    const edges = [{ id: 'e1', source: 't-1', target: 'c-security' }];
+    const runner = new WorkflowRunner({ nodes, edges });
+    const res = await runner.run({});
+    assert.equal(res.success, true);
+    assert.equal(res.outputs['c-security'].hasWindow, false);
+    assert.equal(res.outputs['c-security'].hasLocalStorage, false);
+    assert.equal(res.outputs['c-security'].hasDocument, false);
+    assert.equal(res.outputs['c-security'].hasProcess, false);
+    assert.equal(res.outputs['c-security'].hasFetch, false);
+  });
+
   it('supports custom AI roles with negative prompt constraints and default role fallback in V2', async () => {
     const customRolesV2 = [
       {

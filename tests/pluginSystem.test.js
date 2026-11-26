@@ -296,4 +296,20 @@ describe('sanitizePluginHtml', () => {
     assert.equal(clean.includes('javascript:'), false);
     assert.equal(clean.includes('data-m-id="3"'), true);
   });
+
+  it('strips dangerous tags like form, embed, object, and non-image data URIs', () => {
+    const dirty = `
+      <form action="/login"><input name="user"/></form>
+      <object data="evil.swf"></object>
+      <embed src="evil.swf"></embed>
+      <a href="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">Payload</a>
+      <img src="data:image/png;base64,iVBORw0KGgo=" alt="Safe" />
+    `;
+    const clean = sanitizePluginHtml(dirty);
+    assert.equal(clean.includes('<form'), false);
+    assert.equal(clean.includes('<object'), false);
+    assert.equal(clean.includes('<embed'), false);
+    assert.equal(clean.includes('data:text/html'), false);
+    assert.equal(clean.includes('data:image/png'), true);
+  });
 });
