@@ -48,13 +48,14 @@ export default function Header() {
       {/* Left: Brand & Primary Mode Switcher */}
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2 pr-2 border-r border-ide-border">
-          <div className="w-7 h-7 rounded-lg overflow-hidden flex items-center justify-center shadow-lg shadow-purple-900/40 bg-purple-950/40 border border-purple-500/20">
-            <img src="/byokspace_logo.png" alt="Byokspace Logo" className="w-full h-full object-cover" />
+          <div className="h-7 flex items-center">
+            <img
+              src="/byokspace_logo.png"
+              alt="Byokspace"
+              className="h-6 w-auto object-contain select-none"
+            />
           </div>
-          <span className="font-semibold text-sm tracking-wide bg-gradient-to-r from-purple-400 via-pink-400 to-indigo-300 bg-clip-text text-transparent">
-            Byokspace
-          </span>
-          <span className="text-[10px] text-gray-500 font-mono hidden md:inline">
+          <span className="text-[10px] text-gray-500 font-mono hidden md:inline self-end mb-0.5">
             v0.25
           </span>
         </div>
