@@ -335,17 +335,67 @@ Alle Schlüssel verbleiben lokal in deinem Browser (`localStorage`) und werden n
 
 ---
 
-## 🧩 Plugin-Ökosystem
+## 🧩 Modulares Plugin-Ökosystem & Core-Architektur
 
-Byokspace verfügt über ein modulares Plugin-System. Entwickler können eigene JavaScript-Erweiterungen schreiben, die zur Laufzeit ohne Neustart geladen werden können:
+Byokspace basiert auf einer **konsequent modularen Micro-Plugin-Architektur**. Fast alle großen Anwendungsbereiche der Plattform sind selbst als eigenständige Core-Plugins implementiert – das bedeutet: **Volle Modularität und Anpassungsfähigkeit für jeden Nutzer!**
 
-* Eigene **Tabs und interaktive Panels in der Sidebar**.
-* **Schnellzugriff-Buttons im Header**.
-* Eigene **/slash-Befehle im KI-Chat** (z. B. `/refactor`, `/todo`, `/test`).
-* Zugriff auf Dateisystem und CodeMirror-Editor.
-* **1-Klick-Installation:** Per URL (GitHub Raw/Gist), lokaler `.js`-Datei oder über das integrierte **Developer Studio**.
+### 🔌 Module als Plugins ein- und ausschalten
+Sämtliche Studio- und Interaktionsmodule sind als Core-Plugins registriert und können im **Plugin Manager** (`🧩` Icon im Header) per Klick individuell **aktiviert oder deaktiviert** werden:
 
-Ausführliche Dokumentation, API-Referenz und Beispiel-Plugins findest du in [PLUGINS.md](PLUGINS.md).
+* 💬 **Chat (`com.byokspace.chat`):** Der AI Pair Programmer und Konversationspartner. Brauchst du nur den Code-Editor oder die Studios? Deaktiviere den Chat mit einem Klick.
+* 🎨 **Image Studio (`com.byokspace.image-studio`):** Schaltet die gesamte Bilderzeugung (txt2img, img2img, Inpainting, Clothes Swap) bei Bedarf ein oder aus.
+* 🎙️ **Voice Studio (`com.byokspace.voice-studio`):** Sprachaufnahme, Whisper STT und ElevenLabs TTS.
+* 🎬 **Video Studio (`com.byokspace.video-studio`):** KI-Videogenerierung und Cinema Player.
+* 🎵 **Music Studio (`com.byokspace.music-studio`):** Suno Song-Generierung, Stem Splitter & Audio-Analyse.
+* ⚡ **Workflow Hub (`com.byokspace.workflow-hub`):** Der visuelle n8n-kompatible Flow Canvas.
+
+> [!TIP]
+> Deaktivierte Module werden komplett aus der Benutzeroberfläche (Header-Tabs, Sidebars, Shortcuts und Hintergrund-Routinen) entfernt. So konfigurierst du Byokspace genau zu der schlanken Arbeitsumgebung, die du aktuell benötigst!
+
+---
+
+### 🛠️ Eigene Plugins programmieren & erweitern
+
+Entwickler können mit gewöhnlichem modernem JavaScript (ES-Modulen) in wenigen Minuten eigene Erweiterungen schreiben. Plugins laufen in einer sicheren, isolierten Sandbox und können zur Laufzeit ohne Neustart der App geladen und getestet werden:
+
+* **Eigene Bühnen-Tabs (Stage Tabs):** Erstelle völlig neue Hauptbereiche im Header (wie ein eigenes 3D-Studio, Datenbank-Viewer oder API-Tester).
+* **Sidebar-Panels:** Integriere benutzerdefinierte Werkzeuge, Dateibäume oder Notizblöcke in die linke Seitenleiste.
+* **Header-Aktionen:** Platziere 1-Klick-Buttons im oberen Header (z. B. für Code-Formatierung, Git-Sync oder Schnellanalysen).
+* **Eigene Slash-Befehle (`/commands`):** Registriere individuelle Chat-Befehle (z. B. `/refactor`, `/todos`, `/deploy`, `/audit`), die Prompts manipulieren oder Aktionen auslösen.
+* **Dateisystem & Editor API:** Lese oder bearbeite Dateien im geöffneten Workspace sicher über das granulare Berechtigungssystem (`editor:read`, `editor:write`, `workspace:read`, `workspace:write`).
+* **KI & Image Generierung:** Nutze die vom Anwender konfigurierten KI-Modelle direkt in deinen Plugins (`api.ai.complete`, `api.ai.stream`, `api.image.generate`).
+* **Isolierter Speicher & Events:** Jedes Plugin erhält einen eigenen `api.storage`-Bereich und kann über `api.events` auf System- und Nutzeraktionen lauschen.
+
+#### Minimales Plugin-Beispiel:
+```javascript
+export default {
+  id: "com.developer.quick-format",
+  name: "Quick Formatter",
+  version: "1.0.0",
+  author: "Dein Name",
+  description: "Fügt einen Format-Button in den Header ein.",
+  permissions: ["ui:header", "editor:read", "editor:write"],
+
+  activate(api) {
+    // Button im oberen Header registrieren
+    return api.ui.registerHeaderAction({
+      id: "format-code",
+      title: "Format Code",
+      icon: "Sparkles",
+      onClick: () => {
+        const text = api.editor.getSelectedText();
+        if (text) {
+          api.editor.insertText(text.trim());
+        }
+      }
+    });
+  }
+};
+```
+
+* **1-Klick-Installation:** Per URL (GitHub Raw/Gist), lokaler `.js`-Datei oder über das integrierte **Developer Studio** mit Live-Preview.
+
+Ausführliche Dokumentation, alle verfügbaren API-Methoden, Berechtigungen und schlüsselfertige Vorlagen findest du im [PLUGINS.md Entwicklerhandbuch](PLUGINS.md).
 
 ---
 
