@@ -114,38 +114,58 @@ Im oberen Header kann nahtlos zwischen allen Studios und Arbeitsbereichen gewech
 
 ```mermaid
 flowchart TD
-    A["Byokspace Navigation"] --> B["💻 Code Studio"]
-    A --> C["🎨 Image Studio"]
-    A --> D["🎙️ Voice Studio"]
-    A --> E["🎬 Video Studio"]
-    A --> F["🎵 Music & SFX Studio"]
-    A --> G["⚡ Workflow Hub"]
+    Nav["🌌 Byokspace Header & Navigation"]
 
-    B --> B1["Chromium File System API"]
-    B --> B2["CodeMirror 6 Editor"]
-    B --> B3["Tool Calling (write_file)"]
-    B --> B4["Snapshot Undo System"]
+    subgraph CodeArea["💻 1. Code Studio"]
+        direction TB
+        B["Code Studio"] --> B1["Chromium File System API"]
+        B --> B2["CodeMirror 6 Multi-Tab Editor"]
+        B --> B3["Tool Calling (write_file)"]
+        B --> B4["Snapshot Undo System"]
+    end
 
-    C --> C1["txt2img & img2img"]
-    C --> C2["Inpainting & Auto-Masking"]
-    C --> C3["Virtual Wardrobe (Clothes Swap)"]
-    C --> C4["LoRA & Safetensors"]
+    subgraph ImageArea["🎨 2. Image Studio"]
+        direction TB
+        C["Image Studio"] --> C1["txt2img & img2img"]
+        C --> C2["Inpainting & Auto-Masking"]
+        C --> C3["Virtual Wardrobe (Clothes Swap)"]
+        C --> C4["LoRA & Safetensors"]
+    end
 
-    D --> D1["Whisper Speech-to-Text"]
-    D --> D2["ElevenLabs & Cloud TTS"]
-    D --> D3["Voice Archive & History"]
+    subgraph VoiceArea["🎙️ 3. Voice Studio"]
+        direction TB
+        D["Voice Studio"] --> D1["Whisper Speech-to-Text"]
+        D --> D2["ElevenLabs & Cloud TTS"]
+        D --> D3["Voice Archive & History"]
+    end
 
-    E --> E1["Text-to-Video & Image-to-Video"]
-    E --> E2["Kling / Runway / Luma Dream Machine"]
-    E --> E3["Task Polling & Video Player"]
+    subgraph VideoArea["🎬 4. Video Studio"]
+        direction TB
+        E["Video Studio"] --> E1["Text-to-Video & Image-to-Video"]
+        E --> E2["Kling / Runway / Luma / MiniMax"]
+        E --> E3["Task Polling & Cinema Player"]
+    end
 
-    F --> F1["Suno AI Text-to-Music (v3.5 / v4)"]
-    F --> F2["AI Lyrics Generator & Suno Tags"]
-    F --> F3["Stem Splitter & Audio Analysis"]
+    subgraph MusicArea["🎵 5. Music & SFX Studio"]
+        direction TB
+        F["Music Studio"] --> F1["Suno AI Text-to-Song (v3.5 / v4)"]
+        F --> F2["AI Lyrics Generator & Suno Tags"]
+        F --> F3["Stem Splitter & Audio Analysis"]
+    end
 
-    G --> G1["React Flow Canvas"]
-    G --> G2["n8n Workflow Adapter (Import/Export)"]
-    G --> G3["DAG Runner Engine"]
+    subgraph FlowArea["⚡ 6. Workflow Hub"]
+        direction TB
+        G["Workflow Hub"] --> G1["React Flow Canvas"]
+        G --> G2["n8n Workflow Adapter (Import/Export)"]
+        G --> G3["Autonomous DAG Runner Engine"]
+    end
+
+    Nav --> CodeArea
+    CodeArea --> ImageArea
+    ImageArea --> VoiceArea
+    VoiceArea --> VideoArea
+    VideoArea --> MusicArea
+    MusicArea --> FlowArea
 ```
 
 ---
