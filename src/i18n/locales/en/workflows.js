@@ -637,7 +637,7 @@ Important formatting & layout rules:
     chatDefaultLabel: 'Message to Chat',
     defaultSender: 'Workflow Bot',
     importedNodeDesc: 'Imported n8n node ({{type}})',
-    defaultExportName: 'Exported Mosaicoder Workflow'
+    defaultExportName: 'Exported Byokspace Workflow'
   },
   executors: {
     defaultPromptTemplate: 'Summarize the following input: {{input}}',

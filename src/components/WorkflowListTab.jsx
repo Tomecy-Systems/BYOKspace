@@ -91,12 +91,12 @@ export default function WorkflowListTab() {
 
     // 1. Stage-Tab auf Workflows wechseln
     const wfTab = stageTabs?.find(
-      (t) => t.rawId === 'workflows' || t.id === 'com.mosaicoder.workflow-hub:workflows' || t.id?.includes('workflow')
+      (t) => t.rawId === 'workflows' || t.id === 'com.byokspace.workflow-hub:workflows' || t.id === 'com.mosaicoder.workflow-hub:workflows' || t.id?.includes('workflow')
     );
     if (wfTab) {
       setActiveStageTabId(wfTab.id);
     } else {
-      setActiveStageTabId('com.mosaicoder.workflow-hub:workflows');
+      setActiveStageTabId('com.byokspace.workflow-hub:workflows');
     }
 
     // 2. Event emittieren und in LocalStorage vormerken
@@ -219,12 +219,12 @@ export default function WorkflowListTab() {
             type="button"
             onClick={() => {
               const wfTab = stageTabs?.find(
-                (t) => t.rawId === 'workflows' || t.id === 'com.mosaicoder.workflow-hub:workflows' || t.id?.includes('workflow')
+                (t) => t.rawId === 'workflows' || t.id === 'com.byokspace.workflow-hub:workflows' || t.id === 'com.mosaicoder.workflow-hub:workflows' || t.id?.includes('workflow')
               );
               if (wfTab) {
                 setActiveStageTabId(wfTab.id);
               } else {
-                setActiveStageTabId('com.mosaicoder.workflow-hub:workflows');
+                setActiveStageTabId('com.byokspace.workflow-hub:workflows');
               }
               pluginBus.emit('workflow:openCreator', { prompt: '' });
             }}

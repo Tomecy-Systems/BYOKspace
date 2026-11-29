@@ -415,7 +415,7 @@ console.log(res.content);
 
 #### `api.ai.registerTool(toolConfig)`
 *Erfordert:* `ai:tools`  
-Registriert ein eigenes Funktions-Tool für den AI Coding Partner.
+Registriert ein eigenes Funktions-Tool für den AI Pair Programmer im Code-Modul.
 
 ```javascript
 api.ai.registerTool({

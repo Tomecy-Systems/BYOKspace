@@ -1,8 +1,8 @@
 export default {
   core: {
     chat: {
-      name: 'AI Partner & Chat',
-      description: 'Intelligent AI partner for strategy, pair programming, code reviews & assistance.',
+      name: 'Chat',
+      description: 'Intelligent chat for strategy, discussions, code reviews & assistance.',
       tabTitle: 'Chat'
     },
     imageStudio: {

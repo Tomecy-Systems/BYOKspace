@@ -940,12 +940,12 @@ export function AppProvider({ children }) {
     let models = [];
     if (pType === 'kie' || imgEp?.endpoint?.includes('kie.ai')) {
       models = providerModelsCache?.['kie']?.imageModels || [
-        { id: '4o-image-api', label: '4o Image API (Kie.ai)', pricing: { input: '-', output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
-        { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)', pricing: { input: '-', output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
-        { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)', pricing: { input: '-', output: '$0.030', credits: '6 Cr', type: 'image' }, price: '~6 Cr ($0.030)' },
-        { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)', pricing: { input: '-', output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
-        { id: 'seedream', label: 'Seedream (Kie.ai)', pricing: { input: '-', output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
-        { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', pricing: { input: '-', output: '$0.005', credits: '1 Cr', type: 'image' }, price: '~1 Cr ($0.005)' }
+        { id: '4o-image-api', label: '4o Image API (Kie.ai)', pricing: { input: null, output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
+        { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)', pricing: { input: null, output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
+        { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)', pricing: { input: null, output: '$0.030', credits: '6 Cr', type: 'image' }, price: '~6 Cr ($0.030)' },
+        { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)', pricing: { input: null, output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
+        { id: 'seedream', label: 'Seedream (Kie.ai)', pricing: { input: null, output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
+        { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', pricing: { input: null, output: '$0.005', credits: '1 Cr', type: 'image' }, price: '~1 Cr ($0.005)' }
       ];
     } else {
       const cached = providerModelsCache?.[imgEp?.id]?.imageModels || providerModelsCache?.[pType]?.imageModels || providerModelsCache?.['custom']?.imageModels;
@@ -979,12 +979,12 @@ export function AppProvider({ children }) {
     let models = [];
     if (epType === 'kie' || ep?.endpoint?.includes('kie.ai')) {
       models = providerModelsCache?.['kie']?.imageModels || [
-        { id: '4o-image-api', label: '4o Image API (Kie.ai)', pricing: { input: '-', output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
-        { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)', pricing: { input: '-', output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
-        { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)', pricing: { input: '-', output: '$0.030', credits: '6 Cr', type: 'image' }, price: '~6 Cr ($0.030)' },
-        { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)', pricing: { input: '-', output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
-        { id: 'seedream', label: 'Seedream (Kie.ai)', pricing: { input: '-', output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
-        { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', pricing: { input: '-', output: '$0.005', credits: '1 Cr', type: 'image' }, price: '~1 Cr ($0.005)' }
+        { id: '4o-image-api', label: '4o Image API (Kie.ai)', pricing: { input: null, output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
+        { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)', pricing: { input: null, output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
+        { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)', pricing: { input: null, output: '$0.030', credits: '6 Cr', type: 'image' }, price: '~6 Cr ($0.030)' },
+        { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)', pricing: { input: null, output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
+        { id: 'seedream', label: 'Seedream (Kie.ai)', pricing: { input: null, output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
+        { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', pricing: { input: null, output: '$0.005', credits: '1 Cr', type: 'image' }, price: '~1 Cr ($0.005)' }
       ];
     } else {
       const cached = providerModelsCache?.[ep?.id]?.imageModels || providerModelsCache?.[epType]?.imageModels || providerModelsCache?.['custom']?.imageModels;
@@ -1931,6 +1931,7 @@ export function AppProvider({ children }) {
   }, [imageHistory, isLocalDataLoaded]);
 
   // Modals
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpenState] = useState(false);
   const [apiProfileModalState, setApiProfileModalState] = useState({ isOpen: false, endpoint: null });
 
@@ -2636,6 +2637,7 @@ export function AppProvider({ children }) {
       imageLoadingMsg, setImageLoadingMsg,
       customSafetensors, addCustomSafetensor, removeCustomSafetensor,
       toggleCustomSafetensor, updateCustomSafetensorStrength,
+      isMobileSidebarOpen, setIsMobileSidebarOpen,
       isSettingsOpen, setIsSettingsOpen,
       apiProfileModalState, openApiProfileModal, closeApiProfileModal,
       isPermissionsOpen, setIsPermissionsOpen,

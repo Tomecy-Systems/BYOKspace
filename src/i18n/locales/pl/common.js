@@ -221,5 +221,14 @@ export default {
     useAsModel: 'Użyj "{{query}}" jako modelu',
     useAsCustomModel: 'Wybierz "{{query}}" jako własny model',
     noApiConnected: 'Brak połączonego API (skonfiguruj klucz w Ustawieniach)'
+  },
+  mobile: {
+    menu: 'Menu',
+    moreOptions: 'Więcej opcji',
+    openSidebar: 'Otwórz pasek boczny',
+    closeSidebar: 'Zamknij pasek boczny',
+    editorTab: 'Edytor',
+    chatTab: 'Czat',
+    studiosTab: 'Studia'
   }
 };

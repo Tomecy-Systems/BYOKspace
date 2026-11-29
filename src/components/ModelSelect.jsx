@@ -42,8 +42,13 @@ export default function ModelSelect({
   const hasAnyPricing = useMemo(() => {
     return showPrice && models.some(m => {
       const p = m?.pricing;
-      return (p && (p.input || p.output || p.credits)) || (m?.price && m.price !== '-');
+      return Boolean(p && (p.input || p.output || p.credits));
     });
+  }, [models, showPrice]);
+
+  // Detect whether any model has credits (common in image models)
+  const hasAnyCredits = useMemo(() => {
+    return showPrice && models.some(m => Boolean(m?.pricing?.credits));
   }, [models, showPrice]);
 
   // Detect whether models set is primarily image models
@@ -192,12 +197,34 @@ export default function ModelSelect({
     return models.find(m => m.id === value) || { id: value, label: value };
   }, [models, value]);
 
+  // Formatted pricing string for the trigger button beside the model
+  const selectedPricingText = useMemo(() => {
+    if (!showPrice) return null;
+    const p = selectedModel?.pricing;
+    if (!p) return null;
+
+    if (p.type === 'image' || isImageModelSet) {
+      const parts = [];
+      if (p.output) parts.push(p.output);
+      if (p.credits) parts.push(p.credits);
+      return parts.length > 0 ? parts.join(' • ') : null;
+    }
+
+    if (p.input && p.output) {
+      return `In: ${p.input} / Out: ${p.output}`;
+    }
+    if (p.input) return `In: ${p.input}`;
+    if (p.output) return `Out: ${p.output}`;
+    if (p.credits) return p.credits;
+    return null;
+  }, [showPrice, selectedModel, isImageModelSet]);
+
   const renderModelItem = (m, isRecommended = false) => {
     const isSelected = m.id === value;
     const p = m.pricing || {};
-    const inputPrice = p.input || (m.price?.includes('In:') ? m.price.split('|')[0] : null);
-    const outputPrice = p.output || m.price || null;
-    let creditsVal = p.credits || (m.price?.includes('Cr') ? m.price : null);
+    const inputPrice = p.input || null;
+    const outputPrice = p.output || null;
+    let creditsVal = p.credits || null;
     if (typeof creditsVal === 'string') {
       creditsVal = creditsVal.replace(/\s*cr\b/i, '').trim();
     }
@@ -221,7 +248,7 @@ export default function ModelSelect({
         }`}
       >
         <div className="min-w-0 flex-1 pr-2">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             {isRecommended && (
               <span className="text-[9px] px-1 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold shrink-0">
                 {t('common.modelSelect.topPickBadge')}
@@ -241,18 +268,29 @@ export default function ModelSelect({
           )}
         </div>
 
-        {/* Multi-column Pricing: only shown if the model set has actual pricing data */}
+        {/* Multi-column Pricing: only shown if the model set has actual pricing data from API */}
         {hasAnyPricing && (
           <div className="flex items-center gap-3 shrink-0 text-[10px] font-mono">
-            <span className="w-14 text-right text-blue-300/90 truncate" title={isImageModelSet ? t('common.modelSelect.baseLabel') : t('common.modelSelect.inputPriceTooltip')}>
-              {inputPrice || '-'}
+            <span
+              className="w-14 text-right text-blue-300/90 truncate"
+              title={isImageModelSet ? t('common.modelSelect.baseLabel') : t('common.modelSelect.inputPriceTooltip')}
+            >
+              {inputPrice || ''}
             </span>
-            <span className="w-14 text-right text-emerald-300 font-semibold truncate" title={isImageModelSet ? t('common.modelSelect.imagePriceTooltip') : t('common.modelSelect.outputPriceTooltip')}>
-              {outputPrice || '-'}
+            <span
+              className="w-14 text-right text-emerald-300 font-semibold truncate"
+              title={isImageModelSet ? t('common.modelSelect.imagePriceTooltip') : t('common.modelSelect.outputPriceTooltip')}
+            >
+              {outputPrice || ''}
             </span>
-            <span className="w-12 text-right text-purple-300 whitespace-nowrap font-medium" title={t('common.modelSelect.creditsLabel')}>
-              {creditsVal || '-'}
-            </span>
+            {hasAnyCredits && (
+              <span
+                className="w-12 text-right text-purple-300 whitespace-nowrap font-medium"
+                title={t('common.modelSelect.creditsLabel')}
+              >
+                {creditsVal || ''}
+              </span>
+            )}
           </div>
         )}
       </button>
@@ -273,7 +311,7 @@ export default function ModelSelect({
         } ${
           buttonClassName || 'bg-ide-panel hover:bg-ide-card text-white text-xs px-2.5 py-1 rounded-lg border border-ide-border'
         } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-        title={title || selectedModel.label || selectedModel.id}
+        title={title || (selectedPricingText ? `${selectedModel.label || selectedModel.id} (${selectedPricingText})` : (selectedModel.label || selectedModel.id))}
       >
         <div className="flex items-center gap-1.5 min-w-0 truncate">
           {badge && (
@@ -284,6 +322,11 @@ export default function ModelSelect({
           <span className={`truncate text-xs ${fontClassName || 'font-mono'} text-gray-100`}>
             {selectedModel.label || selectedModel.id || effectivePlaceholder}
           </span>
+          {selectedPricingText && (
+            <span className="shrink-0 text-[10px] font-mono text-gray-400 font-normal ml-0.5 px-1 py-0.2 rounded bg-ide-card/60 border border-ide-border/40">
+              {selectedPricingText}
+            </span>
+          )}
         </div>
         <ChevronDown className={`w-3.5 h-3.5 text-gray-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
@@ -357,7 +400,11 @@ export default function ModelSelect({
                   <span className="w-14 text-right text-emerald-300" title={isImageModelSet ? t('common.modelSelect.imagePriceTooltip') : t('common.modelSelect.outputPriceTooltip')}>
                     {isImageModelSet ? t('common.modelSelect.pricePerImage') : t('common.modelSelect.outputPer1M')}
                   </span>
-                  <span className="w-12 text-right text-purple-300" title={t('common.modelSelect.creditsLabel')}>{t('common.modelSelect.creditsLabel')}</span>
+                  {hasAnyCredits && (
+                    <span className="w-12 text-right text-purple-300" title={t('common.modelSelect.creditsLabel')}>
+                      {t('common.modelSelect.creditsLabel')}
+                    </span>
+                  )}
                 </div>
               )}
             </div>

@@ -223,23 +223,23 @@ export default {
     closeBtn: 'Schließen'
   },
   faqModal: {
-    title: 'Mosaicoder FAQ & Datenschutz',
+    title: 'Byokspace FAQ & Datenschutz',
     subtitle: 'Funktionen, Nutzen, Server-Datenfluss & lokale Speicherorte im Überblick',
     closeTooltip: 'Schließen (Esc)',
     searchPlaceholder: 'FAQ durchsuchen (z. B. Server, API-Keys, IndexedDB, Studios)...',
     noResults: 'Keine passenden FAQ-Einträge gefunden.',
-    footerBadge: '100 % lokal im Browser • Keine Cloud-Datenspeicherung durch Mosaicoder',
+    footerBadge: '100 % lokal im Browser • Keine Cloud-Datenspeicherung durch Byokspace',
     closeBtn: 'Schließen',
     categories: {
       all: 'Alle',
-      features: 'Was Mosaicoder hat & macht',
+      features: 'Was Byokspace hat & macht',
       purpose: 'Wozu ist es gut?',
       server: 'Server & Datenschutz',
       storage: 'Speicherorte'
     },
     items: {
       whatIsMosaicoder: {
-        question: 'Was ist Mosaicoder und welche Module hat es?',
+        question: 'Was ist Byokspace und welche Module hat es?',
         summary: 'Code-IDE, KI-Pair-Programmer, 4 Creative Studios, Workflow Hub & Plugin-System in einer App.',
         intro: 'ist ein portables Web-Studio für KI-gestützte Softwareentwicklung, Medienproduktion und Automatisierung. Alle Bereiche greifen nahtlos ineinander:',
         cards: {
@@ -247,7 +247,7 @@ export default {
           codeDescPre: 'CodeMirror-6-Editor mit direktem Zugriff auf lokale Projektordner (Chromium File System Access API) und umschaltbarem',
           codeDescMode: 'Read-Only / Read-Write',
           codeDescPost: '-Schutzmodus.',
-          partnerTitle: 'KI-Partner & Pair-Programming',
+          partnerTitle: 'Chat & Pair-Programming',
           partnerDescPre: 'Natives Tool Calling (',
           partnerDescMid: '), automatische Token-Limit-Fortsetzung, Snapshot-Undo sowie Single-, Dual- (Architekt → Coder) und Parallel-Mode.',
           imageTitle: 'Image Studio',
@@ -258,7 +258,7 @@ export default {
           videoDesc: 'Generative KI-Videos aus Textbeschreibungen (Text-to-Video) oder Referenzbildern (Image-to-Video).',
           musicTitle: 'Music Studio',
           musicDesc: 'Songs & Soundtracks komponieren, Lyrics-Generator, Sound FX, Audio-to-Prompt und Stem-Splitting.',
-          workflowTitle: 'Workflow Hub (VibeFlow)',
+          workflowTitle: 'Workflow Hub (ByokFlow)',
           workflowDesc: 'Visueller Node-Editor (n8n-/Make-Stil) mit n8n-Import, KI-, HTTP-, Code-, Logik-, Datei- und Studio-Nodes.',
           pluginsTitle: 'Plugins & Live-Websuche',
           pluginsDesc: 'Erweiterbares Plugin-System in eigener Sandbox, KI-Rollensteuerung und modellunabhängige Web-Suche.'
@@ -273,7 +273,7 @@ export default {
           editMode: 'Read / Write',
           editPost: 'aktiv ist).',
           undoTitle: 'Snapshot-Undo:',
-          undoDesc: 'Vor jeder KI-Änderung merkt sich Mosaicoder den vorherigen Dateizustand lokal, sodass du Änderungen jederzeit rückgängig machen kannst.',
+          undoDesc: 'Vor jeder KI-Änderung merkt sich Byokspace den vorherigen Dateizustand lokal, sodass du Änderungen jederzeit rückgängig machen kannst.',
           rolesTitle: 'Spezialisierte Rollen:',
           rolesDesc: 'Du kannst Modelle als Architekt/Planer, Lead Coder, Code Reviewer, Security Auditor oder QA Engineer einsetzen – einzeln, als Übergabe (Dual) oder im direkten Vergleich (Parallel).',
           byokTitle: 'BYOK & Lokale Modelle:',
@@ -283,7 +283,7 @@ export default {
         }
       },
       whatIsItGoodFor: {
-        question: 'Wozu ist Mosaicoder gut und welche Vorteile bietet es?',
+        question: 'Wozu ist Byokspace gut und welche Vorteile bietet es?',
         summary: 'Lokales Vibe-Coding ohne Cloud-Lock-in, volle Kostenkontrolle und alle KI-Tools vereint.',
         p1Title: '1. Maximale Datenhoheit beim Programmieren',
         p1Desc: 'Anders als reine Cloud-IDEs musst du dein Projekt nicht auf fremde Server hochladen. Du öffnest deinen lokalen Ordner direkt im Browser und behältst die volle Kontrolle über Lese- und Schreibrechte.',
@@ -296,12 +296,12 @@ export default {
         question: 'Welche Daten landen auf dem Server – und welche nicht?',
         summary: 'Kein Nutzerkonto, keine Server-Datenbank, kein Tracking. Nur flüchtige (stateless) Edge-Relays.',
         principleTitle: 'Grundprinzip:',
-        principlePre: 'Mosaicoder besitzt',
+        principlePre: 'Byokspace besitzt',
         principleNoAccount: 'kein Benutzerkonto',
         principleNoDb: 'keine zentrale Datenbank',
         principleNoTelemetry: 'keine Telemetrie',
         principlePost: 'Die Anwendung läuft vollständig clientseitig in deinem Browser.',
-        notSentTitle: 'Landet NICHT auf dem Mosaicoder-Server',
+        notSentTitle: 'Landet NICHT auf dem Byokspace-Server',
         notSentItems: [
           'Dein Quellcode & komplette Projektordner',
           'Deine API-Keys (bleiben lokal im Browser)',

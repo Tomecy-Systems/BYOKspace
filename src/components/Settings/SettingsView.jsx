@@ -293,9 +293,9 @@ export default function SettingsView() {
   const currentLangMeta = languages.find(l => l.code === language) || languages[0];
 
   return (
-    <div className="flex-1 flex overflow-hidden bg-ide-bg text-gray-200">
-      {/* 1. LEFT SIDEBAR MENU */}
-      <aside className="w-64 border-r border-ide-border bg-ide-panel/90 flex flex-col justify-between flex-shrink-0 select-none">
+    <div className="flex-1 flex flex-col md:flex-row overflow-hidden bg-ide-bg text-gray-200">
+      {/* 1. LEFT SIDEBAR MENU (Desktop) */}
+      <aside className="hidden md:flex w-64 border-r border-ide-border bg-ide-panel/90 flex-col justify-between flex-shrink-0 select-none">
         <div>
           {/* Settings Sidebar Header */}
           <div className="p-4 border-b border-ide-border/80 flex items-center justify-between">
@@ -459,6 +459,101 @@ export default function SettingsView() {
         </div>
       </aside>
 
+      {/* Mobile Top Navigation Tab Bar for Settings */}
+      <div className="md:hidden flex items-center bg-ide-panel border-b border-ide-border p-1.5 gap-1.5 overflow-x-auto no-scrollbar flex-shrink-0">
+        <button
+          type="button"
+          onClick={() => setAppMode('code')}
+          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-ide-card text-gray-300 text-xs font-medium whitespace-nowrap flex-shrink-0"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>{t('common.actions.back')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveMenuTab('api')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
+            activeMenuTab === 'api' ? 'bg-purple-600 text-white shadow-sm' : 'bg-ide-subpanel text-gray-300'
+          }`}
+        >
+          <Key className="w-3.5 h-3.5" />
+          <span>{t('settings.view.navApiConfig')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveMenuTab('plugins')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
+            activeMenuTab === 'plugins' ? 'bg-purple-600 text-white shadow-sm' : 'bg-ide-subpanel text-gray-300'
+          }`}
+        >
+          <Puzzle className="w-3.5 h-3.5" />
+          <span>{t('settings.view.navPlugins')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveMenuTab('language')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
+            activeMenuTab === 'language' ? 'bg-purple-600 text-white shadow-sm' : 'bg-ide-subpanel text-gray-300'
+          }`}
+        >
+          <Globe className="w-3.5 h-3.5" />
+          <span>{t('settings.view.navLanguage')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveMenuTab('models')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
+            activeMenuTab === 'models' ? 'bg-purple-600 text-white shadow-sm' : 'bg-ide-subpanel text-gray-300'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>{t('settings.view.navRoleModels')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveMenuTab('prompts')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
+            activeMenuTab === 'prompts' ? 'bg-purple-600 text-white shadow-sm' : 'bg-ide-subpanel text-gray-300'
+          }`}
+        >
+          <MessageSquare className="w-3.5 h-3.5" />
+          <span>{t('settings.view.navPrompts')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveMenuTab('permissions')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
+            activeMenuTab === 'permissions' ? 'bg-purple-600 text-white shadow-sm' : 'bg-ide-subpanel text-gray-300'
+          }`}
+        >
+          <Lock className="w-3.5 h-3.5" />
+          <span>{t('settings.view.navFilesystemAccess')}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveMenuTab('backup')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
+            activeMenuTab === 'backup' ? 'bg-purple-600 text-white shadow-sm' : 'bg-ide-subpanel text-gray-300'
+          }`}
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span>{t('settings.view.navBackup')}</span>
+        </button>
+        {settingsPanels.map(panel => (
+          <button
+            key={panel.id}
+            type="button"
+            onClick={() => setActiveMenuTab(panel.id)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
+              activeMenuTab === panel.id ? 'bg-purple-600 text-white shadow-sm' : 'bg-ide-subpanel text-gray-300'
+            }`}
+          >
+            <DynamicIcon name={panel.icon || 'Puzzle'} className="w-3.5 h-3.5" />
+            <span>{panel.titleKey ? t(panel.titleKey) : (panel.title || 'Plugin')}</span>
+          </button>
+        ))}
+      </div>
+
       {/* 2. RIGHT MAIN CONTENT AREA */}
       <main className="flex-1 flex flex-col overflow-hidden bg-ide-bg">
         {activePluginPanel ? (
@@ -501,7 +596,7 @@ export default function SettingsView() {
             </div>
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
               {/* Category Sub-Navigation */}
-              <div className="flex items-center gap-2 border-b border-ide-border pb-3">
+              <div className="flex items-center gap-2 border-b border-ide-border pb-3 overflow-x-auto no-scrollbar flex-nowrap">
                 <button
                   type="button"
                   onClick={() => setPromptSubTab('partner')}
@@ -713,7 +808,7 @@ export default function SettingsView() {
           </div>
 
           {/* Action Toolbar */}
-          <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
             {updateCensorshipEnabled && (
               <button
                 type="button"

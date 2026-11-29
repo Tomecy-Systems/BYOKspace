@@ -39,15 +39,14 @@
 
 - [Privacy & Transparency (Zero Third-Party Access)](#-100-privacy--transparency-where-are-your-keys--data-stored)
 - [Overview & Highlights](#-overview--highlights)
-- [Architecture & Studios](#-architecture--studios)
-  - [1. Code Studio (Standalone Module)](#1-code-studio-standalone-module)
-  - [2. AI Coding Partner (Chat & Pair-Programmer)](#2-ai-coding-partner-chat--pair-programmer)
-  - [3. AI Partner (Analytical Multi-Model Chat)](#3-ai-partner-analytical-multi-model-chat)
-  - [4. Creative Image Studio](#4-creative-image-studio)
-  - [5. Voice Studio (Speech-to-Text & Cloud TTS)](#5-voice-studio)
-  - [6. Video Studio (Text-to-Video & Image-to-Video)](#6-video-studio)
-  - [7. Music Studio & Sound FX (Suno AI, Stems & Audio Analysis)](#7-music-studio--sound-fx)
-  - [8. Workflow Hub (Node DAG Engine & n8n Adapter)](#8-workflow-hub)
+- [Architecture & Modules](#-architecture--modules)
+  - [1. Code (Code Studio & AI Pair Programmer)](#1-code-code-studio--ai-pair-programmer)
+  - [2. Chat (Multi-Model Chat)](#2-chat-multi-model-chat)
+  - [3. Images (Creative Image Studio)](#3-images-creative-image-studio)
+  - [4. Workflows (Workflow Hub)](#4-workflows-workflow-hub)
+  - [5. Voice (Voice Studio)](#5-voice-voice-studio)
+  - [6. Video (Video Studio)](#6-video-video-studio)
+  - [7. Music (Music Studio & Sound FX)](#7-music-music-studio--sound-fx)
 - [Autonomous AI Pair Programming (Tool Calling & Auto-Continue)](#-autonomous-ai-pair-programming-tool-calling--auto-continue)
 - [Coding Roles & Multi-Model Workflows](#-coding-roles--multi-model-workflows)
 - [Multilingual Support (i18n)](#-multilingual-support-i18n)
@@ -56,7 +55,7 @@
   - [Modules as Toggable Plugins](#-modules-as-toggable-plugins)
   - [Authoring Custom Plugins](#-authoring-custom-plugins)
 - [Project Structure](#-project-structure)
-- [Installation & Local Development](#-installation--lokale-entwicklung)
+- [Installation & Local Development](#-installation--local-development)
 - [Deployment (Vercel) & Edge Relay](#-deployment-vercel--edge-relay)
 - [License](#-license)
 
@@ -66,101 +65,97 @@
 
 Byokspace unifies cutting-edge generative AI models and production developer tooling inside a single lightweight, high-performance web workspace:
 
-1. **Full Web-Based Code Editor** with native read/write access to your local file system without remote uploads (Chromium File System Access API).
-2. **Next-Generation AI Pair Programmer** with **native Tool Calling (`write_file`, `read_file`, `list_files`)**, automatic **Token Limit Continuation**, and **Snapshot Undo**.
-3. **Multi-Model Collaboration (Dual & Parallel Modes)**: Let an Architect (e.g., o3-mini or Claude 3.7) design the architecture, and hand over the plan to the Lead Coder (e.g., DeepSeek V3 / Coder) to generate all files autonomously.
-4. **Professional Creative Image Studio** supporting modern image models with Inpainting brush, Clothes Swap (Virtual Wardrobe), Image-to-Image, and LoRA/Safetensors management.
-5. **Creative Multi-Modal Suite:** Dedicated studios for **Voice** (Whisper STT & ElevenLabs TTS), **Video** (Kling, Runway, Luma, MiniMax, Wan 2.1), and **Music & SFX** (Suno AI, Stem Separator & Audio Analysis).
-6. **Workflow Hub (ByokFlow / n8n Adapter):** Visual canvas for node-based DAG automations connecting code, studios, and AI models.
-7. **BYOK (Bring Your Own Key):** No mandatory subscriptions. Use your own API keys or run completely free and offline with Ollama or LM Studio.
-8. **100% Multilingual (i18n):** Fully localized in English, German, Polish, and Spanish with live language switching.
+1. **Code (Editor & AI Pair Programmer):** Full web-based code editor with native local file system access (Chromium File System Access API) and integrated AI Pair Programmer with **native Tool Calling (`write_file`, `read_file`, `list_files`)**, automatic **Token Limit Continuation**, and **Snapshot Undo**.
+2. **Chat (Multi-Model & Collaboration):** Dedicated chat module for strategic discussions, planning, and side-by-side model comparisons with **Dual Mode** (Architect ➔ Coder handoff) and **Parallel Mode** (Model Duel).
+3. **Images (Creative Image Studio):** Comprehensive image suite supporting modern models with Inpainting brush, Clothes Swap (Virtual Wardrobe), Image-to-Image, and LoRA/Safetensors management.
+4. **Workflows (Workflow Hub):** Visual canvas (Node DAG Engine / n8n Adapter) connecting code, studios, and AI models into automated pipelines.
+5. **Voice (Voice Studio):** Speech-to-Text via Whisper STT and Text-to-Speech via ElevenLabs & Cloud TTS.
+6. **Video (Video Studio):** Cinematics and video generation (Kling, Runway, Luma, MiniMax, Wan 2.1).
+7. **Music (Music & SFX Studio):** Text-to-Song generation via Suno AI, Stem Separation, and audio analysis.
+8. **BYOK (Bring Your Own Key):** No mandatory subscriptions. Use your own API keys or run completely free and offline with Ollama or LM Studio.
+9. **100% Multilingual (i18n):** Fully localized in English, German, Polish, and Spanish with live language switching.
 
 ---
 
-## 🚀 Architecture & Studios
+## 🚀 Architecture & Modules
 
-Switch seamlessly between all studios and workspaces using the top navigation header:
+Switch seamlessly between all modules and studios using the top navigation header:
 
 ```mermaid
 flowchart TD
-    Nav["🌌 Byokspace Header & Navigation"]
+    Nav["🌌 Byokspace Navigation Header"]
 
-    subgraph CodeArea["💻 1. Code Studio (Standalone Module)"]
+    subgraph CodeArea["💻 1. Code (Code Studio & AI Pair Programmer)"]
         direction TB
-        B["Code Studio"] --> B1["Chromium File System API"]
+        B["Code Studio & Editor"] --> B1["Chromium File System API"]
         B --> B2["CodeMirror 6 Multi-Tab Editor"]
         B --> B3["Direct Local Read/Write Engine"]
-        B --> B4["Multi-File Tab Management"]
-    end
-
-    subgraph CodingPartnerArea["⚡ 2. AI Coding Partner (Workspace Pair Programmer)"]
-        direction TB
-        CP["AI Coding Partner"] --> CP1["Autonomous Tool Calling (write_file)"]
+        B --> CP["AI Pair Programmer"]
+        CP --> CP1["Autonomous Tool Calling (write_file)"]
         CP --> CP2["Snapshot Undo & Revert History"]
         CP --> CP3["Automatic Token Limit Continuation"]
-        CP --> CP4["In-Editor Split View & Inline Diffs"]
+        CP --> CP4["In-Editor Split View & Diffs"]
     end
 
-    subgraph PartnerChatArea["💬 3. AI Partner & Chat (Analytical Core Plugin)"]
+    subgraph ChatArea["💬 2. Chat (Multi-Model Chat)"]
         direction TB
-        PC["AI Partner & Chat"] --> PC1["Multi-Model Roles & Personas"]
+        PC["Chat"] --> PC1["Multi-Model Roles & Personas"]
         PC --> PC2["Architecture Planning & Strategy"]
         PC --> PC3["Dual Mode (Architect ➔ Coder Handoff)"]
         PC --> PC4["Parallel Mode (Side-by-Side Model Duel)"]
     end
 
-    subgraph ImageArea["🎨 4. Creative Image Studio"]
+    subgraph ImageArea["🎨 3. Images (Creative Image Studio)"]
         direction TB
-        C["Image Studio"] --> C1["txt2img & img2img"]
+        C["Images"] --> C1["txt2img & img2img"]
         C --> C2["Inpainting & Auto-Masking"]
         C --> C3["Virtual Wardrobe (Clothes Swap)"]
         C --> C4["LoRA & Safetensors"]
     end
 
-    subgraph VoiceArea["🎙️ 5. Voice Studio"]
+    subgraph FlowArea["⚡ 4. Workflows (Workflow Hub)"]
         direction TB
-        D["Voice Studio"] --> D1["Whisper Speech-to-Text"]
-        D --> D2["ElevenLabs & Cloud TTS"]
-        D --> D3["Voice Archive & History"]
-    end
-
-    subgraph VideoArea["🎬 6. Video Studio"]
-        direction TB
-        E["Video Studio"] --> E1["Text-to-Video & Image-to-Video"]
-        E --> E2["Kling / Runway / Luma / MiniMax"]
-        E --> E3["Task Polling & Cinema Player"]
-    end
-
-    subgraph MusicArea["🎵 7. Music & SFX Studio"]
-        direction TB
-        F["Music Studio"] --> F1["Suno AI Text-to-Song (v3.5 / v4)"]
-        F --> F2["AI Lyrics Generator & Suno Tags"]
-        F --> F3["Stem Splitter & Audio Analysis"]
-    end
-
-    subgraph FlowArea["⚡ 8. Workflow Hub"]
-        direction TB
-        G["Workflow Hub"] --> G1["React Flow Canvas"]
+        G["Workflows"] --> G1["React Flow Canvas"]
         G --> G2["n8n Workflow Adapter (Import/Export)"]
         G --> G3["Autonomous DAG Runner Engine"]
     end
 
+    subgraph VoiceArea["🎙️ 5. Voice (Voice Studio)"]
+        direction TB
+        D["Voice"] --> D1["Whisper Speech-to-Text"]
+        D --> D2["ElevenLabs & Cloud TTS"]
+        D --> D3["Voice Archive & History"]
+    end
+
+    subgraph VideoArea["🎬 6. Video (Video Studio)"]
+        direction TB
+        E["Video"] --> E1["Text-to-Video & Image-to-Video"]
+        E --> E2["Kling / Runway / Luma / MiniMax"]
+        E --> E3["Task Polling & Cinema Player"]
+    end
+
+    subgraph MusicArea["🎵 7. Music (Music & SFX Studio)"]
+        direction TB
+        F["Music"] --> F1["Suno AI Text-to-Song (v3.5 / v4)"]
+        F --> F2["AI Lyrics Generator & Suno Tags"]
+        F --> F3["Stem Splitter & Audio Analysis"]
+    end
+
     Nav --> CodeArea
-    CodeArea --> CodingPartnerArea
-    CodingPartnerArea --> PartnerChatArea
-    PartnerChatArea --> ImageArea
-    ImageArea --> VoiceArea
+    CodeArea --> ChatArea
+    ChatArea --> ImageArea
+    ImageArea --> FlowArea
+    FlowArea --> VoiceArea
     VoiceArea --> VideoArea
     VideoArea --> MusicArea
-    MusicArea --> FlowArea
 ```
 
 ---
 
-### 1. Code Studio (Standalone Module)
+### 1. Code (Code Studio & AI Pair Programmer)
 
 > [!NOTE]
-> **Independent Code Workspace:** The Code Studio is an independent development module. It focuses purely on local filesystem access, file browsing, and multi-tab editing — completely functional on its own as a standalone offline code editor without requiring AI features.
+> **Integrated Development Environment:** The **Code** module combines a local filesystem-backed multi-tab code editor with an integrated AI Pair Programmer. Work distraction-free in full editor mode or develop side-by-side with the Pair Programmer in Split View.
 
 * **Real Local File System Access:** Built upon the modern Chromium `File System Access API`. Open any project directory on your machine — files are read, edited, and saved straight to your local drive without uploading anything to a remote server.
 * **Granular Permission States:**
@@ -170,32 +165,18 @@ flowchart TD
   * Syntax highlighting for **JavaScript, HTML, CSS, JSON, and Python**.
   * Dark OneDark theme, line numbers, indentation guides, and dirty indicators (unsaved changes).
   * Standard keyboard shortcuts (e.g. `Ctrl + S` to save immediately).
-* **Flexible Layout Options:** Run in **Full Stage** mode for a maximized, distraction-free code editor, or combine with the Chat in **Split View** side-by-side.
+* **Integrated AI Pair Programmer:**
+  * **Autonomous Tool Calling:** Directly invokes native workspace functions (`write_file`, `read_file`, `list_files`) to generate and modify files on disk.
+  * **Snapshot Undo System:** Takes instant memory snapshots before modifying or creating files. One-click rollback via **`↩️ Revert All Changes`** or individual file revert badges.
+  * **Automatic Token Limit Continuation:** Seamlessly detects `finish_reason: "length"` during extensive file writes and auto-continues generating without interrupting the flow.
+* **Flexible Layout Options:** Run in **Full Stage** mode for a maximized, distraction-free code editor, or combine with the Pair Programmer in **Split View** side-by-side.
 
 ---
 
-### 2. AI Coding Partner (Chat & Pair-Programmer)
+### 2. Chat (Multi-Model Chat)
 
 > [!NOTE]
-> **Workspace Pair-Programmer:** The AI Coding Partner operates directly beside and inside the Code Studio. It serves as your hands-on developer agent for generating code, executing workspace tool calls, and modifying local files.
-
-* **Autonomous Tool Calling:**
-  * Calls native workspace functions directly (`write_file`, `read_file`, `list_files`).
-  * Transfers code file-by-file with structured status and diff inspection.
-* **Snapshot Undo System:**
-  * Takes instant memory snapshots before modifying or creating files.
-  * One-click rollback via **`↩️ Revert All Changes`** or individual file revert badges.
-* **Automatic Token Limit Continuation:**
-  * Seamlessly detects `finish_reason: "length"` during extensive file writes and auto-continues generating without interrupting the flow.
-* **In-Editor Split View:**
-  * Sits alongside the CodeMirror editor in Split View for instant verification and side-by-side development.
-
----
-
-### 3. AI Partner (Analytical Multi-Model Chat)
-
-> [!NOTE]
-> **Strategic Brain & Multi-Model Chat Plugin (`com.byokspace.chat`):** The AI Partner is a standalone core plugin and dedicated stage tab (`/Chat`) tailored for high-level architectural planning, system design, strategic discussions, and side-by-side model comparisons.
+> **Dedicated Chat Module (`com.byokspace.chat`):** The **Chat** module is a dedicated stage tab for conversations, system architecture discussions, prompt engineering, and comparative model evaluation.
 
 * **Strategic Planning & Reasoning:**
   * Designed for conceptual design, code reviews, security audits, and architectural specifications without prematurely dumping raw code into the workspace.
@@ -211,7 +192,7 @@ flowchart TD
 
 ---
 
-### 4. Creative Image Studio
+### 3. Images (Creative Image Studio)
 
 The Image Studio offers specialized workflows for generative artwork:
 
@@ -253,7 +234,23 @@ The Image Studio offers specialized workflows for generative artwork:
 
 ---
 
-### 5. Voice Studio
+### 4. Workflows (Workflow Hub)
+Visual node-based orchestration stage:
+
+* **React Flow Canvas:**
+  * Construct multi-step pipelines using drag-and-drop node connections.
+  * Node types: `Trigger`, `LLM`, `Chat`, `File` (workspace read/write), `Studio` (image synthesis), `Logic` (If/Else branches), `Http` (external webhooks/APIs), and `Section` (visual grouping).
+* **n8n Workflow Adapter:**
+  * 100% compatible import and export for n8n workflow JSON files.
+  * Seamlessly migrate automation flows between n8n and Byokspace.
+* **Autonomous Workflow Runner (DAG Engine):**
+  * Executes directed acyclic graphs step-by-step, resolves dependencies, and bridges data between Code, Studios, and Chat.
+* **Smart Detour Edge Routing:**
+  * Choose between smooth Bezier curves or intelligent obstacle-avoidance routing that prevents overlapping connections.
+
+---
+
+### 5. Voice (Voice Studio)
 Modern speech processing and vocal synthesis tools:
 
 * **Speech-to-Text (Transcription):**
@@ -270,7 +267,7 @@ Modern speech processing and vocal synthesis tools:
 
 ---
 
-### 6. Video Studio
+### 6. Video (Video Studio)
 
 > [!NOTE]
 > **Status Notice:** The Video Studio is currently under active development, experimental, and not yet completely functional.
@@ -288,7 +285,7 @@ Generate dynamic cinematics from text descriptions or still images:
 
 ---
 
-### 7. Music Studio & Sound FX
+### 7. Music (Music Studio & Sound FX)
 A dedicated environment for song composition and audio engineering:
 
 * **Text-to-Song (Suno AI Integration):**
@@ -303,22 +300,6 @@ A dedicated environment for song composition and audio engineering:
   * Split full audio tracks into isolated stems: Vocals, Drums, Bass, and Other Instruments.
 * **Audio-to-Prompt & Music Analysis:**
   * Analyze existing tracks for tempo (BPM), musical key, mood, and instrument composition to craft matching prompts.
-
----
-
-### 8. Workflow Hub
-Visual node-based orchestration stage:
-
-* **React Flow Canvas:**
-  * Construct multi-step pipelines using drag-and-drop node connections.
-  * Node types: `Trigger`, `LLM`, `Chat`, `File` (workspace read/write), `Studio` (image synthesis), `Logic` (If/Else branches), `Http` (external webhooks/APIs), and `Section` (visual grouping).
-* **n8n Workflow Adapter:**
-  * 100% compatible import and export for n8n workflow JSON files.
-  * Seamlessly migrate automation flows between n8n and Byokspace.
-* **Autonomous Workflow Runner (DAG Engine):**
-  * Executes directed acyclic graphs step-by-step, resolves dependencies, and bridges data between Code, Studios, and Chat.
-* **Smart Detour Edge Routing:**
-  * Choose between smooth Bezier curves or intelligent obstacle-avoidance routing that prevents overlapping connections.
 
 ---
 
@@ -397,7 +378,7 @@ Byokspace is built upon a **modular micro-plugin architecture**. Most major stud
 ### 🔌 Modules as Toggable Plugins
 All major studios and interaction tools can be **toggled on or off** directly in the **Plugin Manager** (`🧩` icon in the header):
 
-* 💬 **Chat (`com.byokspace.chat`):** The AI Pair Programmer and chat assistant. Want a pure code editor or studio without chat? Turn it off in one click.
+* 💬 **Chat (`com.byokspace.chat`):** The Chat workspace. Dedicated tab for conversations, architecture planning, and multi-model comparisons.
 * 🎨 **Image Studio (`com.byokspace.image-studio`):** Toggles the entire image generation suite (txt2img, img2img, Inpainting, Clothes Swap).
 * 🎙️ **Voice Studio (`com.byokspace.voice-studio`):** Audio recording, Whisper transcription, and ElevenLabs speech synthesis.
 * 🎬 **Video Studio (`com.byokspace.video-studio`):** Video generation and playback theater.
@@ -468,10 +449,10 @@ Byokspace/
 │   │   ├── VideoStudio/          # Video Studio (Kling, Runway, Luma, Cinema Player)
 │   │   ├── MusicStudio/          # Music Studio (Suno AI, Stem Separator, Lyrics Gen)
 │   │   ├── Modals/               # Settings, Profiles, Plugins & FAQ dialogs
-│   │   ├── Chat.jsx              # AI Pair Programmer (Tool Calling & Undo)
+│   │   ├── Chat.jsx              # AI Pair Programmer (Tool Calling & Undo in Code module)
 │   │   ├── Editor.jsx            # CodeMirror 6 Multi-Tab Editor
 │   │   ├── Header.jsx            # Brand Navigation, Studio switchers & Language selector
-│   │   ├── PartnerChat.jsx       # Multi-Model Analytical Chat
+│   │   ├── PartnerChat.jsx       # Chat module component (Multi-Model & Roles)
 │   │   └── Sidebar.jsx           # File tree, Workflow Explorer & Navigation
 │   ├── context/
 │   │   ├── AppContext.jsx        # Global State (Keys, Endpoints, Snapshots)

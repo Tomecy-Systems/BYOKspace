@@ -38,7 +38,7 @@ export default function NodeConfigDrawer({ selectedNode, onUpdateNodeData, onDel
   };
 
   return (
-    <div className="w-80 h-full bg-[#111218] border-l border-[#1e2029] flex flex-col select-none overflow-hidden shadow-2xl z-20">
+    <div className="w-full sm:w-80 absolute sm:relative inset-y-0 right-0 h-full bg-[#111218] border-l border-[#1e2029] flex flex-col select-none overflow-hidden shadow-2xl z-20">
       {/* Header */}
       <div className="p-3 border-b border-[#1e2029] flex items-center justify-between bg-[#161722]">
         <div className="flex items-center gap-2">

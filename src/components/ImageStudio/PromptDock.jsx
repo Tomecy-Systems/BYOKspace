@@ -512,7 +512,7 @@ export default function PromptDock() {
       )}
 
       {/* Model & Style Bar (hidden in clothes mode for simple 1-click swap) */}
-      <div className="flex items-center gap-2 py-0.5 text-xs">
+      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 py-0.5 text-xs">
         {/* Model Selector Dropdown */}
         <div className="flex items-center gap-1 bg-ide-card/80 border border-purple-500/30 rounded-lg px-1.5 py-0.5 text-[11px] flex-shrink-0">
           {modelsList.length > 0 ? (

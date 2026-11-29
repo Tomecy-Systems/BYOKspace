@@ -54,7 +54,7 @@ export default function ImportExportModal() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `mosaicoder-full-settings-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `byokspace-full-settings-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -216,7 +216,7 @@ export default function ImportExportModal() {
             </h3>
             <p className="text-[11px] text-gray-400">
               {t('settings.importExportModal.importDescPre')}<code className="text-gray-300">v3.0</code>{t('settings.importExportModal.importDescMid')}
-              <code className="text-gray-300">mosaicoder-settings.json</code>{t('settings.importExportModal.importDescPost')}<code className="text-gray-300">v2.0</code>).
+              <code className="text-gray-300">byokspace-settings.json</code>{t('settings.importExportModal.importDescPost')}<code className="text-gray-300">v2.0</code>).
             </p>
 
             <input

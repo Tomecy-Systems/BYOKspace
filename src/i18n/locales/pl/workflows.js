@@ -637,7 +637,7 @@ Ważne zasady formatowania i układu:
     chatDefaultLabel: 'Wiadomość na czat',
     defaultSender: 'Bot przepływu pracy',
     importedNodeDesc: 'Zaimportowany węzeł n8n ({{type}})',
-    defaultExportName: 'Wyeksportowany przepływ Mosaicoder'
+    defaultExportName: 'Wyeksportowany przepływ Byokspace'
   },
   executors: {
     defaultPromptTemplate: 'Podsumuj następujące dane wejściowe: {{input}}',

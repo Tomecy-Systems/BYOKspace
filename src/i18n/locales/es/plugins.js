@@ -1,8 +1,8 @@
 export default {
   core: {
     chat: {
-      name: 'Socio IA y Chat',
-      description: 'Socio de IA inteligente para estrategia, programación en pareja, revisiones de código y asistencia.',
+      name: 'Chat',
+      description: 'Chat inteligente para estrategia, debates, revisiones de código y asistencia.',
       tabTitle: 'Chat'
     },
     imageStudio: {

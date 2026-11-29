@@ -223,23 +223,23 @@ export default {
     closeBtn: 'Close'
   },
   faqModal: {
-    title: 'Mosaicoder FAQ & Privacy',
+    title: 'Byokspace FAQ & Privacy',
     subtitle: 'Overview of features, benefits, server data flow & local storage locations',
     closeTooltip: 'Close (Esc)',
     searchPlaceholder: 'Search FAQ (e.g. server, API keys, IndexedDB, studios)...',
     noResults: 'No matching FAQ entries found.',
-    footerBadge: '100% local in browser • No cloud data storage by Mosaicoder',
+    footerBadge: '100% local in browser • No cloud data storage by Byokspace',
     closeBtn: 'Close',
     categories: {
       all: 'All',
-      features: 'What Mosaicoder has & does',
+      features: 'What Byokspace has & does',
       purpose: 'What is it good for?',
       server: 'Server & Privacy',
       storage: 'Storage Locations'
     },
     items: {
       whatIsMosaicoder: {
-        question: 'What is Mosaicoder and which modules does it include?',
+        question: 'What is Byokspace and which modules does it include?',
         summary: 'Code IDE, AI Pair Programmer, 4 Creative Studios, Workflow Hub & Plugin System in one app.',
         intro: 'is a portable web studio for AI-assisted software development, media production, and automation. All areas connect seamlessly:',
         cards: {
@@ -247,7 +247,7 @@ export default {
           codeDescPre: 'CodeMirror 6 editor with direct access to local project folders (Chromium File System Access API) and toggleable',
           codeDescMode: 'Read-Only / Read-Write',
           codeDescPost: 'protection mode.',
-          partnerTitle: 'AI Partner & Pair Programming',
+          partnerTitle: 'Chat & Pair Programming',
           partnerDescPre: 'Native tool calling (',
           partnerDescMid: '), automatic token-limit continuation, snapshot undo, as well as Single, Dual (Architect → Coder), and Parallel mode.',
           imageTitle: 'Image Studio',
@@ -258,7 +258,7 @@ export default {
           videoDesc: 'Generative AI videos from text descriptions (Text-to-Video) or reference images (Image-to-Video).',
           musicTitle: 'Music Studio',
           musicDesc: 'Compose songs & soundtracks, Lyrics Generator, Sound FX, Audio-to-Prompt, and Stem Splitting.',
-          workflowTitle: 'Workflow Hub (VibeFlow)',
+          workflowTitle: 'Workflow Hub (ByokFlow)',
           workflowDesc: 'Visual node editor (n8n/Make style) with n8n import, AI, HTTP, Code, Logic, File, and Studio nodes.',
           pluginsTitle: 'Plugins & Live Websearch',
           pluginsDesc: 'Extensible sandboxed plugin system, AI role control, and model-independent web search.'
@@ -273,7 +273,7 @@ export default {
           editMode: 'Read / Write',
           editPost: 'is active).',
           undoTitle: 'Snapshot Undo:',
-          undoDesc: 'Before every AI edit, Mosaicoder records the previous file state locally so you can undo changes anytime.',
+          undoDesc: 'Before every AI edit, Byokspace records the previous file state locally so you can undo changes anytime.',
           rolesTitle: 'Specialized Roles:',
           rolesDesc: 'You can assign models as Architect/Planner, Lead Coder, Code Reviewer, Security Auditor, or QA Engineer — individually, as handoff (Dual), or in direct comparison (Parallel).',
           byokTitle: 'BYOK & Local Models:',
@@ -283,7 +283,7 @@ export default {
         }
       },
       whatIsItGoodFor: {
-        question: 'What is Mosaicoder good for and what are its benefits?',
+        question: 'What is Byokspace good for and what are its benefits?',
         summary: 'Local vibe coding without cloud lock-in, full cost control, and all AI tools unified.',
         p1Title: '1. Maximum Data Sovereignty While Coding',
         p1Desc: 'Unlike cloud-only IDEs, you do not need to upload your project to external servers. You open your local folder directly in the browser and keep full control over read and write permissions.',
@@ -296,12 +296,12 @@ export default {
         question: 'Which data goes to the server — and which does not?',
         summary: 'No user account, no server database, no tracking. Only stateless edge relays.',
         principleTitle: 'Core Principle:',
-        principlePre: 'Mosaicoder has',
+        principlePre: 'Byokspace has',
         principleNoAccount: 'no user account',
         principleNoDb: 'no central database',
         principleNoTelemetry: 'no telemetry',
         principlePost: 'The application runs completely client-side in your browser.',
-        notSentTitle: 'NOT sent to the Mosaicoder server',
+        notSentTitle: 'NOT sent to the Byokspace server',
         notSentItems: [
           'Your source code & entire project folders',
           'Your API keys (stay locally in the browser)',

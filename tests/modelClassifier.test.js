@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   classifyModelId,
   generateProbeUrls,
+  getDetailedPricing,
   isGenerativeUtilityModel,
   normalizeRawApiResponse,
   testProviderConnection
@@ -406,4 +407,70 @@ test('testProviderConnection - uses defaultModel when model parameter is omitted
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('getDetailedPricing - parses OpenRouter per-token pricing into per 1M tokens without fallback', () => {
+  const openRouterModel = {
+    id: 'anthropic/claude-3.5-sonnet',
+    name: 'Claude 3.5 Sonnet',
+    pricing: {
+      prompt: '0.000003',
+      completion: '0.000015'
+    }
+  };
+
+  const pricing = getDetailedPricing(openRouterModel, openRouterModel.id, 'chat');
+  assert.ok(pricing, 'Pricing should be returned for OpenRouter model');
+  assert.equal(pricing.input, '$3.00', 'Prompt token price should scale to $3.00 / 1M tokens');
+  assert.equal(pricing.output, '$15.00', 'Completion token price should scale to $15.00 / 1M tokens');
+  assert.equal(pricing.summary, 'In: $3.00 | Out: $15.00');
+});
+
+test('getDetailedPricing - handles direct dollar prices and numeric per-1M prices', () => {
+  const modelWithDirectPrices = {
+    id: 'custom-model',
+    pricing: {
+      input: '$0.50',
+      output: '$2.00'
+    }
+  };
+
+  const pricing = getDetailedPricing(modelWithDirectPrices, 'custom-model', 'chat');
+  assert.ok(pricing);
+  assert.equal(pricing.input, '$0.50');
+  assert.equal(pricing.output, '$2.00');
+
+  const modelWithNumericPrices = {
+    id: 'api-model',
+    input_price: 2.5,
+    output_price: 10
+  };
+  const pricingNumeric = getDetailedPricing(modelWithNumericPrices, 'api-model', 'chat');
+  assert.ok(pricingNumeric);
+  assert.equal(pricingNumeric.input, '$2.50');
+  assert.equal(pricingNumeric.output, '$10.00');
+});
+
+test('getDetailedPricing - strictly returns null when no pricing provided by API (no fallback)', () => {
+  // Standard OpenAI response format (no pricing included)
+  const openAiModel = {
+    id: 'gpt-4o',
+    object: 'model',
+    created: 1715368132,
+    owned_by: 'system'
+  };
+
+  assert.equal(getDetailedPricing(openAiModel, 'gpt-4o', 'chat'), null, 'OpenAI model without pricing must return null (no fallback)');
+
+  // Ollama format (no pricing)
+  const ollamaModel = {
+    name: 'llama3:latest',
+    model: 'llama3:latest',
+    size: 4661224676
+  };
+  assert.equal(getDetailedPricing(ollamaModel, 'llama3:latest', 'chat'), null, 'Ollama model without pricing must return null');
+
+  // Empty or invalid objects
+  assert.equal(getDetailedPricing(null, 'null-model'), null);
+  assert.equal(getDetailedPricing({}, 'empty-model'), null);
 });

@@ -637,7 +637,7 @@ Wichtige Formatierungs- & Layout-Regeln:
     chatDefaultLabel: 'Nachricht an Chat',
     defaultSender: 'Workflow Bot',
     importedNodeDesc: 'Importierter n8n Knoten ({{type}})',
-    defaultExportName: 'Exportierter Mosaicoder Workflow'
+    defaultExportName: 'Exportierter Byokspace Workflow'
   },
   executors: {
     defaultPromptTemplate: 'Fasse die folgende Eingabe zusammen: {{input}}',

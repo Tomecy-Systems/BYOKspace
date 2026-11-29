@@ -16,7 +16,8 @@ import PluginsModal from './components/Modals/PluginsModal';
 import ImageModal from './components/Modals/ImageModal';
 import LoraModal from './components/Modals/LoraModal';
 import NewProjectModal from './components/Modals/NewProjectModal';
-import { AlertTriangle, RefreshCw, Copy, Check, ChevronDown, ChevronUp } from 'lucide-react';
+import MobileBottomNav from './components/MobileBottomNav';
+import { AlertTriangle, RefreshCw, Copy, Check, ChevronDown, ChevronUp, Code, Bot } from 'lucide-react';
 
 export class ErrorBoundary extends Component {
   constructor(props) {
@@ -218,8 +219,9 @@ export class ErrorBoundary extends Component {
 }
 
 function AppContent() {
-  const { appMode, viewMode, apiProfileModalState, closeApiProfileModal } = useApp();
+  const { appMode, viewMode, apiProfileModalState, closeApiProfileModal, isMobileSidebarOpen, setIsMobileSidebarOpen } = useApp();
   const { plugins, stageTabs, activeStageTabId } = usePlugins();
+  const [mobileSplitView, setMobileSplitView] = useState('editor'); // 'editor' | 'chat'
 
   const activeStageTab = appMode !== 'settings' && activeStageTabId
     ? stageTabs.find(t => t.id === activeStageTabId || t.rawId === activeStageTabId || t.id?.endsWith(`:${activeStageTabId}`))
@@ -232,63 +234,135 @@ function AppContent() {
       {/* 1. Global Navigation Header */}
       <Header />
 
+      {/* Mobile Sidebar Backdrop & Drawer (Global across all modes) */}
+      <div
+        className={`fixed inset-0 z-40 bg-black/60 backdrop-blur-sm transition-opacity duration-300 md:hidden ${
+          isMobileSidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+        onClick={() => setIsMobileSidebarOpen(false)}
+      />
+      <div
+        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-ide-panel shadow-2xl transition-transform duration-300 ease-in-out md:hidden ${
+          isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <Sidebar onCloseMobile={() => setIsMobileSidebarOpen(false)} />
+      </div>
+
       {/* 2. Main Content Layout */}
-      {appMode === 'settings' ? (
-        <SettingsView />
-      ) : activeStageTab ? (
-        <div className="flex-1 flex overflow-hidden">
-          <Sidebar />
-          <div className="flex-1 flex overflow-hidden bg-ide-bg">
-            {activeStageTab.component ? (
-              <activeStageTab.component />
-            ) : (
-              <PluginDomContainer
-                renderFn={activeStageTab.render}
-                className="flex-1 h-full overflow-y-auto"
-                label="PluginStageTab"
-              />
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className="flex-1 flex overflow-hidden">
-          {/* Left: Project File Explorer */}
-          <Sidebar />
-
-          {/* Center / Right Split View (Code Editor + Chat if active) */}
-          {viewMode === 'split' && (
-            <div className="flex-1 flex overflow-hidden">
-              <div className={isChatActive ? "flex-[1.2] flex overflow-hidden" : "flex-1 flex overflow-hidden"}>
-                <Editor />
-              </div>
-
-              {isChatActive && (
-                <div className="flex-1 flex overflow-hidden">
-                  <Chat />
-                </div>
+      <div className="flex-1 flex overflow-hidden pb-12 md:pb-0">
+        {appMode === 'settings' ? (
+          <SettingsView />
+        ) : activeStageTab ? (
+          <div className="flex-1 flex overflow-hidden">
+            <div className="hidden md:flex flex-shrink-0 h-full">
+              <Sidebar />
+            </div>
+            <div className="flex-1 flex overflow-hidden bg-ide-bg">
+              {activeStageTab.component ? (
+                <activeStageTab.component />
+              ) : (
+                <PluginDomContainer
+                  renderFn={activeStageTab.render}
+                  className="flex-1 h-full overflow-y-auto"
+                  label="PluginStageTab"
+                />
               )}
             </div>
-          )}
+          </div>
+        ) : (
+          <div className="flex-1 flex overflow-hidden">
+            {/* Desktop Docked Left Sidebar */}
+            <div className="hidden md:flex flex-shrink-0 h-full">
+              <Sidebar />
+            </div>
 
-          {/* Focused Center Chat View (only if Chat plugin active) */}
-          {viewMode === 'chat' && isChatActive && (
-            <div className="flex-1 flex overflow-hidden justify-center bg-ide-subpanel/40">
-              <div className="w-full max-w-4xl flex overflow-hidden shadow-2xl border-x border-ide-border">
-                <Chat />
+            {/* Center / Right Split View (Code Editor + Chat if active) */}
+            {viewMode === 'split' && (
+              <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
+                {/* Mobile Segmented Switcher for Split View */}
+                {isChatActive && (
+                  <div className="md:hidden flex items-center bg-ide-subpanel border-b border-ide-border px-3 py-1.5 flex-shrink-0">
+                    <div className="flex items-center bg-ide-card p-0.5 rounded-lg border border-ide-border w-full">
+                      <button
+                        type="button"
+                        onClick={() => setMobileSplitView('editor')}
+                        className={`flex-1 flex items-center justify-center gap-1.5 py-1 rounded-md text-xs font-medium transition-all ${
+                          mobileSplitView === 'editor'
+                            ? 'bg-ide-accent text-white shadow-sm'
+                            : 'text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        <Code className="w-3.5 h-3.5" />
+                        <span>{t('common.mobile.editorTab')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMobileSplitView('chat')}
+                        className={`flex-1 flex items-center justify-center gap-1.5 py-1 rounded-md text-xs font-medium transition-all ${
+                          mobileSplitView === 'chat'
+                            ? 'bg-purple-600 text-white shadow-sm'
+                            : 'text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        <Bot className="w-3.5 h-3.5" />
+                        <span>{t('common.mobile.chatTab')}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Editor Container */}
+                <div
+                  className={`${
+                    isChatActive
+                      ? mobileSplitView === 'editor'
+                        ? 'flex-1 flex md:flex-[1.2] overflow-hidden'
+                        : 'hidden md:flex md:flex-[1.2] overflow-hidden'
+                      : 'flex-1 flex overflow-hidden'
+                  }`}
+                >
+                  <Editor />
+                </div>
+
+                {/* Chat Container */}
+                {isChatActive && (
+                  <div
+                    className={`${
+                      mobileSplitView === 'chat'
+                        ? 'flex-1 flex overflow-hidden'
+                        : 'hidden md:flex flex-1 overflow-hidden'
+                    }`}
+                  >
+                    <Chat />
+                  </div>
+                )}
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Full Stage Code Editor View (or fallback if chat is disabled in chat viewMode) */}
-          {(viewMode === 'code' || (viewMode === 'chat' && !isChatActive)) && (
-            <div className="flex-1 flex overflow-hidden">
-              <Editor />
-            </div>
-          )}
-        </div>
-      )}
+            {/* Focused Center Chat View (only if Chat plugin active) */}
+            {viewMode === 'chat' && isChatActive && (
+              <div className="flex-1 flex overflow-hidden justify-center bg-ide-subpanel/40">
+                <div className="w-full max-w-4xl flex overflow-hidden shadow-2xl md:border-x border-ide-border">
+                  <Chat />
+                </div>
+              </div>
+            )}
 
-      {/* 3. Floating Configuration Modals */}
+            {/* Full Stage Code Editor View (or fallback if chat is disabled in chat viewMode) */}
+            {(viewMode === 'code' || (viewMode === 'chat' && !isChatActive)) && (
+              <div className="flex-1 flex overflow-hidden">
+                <Editor />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 3. Mobile Bottom Navigation Bar */}
+      <MobileBottomNav />
+
+      {/* 4. Floating Configuration Modals */}
       <ApiProfileModal
         isOpen={apiProfileModalState?.isOpen}
         onClose={closeApiProfileModal}

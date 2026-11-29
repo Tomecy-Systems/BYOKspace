@@ -1,13 +1,14 @@
 /**
  * settingsBackup.js
- * Complete export & import of all Mosaicoder settings across all areas
+ * Complete export & import of all Byokspace settings across all areas
  * (Settings, Endpoints/API-Keys, Code/Chat, Image/Voice/Video/Music Studios,
  * Workflow Hub, and Plugins) via localStorage + legacy v2.0 compatibility.
  */
 
 import { t as i18nT } from '../i18n/index.js';
 
-export const FULL_BACKUP_FORMAT = 'mosaicoder-full-settings';
+export const FULL_BACKUP_FORMAT = 'byokspace-full-settings';
+export const LEGACY_BACKUP_FORMAT = 'mosaicoder-full-settings';
 export const FULL_BACKUP_VERSION = '3.0';
 
 function safeJsonParse(raw, fallback = null) {
@@ -152,6 +153,8 @@ export function inspectSettingsBackup(rawText) {
 
   const isFullBackup =
     parsed.format === FULL_BACKUP_FORMAT ||
+    parsed.format === LEGACY_BACKUP_FORMAT ||
+    parsed.format === 'mosaicoder-full-settings' ||
     (parsed.localStorage && typeof parsed.localStorage === 'object' && !Array.isArray(parsed.localStorage));
 
   const isLegacyBackup =

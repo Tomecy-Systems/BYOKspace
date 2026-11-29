@@ -43,15 +43,15 @@ export default function MusicStudio() {
   return (
     <div className="flex-1 flex flex-col h-full bg-ide-bg overflow-y-auto select-none">
       {/* Top Studio Bar */}
-      <div className="h-14 border-b border-ide-border bg-ide-panel/80 backdrop-blur px-6 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center shadow-md shadow-amber-900/40 text-black">
+      <div className="min-h-14 border-b border-ide-border bg-ide-panel/80 backdrop-blur px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center shadow-md shadow-amber-900/40 text-black flex-shrink-0">
             <Music className="w-4 h-4" />
           </div>
           <div>
             <h1 className="text-sm font-bold text-white flex items-center gap-2">
               <span>{t('studios.music.studio.title')}</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono border border-amber-500/30">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono border border-amber-500/30 hidden sm:inline-block">
                 Suno • MusicGen • Audio Analyse • Sound FX
               </span>
             </h1>
@@ -89,7 +89,7 @@ export default function MusicStudio() {
       </div>
 
       {/* Subtab Navigation Bar */}
-      <div className="px-6 border-b border-ide-border bg-ide-panel/40 flex items-center gap-1 shrink-0 pt-2">
+      <div className="px-3 sm:px-6 border-b border-ide-border bg-ide-panel/40 flex items-center gap-1 shrink-0 pt-2 overflow-x-auto no-scrollbar flex-nowrap">
         <button
           type="button"
           onClick={() => setActiveTab('text-to-music')}

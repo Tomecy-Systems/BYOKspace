@@ -1,8 +1,8 @@
 export default {
   core: {
     chat: {
-      name: 'Partner AI i Czat',
-      description: 'Inteligentny partner AI do strategii, programowania w parach, przeglądów kodu i asysty.',
+      name: 'Czat',
+      description: 'Inteligentny czat do strategii, dyskusji, przeglądów kodu i asysty.',
       tabTitle: 'Czat'
     },
     imageStudio: {

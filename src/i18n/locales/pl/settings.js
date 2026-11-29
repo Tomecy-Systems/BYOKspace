@@ -223,23 +223,23 @@ export default {
     closeBtn: 'Zamknij'
   },
   faqModal: {
-    title: 'Mosaicoder FAQ i Prywatność',
+    title: 'Byokspace FAQ i Prywatność',
     subtitle: 'Przegląd funkcji, korzyści, przepływu danych serwera i lokalnych miejsc zapisu',
     closeTooltip: 'Zamknij (Esc)',
     searchPlaceholder: 'Szukaj w FAQ (np. serwer, klucze API, IndexedDB, studia)...',
     noResults: 'Nie znaleziono pasujących wpisów FAQ.',
-    footerBadge: '100% lokalnie w przeglądarce • Brak przechowywania danych w chmurze przez Mosaicoder',
+    footerBadge: '100% lokalnie w przeglądarce • Brak przechowywania danych w chmurze przez Byokspace',
     closeBtn: 'Zamknij',
     categories: {
       all: 'Wszystkie',
-      features: 'Co ma i robi Mosaicoder',
+      features: 'Co ma i robi Byokspace',
       purpose: 'Do czego służy?',
       server: 'Serwer i Prywatność',
       storage: 'Miejsca zapisu'
     },
     items: {
       whatIsMosaicoder: {
-        question: 'Czym jest Mosaicoder i jakie moduły posiada?',
+        question: 'Czym jest Byokspace i jakie moduły posiada?',
         summary: 'Code IDE, Partner AI do programowania, 4 Studia Kreatywne, Workflow Hub i system wtyczek w jednej aplikacji.',
         intro: 'to przenośne studio webowe do tworzenia oprogramowania z pomocą AI, produkcji mediów i automatyzacji. Wszystkie obszary płynnie się łączą:',
         cards: {
@@ -273,7 +273,7 @@ export default {
           editMode: 'Odczyt / Zapis',
           editPost: ').',
           undoTitle: 'Snapshot Undo:',
-          undoDesc: 'Przed każdą zmianą AI Mosaicoder zapisuje lokalnie poprzedni stan pliku, dzięki czemu możesz w każdej chwili cofnąć zmiany.',
+          undoDesc: 'Przed każdą zmianą AI Byokspace zapisuje lokalnie poprzedni stan pliku, dzięki czemu możesz w każdej chwili cofnąć zmiany.',
           rolesTitle: 'Wyspecjalizowane role:',
           rolesDesc: 'Możesz używać modeli jako Architekt/Planista, Główny Koder, Recenzent Kodu, Audytor Bezpieczeństwa lub Inżynier QA — pojedynczo, jako przekazanie (Dual) lub w bezpośrednim porównaniu (Parallel).',
           byokTitle: 'BYOK i Modele Lokalne:',
@@ -283,7 +283,7 @@ export default {
         }
       },
       whatIsItGoodFor: {
-        question: 'Do czego służy Mosaicoder i jakie daje korzyści?',
+        question: 'Do czego służy Byokspace i jakie daje korzyści?',
         summary: 'Lokalny vibe-coding bez uzależnienia od chmury, pełna kontrola kosztów i wszystkie narzędzia AI w jednym miejscu.',
         p1Title: '1. Maksymalna suwerenność danych podczas programowania',
         p1Desc: 'W przeciwieństwie do czysto chmurowych IDE nie musisz wysyłać projektu na obce serwery. Otwierasz lokalny folder bezpośrednio w przeglądarce i zachowujesz pełną kontrolę nad uprawnieniami odczytu i zapisu.',
@@ -296,12 +296,12 @@ export default {
         question: 'Jakie dane trafiają na serwer — a jakie nie?',
         summary: 'Brak konta użytkownika, brak bazy danych na serwerze, brak śledzenia. Tylko ulotne (bezstanowe) przekaźniki brzegowe.',
         principleTitle: 'Główna zasada:',
-        principlePre: 'Mosaicoder nie ma',
+        principlePre: 'Byokspace nie ma',
         principleNoAccount: 'konta użytkownika',
         principleNoDb: 'centralnej bazy danych',
         principleNoTelemetry: 'telemetrii',
         principlePost: 'Aplikacja działa w pełni po stronie klienta w Twojej przeglądarce.',
-        notSentTitle: 'NIE trafia na serwer Mosaicoder',
+        notSentTitle: 'NIE trafia na serwer Byokspace',
         notSentItems: [
           'Twój kod źródłowy i całe foldery projektów',
           'Twoje klucze API (zostają lokalnie w przeglądarce)',

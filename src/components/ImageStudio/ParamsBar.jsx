@@ -46,13 +46,13 @@ export default function ParamsBar() {
           <Square className="w-3.5 h-3.5 text-purple-400" />
           <span>{t('studios.image.paramsBar.formatLabel')}</span>
         </span>
-        <div className="flex items-center bg-ide-card rounded-md p-0.5 border border-ide-border">
+        <div className="flex items-center bg-ide-card rounded-md p-0.5 border border-ide-border overflow-x-auto no-scrollbar max-w-full">
           {ratios.map(r => (
             <button
               key={r.ratio}
               type="button"
               onClick={() => handleRatioClick(r)}
-              className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors ${
+              className={`px-2 py-0.5 rounded text-[11px] font-mono transition-colors whitespace-nowrap flex-shrink-0 ${
                 currentRatio === r.ratio
                   ? 'bg-ide-accent text-white font-semibold'
                   : 'text-gray-400 hover:text-white'

@@ -406,7 +406,7 @@ function mapN8nNodeTypeAndData(n) {
 }
 
 /**
- * Exportiert einen Mosaicoder Workflow in das n8n-kompatible JSON-Format
+ * Exportiert einen Byokspace Workflow in das n8n-kompatible JSON-Format
  */
 export function exportToN8n(nodes = [], edges = [], name = i18nT('workflows.adapter.defaultExportName')) {
   const n8nNodes = nodes.map(node => {

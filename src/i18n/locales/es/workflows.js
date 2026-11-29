@@ -637,7 +637,7 @@ Reglas importantes de formato y diseño:
     chatDefaultLabel: 'Mensaje al chat',
     defaultSender: 'Bot de flujo',
     importedNodeDesc: 'Nodo n8n importado ({{type}})',
-    defaultExportName: 'Flujo Mosaicoder exportado'
+    defaultExportName: 'Flujo Byokspace exportado'
   },
   executors: {
     defaultPromptTemplate: 'Resume la siguiente entrada: {{input}}',

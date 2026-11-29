@@ -83,9 +83,9 @@ export default function VoiceStudio() {
   return (
     <div className="flex-1 flex flex-col h-full bg-ide-bg overflow-hidden select-none">
       {/* 1. Sub-Header: Voice Studio Navigation Tabs */}
-      <div className="h-12 bg-ide-panel border-b border-ide-border flex items-center justify-between px-4 flex-shrink-0 z-10">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 pr-2 border-r border-ide-border">
+      <div className="min-h-12 bg-ide-panel border-b border-ide-border flex flex-wrap items-center justify-between px-3 sm:px-4 py-1.5 gap-2 flex-shrink-0 z-10">
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+          <div className="flex items-center gap-2 pr-2 border-r border-ide-border flex-shrink-0">
             <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-cyan-600 to-emerald-500 flex items-center justify-center text-white shadow-md shadow-emerald-950/40">
               <AudioLines className="w-3.5 h-3.5" />
             </div>
@@ -95,11 +95,11 @@ export default function VoiceStudio() {
           </div>
 
           {/* Mode Switcher Tabs */}
-          <div className="flex items-center bg-ide-subpanel rounded-lg p-0.5 border border-ide-border">
+          <div className="flex items-center bg-ide-subpanel rounded-lg p-0.5 border border-ide-border overflow-x-auto no-scrollbar flex-nowrap">
             <button
               type="button"
               onClick={() => setActiveTab('tts')}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all whitespace-nowrap flex-shrink-0 ${
                 activeTab === 'tts'
                   ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm'
                   : 'text-gray-400 hover:text-gray-200'
@@ -112,7 +112,7 @@ export default function VoiceStudio() {
             <button
               type="button"
               onClick={() => setActiveTab('stt')}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all whitespace-nowrap flex-shrink-0 ${
                 activeTab === 'stt'
                   ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-sm'
                   : 'text-gray-400 hover:text-gray-200'
@@ -125,7 +125,7 @@ export default function VoiceStudio() {
             <button
               type="button"
               onClick={() => setActiveTab('history')}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all whitespace-nowrap flex-shrink-0 ${
                 activeTab === 'history'
                   ? 'bg-purple-600 text-white shadow-sm'
                   : 'text-gray-400 hover:text-gray-200'

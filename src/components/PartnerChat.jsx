@@ -626,7 +626,7 @@ export default function PartnerChat() {
     const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `ai-partner-chat-${Date.now()}.md`;
+    a.download = `byokspace-chat-${Date.now()}.md`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -931,7 +931,7 @@ export default function PartnerChat() {
                 badge={t('chat.partner.ui.modelBadge')}
                 badgeColor="text-blue-400"
                 title={t('chat.partner.ui.activeModelTooltip', { model: partnerModel })}
-                buttonClassName="bg-transparent hover:bg-blue-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[180px]"
+                buttonClassName="bg-transparent hover:bg-blue-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[240px] sm:max-w-[300px]"
                 showPrice={true}
                 align="left"
               />

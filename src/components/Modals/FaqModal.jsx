@@ -61,7 +61,7 @@ export default function FaqModal() {
         content: (
           <div className="space-y-3 text-xs text-gray-300 leading-relaxed">
             <p>
-              <strong className="text-white">Mosaicoder</strong> {t('settings.faqModal.items.whatIsMosaicoder.intro')}
+              <strong className="text-white">Byokspace</strong> {t('settings.faqModal.items.whatIsMosaicoder.intro')}
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="p-2.5 rounded-lg bg-ide-subpanel border border-ide-border">

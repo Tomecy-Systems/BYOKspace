@@ -68,7 +68,7 @@ function FileIcon({ name }) {
 }
 
 function TreeNode({ node, level = 0, project = null }) {
-  const { openFile, activeFilePath, activeProjectId } = useApp();
+  const { openFile, activeFilePath, activeProjectId, setIsMobileSidebarOpen } = useApp();
   const [isOpen, setIsOpen] = useState(level < 2);
 
   if (node.kind === 'directory') {
@@ -107,7 +107,10 @@ function TreeNode({ node, level = 0, project = null }) {
 
   return (
     <div
-      onClick={() => openFile(node, project)}
+      onClick={() => {
+        openFile(node, project);
+        setIsMobileSidebarOpen?.(false);
+      }}
       className={`flex items-center gap-1.5 px-2 py-1 text-xs rounded cursor-pointer select-none transition-colors ${
         isActive
           ? 'bg-ide-accent/20 text-white font-medium border-l-2 border-ide-accent'
@@ -227,7 +230,7 @@ function ProjectFolderSection({
   );
 }
 
-export default function Sidebar() {
+export default function Sidebar({ onCloseMobile }) {
   const { t } = useTranslation();
   const {
     rootHandle,
@@ -247,7 +250,8 @@ export default function Sidebar() {
     switchActiveProject,
     setIsNewProjectModalOpen,
     openFileByPath,
-    appMode
+    appMode,
+    setIsMobileSidebarOpen
   } = useApp();
 
   const {
@@ -308,7 +312,26 @@ export default function Sidebar() {
   const hasLoadedProjects = projects.length > 0 || !!rootHandle;
 
   return (
-    <aside className="w-64 bg-ide-panel border-r border-ide-border flex flex-col flex-shrink-0 select-none overflow-hidden relative">
+    <aside className="w-full md:w-64 h-full bg-ide-panel border-r border-ide-border flex flex-col flex-shrink-0 select-none overflow-hidden relative">
+      {/* Mobile Drawer Header */}
+      <div className="md:hidden flex items-center justify-between px-3 py-2 border-b border-ide-border bg-ide-subpanel/80">
+        <span className="text-xs font-semibold text-gray-200 uppercase tracking-wider flex items-center gap-1.5">
+          <Files className="w-3.5 h-3.5 text-purple-400" />
+          <span>{t('common.sidebar.explorer')}</span>
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setIsMobileSidebarOpen?.(false);
+            onCloseMobile?.();
+          }}
+          className="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-ide-card"
+          title={t('common.actions.close')}
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
       {/* Top Tab Switcher (Files vs Chats vs Plugins) */}
       <div className="flex items-center bg-ide-subpanel border-b border-ide-border px-1 py-1 gap-1 overflow-x-auto flex-shrink-0">
         <button

@@ -293,74 +293,120 @@ export function checkImageModelImg2ImgSupport(model, endpoint) {
 }
 
 /**
+ * Helper to parse and format an API pricing value cleanly.
+ * Automatically converts per-token pricing (e.g. OpenRouter numbers < 0.005) to per-1M-token pricing ($X.XX).
+ */
+function formatApiPrice(val, isImage = false) {
+  if (val === undefined || val === null || val === '') return null;
+
+  const formatNumber = (num) => {
+    if (isNaN(num)) return null;
+    if (num === 0) return '$0.00';
+    if (isImage) {
+      if (num < 0.001) return `$${num.toPrecision(2)}`;
+      const fixed = num.toFixed(2);
+      if (parseFloat(fixed) === num) return `$${fixed}`;
+      return `$${parseFloat(num.toPrecision(3))}`;
+    }
+    // Per-token pricing (e.g. OpenRouter 0.000003 -> $3.00 per 1M tokens)
+    if (num > 0 && num < 0.005) {
+      const per1M = num * 1000000;
+      const fixed1M = per1M.toFixed(2);
+      if (parseFloat(fixed1M) === per1M) return `$${fixed1M}`;
+      return `$${parseFloat(per1M.toPrecision(3))}`;
+    }
+    const fixed = num.toFixed(2);
+    if (parseFloat(fixed) === num) return `$${fixed}`;
+    return `$${parseFloat(num.toPrecision(3))}`;
+  };
+
+  // Numeric values
+  if (typeof val === 'number') {
+    return formatNumber(val);
+  }
+
+  // String values
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed || trimmed === '-' || trimmed === 'null' || trimmed === 'undefined') return null;
+
+    // Check if numeric string e.g. "0.000003" or "$2.50"
+    const cleaned = trimmed.replace(/^\$/, '');
+    const num = parseFloat(cleaned);
+    if (!isNaN(num)) {
+      return formatNumber(num);
+    }
+    return trimmed;
+  }
+
+  return null;
+}
+
+/**
  * Structured pricing helper: input, output, credits (per 1M tokens or per image).
- * Only returns pricing data if explicitly provided by the API/model object (no fallback pricing).
+ * Only returns pricing data if explicitly provided by the API/model object (strictly no fallback pricing).
  */
 export function getDetailedPricing(mObj, rawId, cat = 'chat') {
   if (!mObj || typeof mObj !== 'object') {
     return null;
   }
 
-  // Check if API explicitly provided any pricing / cost / credits fields
-  const hasPromptPricing = mObj.pricing?.prompt !== undefined || mObj.input_price !== undefined;
-  const hasCompPricing = mObj.pricing?.completion !== undefined || mObj.pricing?.output !== undefined || mObj.output_price !== undefined;
-  const hasCost = mObj.cost !== undefined || mObj.price !== undefined;
-  const hasCredits = mObj.credits !== undefined || mObj.credit !== undefined;
-
-  if (!hasPromptPricing && !hasCompPricing && !hasCost && !hasCredits && !mObj.pricing) {
-    return null;
-  }
+  const pObj = (mObj.pricing && typeof mObj.pricing === 'object') ? mObj.pricing : {};
+  const costObj = (mObj.cost && typeof mObj.cost === 'object') ? mObj.cost : {};
 
   const idLow = (rawId || '').toLowerCase();
   const isImage = cat === 'image' || idLow.includes('image') || idLow.includes('flux') || idLow.includes('dall-e') || idLow.includes('seedream') || idLow.includes('banana') || idLow.includes('diffusion');
 
+  // Input price candidates (prompt / input tokens)
+  const rawInput = pObj.prompt ?? pObj.input ?? pObj.prompt_token ?? pObj.input_token ?? pObj.input_cost_per_token ?? pObj.input_cost_per_million ?? pObj.input_price ?? mObj.input_price ?? costObj.prompt ?? costObj.input;
+
+  // Output price candidates (completion / output tokens)
+  const rawOutput = pObj.completion ?? pObj.output ?? pObj.completion_token ?? pObj.output_token ?? pObj.output_cost_per_token ?? pObj.output_cost_per_million ?? pObj.output_price ?? mObj.output_price ?? costObj.completion ?? costObj.output;
+
+  // Direct image/generation price
+  const rawCost = (typeof mObj.cost === 'string' || typeof mObj.cost === 'number')
+    ? mObj.cost
+    : ((typeof mObj.price === 'string' || typeof mObj.price === 'number') ? mObj.price : (pObj.image ?? costObj.image));
+
+  // Credits
+  const rawCredits = mObj.credits ?? mObj.credit ?? pObj.credits ?? pObj.credit;
+
+  const inputVal = formatApiPrice(rawInput, false);
+  const outputVal = formatApiPrice(rawOutput, isImage);
+  const costVal = formatApiPrice(rawCost, isImage);
+
+  let creditsVal = null;
+  if (rawCredits !== undefined && rawCredits !== null && rawCredits !== '') {
+    const credNum = Number(String(rawCredits).replace(/[^\d.]/g, ''));
+    if (!isNaN(credNum)) {
+      creditsVal = credNum;
+    }
+  }
+
+  // Strictly no fallback: If no explicit pricing fields exist in API payload, return null
+  if (!inputVal && !outputVal && !costVal && creditsVal === null) {
+    return null;
+  }
+
   if (isImage) {
-    let cost = null;
-    let credits = null;
-
-    if (mObj.credits !== undefined) credits = Number(mObj.credits);
-    else if (mObj.credit !== undefined) credits = Number(mObj.credit);
-
-    if (mObj.cost !== undefined) cost = typeof mObj.cost === 'number' ? `$${mObj.cost}` : String(mObj.cost);
-    else if (mObj.price !== undefined) cost = String(mObj.price);
-    else if (mObj.pricing?.output !== undefined) cost = `$${mObj.pricing.output}`;
-
-    if (!cost && credits === null) {
+    const finalOutput = costVal || outputVal;
+    if (!finalOutput && creditsVal === null) {
       return null;
     }
-
     const summaryParts = [];
-    if (cost) summaryParts.push(cost);
-    if (credits !== null && !isNaN(credits)) summaryParts.push(`${credits} Cr`);
+    if (finalOutput) summaryParts.push(finalOutput);
+    if (creditsVal !== null) summaryParts.push(`${creditsVal} Cr`);
 
     return {
       type: 'image',
-      input: null,
-      output: cost,
-      credits: credits !== null && !isNaN(credits) ? `${credits} Cr` : null,
+      input: inputVal || null,
+      output: finalOutput || null,
+      credits: creditsVal !== null ? `${creditsVal} Cr` : null,
       summary: summaryParts.join(' ')
     };
   }
 
-  // Chat / LLM models
-  let inputVal = null;
-  let outputVal = null;
-  let creditsVal = null;
-
-  if (mObj.pricing?.prompt !== undefined) inputVal = `$${mObj.pricing.prompt}`;
-  else if (mObj.input_price !== undefined) inputVal = `$${mObj.input_price}`;
-
-  if (mObj.pricing?.completion !== undefined) outputVal = `$${mObj.pricing.completion}`;
-  else if (mObj.pricing?.output !== undefined) outputVal = `$${mObj.pricing.output}`;
-  else if (mObj.output_price !== undefined) outputVal = `$${mObj.output_price}`;
-
-  if (mObj.credit !== undefined) creditsVal = mObj.credit;
-  else if (mObj.credits !== undefined) creditsVal = mObj.credits;
-
-  if (!inputVal && !outputVal && creditsVal === null) {
-    return null;
-  }
-
+  // Chat / LLM
   const summaryParts = [];
   if (inputVal) summaryParts.push(`In: ${inputVal}`);
   if (outputVal) summaryParts.push(`Out: ${outputVal}`);
@@ -368,9 +414,9 @@ export function getDetailedPricing(mObj, rawId, cat = 'chat') {
 
   return {
     type: 'chat',
-    input: inputVal,
-    output: outputVal,
-    credits: creditsVal !== null ? String(creditsVal) : null,
+    input: inputVal || null,
+    output: outputVal || null,
+    credits: creditsVal !== null ? `${creditsVal} Cr` : null,
     summary: summaryParts.join(' | ')
   };
 }
@@ -2441,21 +2487,33 @@ export async function fetchRequestyApprovedModels({ apiKey, corsMode = 'auto' })
   ]);
 
   const chatModels = chatResult.status === 'fulfilled'
-    ? chatResult.value.map(m => ({
-        id: m.id,
-        label: m.id,
-        lab: m.model_lab || (m.id.includes('/') ? m.id.split('/')[0] : 'other'),
-        description: m.description || ''
-      })).sort((a, b) => a.id.localeCompare(b.id))
+    ? chatResult.value.map(m => {
+        const rawId = m.id;
+        const pricingInfo = getDetailedPricing(m, rawId, 'chat');
+        return {
+          id: m.id,
+          label: m.id,
+          lab: m.model_lab || (m.id.includes('/') ? m.id.split('/')[0] : 'other'),
+          description: m.description || '',
+          price: pricingInfo?.summary || undefined,
+          pricing: pricingInfo || undefined
+        };
+      }).sort((a, b) => a.id.localeCompare(b.id))
     : [];
 
   const imageModels = imageResult.status === 'fulfilled'
-    ? imageResult.value.map(m => ({
-        id: m.id,
-        label: m.id,
-        lab: m.model_lab || (m.id.includes('/') ? m.id.split('/')[0] : 'other'),
-        description: m.description || ''
-      })).sort((a, b) => a.id.localeCompare(b.id))
+    ? imageResult.value.map(m => {
+        const rawId = m.id;
+        const pricingInfo = getDetailedPricing(m, rawId, 'image');
+        return {
+          id: m.id,
+          label: m.id,
+          lab: m.model_lab || (m.id.includes('/') ? m.id.split('/')[0] : 'other'),
+          description: m.description || '',
+          price: pricingInfo?.summary || undefined,
+          pricing: pricingInfo || undefined
+        };
+      }).sort((a, b) => a.id.localeCompare(b.id))
     : [];
 
   return { chatModels, imageModels };
@@ -3167,13 +3225,16 @@ export async function fetchProviderModels({
 
         const label = typeof m === 'object' ? (m.name || m.label || m.title || rawId) : rawId;
         const modality = classifyModelId(rawId, m);
+        const pricingInfo = typeof m === 'object' ? getDetailedPricing(m, rawId, modality) : null;
         const modelEntry = {
           id: rawId,
           label: label !== rawId ? `${label} (${rawId})` : label,
           lab: id || 'custom',
           category: modality,
           capabilities: typeof m === 'object' ? (m.capabilities || m.tasks || m.modes) : null,
-          description: typeof m === 'object' ? m.description : null
+          description: typeof m === 'object' ? m.description : null,
+          price: pricingInfo?.summary || undefined,
+          pricing: pricingInfo || undefined
         };
 
         if (modality === 'video') videoModels.push(modelEntry);

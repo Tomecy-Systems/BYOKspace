@@ -924,7 +924,7 @@ export default function WorkflowStudioView() {
         </div>
 
         {/* Center / Actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar max-w-[60vw] sm:max-w-none flex-nowrap shrink-0">
           {!isRunning ? (
             <button
               type="button"

@@ -28,8 +28,8 @@ export default {
     localStorageUnavailable: 'localStorage ist in dieser Umgebung nicht verfügbar.',
     emptyFile: 'Die ausgewählte Datei ist leer.',
     invalidJson: 'Ungültiges JSON-Format: {{error}}',
-    invalidSettingsObject: 'Die Datei enthält kein gültiges Mosaicoder-Einstellungsobjekt.',
-    unknownFormat: 'Unbekanntes Dateiformat. Erwartet wird ein Mosaicoder Full-Backup oder eine mosaicoder-settings.json.',
+    invalidSettingsObject: 'Die Datei enthält kein gültiges Byokspace-Einstellungsobjekt.',
+    unknownFormat: 'Unbekanntes Dateiformat. Erwartet wird ein Byokspace Full-Backup oder eine byokspace-settings.json.',
     invalidBackupData: 'Ungültige Backup-Daten.'
   },
   safetensor: {
