@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, ChevronDown, Check, X, Sparkles, ArrowUpDown, ArrowUp, ArrowDown, ShieldCheck } from 'lucide-react';
+import { Search, ChevronDown, Check, X, Sparkles, ArrowUpDown, ArrowUp, ArrowDown, ShieldCheck, Eye } from 'lucide-react';
 import { useTranslation } from '../context/I18nContext';
 import { useApp } from '../context/AppContext';
+import { isVisionCapableModel } from '../utils/api';
 
 /**
  * ModelSelect:
@@ -266,6 +267,14 @@ export default function ModelSelect({
               >
                 <ShieldCheck className="w-2.5 h-2.5 text-emerald-400" />
                 <span>ZDR</span>
+              </span>
+            )}
+            {isVisionCapableModel(m) && (
+              <span
+                className="text-[9px] px-1 py-0.2 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 font-semibold shrink-0 inline-flex items-center gap-0.5"
+                title="Vision"
+              >
+                <Eye className="w-2.5 h-2.5 text-sky-400" />
               </span>
             )}
             <span className="font-mono text-[11px] truncate text-white">

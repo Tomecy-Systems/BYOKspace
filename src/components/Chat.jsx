@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { useApp } from '../context/AppContext';
 import { usePlugins } from '../context/PluginContext';
 import { useTranslation } from '../context/I18nContext';
-import { streamChatCompletion } from '../utils/api';
+import { streamChatCompletion, isVisionCapableModel } from '../utils/api';
+import { readImageFileAsDataUrl, extractClipboardImages } from '../utils/imageAttachment';
 import { parseMessageFiles, buildAgenticSystemPrompt } from '../utils/fileParser';
 import { readAllProjectFiles, readFileFromPath } from '../utils/fileSystem';
 import { WORKSPACE_TOOLS, extractFilesFromToolCalls, executeWorkspaceToolCall } from '../utils/aiTools';
@@ -28,6 +29,8 @@ import {
   FileCode,
   FolderPlus,
   ExternalLink,
+  ImagePlus,
+  AlertTriangle,
   ChevronDown,
   ChevronUp,
   AlertCircle,
@@ -615,6 +618,8 @@ export default function Chat() {
     }
   });
   const [pendingCoderHandover, setPendingCoderHandover] = useState(null);
+  const [attachedImages, setAttachedImages] = useState([]);
+  const imageInputRef = useRef(null);
   const textareaRef = useRef(null);
 
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -1067,12 +1072,39 @@ export default function Chat() {
     }
   };
 
+  const handleImageFiles = async (files) => {
+    if (!files || files.length === 0) return;
+    const validFiles = Array.from(files).filter(f => f && f.type?.startsWith('image/'));
+    if (validFiles.length === 0) return;
+    try {
+      const dataUrls = await Promise.all(validFiles.map(f => readImageFileAsDataUrl(f)));
+      setAttachedImages(prev => [...prev, ...dataUrls]);
+    } catch (err) {
+      console.error('Failed to read image attachment:', err);
+    }
+  };
+
+  const handlePaste = async (e) => {
+    const imgFiles = extractClipboardImages(e.clipboardData);
+    if (imgFiles.length > 0) {
+      e.preventDefault();
+      await handleImageFiles(imgFiles);
+    }
+  };
+
+  const currentModelId1 = epConfig1?.defaultModel || '';
+  const currentModelObj1 = activeChatModels?.find(m => m.id === currentModelId1) || currentModelId1;
+  const isCurrentModelVision = isVisionCapableModel(currentModelObj1);
+  const isVisionBlocked = attachedImages.length > 0 && !isCurrentModelVision;
+
   const handleSend = async () => {
-    if (!input.trim() || isGeneratingChat) return;
+    if ((!input.trim() && attachedImages.length === 0) || isGeneratingChat || isVisionBlocked) return;
 
     shouldAutoScrollRef.current = true;
     const userText = input.trim();
+    const imagesToSend = [...attachedImages];
     setInput('');
+    setAttachedImages([]);
 
     // Check if the user is confirming the pending Coder Handover
     const isHandoverConfirmation = (text) => {
@@ -1164,7 +1196,12 @@ export default function Chat() {
 
     const newMessages = [
       ...messages,
-      { role: 'user', content: userText, timestamp: new Date().toLocaleTimeString() }
+      {
+        role: 'user',
+        content: userText,
+        ...(imagesToSend.length > 0 ? { images: imagesToSend } : {}),
+        timestamp: new Date().toLocaleTimeString()
+      }
     ];
     setMessages(newMessages);
 
@@ -2463,7 +2500,21 @@ export default function Chat() {
 
                 {/* Message Content: User plain text or Assistant with Agent File Cards */}
                 {isUser ? (
-                  <FormattedContent text={msg.content} />
+                  <div className="space-y-1.5">
+                    {Array.isArray(msg.images) && msg.images.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {msg.images.map((imgUrl, imgIdx) => (
+                          <img
+                            key={imgIdx}
+                            src={imgUrl}
+                            alt={`Attachment ${imgIdx + 1}`}
+                            className="max-h-40 max-w-[200px] rounded-lg border border-white/20 object-cover"
+                          />
+                        ))}
+                      </div>
+                    )}
+                    {msg.content && <FormattedContent text={msg.content} />}
+                  </div>
                 ) : (
                   <AssistantMessageBody
                     message={msg}
@@ -2576,11 +2627,52 @@ export default function Chat() {
           </div>
         )}
 
+        {attachedImages.length > 0 && (
+          <div className="mb-2 flex flex-wrap gap-2 p-2 rounded-lg bg-ide-card border border-ide-border">
+            {attachedImages.map((imgUrl, idx) => (
+              <div key={idx} className="relative group">
+                <img
+                  src={imgUrl}
+                  alt={`Preview ${idx + 1}`}
+                  className="w-14 h-14 object-cover rounded-md border border-ide-border"
+                />
+                <button
+                  type="button"
+                  onClick={() => setAttachedImages(prev => prev.filter((_, i) => i !== idx))}
+                  className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-red-600 text-white flex items-center justify-center opacity-90 hover:opacity-100 shadow"
+                  title={t('chat.coderChat.ui.removeImageTooltip', { defaultValue: 'Bild entfernen' })}
+                >
+                  <X className="w-2.5 h-2.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {isVisionBlocked && (
+          <div className="mb-2 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-200 text-[11px] flex items-center gap-2">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span>{t('chat.coderChat.ui.visionRequiredWarning', { defaultValue: 'Das ausgewählte Modell unterstützt kein Vision. Bitte wähle ein Vision-fähiges Modell.' })}</span>
+          </div>
+        )}
+
         <div className="relative rounded-lg bg-ide-card border border-ide-border focus-within:border-ide-accent transition-colors">
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              handleImageFiles(e.target.files);
+              e.target.value = '';
+            }}
+          />
           <textarea
             ref={textareaRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            onPaste={handlePaste}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
@@ -2593,9 +2685,19 @@ export default function Chat() {
           />
 
           <div className="flex items-center justify-between px-2 pb-1.5">
-            <span className="text-[10px] text-gray-500 font-mono">
-              {t('chat.coderChat.ui.footerHint')}
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => imageInputRef.current?.click()}
+                className="p-1 rounded hover:bg-ide-border/60 text-gray-400 hover:text-white transition-colors"
+                title={t('chat.coderChat.ui.attachImageTooltip', { defaultValue: 'Bild importieren (oder Strg+V)' })}
+              >
+                <ImagePlus className="w-3.5 h-3.5" />
+              </button>
+              <span className="text-[10px] text-gray-500 font-mono">
+                {t('chat.coderChat.ui.footerHint')}
+              </span>
+            </div>
 
             {isGeneratingChat ? (
               <button
@@ -2610,9 +2712,9 @@ export default function Chat() {
               <button
                 type="button"
                 onClick={handleSend}
-                disabled={!input.trim()}
+                disabled={(!input.trim() && attachedImages.length === 0) || isVisionBlocked}
                 className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition-colors ${
-                  input.trim()
+                  (input.trim() || attachedImages.length > 0) && !isVisionBlocked
                     ? 'bg-ide-accent hover:bg-ide-accentHover text-white shadow-sm'
                     : 'bg-ide-border text-gray-500 cursor-not-allowed'
                 }`}

@@ -3,7 +3,8 @@ import { useApp } from '../context/AppContext';
 import { usePlugins } from '../context/PluginContext';
 import { useTranslation } from '../context/I18nContext';
 import { t as i18nT } from '../i18n';
-import { streamChatCompletion } from '../utils/api';
+import { streamChatCompletion, isVisionCapableModel } from '../utils/api';
+import { readImageFileAsDataUrl, extractClipboardImages } from '../utils/imageAttachment';
 import { buildWebSearchContextPrompt } from '../utils/webSearch';
 import { pluginBus } from '../plugins/pluginBus';
 import { readAllProjectFiles } from '../utils/fileSystem';
@@ -28,6 +29,8 @@ import {
   Edit2,
   X,
   BrainCircuit,
+  ImagePlus,
+  AlertTriangle,
   Lightbulb,
   ShieldAlert,
   ShieldCheck,
@@ -649,9 +652,38 @@ export default function PartnerChat() {
     setIsGenerating(false);
   };
 
+  const [attachedImages, setAttachedImages] = useState([]);
+  const imageInputRef = useRef(null);
+
+  const handleImageFiles = async (files) => {
+    if (!files || files.length === 0) return;
+    const validFiles = Array.from(files).filter(f => f && f.type?.startsWith('image/'));
+    if (validFiles.length === 0) return;
+    try {
+      const dataUrls = await Promise.all(validFiles.map(f => readImageFileAsDataUrl(f)));
+      setAttachedImages(prev => [...prev, ...dataUrls]);
+    } catch (err) {
+      console.error('Failed to read image attachment:', err);
+    }
+  };
+
+  const handlePaste = async (e) => {
+    const imgFiles = extractClipboardImages(e.clipboardData);
+    if (imgFiles.length > 0) {
+      e.preventDefault();
+      await handleImageFiles(imgFiles);
+    }
+  };
+
+  const currentPartnerModelId = partnerModel || activeEpConfig?.defaultModel || '';
+  const currentPartnerModelObj = availableChatModels?.find(m => m.id === currentPartnerModelId) || currentPartnerModelId;
+  const isCurrentModelVision = isVisionCapableModel(currentPartnerModelObj);
+  const isVisionBlocked = attachedImages.length > 0 && !isCurrentModelVision;
+
   const handleSend = async (forcedText) => {
     const textToSend = typeof forcedText === 'string' ? forcedText.trim() : input.trim();
-    if (!textToSend || isGenerating) return;
+    if ((!textToSend && attachedImages.length === 0) || isGenerating || isVisionBlocked) return;
+    const imagesToSend = typeof forcedText === 'string' ? [] : [...attachedImages];
 
     // Check for registered Plugin Slash Commands (e.g. /websearch)
     if (textToSend.startsWith('/')) {
@@ -709,9 +741,15 @@ export default function PartnerChat() {
 
     const newMessages = [
       ...partnerMessages,
-      { role: 'user', content: textToSend, timestamp: new Date().toLocaleTimeString() }
+      {
+        role: 'user',
+        content: textToSend,
+        ...(imagesToSend.length > 0 ? { images: imagesToSend } : {}),
+        timestamp: new Date().toLocaleTimeString()
+      }
     ];
     setPartnerMessages(newMessages);
+    if (imagesToSend.length > 0) setAttachedImages([]);
 
     const m = partnerModel || activeEpConfig.defaultModel || 'gpt-5-2';
     const assistantMsgId = `partner_${Date.now()}`;
@@ -1309,6 +1347,19 @@ export default function PartnerChat() {
                 )}
 
                 {/* Loading indicator */}
+                {isUser && Array.isArray(msg.images) && msg.images.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mb-1.5">
+                    {msg.images.map((imgUrl, imgIdx) => (
+                      <img
+                        key={imgIdx}
+                        src={imgUrl}
+                        alt={`Attachment ${imgIdx + 1}`}
+                        className="max-h-40 max-w-[200px] rounded-lg border border-white/20 object-cover"
+                      />
+                    ))}
+                  </div>
+                )}
+
                 {!isUser && !msg.content && isGenerating && (
                   <div className="flex items-center gap-2 py-2 text-blue-300 select-none">
                     {isSearchingWeb ? (
@@ -1413,11 +1464,52 @@ export default function PartnerChat() {
           </div>
         )}
 
+        {attachedImages.length > 0 && (
+          <div className="mb-2 flex flex-wrap gap-2 p-2 rounded-xl bg-ide-card border border-ide-border">
+            {attachedImages.map((imgUrl, idx) => (
+              <div key={idx} className="relative group">
+                <img
+                  src={imgUrl}
+                  alt={`Preview ${idx + 1}`}
+                  className="w-14 h-14 object-cover rounded-lg border border-ide-border"
+                />
+                <button
+                  type="button"
+                  onClick={() => setAttachedImages(prev => prev.filter((_, i) => i !== idx))}
+                  className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-red-600 text-white flex items-center justify-center opacity-90 hover:opacity-100 shadow"
+                  title={t('chat.partner.ui.removeImageTooltip', { defaultValue: 'Bild entfernen' })}
+                >
+                  <X className="w-2.5 h-2.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {isVisionBlocked && (
+          <div className="mb-2 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>{t('chat.partner.ui.visionRequiredWarning', { defaultValue: 'Das ausgewählte Modell unterstützt kein Vision. Bitte wähle ein Vision-fähiges Modell.' })}</span>
+          </div>
+        )}
+
         <div className="relative rounded-xl bg-ide-card border border-ide-border focus-within:border-blue-500/60 transition-colors shadow-inner">
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              handleImageFiles(e.target.files);
+              e.target.value = '';
+            }}
+          />
           <textarea
             ref={textareaRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            onPaste={handlePaste}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
@@ -1431,6 +1523,15 @@ export default function PartnerChat() {
 
           <div className="flex items-center justify-between px-3 pb-2 gap-2 select-none">
             <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => imageInputRef.current?.click()}
+                disabled={isGenerating}
+                className="p-1.5 rounded-lg bg-ide-subpanel/70 text-gray-400 hover:text-white border border-ide-border hover:border-gray-600 transition-colors cursor-pointer disabled:opacity-50"
+                title={t('chat.partner.ui.attachImageTooltip', { defaultValue: 'Bild importieren (oder Strg+V)' })}
+              >
+                <ImagePlus className="w-3.5 h-3.5" />
+              </button>
               {hasWebSearchPlugin && (
                 <button
                   type="button"
@@ -1477,9 +1578,9 @@ export default function PartnerChat() {
               <button
                 type="button"
                 onClick={() => handleSend()}
-                disabled={!input.trim()}
+                disabled={(!input.trim() && attachedImages.length === 0) || isVisionBlocked}
                 className={`flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                  input.trim()
+                  (input.trim() || attachedImages.length > 0) && !isVisionBlocked
                     ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-sm'
                     : 'bg-ide-border text-gray-500 cursor-not-allowed'
                 }`}

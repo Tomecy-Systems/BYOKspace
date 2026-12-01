@@ -24,6 +24,92 @@ export function isEndpointConnected(ep, settings = {}) {
 }
 
 /**
+ * Checks whether a chat model (model object or ID string) supports Vision / image inputs.
+ */
+export function isVisionCapableModel(modelOrId) {
+  if (!modelOrId) return false;
+  const isObj = typeof modelOrId === 'object';
+  const rawId = isObj ? (modelOrId.id || modelOrId.name || '') : String(modelOrId);
+  const id = rawId.toLowerCase().trim();
+  if (!id) return false;
+
+  if (isObj) {
+    if (modelOrId.vision === true || modelOrId.supports_vision === true || modelOrId.supportsVision === true) {
+      return true;
+    }
+    const modality = String(modelOrId.architecture?.modality || modelOrId.modality || '').toLowerCase();
+    if (modality.includes('image->') || modality.includes('image+text') || modality.includes('text+image') || modality.includes('multimodal')) {
+      return true;
+    }
+    const inputMods = [
+      ...(Array.isArray(modelOrId.input_modalities) ? modelOrId.input_modalities : []),
+      ...(Array.isArray(modelOrId.architecture?.input_modalities) ? modelOrId.architecture.input_modalities : []),
+      ...(Array.isArray(modelOrId.capabilities) ? modelOrId.capabilities : [])
+    ].map(x => String(x).toLowerCase());
+    if (inputMods.some(m => m === 'image' || m === 'vision' || m.includes('vision'))) {
+      return true;
+    }
+  }
+
+  // Explicit non-vision exclusions
+  if (
+    id.includes('gpt-3.5') ||
+    id.includes('o1-mini') ||
+    id.includes('o1-preview') ||
+    id.includes('deepseek-chat') ||
+    id.includes('deepseek-coder') ||
+    id.includes('deepseek-reasoner') ||
+    id.includes('deepseek-r1') ||
+    id.includes('deepseek-v3')
+  ) {
+    return false;
+  }
+
+  // Known vision-capable model families
+  const visionPatterns = [
+    'gpt-4o',
+    'gpt-4.1',
+    'gpt-4.5',
+    'gpt-4-turbo',
+    'gpt-4-vision',
+    'chatgpt-4o',
+    'o1',
+    'o3',
+    'o4',
+    'claude-3',
+    'claude-4',
+    'claude-sonnet-4',
+    'claude-opus-4',
+    'claude-haiku-4',
+    'gemini-1.5',
+    'gemini-2',
+    'gemini-3',
+    'gemini-exp',
+    'learnlm',
+    'llama-3.2-11b-vision',
+    'llama-3.2-90b-vision',
+    'llama-4',
+    'qwen-vl',
+    'qwen2-vl',
+    'qwen2.5-vl',
+    'qwen3-vl',
+    'qvq',
+    'pixtral',
+    'mistral-small-3',
+    'gemma-3',
+    'grok-2-vision',
+    'grok-3',
+    'grok-4',
+    'deepseek-vl',
+    'llava',
+    'vision',
+    '-vl-'
+  ];
+
+  return visionPatterns.some(p => id.includes(p));
+}
+
+/**
  * Detects the active image provider from endpoint and/or model ID
  */
 export function getImageProviderFromEndpoint(endpoint = '', defaultImgModel = '') {
@@ -1225,10 +1311,33 @@ export async function streamChatCompletion({
     : sysPrompt;
 
   const cleanMessages = (messages || [])
-    .filter(m => m && m.content && String(m.content).trim())
+    .filter(m => m && ((m.content && String(m.content).trim()) || (Array.isArray(m.images) && m.images.length > 0) || Array.isArray(m.content)))
     // Exclude prior internal error messages so they don't break message schemas or confuse the model
-    .filter(m => !String(m.content).trim().startsWith('[Fehler: Kie.ai') && !String(m.content).trim().startsWith('[Fehler: Verbindung'))
-    .map(m => ({ role: m.role || 'user', content: String(m.content) }))
+    .filter(m => {
+      if (Array.isArray(m.content)) return true;
+      const txt = String(m.content || '').trim();
+      return !txt.startsWith('[Fehler: Kie.ai') && !txt.startsWith('[Fehler: Verbindung');
+    })
+    .map(m => {
+      const role = m.role || 'user';
+      if (Array.isArray(m.content)) {
+        return { role, content: m.content };
+      }
+      if (Array.isArray(m.images) && m.images.length > 0) {
+        const parts = [];
+        const text = String(m.content || '').trim();
+        if (text) {
+          parts.push({ type: 'text', text });
+        }
+        for (const imgUrl of m.images) {
+          if (imgUrl) {
+            parts.push({ type: 'image_url', image_url: { url: imgUrl } });
+          }
+        }
+        return { role, content: parts };
+      }
+      return { role, content: String(m.content) };
+    })
     // Keep last 10 messages max to prevent token buffer overflow on Kie.ai
     .slice(-10);
 
