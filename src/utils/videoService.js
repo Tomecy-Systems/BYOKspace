@@ -4,6 +4,7 @@
  */
 
 import { t as i18nT } from '../i18n/index.js';
+import { uploadKieBase64Image } from './api.js';
 
 const VIDEO_DB_NAME = 'Byokspace_VideoDB_v1';
 const LEGACY_VIDEO_DB_NAME = 'Mosaicoder_VideoDB_v1';
@@ -608,15 +609,17 @@ export async function generateVideoRequest({
     }
 
     if (referenceImage) {
-      inputPayload.image_url = referenceImage;
-      inputPayload.input_image = referenceImage;
-      inputPayload.image_urls = [referenceImage];
-      inputPayload.input_urls = [referenceImage];
+      const uploadedRef = await uploadKieBase64Image(referenceImage, cleanKey, corsMode);
+      inputPayload.image_url = uploadedRef;
+      inputPayload.input_image = uploadedRef;
+      inputPayload.image_urls = [uploadedRef];
+      inputPayload.input_urls = [uploadedRef];
     }
 
     if (lastFrameImage) {
-      inputPayload.tail_image_url = lastFrameImage;
-      inputPayload.last_frame = lastFrameImage;
+      const uploadedLast = await uploadKieBase64Image(lastFrameImage, cleanKey, corsMode);
+      inputPayload.tail_image_url = uploadedLast;
+      inputPayload.last_frame = uploadedLast;
     }
 
     const taskPayload = {
