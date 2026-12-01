@@ -269,7 +269,8 @@ export default function SettingsModal() {
         list.push({
           value: m.id,
           label: m.name || m.label || m.id,
-          sublabel: m.desc || m.category || 'Vom Provider geladen'
+          sublabel: m.desc || m.category || 'Vom Provider geladen',
+          pricing: m.pricing
         });
       }
     });

@@ -87,6 +87,15 @@ export default {
     pingTooltip: 'Test connection (Ping)',
     pingBtn: 'Ping',
     editBtn: 'Edit',
+    dailyPricing: {
+      title: 'Daily Model Pricing',
+      badge24h: '24h Sync',
+      statusDesc: '{{count}} connected providers in cache ({{modelsCount}} model prices synchronized)',
+      syncing: 'Updating...',
+      syncButton: 'Update prices of all connected APIs now',
+      endpointBadge: '💰 {{count}} prices active',
+      endpointActiveTooltip: 'Daily prices for this provider are cached in local 24h browser storage.'
+    },
     languageSectionTitle: 'Application Language',
     languageSectionDesc: 'Choose the language for all menus, tooltips, studios, error messages, and AI role prompts. English is the primary default language.'
   },
@@ -347,6 +356,18 @@ export default {
         },
         deleteTitle: 'Deleting or backing up data:',
         deleteDesc: 'You can export/import settings as JSON in Settings, clear chat and studio histories directly in the app, or remove everything completely via your browser’s site data (localStorage & IndexedDB).'
+      },
+      modelPricing: {
+        question: 'Where do the model prices come from?',
+        summary: 'Updated daily, 100% AI-free directly from the official pricing tables and registries of connected providers.',
+        intro: 'Byokspace displays transparent input and output prices directly inside model selection dropdowns. To ensure utmost reliability, this works completely deterministically without guesses or AI generation:',
+        sourcesTitle: 'Official sources by provider category:',
+        kieDesc: 'Automatically parsed from the official pricing catalog at kie.ai/pricing (including Credit and USD rates).',
+        requestyDesc: 'Queried live via the Requesty Router API (/v1/models/chat).',
+        registryDesc: 'Fetched daily from the open, CI/CD-updated master pricing registry maintained by the AI developer community.',
+        localDesc: 'Local models running on your own hardware are completely free ($0.00).',
+        noAiTitle: 'Strict transparency & selectivity:',
+        noAiDesc: 'Data is strictly only downloaded for providers you have actually connected in Settings. If a model is not listed in any official table, a dash (-) is displayed honestly instead of a fake price. Prices are cached locally in your browser (localStorage) for 24 hours and can be refreshed manually at any time.'
       }
     }
   },

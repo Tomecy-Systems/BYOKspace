@@ -87,6 +87,15 @@ export default {
     pingTooltip: 'Sprawdź połączenie (Ping)',
     pingBtn: 'Ping',
     editBtn: 'Edytuj',
+    dailyPricing: {
+      title: 'Dzienne ceny modeli',
+      badge24h: 'Synchronizacja 24h',
+      statusDesc: '{{count}} połączonych dostawców w pamięci podręcznej (zsynchronizowano {{modelsCount}} cen modeli)',
+      syncing: 'Aktualizowanie...',
+      syncButton: 'Zaktualizuj teraz ceny wszystkich połączonych API',
+      endpointBadge: '💰 {{count}} cen aktywnych',
+      endpointActiveTooltip: 'Dzienne ceny dla tego dostawcy są zapisane w lokalnej 24-godzinnej pamięci podręcznej przeglądarki.'
+    },
     languageSectionTitle: 'Język aplikacji',
     languageSectionDesc: 'Wybierz język dla wszystkich menu, podpowiedzi, studiów, komunikatów błędów i promptów ról AI. Język angielski jest głównym językiem domyślnym.'
   },
@@ -347,6 +356,18 @@ export default {
         },
         deleteTitle: 'Usuwanie lub kopia zapasowa danych:',
         deleteDesc: 'Możesz eksportować/importować ustawienia jako JSON w Ustawieniach, czyścić historię czatów i studiów bezpośrednio w aplikacji lub całkowicie usunąć dane poprzez dane witryn w przeglądarce (localStorage i IndexedDB).'
+      },
+      modelPricing: {
+        question: 'Skąd pochodzą ceny wyświetlane przy modelach?',
+        summary: 'Aktualizowane codziennie, w 100% bez sztucznej inteligencji, bezpośrednio z oficjalnych tabel cenowych i rejestrów połączonych dostawców.',
+        intro: 'Byokspace wyświetla przejrzyste ceny wejściowe i wyjściowe bezpośrednio na listach wyboru modeli. Aby zapewnić maksymalną dokładność, system działa całkowicie deterministycznie, bez szacunków czy generowania przez AI:',
+        sourcesTitle: 'Oficjalne źródła według typu dostawcy:',
+        kieDesc: 'Pobierane automatycznie z publicznego cennika na kie.ai/pricing (w tym stawki w kredytach i USD).',
+        requestyDesc: 'Pobierane na żywo za pośrednictwem API routera Requesty (/v1/models/chat).',
+        registryDesc: 'Pobierane codziennie z otwartego rejestru cenowego aktualizowanego codziennie przez CI/CD społeczności AI.',
+        localDesc: 'Lokalne modele działają bezpłatnie na własnym sprzęcie (0,00 $).',
+        noAiTitle: 'Ścisła przejrzystość i selektywność:',
+        noAiDesc: 'Dane są pobierane wyłącznie dla dostawców skonfigurowanych w Ustawieniach. Jeśli model nie występuje w oficjalnej tabeli, uczciwie wyświetlana jest kreska (-) zamiast błędnej ceny. Ceny są buforowane lokalnie w przeglądarce (localStorage) przez 24 godziny i można je w każdej chwili zaktualizować ręcznie.'
       }
     }
   },

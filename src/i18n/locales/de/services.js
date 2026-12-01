@@ -414,6 +414,7 @@ Denke daran: Gib NUR die drei Blöcke TITLE:, STYLE_PROMPT: und LYRICS: aus.`
     },
     indexedDbUnsupported: 'IndexedDB wird nicht unterstützt.',
     missingPrompt: 'Bitte gib einen Prompt für die Video-Generierung ein.',
+    missingApiKey: 'Kein API-Key für den Video-Provider hinterlegt. Bitte trage deinen Key in Settings ein.',
     initializingTask: 'Initialisiere Video-Render-Task...',
     submittingCluster: 'Übermittle Video-Renderauftrag an KI-Cluster...',
     initFailed: 'Video-Initialisierung fehlgeschlagen ({{status}}): {{error}}',

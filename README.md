@@ -51,6 +51,7 @@
 - [Coding Roles & Multi-Model Workflows](#-coding-roles--multi-model-workflows)
 - [Multilingual Support (i18n)](#-multilingual-support-i18n)
 - [Supported AI Providers & Endpoints (BYOK)](#-supported-ai-providers--endpoints-byok)
+- [Transparent Model Pricing & Daily Synchronization](#-transparent-model-pricing--daily-synchronization)
 - [Modular Plugin Ecosystem & Core Architecture (Complete Guide in PLUGINS.md)](#-modular-plugin-ecosystem--core-architecture)
   - [Modules as Toggable Plugins](#-modules-as-toggable-plugins)
   - [Authoring Custom Plugins](#-authoring-custom-plugins)
@@ -365,6 +366,30 @@ All credentials remain stored strictly on your local browser (`localStorage`) an
 * 🌐 **Requesty AI:** Universal multi-model router for all leading models
 * 🎨 **Civitai & Stability AI:** Checkpoints (SD 1.5 / SDXL) and REST endpoints
 * 💻 **Local & Custom Endpoints (100% Offline):** Full compatibility with **Ollama**, **LM Studio**, **LocalAI**, **vLLM**
+
+---
+
+## 💰 Transparent Model Pricing & Daily Synchronization
+
+Byokspace provides full financial transparency by displaying exact, real-time input and output prices directly in every model selector (Chat, Code, and all Creative Studios).
+
+### 🔍 Where Do the Prices Come From?
+To guarantee complete reliability and prevent hallucinated costs, price discovery operates **100% deterministically without AI**:
+
+1. **All-in-One Gateways (Kie.ai):**
+   * Automatically parsed from the official live pricing catalog at `https://kie.ai/pricing` (extracting both Credit and USD rates per request or second).
+2. **LLM Routers (Requesty):**
+   * Queried live directly via Requesty's router API (`/v1/models/chat`), which publishes live input and output rates for all 797 models.
+3. **Direct Cloud Providers (Google Gemini, OpenAI, Anthropic, DeepSeek, Mistral, Groq, xAI, Perplexity, Together, Bedrock, etc.):**
+   * Since native model list endpoints from Google or OpenAI omit cost metadata, Byokspace automatically pulls daily rates from the open, CI/CD-maintained master pricing registry of the AI developer community (`LiteLLM Master Pricing Registry` via `raw.githubusercontent.com`).
+4. **Local Hardware (Ollama, LM Studio, vLLM):**
+   * Marked as `$0.00` / Free, running directly on your local CPU/GPU with zero token billing.
+
+### 🛡️ Core Principles
+* **Strictly Selective:** Price feeds are downloaded **only for providers you have actually configured** in `Settings - API`.
+* **Zero Fake Fallbacks:** If a model has no verified entry in an official table, Byokspace displays a clean dash (`-`) instead of guessing.
+* **24-Hour Browser Cache:** Parsed pricing tables are stored in local browser storage (`vibe_daily_pricing_cache`) with a 24-hour expiration window to prevent redundant network requests.
+* **Manual Refresh:** You can force-refresh all price tables at any moment using the **"Update prices of all connected APIs now"** button in Settings or the reload icon in the Chat header.
 
 ---
 

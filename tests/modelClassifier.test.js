@@ -470,7 +470,42 @@ test('getDetailedPricing - strictly returns null when no pricing provided by API
   };
   assert.equal(getDetailedPricing(ollamaModel, 'llama3:latest', 'chat'), null, 'Ollama model without pricing must return null');
 
+  // Google Gemini API format (no pricing included)
+  const geminiModel = {
+    name: 'models/gemini-1.5-flash',
+    displayName: 'Gemini 1.5 Flash',
+    inputTokenLimit: 1048576,
+    outputTokenLimit: 8192
+  };
+  assert.equal(getDetailedPricing(geminiModel, 'gemini-1.5-flash', 'chat'), null, 'Gemini model without pricing must return null');
+
   // Empty or invalid objects
   assert.equal(getDetailedPricing(null, 'null-model'), null);
   assert.equal(getDetailedPricing({}, 'empty-model'), null);
+});
+
+test('getDetailedPricing - accurately parses LiteLLM gateway price attributes from /model/info', () => {
+  const litellmModel = {
+    model_name: 'claude-3-5-sonnet',
+    model_info: {
+      input_cost_per_token: 0.000003,
+      output_cost_per_token: 0.000015,
+      litellm_provider: 'anthropic'
+    }
+  };
+
+  const pricing = getDetailedPricing(litellmModel, 'claude-3-5-sonnet', 'chat');
+  assert.ok(pricing, 'LiteLLM model pricing should be parsed');
+  assert.equal(pricing.input, '$3.00');
+  assert.equal(pricing.output, '$15.00');
+
+  const litellmDirectModel = {
+    id: 'gpt-4o',
+    input_cost_per_token: 0.0000025,
+    output_cost_per_token: 0.00001
+  };
+  const pricingDirect = getDetailedPricing(litellmDirectModel, 'gpt-4o', 'chat');
+  assert.ok(pricingDirect);
+  assert.equal(pricingDirect.input, '$2.50');
+  assert.equal(pricingDirect.output, '$10.00');
 });

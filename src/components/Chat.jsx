@@ -38,7 +38,8 @@ import {
   Undo2,
   X,
   Shield,
-  ShieldOff
+  ShieldOff,
+  ShieldCheck
 } from 'lucide-react';
 
 function isEndpointConnected(ep, settings = {}) {
@@ -462,6 +463,8 @@ export default function Chat() {
     activeChatModels,
     isLoadingModels,
     syncProviderModels,
+    isSyncingDailyPrices,
+    syncDailyPrices,
     clearChatMessages,
     endpoints,
     primaryEndpointId,
@@ -471,6 +474,8 @@ export default function Chat() {
     getEffectiveEndpointConfig,
     primaryChatModels,
     secondaryChatModels,
+    zeroRetentionOnly,
+    toggleZeroRetentionOnly,
     censorshipEnabled,
     updateCensorshipEnabled,
     codingMode,
@@ -1888,11 +1893,14 @@ export default function Chat() {
 
             <button
               type="button"
-              onClick={() => syncProviderModels(activeProvider)}
+              onClick={() => {
+                syncProviderModels(activeProvider);
+                if (typeof syncDailyPrices === 'function') syncDailyPrices(true);
+              }}
               className="p-1.5 rounded text-gray-400 hover:text-purple-300 hover:bg-ide-card transition-colors"
               title={t('chat.coderChat.ui.syncModelsTooltip', { provider: (activeProvider || 'API').toUpperCase() })}
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingModels ? 'animate-spin text-purple-400' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingModels || isSyncingDailyPrices ? 'animate-spin text-purple-400' : ''}`} />
             </button>
             <button
               type="button"
@@ -1946,7 +1954,7 @@ export default function Chat() {
                 badge={t('chat.coderChat.ui.modelBadge')}
                 badgeColor="text-purple-400"
                 title={t('chat.coderChat.ui.activeModelTooltip', { model: primaryModel })}
-                buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[240px] sm:max-w-[300px]"
+                buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[290px] sm:max-w-[360px]"
                 showPrice={true}
                 align="left"
               />
@@ -1965,27 +1973,50 @@ export default function Chat() {
               </select>
             </div>
 
-            {/* Auto-Write Toggle aligned right */}
-            <label
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-ide-card/80 border border-ide-border hover:border-purple-500/40 text-[11px] text-gray-300 hover:text-white cursor-pointer select-none transition-colors shrink-0"
-              title={t('chat.coderChat.ui.autoWriteTooltip')}
-            >
-              <input
-                type="checkbox"
-                checked={autoWrite}
-                onChange={(e) => {
-                  setAutoWrite(e.target.checked);
-                  try {
-                    localStorage.setItem('vibe_chat_autowrite', String(e.target.checked));
-                  } catch {}
-                }}
-                className="w-3 h-3 rounded accent-purple-600 cursor-pointer"
-              />
-              <span className="flex items-center gap-1 font-medium text-purple-300">
-                <Zap className="w-3 h-3 text-amber-400" />
-                <span>{t('chat.coderChat.ui.autoWriteLabel')}</span>
-              </span>
-            </label>
+            <div className="flex items-center gap-2 shrink-0">
+              {/* Zero-Retention Toggle */}
+              <label
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer select-none transition-colors shrink-0 ${
+                  zeroRetentionOnly
+                    ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
+                    : 'bg-ide-card/80 border-ide-border hover:border-emerald-500/40 text-gray-300 hover:text-white'
+                }`}
+                title={t('chat.coderChat.ui.zeroRetentionTooltip')}
+              >
+                <input
+                  type="checkbox"
+                  checked={zeroRetentionOnly}
+                  onChange={(e) => toggleZeroRetentionOnly(e.target.checked)}
+                  className="w-3 h-3 rounded accent-emerald-500 cursor-pointer"
+                />
+                <span className="flex items-center gap-1 font-medium text-emerald-400">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>{t('chat.coderChat.ui.zeroRetentionLabel')}</span>
+                </span>
+              </label>
+
+              {/* Auto-Write Toggle aligned right */}
+              <label
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-ide-card/80 border border-ide-border hover:border-purple-500/40 text-[11px] text-gray-300 hover:text-white cursor-pointer select-none transition-colors shrink-0"
+                title={t('chat.coderChat.ui.autoWriteTooltip')}
+              >
+                <input
+                  type="checkbox"
+                  checked={autoWrite}
+                  onChange={(e) => {
+                    setAutoWrite(e.target.checked);
+                    try {
+                      localStorage.setItem('vibe_chat_autowrite', String(e.target.checked));
+                    } catch {}
+                  }}
+                  className="w-3 h-3 rounded accent-purple-600 cursor-pointer"
+                />
+                <span className="flex items-center gap-1 font-medium text-purple-300">
+                  <Zap className="w-3 h-3 text-amber-400" />
+                  <span>{t('chat.coderChat.ui.autoWriteLabel')}</span>
+                </span>
+              </label>
+            </div>
           </div>
         )}
 
@@ -2017,7 +2048,7 @@ export default function Chat() {
                 badge={t('chat.coderChat.ui.modelBadge')}
                 badgeColor="text-blue-400"
                 title={t('chat.coderChat.ui.model1Tooltip', { model: primaryModel })}
-                buttonClassName="bg-transparent hover:bg-blue-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[220px] sm:max-w-[280px]"
+                buttonClassName="bg-transparent hover:bg-blue-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[260px] sm:max-w-[330px]"
                 showPrice={true}
                 align="left"
               />
@@ -2037,8 +2068,8 @@ export default function Chat() {
             </div>
 
             {/* Row 2: M2 Slot + Auto-Write */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 bg-ide-card/90 border border-emerald-500/30 rounded-lg px-2 py-1 text-[11px] min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 bg-ide-card/90 border border-emerald-500/30 rounded-lg px-2 py-1 text-[11px] min-w-0 max-w-full">
                 <select
                   value={secondaryEndpointId}
                   onChange={(e) => handleEndpointChange('secondary', e.target.value)}
@@ -2067,7 +2098,7 @@ export default function Chat() {
                   badge={t('chat.coderChat.ui.modelBadge')}
                   badgeColor="text-emerald-400"
                   title={t('chat.coderChat.ui.model2Tooltip', { model: secondaryModel })}
-                  buttonClassName="bg-transparent hover:bg-emerald-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[220px] sm:max-w-[280px]"
+                  buttonClassName="bg-transparent hover:bg-emerald-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[260px] sm:max-w-[330px]"
                   showPrice={true}
                   align="left"
                 />
@@ -2105,6 +2136,27 @@ export default function Chat() {
                   />
                   <span className="flex items-center gap-1 font-medium text-blue-300">
                     <span>{t('chat.coderChat.ui.askBeforeCoderLabel')}</span>
+                  </span>
+                </label>
+
+                {/* Zero-Retention Toggle */}
+                <label
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer select-none transition-colors shrink-0 ${
+                    zeroRetentionOnly
+                      ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
+                      : 'bg-ide-card/80 border-ide-border hover:border-emerald-500/40 text-gray-300 hover:text-white'
+                  }`}
+                  title={t('chat.coderChat.ui.zeroRetentionTooltip')}
+                >
+                  <input
+                    type="checkbox"
+                    checked={zeroRetentionOnly}
+                    onChange={(e) => toggleZeroRetentionOnly(e.target.checked)}
+                    className="w-3 h-3 rounded accent-emerald-500 cursor-pointer"
+                  />
+                  <span className="flex items-center gap-1 font-medium text-emerald-400">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>{t('chat.coderChat.ui.zeroRetentionLabel')}</span>
                   </span>
                 </label>
 
@@ -2165,7 +2217,7 @@ export default function Chat() {
                 onChange={updatePrimaryModel}
                 models={primaryChatModels}
                 title={t('chat.coderChat.ui.model1Tooltip', { model: primaryModel })}
-                buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[240px] sm:max-w-[300px]"
+                buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[290px] sm:max-w-[360px]"
                 showPrice={true}
                 align="left"
               />
@@ -2200,11 +2252,32 @@ export default function Chat() {
                   onChange={updateSecondaryModel}
                   models={secondaryChatModels}
                   title={t('chat.coderChat.ui.model2Tooltip', { model: secondaryModel })}
-                  buttonClassName="bg-transparent hover:bg-teal-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[240px] sm:max-w-[300px]"
+                  buttonClassName="bg-transparent hover:bg-teal-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[290px] sm:max-w-[360px]"
                   showPrice={true}
                   align="left"
                 />
               </div>
+
+              {/* Zero-Retention Toggle */}
+              <label
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer select-none transition-colors shrink-0 ${
+                  zeroRetentionOnly
+                    ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
+                    : 'bg-ide-card/80 border-ide-border hover:border-emerald-500/40 text-gray-300 hover:text-white'
+                }`}
+                title={t('chat.coderChat.ui.zeroRetentionTooltip')}
+              >
+                <input
+                  type="checkbox"
+                  checked={zeroRetentionOnly}
+                  onChange={(e) => toggleZeroRetentionOnly(e.target.checked)}
+                  className="w-3 h-3 rounded accent-emerald-500 cursor-pointer"
+                />
+                <span className="flex items-center gap-1 font-medium text-emerald-400">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>{t('chat.coderChat.ui.zeroRetentionLabel')}</span>
+                </span>
+              </label>
 
               {/* Auto-Write Toggle */}
               <label

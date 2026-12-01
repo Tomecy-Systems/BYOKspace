@@ -414,6 +414,7 @@ Remember: Output ONLY the three blocks TITLE:, STYLE_PROMPT:, and LYRICS:.`
     },
     indexedDbUnsupported: 'IndexedDB is not supported.',
     missingPrompt: 'Please enter a prompt for video generation.',
+    missingApiKey: 'No API key configured for the video provider. Please enter your key in Settings.',
     initializingTask: 'Initializing video render task...',
     submittingCluster: 'Submitting video render job to AI cluster...',
     initFailed: 'Video initialization failed ({{status}}): {{error}}',

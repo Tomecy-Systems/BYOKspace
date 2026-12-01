@@ -14,8 +14,14 @@ import {
   fetchRequestyApprovedModels,
   getImageProviderFromEndpoint,
   getAvailableImageModelsForMode,
-  isEndpointConnected
+  isEndpointConnected,
+  isZeroRetentionModel
 } from '../utils/api';
+import {
+  syncAllConnectedProviders,
+  getDailyPriceForModel,
+  getDailyPricingCache
+} from '../utils/dailyPriceSync';
 import {
   saveChatMessages,
   loadChatMessages,
@@ -365,9 +371,24 @@ export function AppProvider({ children }) {
     return '';
   });
 
+  // Partner Chat Endpoint (used for AI Partner chat)
+  const [partnerEndpointId, setPartnerEndpointId] = useState(() => {
+    return localStorage.getItem('vibe_partner_endpoint_id') || 'kie';
+  });
+
+  const updatePartnerEndpointId = (epId) => {
+    setPartnerEndpointId(epId);
+    try { localStorage.setItem('vibe_partner_endpoint_id', epId); } catch {}
+  };
+
   const setPrimaryEndpointId = (id) => {
     setPrimaryEndpointIdState(id);
     try { localStorage.setItem('vibe_primary_endpoint_id', id || ''); } catch {}
+    if (id) {
+      setTimeout(() => {
+        syncProviderModels(id).catch(() => {});
+      }, 50);
+    }
   };
 
   const setSecondaryEndpointId = (id) => {
@@ -483,6 +504,9 @@ export function AppProvider({ children }) {
         const musicFallback = next.find(e => (Array.isArray(e.capabilities) && e.capabilities.includes('music')) || e.id === 'kie')?.id || fallbackId;
         setMusicEndpointId(musicFallback);
       }
+      if (partnerEndpointId === id) {
+        updatePartnerEndpointId(fallbackId);
+      }
 
       return next;
     });
@@ -544,6 +568,16 @@ export function AppProvider({ children }) {
   const updateCodingMode = (mode) => {
     setCodingMode(mode);
     try { localStorage.setItem('vibe_coding_mode', mode); } catch {}
+  };
+
+  // Partner Model (used for AI Partner chat)
+  const [partnerModel, setPartnerModel] = useState(() => {
+    return localStorage.getItem('vibe_partner_model') || 'gpt-5-2';
+  });
+
+  const updatePartnerModel = (m) => {
+    setPartnerModel(m);
+    try { localStorage.setItem('vibe_partner_model', m); } catch {}
   };
 
   const [settings, setSettings] = useState(() => {
@@ -786,11 +820,14 @@ export function AppProvider({ children }) {
           { id: 'nvidia/nemotron-3-5-transcribe', label: 'NVIDIA Nemotron 3.5 Transcribe (Kie.ai)', lab: 'nvidia' }
         ],
         videoModels: [
-          { id: 'kling-1.5', label: 'Kling 1.5 Video (Kie.ai)', lab: 'kie' },
-          { id: 'runway-gen3', label: 'Runway Gen-3 Alpha (Kie.ai)', lab: 'kie' },
-          { id: 'luma-dream-machine', label: 'Luma Dream Machine (Kie.ai)', lab: 'kie' },
-          { id: 'hailuo-video', label: 'Hailuo MiniMax Video (Kie.ai)', lab: 'kie' },
-          { id: 'wan-2.1-t2v', label: 'Wan 2.1 Video (Kie.ai)', lab: 'kie' }
+          { id: 'kling-3.0/video', label: 'Kling 3.0 Video (Kie.ai)', lab: 'kie' },
+          { id: 'wan/3-0-video-prime', label: 'Wan 3.0 Video Prime (Kie.ai)', lab: 'kie' },
+          { id: 'hailuo/02-text-to-video-standard', label: 'Hailuo 02 MiniMax Video (Kie.ai)', lab: 'kie' },
+          { id: 'bytedance/seedance-2-5-flash', label: 'ByteDance Seedance 2.5 Flash (Kie.ai)', lab: 'kie' },
+          { id: 'kling-2.6/image-to-video', label: 'Kling 2.6 Image-to-Video (Kie.ai)', lab: 'kie' },
+          { id: 'kling/v2-1-pro', label: 'Kling 2.1 Pro Image-to-Video (kling/v2-1-pro)', lab: 'kie' },
+          { id: 'hailuo/02-image-to-video-standard', label: 'Hailuo 02 Image-to-Video (Kie.ai)', lab: 'kie' },
+          { id: 'wan/2-6-flash-image-to-video', label: 'Wan 2.6 Flash Image-to-Video (Kie.ai)', lab: 'kie' }
         ],
         musicModels: [
           { id: 'suno-v3.5', label: 'Suno v3.5 (Kie.ai Music & Songs)', lab: 'kie' },
@@ -818,8 +855,63 @@ export function AppProvider({ children }) {
 
   const activeProvider = getProviderName(settings?.endpoint) || 'kie';
 
+  // Universal Daily Pricing Cache & Synchronizer
+  const [dailyPricingCache, setDailyPricingCache] = useState(() => getDailyPricingCache());
+  const [isSyncingDailyPrices, setIsSyncingDailyPrices] = useState(false);
+
+  const syncDailyPrices = useCallback(async (force = false) => {
+    setIsSyncingDailyPrices(true);
+    try {
+      const res = await syncAllConnectedProviders(endpoints, settings, { force, corsMode: settings.corsMode });
+      if (res?.cache) {
+        setDailyPricingCache({ ...res.cache });
+      }
+      return res;
+    } catch (err) {
+      console.warn('[AppContext] Daily price sync error:', err);
+    } finally {
+      setIsSyncingDailyPrices(false);
+    }
+  }, [endpoints, settings]);
+
+  const attachDailyPricing = useCallback((modelsList, providerId) => {
+    if (!Array.isArray(modelsList)) return [];
+    return modelsList.map(m => {
+      if (m && !m.pricing) {
+        const daily = getDailyPriceForModel(m.id, providerId);
+        if (daily) {
+          return {
+            ...m,
+            price: daily.summary || undefined,
+            pricing: daily
+          };
+        }
+      }
+      return m;
+    });
+  }, [dailyPricingCache]);
+
+  // Zero Data Retention (ZDR) Filter state & persistence
+  const [zeroRetentionOnly, setZeroRetentionOnly] = useState(() => {
+    try {
+      return localStorage.getItem('vibe_zero_retention_only') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleZeroRetentionOnly = useCallback((val) => {
+    setZeroRetentionOnly(prev => {
+      const next = typeof val === 'boolean' ? val : !prev;
+      try {
+        localStorage.setItem('vibe_zero_retention_only', String(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
   // Retrieve available chat models for any endpoint ID
-  const getEndpointChatModels = useCallback((endpointId) => {
+  const getEndpointChatModels = useCallback((endpointId, options = {}) => {
     const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
     const ep = list.find(e => e && e.id === endpointId) || list[0] || DEFAULT_PROVIDERS[0];
     
@@ -848,19 +940,19 @@ export function AppProvider({ children }) {
         models = cached;
       } else if (epType === 'ollama' || ep?.endpoint?.includes('11434')) {
         models = [
-          { id: 'llama3.3', label: 'Llama 3.3 (Ollama)' },
-          { id: 'qwen2.5-coder:32b', label: 'Qwen 2.5 Coder 32B (Ollama)' },
-          { id: 'qwen2.5-coder:7b', label: 'Qwen 2.5 Coder 7B (Ollama)' },
-          { id: 'deepseek-r1:14b', label: 'DeepSeek R1 14B (Ollama)' },
-          { id: 'mistral', label: 'Mistral (Ollama)' },
-          { id: 'codellama', label: 'CodeLlama (Ollama)' }
+          { id: 'llama3.3', label: 'Llama 3.3 (Ollama)', zeroRetention: true },
+          { id: 'qwen2.5-coder:32b', label: 'Qwen 2.5 Coder 32B (Ollama)', zeroRetention: true },
+          { id: 'qwen2.5-coder:7b', label: 'Qwen 2.5 Coder 7B (Ollama)', zeroRetention: true },
+          { id: 'deepseek-r1:14b', label: 'DeepSeek R1 14B (Ollama)', zeroRetention: true },
+          { id: 'mistral', label: 'Mistral (Ollama)', zeroRetention: true },
+          { id: 'codellama', label: 'CodeLlama (Ollama)', zeroRetention: true }
         ];
       } else if (epType === 'lmstudio' || ep?.endpoint?.includes('1234')) {
         models = [
-          { id: 'local-model', label: 'Geladenes Modell (LM Studio)' },
-          { id: 'qwen2.5-coder', label: 'Qwen 2.5 Coder' },
-          { id: 'llama-3.3-70b-instruct', label: 'Llama 3.3 70B' },
-          { id: 'deepseek-r1-distill-qwen-14b', label: 'DeepSeek R1 Distill 14B' }
+          { id: 'local-model', label: 'Geladenes Modell (LM Studio)', zeroRetention: true },
+          { id: 'qwen2.5-coder', label: 'Qwen 2.5 Coder', zeroRetention: true },
+          { id: 'llama-3.3-70b-instruct', label: 'Llama 3.3 70B', zeroRetention: true },
+          { id: 'deepseek-r1-distill-qwen-14b', label: 'DeepSeek R1 Distill 14B', zeroRetention: true }
         ];
       } else if (epType === 'openai' || ep?.endpoint?.includes('openai.com')) {
         models = [
@@ -899,33 +991,71 @@ export function AppProvider({ children }) {
       }
     }
 
+    // Ensure every model has the zeroRetention property populated
+    models = models.map(m => {
+      const isZdr = isZeroRetentionModel(m, ep);
+      return m.zeroRetention !== undefined ? m : { ...m, zeroRetention: isZdr };
+    });
+
     const disabled = Array.isArray(ep?.disabledModels) ? ep.disabledModels : [];
     if (disabled.length > 0) {
-      const enabled = models.filter(m => !disabled.includes(m.id));
-      return enabled.length > 0 ? enabled : models;
+      models = models.filter(m => !disabled.includes(m.id));
     }
-    return models;
-  }, [endpoints, providerModelsCache, settings]);
+
+    const shouldFilterZdr = options?.zeroRetentionOnly ?? zeroRetentionOnly;
+    const finalChatList = shouldFilterZdr ? models.filter(m => m.zeroRetention) : models;
+    return attachDailyPricing(finalChatList, epType || ep?.id);
+  }, [endpoints, providerModelsCache, settings, zeroRetentionOnly, attachDailyPricing]);
 
   // Primary Models (for Model 1 & Single Mode)
   const primaryChatModels = useMemo(() => {
     let list = getEndpointChatModels(primaryEndpointId);
     if (list.length === 0) return [];
     if (primaryModel && !list.some(m => m.id === primaryModel)) {
-      list = [{ id: primaryModel, label: primaryModel }, ...list];
+      if (!zeroRetentionOnly || isZeroRetentionModel({ id: primaryModel }, primaryEndpointId)) {
+        list = [{ id: primaryModel, label: primaryModel, zeroRetention: isZeroRetentionModel({ id: primaryModel }, primaryEndpointId) }, ...list];
+      }
     }
     return list;
-  }, [getEndpointChatModels, primaryEndpointId, primaryModel]);
+  }, [getEndpointChatModels, primaryEndpointId, primaryModel, zeroRetentionOnly]);
 
   // Secondary Models (for Model 2 in Duo & Simultan Parallel Mode)
   const secondaryChatModels = useMemo(() => {
     let list = getEndpointChatModels(secondaryEndpointId);
     if (list.length === 0) return [];
     if (secondaryModel && !list.some(m => m.id === secondaryModel)) {
-      list = [{ id: secondaryModel, label: secondaryModel }, ...list];
+      if (!zeroRetentionOnly || isZeroRetentionModel({ id: secondaryModel }, secondaryEndpointId)) {
+        list = [{ id: secondaryModel, label: secondaryModel, zeroRetention: isZeroRetentionModel({ id: secondaryModel }, secondaryEndpointId) }, ...list];
+      }
     }
     return list;
-  }, [getEndpointChatModels, secondaryEndpointId, secondaryModel]);
+  }, [getEndpointChatModels, secondaryEndpointId, secondaryModel, zeroRetentionOnly]);
+
+  // Auto-switch models if current selection does not satisfy zeroRetentionOnly
+  useEffect(() => {
+    if (!zeroRetentionOnly) return;
+
+    // 1. Primary Model
+    const validPrimary = getEndpointChatModels(primaryEndpointId, { zeroRetentionOnly: true });
+    if (validPrimary.length > 0 && !validPrimary.some(m => m.id === primaryModel)) {
+      setPrimaryModel(validPrimary[0].id);
+      try { localStorage.setItem('vibe_primary_model', validPrimary[0].id); } catch {}
+    }
+
+    // 2. Secondary Model
+    const validSecondary = getEndpointChatModels(secondaryEndpointId, { zeroRetentionOnly: true });
+    if (validSecondary.length > 0 && !validSecondary.some(m => m.id === secondaryModel)) {
+      setSecondaryModel(validSecondary[0].id);
+      try { localStorage.setItem('vibe_secondary_model', validSecondary[0].id); } catch {}
+    }
+
+    // 3. Partner Model
+    const validPartner = getEndpointChatModels(partnerEndpointId || primaryEndpointId, { zeroRetentionOnly: true });
+    if (validPartner.length > 0 && !validPartner.some(m => m.id === partnerModel)) {
+      setPartnerModel(validPartner[0].id);
+      try { localStorage.setItem('vibe_partner_model', validPartner[0].id); } catch {}
+    }
+  }, [zeroRetentionOnly, primaryEndpointId, secondaryEndpointId, partnerEndpointId, getEndpointChatModels, primaryModel, secondaryModel, partnerModel]);
 
   // Backward compatible alias
   const activeChatModels = primaryChatModels;
@@ -940,12 +1070,12 @@ export function AppProvider({ children }) {
     let models = [];
     if (pType === 'kie' || imgEp?.endpoint?.includes('kie.ai')) {
       models = providerModelsCache?.['kie']?.imageModels || [
-        { id: '4o-image-api', label: '4o Image API (Kie.ai)', pricing: { input: null, output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
-        { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)', pricing: { input: null, output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
-        { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)', pricing: { input: null, output: '$0.030', credits: '6 Cr', type: 'image' }, price: '~6 Cr ($0.030)' },
-        { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)', pricing: { input: null, output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
-        { id: 'seedream', label: 'Seedream (Kie.ai)', pricing: { input: null, output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
-        { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', pricing: { input: null, output: '$0.005', credits: '1 Cr', type: 'image' }, price: '~1 Cr ($0.005)' }
+        { id: '4o-image-api', label: '4o Image API (Kie.ai)' },
+        { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)' },
+        { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)' },
+        { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)' },
+        { id: 'seedream', label: 'Seedream (Kie.ai)' },
+        { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)' }
       ];
     } else {
       const cached = providerModelsCache?.[imgEp?.id]?.imageModels || providerModelsCache?.[pType]?.imageModels || providerModelsCache?.['custom']?.imageModels;
@@ -958,12 +1088,11 @@ export function AppProvider({ children }) {
     }
 
     const disabled = Array.isArray(imgEp?.disabledModels) ? imgEp.disabledModels : [];
-    if (disabled.length > 0) {
-      const enabled = models.filter(m => !disabled.includes(m.id));
-      return enabled.length > 0 ? enabled : models;
-    }
-    return models;
-  }, [imageEndpointId, getEffectiveEndpointConfig, providerModelsCache]);
+    const finalImg = (disabled.length > 0 && models.filter(m => !disabled.includes(m.id)).length > 0)
+      ? models.filter(m => !disabled.includes(m.id))
+      : models;
+    return attachDailyPricing(finalImg, pType || imgEp?.id);
+  }, [imageEndpointId, getEffectiveEndpointConfig, providerModelsCache, attachDailyPricing]);
 
   const getEndpointImageModels = useCallback((endpointId) => {
     const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
@@ -979,12 +1108,12 @@ export function AppProvider({ children }) {
     let models = [];
     if (epType === 'kie' || ep?.endpoint?.includes('kie.ai')) {
       models = providerModelsCache?.['kie']?.imageModels || [
-        { id: '4o-image-api', label: '4o Image API (Kie.ai)', pricing: { input: null, output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
-        { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)', pricing: { input: null, output: '$0.025', credits: '5 Cr', type: 'image' }, price: '~5 Cr ($0.025)' },
-        { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)', pricing: { input: null, output: '$0.030', credits: '6 Cr', type: 'image' }, price: '~6 Cr ($0.030)' },
-        { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)', pricing: { input: null, output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
-        { id: 'seedream', label: 'Seedream (Kie.ai)', pricing: { input: null, output: '$0.020', credits: '4 Cr', type: 'image' }, price: '~4 Cr ($0.020)' },
-        { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)', pricing: { input: null, output: '$0.005', credits: '1 Cr', type: 'image' }, price: '~1 Cr ($0.005)' }
+        { id: '4o-image-api', label: '4o Image API (Kie.ai)' },
+        { id: 'flux-kontext', label: 'Flux Kontext (Kie.ai)' },
+        { id: 'gpt-image/1.5-text-to-image', label: 'GPT Image 1.5 (Kie.ai)' },
+        { id: 'nano-banana-pro', label: 'Nano Banana Pro (Kie.ai)' },
+        { id: 'seedream', label: 'Seedream (Kie.ai)' },
+        { id: 'flux-1-schnell', label: 'Flux 1 Schnell (Kie.ai)' }
       ];
     } else {
       const cached = providerModelsCache?.[ep?.id]?.imageModels || providerModelsCache?.[epType]?.imageModels || providerModelsCache?.['custom']?.imageModels;
@@ -997,12 +1126,11 @@ export function AppProvider({ children }) {
     }
 
     const disabled = Array.isArray(ep?.disabledModels) ? ep.disabledModels : [];
-    if (disabled.length > 0) {
-      const enabled = models.filter(m => !disabled.includes(m.id));
-      return enabled.length > 0 ? enabled : models;
-    }
-    return models;
-  }, [endpoints, imageEndpointId, primaryEndpointId, providerModelsCache]);
+    const finalImg = (disabled.length > 0 && models.filter(m => !disabled.includes(m.id)).length > 0)
+      ? models.filter(m => !disabled.includes(m.id))
+      : models;
+    return attachDailyPricing(finalImg, epType || ep?.id);
+  }, [endpoints, imageEndpointId, primaryEndpointId, providerModelsCache, settings, attachDailyPricing]);
 
   const getEndpointVideoModels = useCallback((endpointId) => {
     const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
@@ -1029,12 +1157,11 @@ export function AppProvider({ children }) {
     }
 
     const disabled = Array.isArray(ep?.disabledModels) ? ep.disabledModels : [];
-    if (disabled.length > 0) {
-      const enabled = models.filter(m => !disabled.includes(m.id));
-      return enabled.length > 0 ? enabled : models;
-    }
-    return models;
-  }, [endpoints, providerModelsCache, settings]);
+    const finalVid = (disabled.length > 0 && models.filter(m => !disabled.includes(m.id)).length > 0)
+      ? models.filter(m => !disabled.includes(m.id))
+      : models;
+    return attachDailyPricing(finalVid, epType || ep?.id);
+  }, [endpoints, providerModelsCache, settings, attachDailyPricing]);
 
   const getEndpointMusicModels = useCallback((endpointId) => {
     const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
@@ -1059,12 +1186,11 @@ export function AppProvider({ children }) {
     }
 
     const disabled = Array.isArray(ep?.disabledModels) ? ep.disabledModels : [];
-    if (disabled.length > 0) {
-      const enabled = models.filter(m => !disabled.includes(m.id));
-      return enabled.length > 0 ? enabled : models;
-    }
-    return models;
-  }, [endpoints, providerModelsCache, settings]);
+    const finalMus = (disabled.length > 0 && models.filter(m => !disabled.includes(m.id)).length > 0)
+      ? models.filter(m => !disabled.includes(m.id))
+      : models;
+    return attachDailyPricing(finalMus, epType || ep?.id);
+  }, [endpoints, providerModelsCache, settings, attachDailyPricing]);
 
   const getEndpointVoiceModels = useCallback((endpointId) => {
     const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
@@ -1094,12 +1220,11 @@ export function AppProvider({ children }) {
     }
 
     const disabled = Array.isArray(ep?.disabledModels) ? ep.disabledModels : [];
-    if (disabled.length > 0) {
-      const enabled = models.filter(m => !disabled.includes(m.id));
-      return enabled.length > 0 ? enabled : models;
-    }
-    return models;
-  }, [endpoints, providerModelsCache, settings]);
+    const finalVoice = (disabled.length > 0 && models.filter(m => !disabled.includes(m.id)).length > 0)
+      ? models.filter(m => !disabled.includes(m.id))
+      : models;
+    return attachDailyPricing(finalVoice, epType || ep?.id);
+  }, [endpoints, providerModelsCache, settings, attachDailyPricing]);
 
   const syncProviderModels = async (targetProvider = null, overrides = {}) => {
     const list = Array.isArray(endpoints) && endpoints.length > 0 ? endpoints : DEFAULT_PROVIDERS;
@@ -1119,7 +1244,13 @@ export function AppProvider({ children }) {
       else key = settings.keys?.[pId] || settings.apiKey;
     }
 
-    if (!key || !key.trim()) return { chatModels: [], imageModels: [] };
+    if (!key || !key.trim()) {
+      if (pId === 'requesty' || epType === 'requesty' || (ep && ep.includes('requesty.ai'))) {
+        key = '';
+      } else {
+        return { chatModels: [], imageModels: [] };
+      }
+    }
 
     setIsLoadingModels(true);
     setModelsSyncError(null);
@@ -1353,10 +1484,17 @@ export function AppProvider({ children }) {
   // Sync on startup or when active endpoint / key changes
   useEffect(() => {
     const key = getEffectiveApiKey('chat');
-    if (key && activeProvider) {
-      syncProviderModels(activeProvider);
+    if (activeProvider) {
+      if (key || activeProvider === 'requesty' || activeProvider === 'kie') {
+        syncProviderModels(activeProvider);
+      }
     }
-  }, [settings.endpoint, settings.apiKey, settings.keys?.kie]);
+  }, [settings.endpoint, settings.apiKey, settings.keys?.kie, settings.keys?.requesty, primaryEndpointId]);
+
+  // Universal Daily Pricing Sync on startup or when endpoints/keys change
+  useEffect(() => {
+    syncDailyPrices(false);
+  }, [syncDailyPrices]);
 
   // Backward-compatible aliases
   const requestyApprovedModels = providerModelsCache['requesty']?.chatModels || [];
@@ -1510,14 +1648,6 @@ export function AppProvider({ children }) {
     return localStorage.getItem('vibe_active_partner_chat_id') || 'partner_default';
   });
 
-  const [partnerEndpointId, setPartnerEndpointId] = useState(() => {
-    return localStorage.getItem('vibe_partner_endpoint_id') || 'kie';
-  });
-
-  const [partnerModel, setPartnerModel] = useState(() => {
-    return localStorage.getItem('vibe_partner_model') || 'gpt-5-2';
-  });
-
   const [partnerReadAccess, setPartnerReadAccess] = useState(() => {
     try {
       const saved = localStorage.getItem('vibe_partner_read_access');
@@ -1533,16 +1663,6 @@ export function AppProvider({ children }) {
       try { localStorage.setItem('vibe_partner_read_access', JSON.stringify(nextVal)); } catch {}
       return nextVal;
     });
-  };
-
-  const updatePartnerModel = (m) => {
-    setPartnerModel(m);
-    try { localStorage.setItem('vibe_partner_model', m); } catch {}
-  };
-
-  const updatePartnerEndpointId = (epId) => {
-    setPartnerEndpointId(epId);
-    try { localStorage.setItem('vibe_partner_endpoint_id', epId); } catch {}
   };
 
   const activePartnerChat = partnerChatSessions.find(s => s.id === activePartnerChatId) || partnerChatSessions[0] || null;
@@ -2587,6 +2707,7 @@ export function AppProvider({ children }) {
       getEffectiveEndpointConfig, getEndpointChatModels, getEndpointImageModels,
       getEndpointVideoModels, getEndpointMusicModels, getEndpointVoiceModels,
       primaryChatModels, secondaryChatModels,
+      zeroRetentionOnly, setZeroRetentionOnly, toggleZeroRetentionOnly,
       activeProviderId, setActiveProviderId,
       settings, updateSettings,
       activeProvider, activeChatModels, activeImageModels,
@@ -2597,6 +2718,7 @@ export function AppProvider({ children }) {
       secondaryRole, updateSecondaryRole,
       CODING_ROLES: localizedCodingRoles,
       providerModelsCache, isLoadingModels, syncProviderModels,
+      dailyPricingCache, isSyncingDailyPrices, syncDailyPrices,
       addCustomModelToEndpoint, removeCustomModelFromEndpoint, reclassifyModel,
       toggleModelEnabled, setMultipleModelsEnabled,
       requestyApprovedModels, requestyApprovedImageModels,

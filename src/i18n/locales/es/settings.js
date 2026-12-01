@@ -87,6 +87,15 @@ export default {
     pingTooltip: 'Probar conexión (Ping)',
     pingBtn: 'Ping',
     editBtn: 'Editar',
+    dailyPricing: {
+      title: 'Precios diarios de modelos',
+      badge24h: 'Sincronización 24h',
+      statusDesc: '{{count}} proveedores conectados en caché ({{modelsCount}} precios de modelos sincronizados)',
+      syncing: 'Actualizando...',
+      syncButton: 'Actualizar precios de todas las API conectadas ahora',
+      endpointBadge: '💰 {{count}} precios activos',
+      endpointActiveTooltip: 'Los precios diarios de este proveedor están guardados en la memoria caché local de 24 horas del navegador.'
+    },
     languageSectionTitle: 'Idioma de la aplicación',
     languageSectionDesc: 'Elige el idioma para todos los menús, descripciones emergentes, estudios, mensajes de error y prompts de roles de IA. El inglés es el idioma principal predeterminado.'
   },
@@ -347,6 +356,18 @@ export default {
         },
         deleteTitle: 'Eliminar o respaldar datos:',
         deleteDesc: 'Puedes exportar/importar ajustes como JSON en Ajustes, vaciar los historiales de chat y estudios directamente en la app o borrarlo todo por completo desde los datos de sitios de tu navegador (localStorage e IndexedDB).'
+      },
+      modelPricing: {
+        question: '¿De dónde provienen los precios mostrados en los modelos?',
+        summary: 'Actualizados diariamente, 100% sin IA directamente desde las tablas de precios y registros oficiales de los proveedores conectados.',
+        intro: 'Byokspace muestra precios transparentes de entrada y salida directamente en las listas desplegables de modelos. Para garantizar la máxima precisión, el sistema opera de manera completamente determinista sin suposiciones ni generación por IA:',
+        sourcesTitle: 'Fuentes oficiales según el tipo de proveedor:',
+        kieDesc: 'Se obtienen automáticamente de la tabla de precios pública en kie.ai/pricing (incluidas tarifas en créditos y USD).',
+        requestyDesc: 'Consultados en vivo a través de la API del router de Requesty (/v1/models/chat).',
+        registryDesc: 'Obtenidos diariamente del registro maestro abierto de precios sincronizado diariamente mediante CI/CD de la comunidad de IA.',
+        localDesc: 'Los modelos locales se ejecutan de forma gratuita en su propio hardware ($0.00).',
+        noAiTitle: 'Transparencia estricta y selectividad:',
+        noAiDesc: 'Los datos se descargan estrictamente solo para los proveedores que ha conectado en Configuración. Si un modelo no figura en una tabla oficial, se muestra honestamente un guión (-) en lugar de un precio falso. Los precios se guardan en la memoria local del navegador (localStorage) durante 24 horas y se pueden actualizar manualmente en cualquier momento.'
       }
     }
   },

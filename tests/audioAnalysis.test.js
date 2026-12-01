@@ -7,7 +7,11 @@ import {
   isAudioCapableModelId,
   optimizeAudioForAnalysis,
   extractJsonFromText,
-  buildAudioAnalysisPrompt
+  buildAudioAnalysisPrompt,
+  saveScannedSongToDB,
+  getStoredScannedSongs,
+  deleteScannedSongFromDB,
+  clearAllScannedSongsFromDB
 } from '../src/utils/audioAnalysisService.js';
 
 test('audioAnalysisService - Intelligent Endpoint Filtering & Model Detection', async (t) => {
@@ -239,5 +243,81 @@ test('audioAnalysisService - Intelligent Endpoint Filtering & Model Detection', 
     const capable = getAudioAnalysisCapableEndpoints(endpoints, providerModelsCache);
     assert.equal(capable.length, 1);
     assert.equal(capable[0].id, 'openrouter_1');
+  });
+
+  await t.test('scanned songs storage handles headless/node environments gracefully and persists with localStorage fallback', async () => {
+    // 1. Without window/localStorage (pure headless)
+    const emptyList = await getStoredScannedSongs();
+    assert.deepEqual(emptyList, []);
+
+    // 2. Setup mock localStorage environment
+    const storageStore = new Map();
+    const mockLocalStorage = {
+      getItem: (key) => storageStore.get(key) || null,
+      setItem: (key, val) => storageStore.set(key, String(val)),
+      removeItem: (key) => storageStore.delete(key),
+      clear: () => storageStore.clear()
+    };
+
+    globalThis.window = { localStorage: mockLocalStorage };
+
+    try {
+      // Initially empty
+      const initial = await getStoredScannedSongs();
+      assert.deepEqual(initial, []);
+
+      // Save a scanned song
+      const sampleScan = {
+        id: 'scan-1',
+        title: 'Cyberpunk Odyssey',
+        fileName: 'track_01.mp3',
+        formattedSunoPrompt: 'synthwave, cyberpunk, 120 bpm, analog synth',
+        genre: 'Synthwave',
+        subgenre: 'Cyberpunk',
+        bpm: 120,
+        musicalKey: 'D Minor',
+        createdAt: 1000
+      };
+
+      const saved = await saveScannedSongToDB(sampleScan);
+      assert.equal(saved.id, 'scan-1');
+      assert.equal(saved.title, 'Cyberpunk Odyssey');
+
+      // Verify fetch returns the saved item
+      const listAfterOne = await getStoredScannedSongs();
+      assert.equal(listAfterOne.length, 1);
+      assert.equal(listAfterOne[0].title, 'Cyberpunk Odyssey');
+
+      // Save second scan
+      const sampleScan2 = {
+        id: 'scan-2',
+        title: 'Deep House Sunset',
+        fileName: 'track_02.wav',
+        formattedSunoPrompt: 'deep house, 124 bpm, warm bass, melodic',
+        genre: 'Deep House',
+        bpm: 124,
+        createdAt: 2000
+      };
+      await saveScannedSongToDB(sampleScan2);
+
+      // Verify descending order (newest first)
+      const listAfterTwo = await getStoredScannedSongs();
+      assert.equal(listAfterTwo.length, 2);
+      assert.equal(listAfterTwo[0].id, 'scan-2'); // higher createdAt
+      assert.equal(listAfterTwo[1].id, 'scan-1');
+
+      // Delete scan-1
+      await deleteScannedSongFromDB('scan-1');
+      const listAfterDelete = await getStoredScannedSongs();
+      assert.equal(listAfterDelete.length, 1);
+      assert.equal(listAfterDelete[0].id, 'scan-2');
+
+      // Clear all
+      await clearAllScannedSongsFromDB();
+      const listAfterClear = await getStoredScannedSongs();
+      assert.equal(listAfterClear.length, 0);
+    } finally {
+      delete globalThis.window;
+    }
   });
 });

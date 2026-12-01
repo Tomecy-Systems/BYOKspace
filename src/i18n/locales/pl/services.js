@@ -414,6 +414,7 @@ Pamiętaj: Wypisz TYLKO trzy bloki TITLE:, STYLE_PROMPT: oraz LYRICS:.`
     },
     indexedDbUnsupported: 'IndexedDB nie jest obsługiwana.',
     missingPrompt: 'Wpisz prompt do wygenerowania wideo.',
+    missingApiKey: 'Brak skonfigurowanego klucza API dla dostawcy wideo. Wprowadź klucz w Ustawieniach.',
     initializingTask: 'Inicjalizowanie zadania renderowania wideo...',
     submittingCluster: 'Wysyłanie zlecenia renderowania wideo do klastra AI...',
     initFailed: 'Inicjalizacja wideo nie powiodła się ({{status}}): {{error}}',

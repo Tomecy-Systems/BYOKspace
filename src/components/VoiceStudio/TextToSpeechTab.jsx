@@ -29,6 +29,7 @@ import {
 } from '../../utils/voiceUtils';
 import AudioPlayer from './AudioPlayer';
 import SearchableSelect from '../SearchableSelect';
+import ModelSelect from '../ModelSelect';
 import { useTranslation } from '../../context/I18nContext';
 
 const SAMPLE_IDS = ['codeExplanation', 'greeting', 'podcastIntro'];
@@ -658,17 +659,15 @@ export default function TextToSpeechTab({
                       {effectiveEndpoint?.name || t('studios.voice.tts.fromApiFallback')}
                     </span>
                   </label>
-                  <SearchableSelect
+                  <ModelSelect
                     value={cloudModel}
                     onChange={setCloudModel}
-                    options={availableTTSModels.map((m) => ({
-                      value: m.id,
-                      label: m.name || m.id,
-                      sublabel: m.description || (m.provider ? t('studios.voice.tts.sublabelProvider', { provider: m.provider }) : '')
-                    }))}
-                    colorTheme="indigo"
-                    searchPlaceholder={t('studios.voice.tts.searchTtsModelPlaceholder')}
+                    models={availableTTSModels}
                     placeholder={t('studios.voice.tts.selectModelPlaceholder')}
+                    className="w-full"
+                    buttonClassName="w-full justify-between bg-ide-subpanel hover:bg-ide-panel border border-ide-border text-white text-xs px-2.5 py-1.5 rounded-lg"
+                    showPrice={true}
+                    align="left"
                   />
                 </div>
 

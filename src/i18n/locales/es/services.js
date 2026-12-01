@@ -414,6 +414,7 @@ Recuerda: Devuelve ÚNICAMENTE los tres bloques TITLE:, STYLE_PROMPT: y LYRICS:.
     },
     indexedDbUnsupported: 'IndexedDB no es compatible.',
     missingPrompt: 'Por favor introduce un prompt para generar el vídeo.',
+    missingApiKey: 'No se ha configurado ninguna clave API para el proveedor de vídeo. Introduce tu clave en Ajustes.',
     initializingTask: 'Iniciando tarea de renderizado de vídeo...',
     submittingCluster: 'Enviando trabajo de renderizado de vídeo al clúster de IA...',
     initFailed: 'Error al iniciar el vídeo ({{status}}): {{error}}',

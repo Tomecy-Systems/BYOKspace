@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, ChevronDown, Check, X, Sparkles, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { Search, ChevronDown, Check, X, Sparkles, ArrowUpDown, ArrowUp, ArrowDown, ShieldCheck } from 'lucide-react';
 import { useTranslation } from '../context/I18nContext';
+import { useApp } from '../context/AppContext';
 
 /**
  * ModelSelect:
@@ -29,7 +30,16 @@ export default function ModelSelect({
   disabled = false
 }) {
   const { t, localeBcp47 } = useTranslation();
-  const effectivePlaceholder = placeholder ?? (models.length === 0 ? t('common.modelSelect.noApiConnected') : t('common.modelSelect.placeholder'));
+  let zeroRetentionOnly = false;
+  try {
+    const appCtx = useApp();
+    zeroRetentionOnly = Boolean(appCtx?.zeroRetentionOnly);
+  } catch {}
+  const effectivePlaceholder = placeholder ?? (
+    models.length === 0
+      ? (zeroRetentionOnly ? t('common.modelSelect.noZeroRetentionModels') : t('common.modelSelect.noApiConnected'))
+      : t('common.modelSelect.placeholder')
+  );
   const [isOpen, setIsOpen] = useState(false);
   const [openUpward, setOpenUpward] = useState(false);
   const [search, setSearch] = useState('');
@@ -200,24 +210,19 @@ export default function ModelSelect({
   // Formatted pricing string for the trigger button beside the model
   const selectedPricingText = useMemo(() => {
     if (!showPrice) return null;
+    if (!selectedModel?.id && !selectedModel?.label) return null;
     const p = selectedModel?.pricing;
-    if (!p) return null;
 
-    if (p.type === 'image' || isImageModelSet) {
-      const parts = [];
-      if (p.output) parts.push(p.output);
-      if (p.credits) parts.push(p.credits);
-      return parts.length > 0 ? parts.join(' • ') : null;
-    }
+    const inPrice = p?.input || null;
+    const outPrice = p?.output || null;
+    const credits = p?.credits || null;
 
-    if (p.input && p.output) {
-      return `In: ${p.input} / Out: ${p.output}`;
-    }
-    if (p.input) return `In: ${p.input}`;
-    if (p.output) return `Out: ${p.output}`;
-    if (p.credits) return p.credits;
-    return null;
-  }, [showPrice, selectedModel, isImageModelSet]);
+    const inPart = inPrice ? `In: ${inPrice}` : 'In: -';
+    const outPart = outPrice ? `Out: ${outPrice}` : 'Out: -';
+    const credPart = credits ? ` • ${credits}` : '';
+
+    return `${inPart} / ${outPart}${credPart}`;
+  }, [showPrice, selectedModel]);
 
   const renderModelItem = (m, isRecommended = false) => {
     const isSelected = m.id === value;
@@ -254,6 +259,15 @@ export default function ModelSelect({
                 {t('common.modelSelect.topPickBadge')}
               </span>
             )}
+            {m.zeroRetention && (
+              <span
+                className="text-[9px] px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold shrink-0 inline-flex items-center gap-0.5"
+                title={t('common.modelSelect.zdrBadgeTooltip')}
+              >
+                <ShieldCheck className="w-2.5 h-2.5 text-emerald-400" />
+                <span>ZDR</span>
+              </span>
+            )}
             <span className="font-mono text-[11px] truncate text-white">
               {m.label || m.id}
             </span>
@@ -268,27 +282,27 @@ export default function ModelSelect({
           )}
         </div>
 
-        {/* Multi-column Pricing: only shown if the model set has actual pricing data from API */}
-        {hasAnyPricing && (
+        {/* Multi-column Pricing: shown if showPrice is true */}
+        {showPrice && (
           <div className="flex items-center gap-3 shrink-0 text-[10px] font-mono">
             <span
-              className="w-14 text-right text-blue-300/90 truncate"
+              className="w-16 text-right text-blue-300/90 truncate"
               title={isImageModelSet ? t('common.modelSelect.baseLabel') : t('common.modelSelect.inputPriceTooltip')}
             >
-              {inputPrice || ''}
+              {inputPrice ? inputPrice : '-'}
             </span>
             <span
-              className="w-14 text-right text-emerald-300 font-semibold truncate"
+              className="w-16 text-right text-emerald-300 font-semibold truncate"
               title={isImageModelSet ? t('common.modelSelect.imagePriceTooltip') : t('common.modelSelect.outputPriceTooltip')}
             >
-              {outputPrice || ''}
+              {outputPrice ? outputPrice : '-'}
             </span>
             {hasAnyCredits && (
               <span
                 className="w-12 text-right text-purple-300 whitespace-nowrap font-medium"
                 title={t('common.modelSelect.creditsLabel')}
               >
-                {creditsVal || ''}
+                {creditsVal ? creditsVal : '-'}
               </span>
             )}
           </div>
@@ -300,7 +314,7 @@ export default function ModelSelect({
   const isFullWidth = (className || '').includes('w-full');
 
   return (
-    <div ref={containerRef} className={`relative ${isFullWidth ? 'w-full block' : 'inline-block'} text-left ${className}`}>
+    <div ref={containerRef} className={`relative ${isFullWidth ? 'w-full block' : 'inline-block max-w-full min-w-0'} text-left ${className}`}>
       {/* Trigger Button */}
       <button
         type="button"
@@ -322,6 +336,15 @@ export default function ModelSelect({
           <span className={`truncate text-xs ${fontClassName || 'font-mono'} text-gray-100`}>
             {selectedModel.label || selectedModel.id || effectivePlaceholder}
           </span>
+          {selectedModel?.zeroRetention && (
+            <span
+              className="text-[9px] px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold shrink-0 inline-flex items-center gap-0.5"
+              title={t('common.modelSelect.zdrBadgeTooltip')}
+            >
+              <ShieldCheck className="w-2.5 h-2.5 text-emerald-400" />
+              <span>ZDR</span>
+            </span>
+          )}
           {selectedPricingText && (
             <span className="shrink-0 text-[10px] font-mono text-gray-400 font-normal ml-0.5 px-1 py-0.2 rounded bg-ide-card/60 border border-ide-border/40">
               {selectedPricingText}
@@ -380,12 +403,12 @@ export default function ModelSelect({
                   <ArrowUpDown className="w-2.5 h-2.5 text-gray-500 opacity-60" />
                 )}
               </button>
-              {hasAnyPricing && (
+              {showPrice && (
                 <div className="flex items-center gap-3 shrink-0 text-right">
                   <button
                     type="button"
                     onClick={() => handleToggleSort('price')}
-                    className="w-14 text-right flex items-center justify-end gap-0.5 hover:text-blue-200 transition-colors cursor-pointer"
+                    className="w-16 text-right flex items-center justify-end gap-0.5 hover:text-blue-200 transition-colors cursor-pointer"
                     title={isImageModelSet ? t('common.modelSelect.sortByImagePriceTooltip') : t('common.modelSelect.sortByInputPriceTooltip')}
                   >
                     <span className={sortBy === 'price' ? 'text-blue-300 font-bold' : 'text-blue-300/80'}>
@@ -397,7 +420,7 @@ export default function ModelSelect({
                       <ArrowUpDown className="w-2.5 h-2.5 text-gray-500 opacity-60" />
                     )}
                   </button>
-                  <span className="w-14 text-right text-emerald-300" title={isImageModelSet ? t('common.modelSelect.imagePriceTooltip') : t('common.modelSelect.outputPriceTooltip')}>
+                  <span className="w-16 text-right text-emerald-300" title={isImageModelSet ? t('common.modelSelect.imagePriceTooltip') : t('common.modelSelect.outputPriceTooltip')}>
                     {isImageModelSet ? t('common.modelSelect.pricePerImage') : t('common.modelSelect.outputPer1M')}
                   </span>
                   {hasAnyCredits && (
@@ -426,7 +449,9 @@ export default function ModelSelect({
             {filteredModels.length === 0 ? (
               <div className="py-5 px-3 text-center space-y-2.5">
                 <div className="text-xs text-gray-400">
-                  {models.length === 0 ? t('common.modelSelect.noApiConnected') : t('common.modelSelect.noModelFoundFor', { query: search })}
+                  {models.length === 0
+                    ? (zeroRetentionOnly ? t('common.modelSelect.noZeroRetentionModels') : t('common.modelSelect.noApiConnected'))
+                    : t('common.modelSelect.noModelFoundFor', { query: search })}
                 </div>
                 {search.trim() && (
                   <button

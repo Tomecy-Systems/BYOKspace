@@ -21,6 +21,7 @@ export default function VideoStudio() {
   const {
     endpoints,
     videoEndpointId,
+    setVideoEndpointId,
     getEffectiveVideoEndpoint,
     providerModelsCache,
     setIsSettingsOpen,
@@ -44,7 +45,7 @@ export default function VideoStudio() {
             <h1 className="text-sm font-bold text-white flex items-center gap-2">
               <span>{t('studios.video.studio.title')}</span>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 font-mono border border-violet-500/30 hidden sm:inline-block">
-                Kling • Runway • Luma • Wan
+                Kling • Runway • Luma • Wan • Sora
               </span>
             </h1>
             <p className="text-[11px] text-gray-400">
@@ -53,30 +54,41 @@ export default function VideoStudio() {
           </div>
         </div>
 
-        {/* Right: Active Endpoint & Settings Pill */}
-        <div className="flex items-center gap-2">
-          {effectiveEndpoint ? (
+        {/* Right: Active Endpoint Selector Dropdown & Settings */}
+        <div className="flex items-center gap-2 text-[11px] text-gray-400 font-mono">
+          <div className="flex items-center gap-1.5 bg-ide-subpanel border border-ide-border rounded-lg px-2.5 py-1 text-xs font-sans">
+            <span className={`w-2 h-2 rounded-full shrink-0 ${hasKey ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+            <label className="text-gray-400 text-[11px] font-medium shrink-0">{t('studios.video.studio.apiLabel')}</label>
+            <select
+              value={effectiveEndpoint?.id || videoEndpointId || ''}
+              onChange={(e) => {
+                if (e.target.value === '__open_settings__') {
+                  setIsSettingsOpen(true);
+                } else {
+                  setVideoEndpointId(e.target.value);
+                }
+              }}
+              className="bg-transparent text-violet-300 font-semibold text-xs focus:outline-none cursor-pointer pr-1"
+              title={t('studios.video.studio.selectProviderTooltip')}
+            >
+              {(endpoints || []).map((ep) => (
+                <option key={ep.id} value={ep.id} className="bg-ide-panel text-white">
+                  {ep.name || ep.id} {ep.apiKey ? '✓' : ''}
+                </option>
+              ))}
+              <option value="__open_settings__" className="bg-ide-panel text-violet-300">
+                {t('studios.video.studio.manageProvidersOption')}
+              </option>
+            </select>
             <button
               type="button"
               onClick={() => setIsSettingsOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-ide-subpanel hover:bg-ide-card border border-ide-border text-xs text-gray-300 transition-colors"
+              className="text-[10px] text-gray-400 hover:text-white ml-1 border-l border-ide-border pl-1.5 transition-colors cursor-pointer"
               title={t('studios.video.studio.configureEndpointTooltip')}
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="font-medium text-white">{effectiveEndpoint.name || t('studios.video.studio.apiFallbackName')}</span>
-              <Settings className="w-3 h-3 text-gray-400 ml-1" />
+              <Settings className="w-3.5 h-3.5 text-gray-400 hover:text-white" />
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setIsSettingsOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs text-amber-300 transition-colors"
-            >
-              <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
-              <span>{t('studios.video.studio.noEndpointActive')}</span>
-              <Settings className="w-3 h-3 ml-1" />
-            </button>
-          )}
+          </div>
         </div>
       </div>
 

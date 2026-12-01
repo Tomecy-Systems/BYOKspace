@@ -296,7 +296,7 @@ export function checkImageModelImg2ImgSupport(model, endpoint) {
  * Helper to parse and format an API pricing value cleanly.
  * Automatically converts per-token pricing (e.g. OpenRouter numbers < 0.005) to per-1M-token pricing ($X.XX).
  */
-function formatApiPrice(val, isImage = false) {
+export function formatApiPrice(val, isImage = false) {
   if (val === undefined || val === null || val === '') return null;
 
   const formatNumber = (num) => {
@@ -351,17 +351,30 @@ export function getDetailedPricing(mObj, rawId, cat = 'chat') {
     return null;
   }
 
-  const pObj = (mObj.pricing && typeof mObj.pricing === 'object') ? mObj.pricing : {};
-  const costObj = (mObj.cost && typeof mObj.cost === 'object') ? mObj.cost : {};
+  const pObj = Array.isArray(mObj.pricing)
+    ? (mObj.pricing[0] || {})
+    : ((mObj.pricing && typeof mObj.pricing === 'object') ? mObj.pricing : {});
+  const costObj = Array.isArray(mObj.cost)
+    ? (mObj.cost[0] || {})
+    : ((mObj.cost && typeof mObj.cost === 'object') ? mObj.cost : {});
+  const infoObj = (mObj.model_info && typeof mObj.model_info === 'object') ? mObj.model_info : {};
 
   const idLow = (rawId || '').toLowerCase();
   const isImage = cat === 'image' || idLow.includes('image') || idLow.includes('flux') || idLow.includes('dall-e') || idLow.includes('seedream') || idLow.includes('banana') || idLow.includes('diffusion');
 
   // Input price candidates (prompt / input tokens)
-  const rawInput = pObj.prompt ?? pObj.input ?? pObj.prompt_token ?? pObj.input_token ?? pObj.input_cost_per_token ?? pObj.input_cost_per_million ?? pObj.input_price ?? mObj.input_price ?? costObj.prompt ?? costObj.input;
+  const rawInput = pObj.prompt ?? pObj.input ?? pObj.prompt_token ?? pObj.input_token
+    ?? pObj.input_cost_per_token ?? pObj.input_cost_per_million ?? pObj.input_price
+    ?? mObj.input_price ?? mObj.input_cost_per_token ?? mObj.input_cost_per_million ?? mObj.input_cost
+    ?? costObj.prompt ?? costObj.input
+    ?? infoObj.input_cost_per_token ?? infoObj.input_cost_per_million ?? infoObj.input_price ?? infoObj.prompt ?? infoObj.input;
 
   // Output price candidates (completion / output tokens)
-  const rawOutput = pObj.completion ?? pObj.output ?? pObj.completion_token ?? pObj.output_token ?? pObj.output_cost_per_token ?? pObj.output_cost_per_million ?? pObj.output_price ?? mObj.output_price ?? costObj.completion ?? costObj.output;
+  const rawOutput = pObj.completion ?? pObj.output ?? pObj.completion_token ?? pObj.output_token
+    ?? pObj.output_cost_per_token ?? pObj.output_cost_per_million ?? pObj.output_price
+    ?? mObj.output_price ?? mObj.output_cost_per_token ?? mObj.output_cost_per_million ?? mObj.output_cost
+    ?? costObj.completion ?? costObj.output
+    ?? infoObj.output_cost_per_token ?? infoObj.output_cost_per_million ?? infoObj.output_price ?? infoObj.completion ?? infoObj.output;
 
   // Direct image/generation price
   const rawCost = (typeof mObj.cost === 'string' || typeof mObj.cost === 'number')
@@ -2452,33 +2465,43 @@ export async function testProviderConnection({ endpoint, apiKey, model, defaultM
 }
 
 /**
- * Fetches only the models approved for the user's API Key / Organization from Requesty.
- * When authenticated, GET /v1/models/chat and GET /v1/models/image return ONLY approved models.
+ * Fetches only the models approved for the user's API Key / Organization from Requesty,
+ * or the public catalog if no key is provided.
+ * Direct fetch is tried first since router.requesty.ai natively provides CORS headers.
  */
-export async function fetchRequestyApprovedModels({ apiKey, corsMode = 'auto' }) {
-  if (!apiKey || !apiKey.trim()) {
-    return { chatModels: [], imageModels: [] };
-  }
-
-  const cleanKey = apiKey.trim();
-  const headers = {
-    'Authorization': `Bearer ${cleanKey}`
-  };
+export async function fetchRequestyApprovedModels({ apiKey = '', corsMode = 'auto' } = {}) {
+  const cleanKey = (apiKey || '').trim();
+  const headers = cleanKey ? { 'Authorization': `Bearer ${cleanKey}` } : {};
 
   const fetchEndpoint = async (url) => {
-    let reqUrl = url;
-    const reqHeaders = { ...headers };
-    if (!url.includes('kie.ai') && (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')))) {
-      reqUrl = '/api/chat';
-      reqHeaders['x-api-endpoint'] = url;
+    // 1. Direct fetch first (Requesty router natively sends Access-Control-Allow-Origin: *)
+    if (corsMode !== 'proxy') {
+      try {
+        const directRes = await fetch(url, { method: 'GET', headers });
+        if (directRes.ok) {
+          const json = await directRes.json();
+          return Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
+        }
+      } catch (err) {
+        // Direct fetch failed (e.g. strict CSP), proceed to proxy
+      }
     }
-    const res = await fetch(reqUrl, { method: 'GET', headers: reqHeaders });
-    if (!res.ok) {
-      const errTxt = await res.text().catch(() => '');
-      throw new Error(`HTTP ${res.status}: ${errTxt}`);
+
+    // 2. Proxy fallback
+    if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+      try {
+        const proxyRes = await fetch('/api/chat', {
+          method: 'GET',
+          headers: { ...headers, 'x-api-endpoint': url }
+        });
+        if (proxyRes.ok) {
+          const json = await proxyRes.json();
+          return Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
+        }
+      } catch {}
     }
-    const json = await res.json();
-    return Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
+
+    return [];
   };
 
   const [chatResult, imageResult] = await Promise.allSettled([
@@ -2486,37 +2509,106 @@ export async function fetchRequestyApprovedModels({ apiKey, corsMode = 'auto' })
     fetchEndpoint('https://router.requesty.ai/v1/models/image')
   ]);
 
-  const chatModels = chatResult.status === 'fulfilled'
-    ? chatResult.value.map(m => {
-        const rawId = m.id;
-        const pricingInfo = getDetailedPricing(m, rawId, 'chat');
-        return {
-          id: m.id,
-          label: m.id,
-          lab: m.model_lab || (m.id.includes('/') ? m.id.split('/')[0] : 'other'),
-          description: m.description || '',
-          price: pricingInfo?.summary || undefined,
-          pricing: pricingInfo || undefined
-        };
-      }).sort((a, b) => a.id.localeCompare(b.id))
-    : [];
+  let chatData = chatResult.status === 'fulfilled' ? chatResult.value : [];
+  let imageData = imageResult.status === 'fulfilled' ? imageResult.value : [];
 
-  const imageModels = imageResult.status === 'fulfilled'
-    ? imageResult.value.map(m => {
-        const rawId = m.id;
-        const pricingInfo = getDetailedPricing(m, rawId, 'image');
-        return {
-          id: m.id,
-          label: m.id,
-          lab: m.model_lab || (m.id.includes('/') ? m.id.split('/')[0] : 'other'),
-          description: m.description || '',
-          price: pricingInfo?.summary || undefined,
-          pricing: pricingInfo || undefined
-        };
-      }).sort((a, b) => a.id.localeCompare(b.id))
-    : [];
+  // Fallback to general models catalog if /chat was empty
+  if (chatData.length === 0) {
+    try {
+      const allModels = await fetchEndpoint('https://router.requesty.ai/v1/models');
+      if (allModels.length > 0) {
+        chatData = allModels.filter(m => (m.api === 'chat' || !m.api) && !m.id?.includes('image'));
+        if (imageData.length === 0) {
+          imageData = allModels.filter(m => m.api === 'image' || m.id?.includes('image'));
+        }
+      }
+    } catch {}
+  }
+
+  const chatModels = chatData.map(m => {
+    const rawId = m.id;
+    const pricingInfo = getDetailedPricing(m, rawId, 'chat');
+    const isZdr = m.data_retention === false || m.data_retention_days === 0;
+    return {
+      id: m.id,
+      label: m.id,
+      lab: m.model_lab || (m.id.includes('/') ? m.id.split('/')[0] : 'other'),
+      description: m.description || '',
+      price: pricingInfo?.summary || undefined,
+      pricing: pricingInfo || undefined,
+      zeroRetention: isZdr,
+      dataRetentionDays: typeof m.data_retention_days === 'number' ? m.data_retention_days : (isZdr ? 0 : null),
+      dataUsedForTraining: typeof m.data_used_for_training === 'boolean' ? m.data_used_for_training : null
+    };
+  }).sort((a, b) => a.id.localeCompare(b.id));
+
+  const imageModels = imageData.map(m => {
+    const rawId = m.id;
+    const pricingInfo = getDetailedPricing(m, rawId, 'image');
+    const isZdr = m.data_retention === false || m.data_retention_days === 0;
+    return {
+      id: m.id,
+      label: m.id,
+      lab: m.model_lab || (m.id.includes('/') ? m.id.split('/')[0] : 'other'),
+      description: m.description || '',
+      price: pricingInfo?.summary || undefined,
+      pricing: pricingInfo || undefined,
+      zeroRetention: isZdr,
+      dataRetentionDays: typeof m.data_retention_days === 'number' ? m.data_retention_days : (isZdr ? 0 : null),
+      dataUsedForTraining: typeof m.data_used_for_training === 'boolean' ? m.data_used_for_training : null
+    };
+  }).sort((a, b) => a.id.localeCompare(b.id));
 
   return { chatModels, imageModels };
+}
+
+/**
+ * Prüft, ob ein Modell oder Provider Zero Data Retention (ZDR) garantiert.
+ * Unterstützte Erkennung:
+ * - Explizite Flags: zeroRetention === true
+ * - API-Flags (Requesty, LiteLLM, AI Gateway): data_retention === false || data_retention_days === 0
+ * - Lokale Inferenz: Ollama, LM Studio, vLLM auf localhost / 127.0.0.1
+ */
+export function isZeroRetentionModel(model, endpointConfig = null) {
+  if (!model) return false;
+
+  // 1. Explizites Flag auf dem Modell-Objekt
+  if (model.zeroRetention === true) return true;
+  if (model.zeroRetention === false) return false;
+
+  // 2. Direkte API-Metadaten
+  if (model.data_retention === false || model.dataRetention === false) return true;
+  if (model.data_retention_days === 0 || model.dataRetentionDays === 0) return true;
+
+  // 3. Lokale Endpoints (Daten verlassen den Host nicht)
+  const ep = typeof endpointConfig === 'string' ? endpointConfig : (endpointConfig?.endpoint || endpointConfig?.id || '');
+  const epStr = String(ep).toLowerCase();
+  if (
+    epStr.includes('11434') ||
+    epStr.includes('1234') ||
+    epStr.includes('localhost') ||
+    epStr.includes('127.0.0.1') ||
+    epStr.includes('ollama') ||
+    epStr.includes('lmstudio')
+  ) {
+    return true;
+  }
+
+  // 4. Modell-ID oder Label Hinweise (z. B. "(Ollama)" oder "(LM Studio)")
+  const idStr = String(model.id || '').toLowerCase();
+  const labelStr = String(model.label || '').toLowerCase();
+  if (
+    idStr.includes('(ollama)') ||
+    labelStr.includes('(ollama)') ||
+    idStr.includes('(lm studio)') ||
+    labelStr.includes('(lm studio)') ||
+    idStr.includes('ollama') ||
+    labelStr.includes('ollama')
+  ) {
+    return true;
+  }
+
+  return false;
 }
 
 /**
@@ -2704,8 +2796,8 @@ export function normalizeRawApiResponse(json, sourceUrl = '') {
       // Key-Value Dictionary wo Keys Modell-IDs sein können
       keys.forEach(k => {
         const val = data[k];
-        if (val && typeof val === 'object' && (val.id || val.name || val.model)) {
-          rawList.push(val);
+        if (val && typeof val === 'object' && (val.id || val.name || val.model || val.model_name)) {
+          rawList.push(val.id ? val : { id: val.model_name || val.model || val.name || k, ...val });
         } else if (val && typeof val === 'object') {
           rawList.push({ id: k, ...val });
         }
@@ -2728,13 +2820,16 @@ export async function fetchProviderModels({
   corsMode = 'auto',
   customModels = []
 }) {
-  if (!apiKey || !apiKey.trim()) {
-    return { chatModels: [], imageModels: [] };
-  }
-
-  const cleanKey = apiKey.trim();
+  const cleanKey = (apiKey || '').trim();
   const id = providerId ? providerId.toLowerCase() : '';
   const ep = endpoint ? endpoint.toLowerCase() : '';
+
+  if (!cleanKey) {
+    if (id === 'requesty' || ep.includes('requesty.ai')) {
+      return fetchRequestyApprovedModels({ apiKey: '', corsMode });
+    }
+    return { chatModels: [], imageModels: [] };
+  }
 
   const getProxyFetch = async (url, customHeaders = {}) => {
     const isBrowser = typeof window !== 'undefined';
@@ -2821,11 +2916,14 @@ export async function fetchProviderModels({
     ];
 
     const defaultKieVideo = [
-      { id: 'kling-1.5', label: 'Kling 1.5 Video (Kie.ai)', lab: 'kie' },
-      { id: 'runway-gen3', label: 'Runway Gen-3 Alpha (Kie.ai)', lab: 'kie' },
-      { id: 'luma-dream-machine', label: 'Luma Dream Machine (Kie.ai)', lab: 'kie' },
-      { id: 'hailuo-video', label: 'Hailuo MiniMax Video (Kie.ai)', lab: 'kie' },
-      { id: 'wan-2.1-t2v', label: 'Wan 2.1 Video (Kie.ai)', lab: 'kie' }
+      { id: 'kling-3.0/video', label: 'Kling 3.0 Video (Kie.ai)', lab: 'kie' },
+      { id: 'wan/3-0-video-prime', label: 'Wan 3.0 Video Prime (Kie.ai)', lab: 'kie' },
+      { id: 'hailuo/02-text-to-video-standard', label: 'Hailuo 02 MiniMax Video (Kie.ai)', lab: 'kie' },
+      { id: 'bytedance/seedance-2-5-flash', label: 'ByteDance Seedance 2.5 Flash (Kie.ai)', lab: 'kie' },
+      { id: 'kling-2.6/image-to-video', label: 'Kling 2.6 Image-to-Video (Kie.ai)', lab: 'kie' },
+      { id: 'kling/v2-1-pro', label: 'Kling 2.1 Pro Image-to-Video (kling/v2-1-pro)', lab: 'kie' },
+      { id: 'hailuo/02-image-to-video-standard', label: 'Hailuo 02 Image-to-Video (Kie.ai)', lab: 'kie' },
+      { id: 'wan/2-6-flash-image-to-video', label: 'Wan 2.6 Flash Image-to-Video (Kie.ai)', lab: 'kie' }
     ];
 
     const defaultKieMusic = [
@@ -2840,7 +2938,9 @@ export async function fetchProviderModels({
         getProxyFetch('https://api.kie.ai/openai/v1/models'),
         getProxyFetch('https://api.kie.ai/api/v1/models?category=audio'),
         getProxyFetch('https://api.kie.ai/api/v1/models?type=voice'),
-        getProxyFetch('https://api.kie.ai/api/v1/models?type=audio')
+        getProxyFetch('https://api.kie.ai/api/v1/models?type=audio'),
+        getProxyFetch('https://api.kie.ai/api/v1/models?category=video'),
+        getProxyFetch('https://api.kie.ai/api/v1/models?type=video')
       ]);
 
       const allRaw = [];
@@ -2888,7 +2988,7 @@ export async function fetchProviderModels({
         const musicModels = [];
 
         for (const m of allRaw) {
-          const rawId = (typeof m === 'string' ? m : (m.id || m.model || m.model_id || m.name || m.slug || '')).trim();
+          const rawId = (typeof m === 'string' ? m : (m.id || m.model || m.model_id || m.model_name || m.name || m.slug || '')).trim();
           if (!rawId || seenIds.has(rawId.toLowerCase())) continue;
           seenIds.add(rawId.toLowerCase());
 
@@ -3212,7 +3312,7 @@ export async function fetchProviderModels({
       let filteredOutCount = 0;
 
       for (const m of allRaw) {
-        const rawId = (typeof m === 'string' ? m : (m.id || m.model || m.model_id || m.name || m.slug || '')).trim();
+        const rawId = (typeof m === 'string' ? m : (m.id || m.model || m.model_id || m.model_name || m.name || m.slug || '')).trim();
         if (!rawId || seenIds.has(rawId.toLowerCase())) continue;
         seenIds.add(rawId.toLowerCase());
         totalScanned++;
@@ -3226,6 +3326,7 @@ export async function fetchProviderModels({
         const label = typeof m === 'object' ? (m.name || m.label || m.title || rawId) : rawId;
         const modality = classifyModelId(rawId, m);
         const pricingInfo = typeof m === 'object' ? getDetailedPricing(m, rawId, modality) : null;
+        const isZdr = typeof m === 'object' && (m.data_retention === false || m.data_retention_days === 0);
         const modelEntry = {
           id: rawId,
           label: label !== rawId ? `${label} (${rawId})` : label,
@@ -3234,7 +3335,10 @@ export async function fetchProviderModels({
           capabilities: typeof m === 'object' ? (m.capabilities || m.tasks || m.modes) : null,
           description: typeof m === 'object' ? m.description : null,
           price: pricingInfo?.summary || undefined,
-          pricing: pricingInfo || undefined
+          pricing: pricingInfo || undefined,
+          zeroRetention: isZdr || isLocal,
+          dataRetentionDays: typeof m === 'object' && typeof m.data_retention_days === 'number' ? m.data_retention_days : (isZdr || isLocal ? 0 : null),
+          dataUsedForTraining: typeof m === 'object' && typeof m.data_used_for_training === 'boolean' ? m.data_used_for_training : null
         };
 
         if (modality === 'video') videoModels.push(modelEntry);

@@ -33,6 +33,7 @@ import {
 } from '../../utils/voiceUtils';
 import AudioPlayer from './AudioPlayer';
 import SearchableSelect from '../SearchableSelect';
+import ModelSelect from '../ModelSelect';
 import { useTranslation } from '../../context/I18nContext';
 
 export default function SpeechToTextTab({
@@ -556,17 +557,15 @@ export default function SpeechToTextTab({
                     {effectiveEndpoint?.name || t('studios.voice.stt.fromApiFallback')} ✓
                   </span>
                 </label>
-                <SearchableSelect
+                <ModelSelect
                   value={selectedWhisperModel}
                   onChange={setSelectedWhisperModel}
-                  options={availableSTTModels.map((m) => ({
-                    value: m.id,
-                    label: m.name || m.id,
-                    sublabel: m.description || ''
-                  }))}
-                  colorTheme="cyan"
-                  searchPlaceholder={t('studios.voice.stt.searchWhisperModelPlaceholder')}
+                  models={availableSTTModels}
                   placeholder={t('studios.voice.stt.selectModelPlaceholder')}
+                  className="w-full"
+                  buttonClassName="w-full justify-between bg-ide-subpanel hover:bg-ide-panel border border-ide-border text-white text-xs px-2.5 py-1.5 rounded-lg"
+                  showPrice={true}
+                  align="left"
                 />
               </div>
 

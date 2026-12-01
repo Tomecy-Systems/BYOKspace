@@ -25,17 +25,22 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useTranslation } from '../../context/I18nContext';
+import ModelSelect from '../ModelSelect';
 import {
   getAudioAnalysisCapableEndpoints,
   getAudioModelsForEndpoint,
-  analyzeAudioTrack
+  analyzeAudioTrack,
+  saveScannedSongToDB,
+  getStoredScannedSongs,
+  deleteScannedSongFromDB,
+  clearAllScannedSongsFromDB
 } from '../../utils/audioAnalysisService';
 
 export default function AudioToPromptTab({
   onApplyPromptToGenerator = null,
   providerModelsCache = null
 }) {
-  const { t } = useTranslation();
+  const { t, localeBcp47 } = useTranslation();
   const { endpoints = [], setIsSettingsOpen, openApiProfileModal } = useApp();
 
   // 1. Automatisch verifiziert fähige Audio-Endpunkte herausfiltern
@@ -109,6 +114,28 @@ export default function AudioToPromptTab({
   const [analysisResult, setAnalysisResult] = useState(null);
   const [errorMsg, setErrorMsg] = useState(null);
   const [copied, setCopied] = useState(false);
+
+  // Gescannte Lieder Historie
+  const [savedScans, setSavedScans] = useState([]);
+  const [isLoadingScans, setIsLoadingScans] = useState(false);
+  const [copiedScanId, setCopiedScanId] = useState(null);
+  const topRef = useRef(null);
+
+  const loadSavedScans = async () => {
+    setIsLoadingScans(true);
+    try {
+      const list = await getStoredScannedSongs();
+      setSavedScans(list);
+    } catch (err) {
+      console.warn('[AudioToPromptTab] Fehler beim Laden der gescannten Lieder:', err);
+    } finally {
+      setIsLoadingScans(false);
+    }
+  };
+
+  useEffect(() => {
+    loadSavedScans();
+  }, []);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -221,6 +248,26 @@ export default function AudioToPromptTab({
       });
 
       setAnalysisResult(result);
+
+      // Automatisch unten in der Historie der gescannten Lieder speichern
+      try {
+        const savedItem = await saveScannedSongToDB({
+          ...result,
+          audioBlob: audioFile,
+          fileName: audioFile.name,
+          fileSize: audioFile.size,
+          fileType: audioFile.type,
+          model: selectedModel,
+          endpointId: activeEndpoint?.id,
+          endpointName: activeEndpoint?.name,
+          analysisMode
+        });
+        if (savedItem) {
+          setSavedScans(prev => [savedItem, ...prev.filter(s => s.id !== savedItem.id)]);
+        }
+      } catch (saveErr) {
+        console.warn('[AudioToPromptTab] Auto-Save Fehler:', saveErr);
+      }
     } catch (err) {
       if (controller.signal.aborted || err.message?.includes('abgebrochen')) {
         console.log('[AudioToPromptTab] Analysis cancelled by user.');
@@ -256,6 +303,239 @@ export default function AudioToPromptTab({
       });
     }
   };
+
+  const handleDeleteScan = async (e, id) => {
+    e.stopPropagation();
+    if (confirm(t('studios.music.audioToPrompt.deleteScanConfirm'))) {
+      await deleteScannedSongFromDB(id);
+      setSavedScans(prev => prev.filter(s => s.id !== id));
+    }
+  };
+
+  const handleClearAllScans = async () => {
+    if (confirm(t('studios.music.audioToPrompt.clearAllScansConfirm'))) {
+      await clearAllScannedSongsFromDB();
+      setSavedScans([]);
+    }
+  };
+
+  const handleCopyScanPrompt = (e, scan) => {
+    e.stopPropagation();
+    if (scan?.sunoPrompt) {
+      navigator.clipboard.writeText(scan.sunoPrompt);
+      setCopiedScanId(scan.id);
+      setTimeout(() => setCopiedScanId(null), 2000);
+    }
+  };
+
+  const handleTransferScanToMusic = (scan) => {
+    if (typeof onApplyPromptToGenerator === 'function' && scan) {
+      onApplyPromptToGenerator({
+        prompt: scan.sunoPrompt || '',
+        title: scan.suggestedTitle || scan.fileName || t('studios.music.audioToPrompt.defaultReverseTitle'),
+        genre: (scan.genre || '').toLowerCase(),
+        lyrics: (scan.lyricsStructureSuggestions || []).join('\n\n')
+      });
+    }
+  };
+
+  const handleLoadScanIntoView = (scan) => {
+    if (!scan) return;
+    setAnalysisResult(scan);
+    if (scan.audioUrl) {
+      setAudioUrl(scan.audioUrl);
+    }
+    topRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const renderSavedScansSection = () => (
+    <div className="pt-6 border-t border-[#232536] space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="p-2 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20">
+            <Clock className="w-4 h-4" />
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <span>{t('studios.music.audioToPrompt.savedScansTitle')}</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono border border-amber-500/30">
+                {t('studios.music.audioToPrompt.savedScansBadge', { count: savedScans.length })}
+              </span>
+            </h3>
+            <p className="text-[11px] text-gray-400">
+              {t('studios.music.audioToPrompt.savedScansSubtitle')}
+            </p>
+          </div>
+        </div>
+
+        {savedScans.length > 0 && (
+          <button
+            type="button"
+            onClick={handleClearAllScans}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-300 hover:text-red-200 border border-red-500/30 text-xs transition-colors cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>{t('studios.music.audioToPrompt.clearAllScansBtn')}</span>
+          </button>
+        )}
+      </div>
+
+      {savedScans.length === 0 ? (
+        <div className="py-10 px-4 rounded-2xl bg-[#11121d]/60 border border-dashed border-ide-border flex flex-col items-center justify-center text-center">
+          <Music className="w-9 h-9 text-gray-600 mb-2 stroke-1" />
+          <h4 className="text-xs font-semibold text-gray-300">
+            {t('studios.music.audioToPrompt.savedScansEmptyTitle')}
+          </h4>
+          <p className="text-[11px] text-gray-500 mt-1 max-w-md">
+            {t('studios.music.audioToPrompt.savedScansEmptyDesc')}
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {savedScans.map((scan) => {
+            const isCopied = copiedScanId === scan.id;
+            const dateStr = scan.createdAt ? new Date(scan.createdAt).toLocaleString(localeBcp47 || undefined) : '';
+
+            return (
+              <div
+                key={scan.id}
+                className="p-4 rounded-xl bg-[#141522] border border-[#282a3d] hover:border-amber-500/40 transition-all space-y-3 shadow-lg"
+              >
+                {/* Header Row */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#232536] pb-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
+                      <FileAudio className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <h4 className="text-xs font-bold text-white truncate max-w-md">
+                        {scan.suggestedTitle || scan.fileName || t('studios.music.audioToPrompt.analyzedFallbackTitle')}
+                      </h4>
+                      <p className="text-[10px] text-gray-400 font-mono truncate">
+                        <span>{scan.fileName}</span>
+                        {scan.fileSize ? <span> • {(scan.fileSize / (1024 * 1024)).toFixed(2)} MB</span> : null}
+                        {dateStr ? <span> • {dateStr}</span> : null}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {scan.genre && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-semibold text-[10px] border border-amber-500/30">
+                        {scan.genre}
+                      </span>
+                    )}
+                    {scan.bpm && (
+                      <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 font-mono text-[10px] border border-blue-500/30">
+                        {scan.bpm} BPM
+                      </span>
+                    )}
+                    {scan.keySignature && (
+                      <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 font-mono text-[10px] border border-purple-500/30">
+                        {scan.keySignature}
+                      </span>
+                    )}
+                    {scan.model && (
+                      <span className="px-2 py-0.5 rounded-full bg-gray-800 text-gray-300 font-mono text-[10px] border border-gray-700 hidden sm:inline-block">
+                        {scan.model}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Audio Preview if available */}
+                {scan.audioUrl && (
+                  <div>
+                    <audio controls src={scan.audioUrl} className="w-full h-8 rounded-lg" />
+                  </div>
+                )}
+
+                {/* Suno Prompt Box */}
+                {scan.sunoPrompt && (
+                  <div className="p-3 rounded-lg bg-[#0b0c14] border border-[#232536] text-xs font-mono text-gray-200 select-text leading-relaxed whitespace-pre-wrap relative group">
+                    <p className="text-[11px] text-white line-clamp-3 hover:line-clamp-none transition-all">
+                      {scan.sunoPrompt}
+                    </p>
+                  </div>
+                )}
+
+                {/* Tags row */}
+                {(scan.mood || (scan.instruments && scan.instruments.length > 0) || (scan.subgenres && scan.subgenres.length > 0)) && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                    {scan.mood && (
+                      <span className="px-2 py-0.5 rounded bg-orange-950/30 text-orange-200 border border-orange-800/30 font-medium">
+                        {scan.mood}
+                      </span>
+                    )}
+                    {(scan.subgenres || []).slice(0, 3).map((sub, i) => (
+                      <span key={i} className="px-1.5 py-0.5 rounded bg-amber-950/25 text-amber-200 border border-amber-800/30">
+                        {sub}
+                      </span>
+                    ))}
+                    {(scan.instruments || []).slice(0, 4).map((inst, i) => (
+                      <span key={i} className="px-1.5 py-0.5 rounded bg-blue-950/25 text-blue-200 border border-blue-800/30">
+                        {inst}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Actions Bottom Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#1e202e]">
+                  <button
+                    type="button"
+                    onClick={(e) => handleDeleteScan(e, scan.id)}
+                    className="p-1.5 rounded-lg text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                    title={t('studios.music.audioToPrompt.deleteScanTooltip')}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => handleCopyScanPrompt(e, scan)}
+                      className="px-2.5 py-1.5 rounded-lg bg-ide-subpanel hover:bg-ide-card border border-ide-border text-xs text-gray-300 hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      {isCopied ? (
+                        <>
+                          <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                          <span className="text-emerald-400">{t('studios.music.audioToPrompt.copiedBtn')}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          <span>{t('studios.music.audioToPrompt.copyBtn')}</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleLoadScanIntoView(scan)}
+                      className="px-2.5 py-1.5 rounded-lg bg-ide-subpanel hover:bg-ide-card border border-ide-border text-xs text-amber-300 hover:text-amber-200 flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <Wand2 className="w-3 h-3" />
+                      <span>{t('studios.music.audioToPrompt.loadIntoViewBtn')}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleTransferScanToMusic(scan)}
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black font-semibold text-xs shadow-md transition-all cursor-pointer"
+                    >
+                      <span>{t('studios.music.audioToPrompt.transferToMusicBtn')}</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 
   // ========================================================
   // Case A: No capable API configured
@@ -362,6 +642,9 @@ export default function AudioToPromptTab({
             </div>
           </div>
         </div>
+
+        {/* Saved Scans History */}
+        {renderSavedScansSection()}
       </div>
     );
   }
@@ -370,7 +653,7 @@ export default function AudioToPromptTab({
   // Case B: Capable API present -> Full Analysis Studio
   // ========================================================
   return (
-    <div className="max-w-4xl mx-auto space-y-6 animate-in fade-in">
+    <div ref={topRef} className="max-w-4xl mx-auto space-y-6 animate-in fade-in">
       {/* Top Header & Endpoint / Model Bar */}
       <div className="p-4 rounded-xl bg-[#141522] border border-[#232536] flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
@@ -441,24 +724,22 @@ export default function AudioToPromptTab({
               </div>
             ) : (
               <div className="flex items-center gap-1">
-                <select
+                <ModelSelect
                   value={selectedModel}
-                  onChange={(e) => {
-                    if (e.target.value === '__custom__') {
+                  onChange={(val) => {
+                    if (val === '__custom__') {
                       setIsCustomModel(true);
                     } else {
-                      setSelectedModel(e.target.value);
+                      setSelectedModel(val);
                     }
                   }}
-                  className="bg-[#0b0c10] border border-[#232536] text-amber-300 font-mono text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-500 max-w-[280px]"
-                >
-                  {availableModels.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label || m.id}
-                    </option>
-                  ))}
-                  <option value="__custom__">{t('studios.music.audioToPrompt.customModelOption')}</option>
-                </select>
+                  models={availableModels}
+                  placeholder={t('studios.music.audioToPrompt.customModelPlaceholder')}
+                  className="w-64"
+                  buttonClassName="bg-[#0b0c10] hover:bg-[#12131d] border border-[#232536] hover:border-amber-500/50 text-amber-300 font-mono text-xs px-2.5 py-1.5 rounded-lg"
+                  showPrice={true}
+                  align="left"
+                />
                 <button
                   type="button"
                   title={t('studios.music.audioToPrompt.editModelIdTooltip')}
@@ -960,6 +1241,9 @@ export default function AudioToPromptTab({
           )}
         </div>
       )}
+
+      {/* Saved Scans History */}
+      {renderSavedScansSection()}
     </div>
   );
 }

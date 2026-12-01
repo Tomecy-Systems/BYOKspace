@@ -28,7 +28,8 @@ export default function SearchableSelect({
   colorTheme = 'indigo', // 'indigo' | 'emerald' | 'cyan' | 'violet' | 'amber' | 'blue'
   disabled = false,
   direction = 'auto', // 'auto' | 'up' | 'down'
-  align = 'left' // 'left' | 'right'
+  align = 'left', // 'left' | 'right'
+  showPrice = false
 }) {
   const { t } = useTranslation();
   const effectivePlaceholder = placeholder ?? t('common.select.placeholder');
@@ -59,6 +60,7 @@ export default function SearchableSelect({
         const lbl = item.label !== undefined ? item.label : (item.name !== undefined ? item.name : String(val));
         const sub = item.sublabel !== undefined ? item.sublabel : (item.desc || item.description || (item.lang ? `(${item.lang})` : ''));
         const badge = item.badge !== undefined ? item.badge : (item.default ? '★' : '');
+        const pricing = item.pricing || item.raw?.pricing || null;
         return {
           value: String(val),
           label: String(lbl),
@@ -66,12 +68,23 @@ export default function SearchableSelect({
           badge: badge ? String(badge) : '',
           icon: item.icon || null,
           disabled: Boolean(item.disabled),
+          pricing,
           raw: item
         };
       }
       return { value: '', label: '', sublabel: '', raw: item };
     });
   }, [options]);
+
+  // Determine if pricing should be shown
+  const hasAnyPricing = useMemo(() => {
+    return normalizedOptions.some(opt => {
+      const p = opt.pricing || opt.raw?.pricing;
+      return Boolean(p && (p.input || p.output || p.credits));
+    });
+  }, [normalizedOptions]);
+
+  const shouldShowPricing = Boolean(showPrice || hasAnyPricing);
 
   // Determine if search should be shown
   const isSearchEnabled = useMemo(() => {
@@ -96,6 +109,22 @@ export default function SearchableSelect({
     const currentValStr = value !== undefined && value !== null ? String(value) : '';
     return normalizedOptions.find(o => o.value === currentValStr) || null;
   }, [normalizedOptions, value]);
+
+  // Formatted pricing string for trigger button
+  const selectedPricingText = useMemo(() => {
+    if (!shouldShowPricing) return null;
+    if (!selectedItem || !selectedItem.value) return null;
+    const p = selectedItem.pricing || selectedItem.raw?.pricing;
+    const inPrice = p?.input || null;
+    const outPrice = p?.output || null;
+    const credits = p?.credits || null;
+
+    const inPart = inPrice ? `In: ${inPrice}` : 'In: -';
+    const outPart = outPrice ? `Out: ${outPrice}` : 'Out: -';
+    const credPart = credits ? ` • ${credits}` : '';
+
+    return `${inPart} / ${outPart}${credPart}`;
+  }, [shouldShowPricing, selectedItem]);
 
   // Positioning logic for auto opening
   useEffect(() => {
@@ -278,6 +307,11 @@ export default function SearchableSelect({
                   {selectedItem.badge}
                 </span>
               )}
+              {selectedPricingText && (
+                <span className="shrink-0 text-[10px] font-mono text-gray-400 font-normal ml-0.5 px-1 py-0.2 rounded bg-ide-card/60 border border-ide-border/40">
+                  {selectedPricingText}
+                </span>
+              )}
             </span>
           ) : (
             <span className="text-gray-500">{effectivePlaceholder}</span>
@@ -326,12 +360,26 @@ export default function SearchableSelect({
                   </button>
                 )}
               </div>
-              {search.trim() && (
+              {search.trim() ? (
                 <div className="flex justify-between items-center px-1 pt-1.5 text-[10px] text-gray-400 font-mono">
                   <span>{t('common.select.matchesCount', { count: filteredOptions.length })}</span>
-                  <span className="opacity-70">{t('common.select.ofTotal', { total: normalizedOptions.length })}</span>
+                  {shouldShowPricing ? (
+                    <div className="flex items-center gap-2.5 text-right shrink-0">
+                      <span className="w-14 text-right text-blue-300/80">In / 1M</span>
+                      <span className="w-14 text-right text-emerald-300/80">Out / 1M</span>
+                    </div>
+                  ) : (
+                    <span className="opacity-70">{t('common.select.ofTotal', { total: normalizedOptions.length })}</span>
+                  )}
                 </div>
-              )}
+              ) : shouldShowPricing ? (
+                <div className="flex justify-end items-center px-1 pt-1 text-[10px] text-gray-400 font-mono">
+                  <div className="flex items-center gap-2.5 text-right shrink-0">
+                    <span className="w-14 text-right text-blue-300/80">In / 1M</span>
+                    <span className="w-14 text-right text-emerald-300/80">Out / 1M</span>
+                  </div>
+                </div>
+              ) : null}
             </div>
           )}
 
@@ -387,6 +435,17 @@ export default function SearchableSelect({
                         </p>
                       )}
                     </div>
+
+                    {shouldShowPricing && (
+                      <div className="flex items-center gap-2.5 shrink-0 text-[10px] font-mono">
+                        <span className="w-14 text-right text-blue-300/90 truncate" title="Input Preis">
+                          {(opt.pricing?.input || opt.raw?.pricing?.input) ? (opt.pricing?.input || opt.raw?.pricing?.input) : '-'}
+                        </span>
+                        <span className="w-14 text-right text-emerald-300 font-semibold truncate" title="Output Preis">
+                          {(opt.pricing?.output || opt.raw?.pricing?.output) ? (opt.pricing?.output || opt.raw?.pricing?.output) : '-'}
+                        </span>
+                      </div>
+                    )}
                   </button>
                 );
               })

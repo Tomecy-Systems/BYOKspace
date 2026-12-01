@@ -10,7 +10,8 @@ import {
   Settings,
   AlertCircle,
   Wand2,
-  FileText
+  FileText,
+  Tag
 } from 'lucide-react';
 import TextToMusicTab from './TextToMusicTab';
 import LyricsGeneratorTab from './LyricsGeneratorTab';
@@ -18,6 +19,7 @@ import AudioToPromptTab from './AudioToPromptTab';
 import SoundFXTab from './SoundFXTab';
 import StemSplitterTab from './StemSplitterTab';
 import MusicHistoryTab from './MusicHistoryTab';
+import MusicMetadataEditorTab from './MusicMetadataEditorTab';
 import { useTranslation } from '../../context/I18nContext';
 
 export default function MusicStudio() {
@@ -157,6 +159,19 @@ export default function MusicStudio() {
 
         <button
           type="button"
+          onClick={() => setActiveTab('metadata')}
+          className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold border-b-2 transition-all whitespace-nowrap ${
+            activeTab === 'metadata'
+              ? 'border-amber-500 text-white'
+              : 'border-transparent text-gray-400 hover:text-gray-200'
+          }`}
+        >
+          <Tag className="w-3.5 h-3.5 text-amber-400" />
+          <span>Metadata Editor</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveTab('history')}
           className={`flex items-center gap-2 px-4 py-2 text-xs font-semibold border-b-2 transition-all ${
             activeTab === 'history'
@@ -204,6 +219,10 @@ export default function MusicStudio() {
             effectiveEndpoint={effectiveEndpoint}
             providerModelsCache={providerModelsCache}
           />
+        )}
+
+        {activeTab === 'metadata' && (
+          <MusicMetadataEditorTab />
         )}
 
         {activeTab === 'history' && (

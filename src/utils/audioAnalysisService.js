@@ -1015,3 +1015,200 @@ export async function analyzeAudioTrack({
     analyzedAt: new Date().toISOString()
   };
 }
+
+// ========================================================
+// 4. Persistente Speicherung für Gescannte Lieder (IndexedDB)
+// ========================================================
+
+const SCANS_DB_NAME = 'Byokspace_AudioScansDB_v1';
+const SCANS_DB_VERSION = 1;
+const STORE_SCANS = 'scanned_songs';
+const FALLBACK_STORAGE_KEY = 'byokspace_scanned_songs_fallback';
+
+let scansDbPromise = null;
+
+function getLocalStorage() {
+  if (typeof window !== 'undefined' && window.localStorage) return window.localStorage;
+  if (typeof localStorage !== 'undefined') return localStorage;
+  return null;
+}
+
+function getScansDB() {
+  if (typeof window === 'undefined' || !window.indexedDB) {
+    throw new Error('IndexedDB wird nicht unterstützt');
+  }
+
+  if (scansDbPromise) return scansDbPromise;
+
+  scansDbPromise = new Promise((resolve, reject) => {
+    const req = window.indexedDB.open(SCANS_DB_NAME, SCANS_DB_VERSION);
+
+    req.onupgradeneeded = (event) => {
+      const db = event.target.result;
+      if (!db.objectStoreNames.contains(STORE_SCANS)) {
+        const store = db.createObjectStore(STORE_SCANS, { keyPath: 'id' });
+        store.createIndex('createdAt', 'createdAt', { unique: false });
+      }
+    };
+
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => {
+      scansDbPromise = null;
+      console.error('[audioAnalysisService] IndexedDB Fehler:', req.error);
+      reject(req.error);
+    };
+  });
+
+  return scansDbPromise;
+}
+
+/**
+ * Speichert ein gescanntes Lied inklusive Prompt und Metadaten in IndexedDB
+ */
+export async function saveScannedSongToDB(scanData) {
+  try {
+    const db = await getScansDB();
+    const itemToSave = {
+      id: scanData.id || `scan_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      fileName: scanData.fileName || 'track.mp3',
+      fileSize: scanData.fileSize || 0,
+      fileType: scanData.fileType || 'audio/mpeg',
+      audioBlob: scanData.audioBlob || null,
+      createdAt: scanData.createdAt || Date.now(),
+      model: scanData.model || '',
+      endpointId: scanData.endpointId || '',
+      endpointName: scanData.endpointName || '',
+      analysisMode: scanData.analysisMode || 'full',
+      suggestedTitle: scanData.suggestedTitle || scanData.fileName || 'Analyzed Track',
+      genre: scanData.genre || 'Electronic',
+      subgenres: Array.isArray(scanData.subgenres) ? scanData.subgenres : [],
+      bpm: scanData.bpm || '',
+      keySignature: scanData.keySignature || '',
+      timeSignature: scanData.timeSignature || '',
+      mood: scanData.mood || '',
+      energyLevel: scanData.energyLevel || '',
+      instruments: Array.isArray(scanData.instruments) ? scanData.instruments : [],
+      soundCharacteristics: scanData.soundCharacteristics || '',
+      sunoPrompt: scanData.sunoPrompt || '',
+      detailedStylePrompt: scanData.detailedStylePrompt || '',
+      lyricsStructureSuggestions: Array.isArray(scanData.lyricsStructureSuggestions) ? scanData.lyricsStructureSuggestions : []
+    };
+
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_SCANS, 'readwrite');
+      const store = tx.objectStore(STORE_SCANS);
+      const req = store.put(itemToSave);
+      req.onsuccess = () => {
+        resolve({
+          ...itemToSave,
+          audioUrl: (itemToSave.audioBlob && typeof URL !== 'undefined' && URL.createObjectURL)
+            ? URL.createObjectURL(itemToSave.audioBlob)
+            : null
+        });
+      };
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    // Fallback auf localStorage für Metadaten falls IndexedDB nicht verfügbar
+    try {
+      const storage = getLocalStorage();
+      if (!storage) return null;
+      const existing = JSON.parse(storage.getItem(FALLBACK_STORAGE_KEY) || '[]');
+      const fallbackItem = {
+        ...scanData,
+        audioBlob: null,
+        id: scanData.id || `scan_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        createdAt: scanData.createdAt || Date.now()
+      };
+      storage.setItem(FALLBACK_STORAGE_KEY, JSON.stringify([fallbackItem, ...existing].slice(0, 50)));
+      return fallbackItem;
+    } catch {
+      return null;
+    }
+  }
+}
+
+/**
+ * Ruft alle gespeicherten gescannten Lieder sortiert nach Datum (neueste zuerst) ab
+ */
+export async function getStoredScannedSongs() {
+  try {
+    const db = await getScansDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_SCANS, 'readonly');
+      const store = tx.objectStore(STORE_SCANS);
+      const req = store.getAll();
+      req.onsuccess = () => {
+        const list = req.result || [];
+        const formatted = list.map(item => ({
+          ...item,
+          audioUrl: (item.audioBlob && typeof URL !== 'undefined' && URL.createObjectURL)
+            ? URL.createObjectURL(item.audioBlob)
+            : (item.audioUrl || null)
+        })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        resolve(formatted);
+      };
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    try {
+      const storage = getLocalStorage();
+      if (!storage) return [];
+      const list = JSON.parse(storage.getItem(FALLBACK_STORAGE_KEY) || '[]');
+      return list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    } catch {
+      return [];
+    }
+  }
+}
+
+/**
+ * Löscht ein einzelnes gescanntes Lied anhand seiner ID
+ */
+export async function deleteScannedSongFromDB(id) {
+  try {
+    const db = await getScansDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_SCANS, 'readwrite');
+      const store = tx.objectStore(STORE_SCANS);
+      const req = store.delete(id);
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    try {
+      const storage = getLocalStorage();
+      if (!storage) return false;
+      const existing = JSON.parse(storage.getItem(FALLBACK_STORAGE_KEY) || '[]');
+      storage.setItem(FALLBACK_STORAGE_KEY, JSON.stringify(existing.filter(item => item.id !== id)));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+/**
+ * Löscht alle gespeicherten gescannten Lieder
+ */
+export async function clearAllScannedSongsFromDB() {
+  try {
+    const db = await getScansDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_SCANS, 'readwrite');
+      const store = tx.objectStore(STORE_SCANS);
+      const req = store.clear();
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    try {
+      const storage = getLocalStorage();
+      if (!storage) return false;
+      storage.removeItem(FALLBACK_STORAGE_KEY);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}

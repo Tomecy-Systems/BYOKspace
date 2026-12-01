@@ -70,7 +70,7 @@ export default {
     languageMenuLabel: 'Język'
   },
   errorBoundary: {
-    reportTitle: '=== BŁĄD APLIKACJI MOSAICODER ===',
+    reportTitle: '=== BŁĄD APLIKACJI BYOKSPACE ===',
     reportError: 'Błąd: {{message}}',
     reportUnknown: 'Nieznany błąd',
     reportType: 'Typ: {{name}}',
@@ -220,7 +220,9 @@ export default {
     noModelFoundFor: 'Nie znaleziono predefiniowanego modelu dla "{{query}}".',
     useAsModel: 'Użyj "{{query}}" jako modelu',
     useAsCustomModel: 'Wybierz "{{query}}" jako własny model',
-    noApiConnected: 'Brak połączonego API (skonfiguruj klucz w Ustawieniach)'
+    noApiConnected: 'Brak połączonego API (skonfiguruj klucz w Ustawieniach)',
+    noZeroRetentionModels: 'Nie znaleziono modeli z Zero Retention dla tego dostawcy',
+    zdrBadgeTooltip: 'Zero Data Retention: Brak przechowywania i trenowania u dostawcy'
   },
   mobile: {
     menu: 'Menu',

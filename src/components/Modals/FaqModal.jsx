@@ -22,7 +22,8 @@ import {
   CheckCircle2,
   XCircle,
   Globe,
-  Cpu
+  Cpu,
+  Coins
 } from 'lucide-react';
 
 export default function FaqModal() {
@@ -261,6 +262,39 @@ export default function FaqModal() {
               <strong className="text-gray-200">{t('settings.faqModal.items.serverVsLocal.externalNoteTitle')}</strong>{' '}
               {t('settings.faqModal.items.serverVsLocal.externalNoteDesc')}
             </p>
+          </div>
+        )
+      },
+      {
+        id: 'model-pricing-transparency',
+        category: 'features',
+        icon: Coins,
+        iconColor: 'text-emerald-400',
+        question: t('settings.faqModal.items.modelPricing.question'),
+        summary: t('settings.faqModal.items.modelPricing.summary'),
+        content: (
+          <div className="space-y-3 text-xs text-gray-300 leading-relaxed">
+            <p>
+              {t('settings.faqModal.items.modelPricing.intro')}
+            </p>
+            <div className="space-y-2">
+              <div className="p-3 rounded-xl bg-ide-subpanel border border-ide-border">
+                <div className="font-semibold text-white mb-2 flex items-center gap-1.5">
+                  <Coins className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>{t('settings.faqModal.items.modelPricing.sourcesTitle')}</span>
+                </div>
+                <ul className="space-y-1.5 text-[11px] text-gray-300 list-disc pl-4">
+                  <li><strong className="text-white">Kie.ai:</strong> {t('settings.faqModal.items.modelPricing.kieDesc')}</li>
+                  <li><strong className="text-white">Requesty Router:</strong> {t('settings.faqModal.items.modelPricing.requestyDesc')}</li>
+                  <li><strong className="text-white">Google Gemini, OpenAI, Claude, DeepSeek, Mistral, Groq:</strong> {t('settings.faqModal.items.modelPricing.registryDesc')}</li>
+                  <li><strong className="text-white">Ollama / LM Studio:</strong> {t('settings.faqModal.items.modelPricing.localDesc')}</li>
+                </ul>
+              </div>
+              <div className="p-3 rounded-xl bg-ide-subpanel border border-emerald-500/20 text-[11px] text-gray-300">
+                <strong className="text-emerald-300">{t('settings.faqModal.items.modelPricing.noAiTitle')}</strong>{' '}
+                {t('settings.faqModal.items.modelPricing.noAiDesc')}
+              </div>
+            </div>
           </div>
         )
       },

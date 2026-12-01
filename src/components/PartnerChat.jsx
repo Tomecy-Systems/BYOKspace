@@ -30,6 +30,7 @@ import {
   BrainCircuit,
   Lightbulb,
   ShieldAlert,
+  ShieldCheck,
   Compass,
   ArrowRight,
   Globe,
@@ -400,6 +401,8 @@ export default function PartnerChat() {
     setPartnerModel,
     partnerReadAccess,
     setPartnerReadAccess,
+    zeroRetentionOnly,
+    toggleZeroRetentionOnly,
     setAppMode,
     appMode
   } = useApp();
@@ -931,11 +934,32 @@ export default function PartnerChat() {
                 badge={t('chat.partner.ui.modelBadge')}
                 badgeColor="text-blue-400"
                 title={t('chat.partner.ui.activeModelTooltip', { model: partnerModel })}
-                buttonClassName="bg-transparent hover:bg-blue-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[240px] sm:max-w-[300px]"
+                buttonClassName="bg-transparent hover:bg-blue-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[290px] sm:max-w-[360px]"
                 showPrice={true}
                 align="left"
               />
             </div>
+
+            {/* Zero-Retention Toggle */}
+            <label
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer select-none transition-colors shrink-0 ${
+                zeroRetentionOnly
+                  ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
+                  : 'bg-ide-card/80 border-ide-border hover:border-emerald-500/40 text-gray-300 hover:text-white'
+              }`}
+              title={t('chat.partner.ui.zeroRetentionTooltip')}
+            >
+              <input
+                type="checkbox"
+                checked={zeroRetentionOnly}
+                onChange={(e) => toggleZeroRetentionOnly(e.target.checked)}
+                className="w-3.5 h-3.5 rounded bg-ide-panel border-ide-border text-emerald-500 focus:ring-0 focus:ring-offset-0 cursor-pointer accent-emerald-500"
+              />
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+              <span className="font-medium text-emerald-400">
+                {t('chat.partner.ui.zeroRetentionLabel')}
+              </span>
+            </label>
 
             {/* Read-Only File System Access Status Pill */}
             {effectiveHandle ? (

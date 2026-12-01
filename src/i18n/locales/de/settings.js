@@ -87,6 +87,15 @@ export default {
     pingTooltip: 'Verbindung prüfen (Ping)',
     pingBtn: 'Ping',
     editBtn: 'Bearbeiten',
+    dailyPricing: {
+      title: 'Tagesaktuelle Preise',
+      badge24h: '24h Sync',
+      statusDesc: '{{count}} verbundene Provider im Cache ({{modelsCount}} Modellpreise synchronisiert)',
+      syncing: 'Aktualisiere...',
+      syncButton: 'Preise aller verbundenen APIs jetzt aktualisieren',
+      endpointBadge: '💰 {{count}} Preise aktiv',
+      endpointActiveTooltip: 'Tagesaktuelle Preise für diesen Anbieter sind im lokalen 24h-Cache geladen.'
+    },
     languageSectionTitle: 'App-Sprache',
     languageSectionDesc: 'Wähle die Sprache für alle Menüs, Tooltips, Studios, Fehlermeldungen und KI-Rollen-Prompts. Englisch ist die primäre Hauptsprache.'
   },
@@ -347,6 +356,18 @@ export default {
         },
         deleteTitle: 'Daten löschen oder sichern:',
         deleteDesc: 'Du kannst Einstellungen in den Settings als JSON exportieren/importieren, Chat- und Studio-Historien direkt in der App leeren oder über die Website-Daten deines Browsers (localStorage & IndexedDB) komplett entfernen.'
+      },
+      modelPricing: {
+        question: 'Woher stammen die Preisangaben bei den Modellen?',
+        summary: 'Tagesaktuell, 100 % ohne KI direkt aus den offiziellen Preistabellen und Registern der verbundenen Anbieter.',
+        intro: 'Byokspace zeigt transparente Input- und Output-Preise direkt in den Modellauswahlen an. Um höchste Genauigkeit zu gewährleisten, arbeitet das System vollkommen deterministisch ohne Schätzungen oder KI-Generierung:',
+        sourcesTitle: 'Offizielle Quellen nach Provider-Typ:',
+        kieDesc: 'Wird automatisch aus der öffentlichen Preistabelle auf kie.ai/pricing bezogen (inkl. Credit- und USD-Preisen).',
+        requestyDesc: 'Direkte Live-Abfrage der tagesaktuellen Preise über die Requesty Router-API.',
+        registryDesc: 'Wird tagesaktuell aus dem offenen, täglich per CI/CD synchronisierten Master-Preisregister der KI-Industrie bezogen.',
+        localDesc: 'Lokale Modelle laufen kostenlos auf der eigenen Hardware (0.00 $).',
+        noAiTitle: 'Strikte Transparenz & Selektivität:',
+        noAiDesc: 'Es werden ausschließlich Daten für Provider geladen, die du in den Einstellungen verbunden hast. Ist ein Modell in der Preistabelle nicht aufgeführt, wird ehrlich ein Strich (-) statt eines falschen Preises angezeigt. Preise werden für 24 Stunden im Browser (localStorage) zwischengespeichert und können jederzeit manuell aktualisiert werden.'
       }
     }
   },

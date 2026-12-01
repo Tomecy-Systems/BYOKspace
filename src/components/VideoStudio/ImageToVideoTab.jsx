@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import {
   Sparkles,
   Upload,
@@ -10,14 +10,18 @@ import {
   Sliders,
   CheckCircle2,
   Trash2,
-  ArrowRight
+  ArrowRight,
+  Clock
 } from 'lucide-react';
 import VideoPlayer from './VideoPlayer';
 import SearchableSelect from '../SearchableSelect';
+import ModelSelect from '../ModelSelect';
 import {
   generateVideoRequest,
   saveVideoToDB,
-  getAvailableVideoModelsForEndpoint
+  getAvailableVideoModelsForEndpoint,
+  getModelDurationLimits,
+  supportsImageToVideo
 } from '../../utils/videoService';
 import { useTranslation } from '../../context/I18nContext';
 
@@ -33,17 +37,47 @@ export default function ImageToVideoTab({
   const [prompt, setPrompt] = useState(() => t('studios.video.imageToVideo.defaultPrompt'));
   const [motion, setMotion] = useState(5);
   const [duration, setDuration] = useState(5);
+  const [cfgScale, setCfgScale] = useState(0.5);
 
   const fileInputRef = useRef(null);
   const lastFrameInputRef = useRef(null);
 
+  // Dynamic Models for active endpoint (filtered & prioritized for Image-to-Video)
   const availableModels = useMemo(() => {
-    return getAvailableVideoModelsForEndpoint(effectiveEndpoint, providerModelsCache);
+    return getAvailableVideoModelsForEndpoint(effectiveEndpoint, providerModelsCache, 'image-to-video');
   }, [effectiveEndpoint, providerModelsCache]);
 
   const [selectedModel, setSelectedModel] = useState(() => {
-    return availableModels[0]?.id || 'kling-1.5';
+    return availableModels[0]?.id || 'kling-2.6/image-to-video';
   });
+
+  // Ensure selectedModel is valid and updated if models change
+  useEffect(() => {
+    if (availableModels.length > 0 && !availableModels.some(m => m.id === selectedModel)) {
+      setSelectedModel(availableModels[0].id);
+    }
+  }, [availableModels, selectedModel]);
+
+  // Calculate duration constraints based on selected model
+  const durationLimits = useMemo(() => {
+    const modelObj = availableModels.find(m => m.id === selectedModel);
+    return getModelDurationLimits(selectedModel, modelObj);
+  }, [selectedModel, availableModels]);
+
+  // Adjust duration if model constraints change
+  useEffect(() => {
+    if (durationLimits.allowed && !durationLimits.allowed.includes(duration)) {
+      const closest = durationLimits.allowed.reduce((prev, curr) =>
+        Math.abs(curr - duration) < Math.abs(prev - duration) ? curr : prev,
+        durationLimits.default
+      );
+      setDuration(closest);
+    } else if (duration < durationLimits.min) {
+      setDuration(durationLimits.min);
+    } else if (duration > durationLimits.max) {
+      setDuration(durationLimits.max);
+    }
+  }, [durationLimits]);
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [progressState, setProgressState] = useState({ percent: 0, message: '', state: '' });
@@ -78,19 +112,30 @@ export default function ImageToVideoTab({
       return;
     }
 
+    const apiKey = effectiveEndpoint?.apiKey || '';
+    const endpointUrl = effectiveEndpoint?.endpoint || '';
+
+    if (!apiKey.trim()) {
+      setErrorMsg(t('studios.video.imageToVideo.errorMissingApiKey'));
+      return;
+    }
+
+    if (!supportsImageToVideo(selectedModel)) {
+      setErrorMsg(t('studios.video.imageToVideo.errorT2vModelInI2v', { model: selectedModel }));
+      return;
+    }
+
     setIsGenerating(true);
     setErrorMsg(null);
     setProgressState({ percent: 10, message: t('studios.video.imageToVideo.progressAnalyzing'), state: 'queued' });
 
     try {
-      const apiKey = effectiveEndpoint?.apiKey || '';
-      const endpointUrl = effectiveEndpoint?.endpoint || '';
-
       const res = await generateVideoRequest({
         prompt: prompt.trim() || 'Animate this image with smooth natural motion',
         model: selectedModel,
         aspectRatio: '16:9',
         duration,
+        cfgScale,
         referenceImage: sourceImage,
         lastFrameImage,
         motion,
@@ -106,6 +151,8 @@ export default function ImageToVideoTab({
         model: selectedModel,
         aspectRatio: '16:9',
         duration,
+        cfgScale,
+        motion,
         videoUrl: res.videoUrl,
         videoBlob: res.videoBlob,
         referenceImageUrl: sourceImage
@@ -262,40 +309,100 @@ export default function ImageToVideoTab({
             className="w-full p-2.5 rounded-lg bg-ide-panel border border-ide-border text-xs text-white focus:outline-none focus:border-violet-500"
           />
 
-          <div className="grid grid-cols-2 gap-3 pt-2">
+          {/* Prompt Adherence (CFG Scale) Slider */}
+          <div className="pt-2 border-t border-ide-border/60">
+            <div className="flex items-center justify-between text-xs text-gray-300 mb-1.5">
+              <label
+                className="font-medium flex items-center gap-1.5 cursor-pointer"
+                title={t('studios.video.imageToVideo.promptAdherenceTooltip')}
+              >
+                <Sliders className="w-3 h-3 text-violet-400" />
+                <span>{t('studios.video.imageToVideo.promptAdherenceLabel')}</span>
+              </label>
+              <span className="font-mono text-violet-400 font-semibold min-w-[32px] text-right">
+                {cfgScale.toFixed(2)}
+              </span>
+            </div>
+            <input
+              type="range"
+              min="0.1"
+              max="1.0"
+              step="0.05"
+              value={cfgScale}
+              onChange={(e) => setCfgScale(parseFloat(e.target.value))}
+              className="w-full h-1.5 bg-ide-panel rounded-lg appearance-none cursor-pointer accent-violet-500"
+            />
+          </div>
+
+          <div className="pt-2 border-t border-ide-border/60 flex flex-col gap-3">
             <div>
-              <label className="text-xs text-gray-300 font-medium block mb-1">{t('studios.video.imageToVideo.modelLabel')}</label>
-              <SearchableSelect
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs text-gray-300 font-medium">{t('studios.video.imageToVideo.modelLabel')}</label>
+                <span className="text-[10px] text-violet-400 font-mono">
+                  {t('studios.video.imageToVideo.modelsAvailable', { count: availableModels.length })}
+                </span>
+              </div>
+              <ModelSelect
                 value={selectedModel}
                 onChange={setSelectedModel}
-                options={availableModels.map(m => ({
-                  value: m.id,
-                  label: m.label || m.name || m.id,
-                  sublabel: m.desc || ''
-                }))}
-                colorTheme="violet"
-                searchPlaceholder={t('studios.video.imageToVideo.searchModelPlaceholder')}
+                models={availableModels}
                 placeholder={t('studios.video.imageToVideo.selectModelPlaceholder')}
+                className="w-full"
+                buttonClassName="w-full justify-between bg-ide-subpanel hover:bg-ide-panel border border-ide-border text-white text-xs px-2.5 py-1.5 rounded-lg"
+                showPrice={true}
+                align="left"
               />
             </div>
 
+            {/* Duration Slider (constrained by model/API) */}
             <div>
-              <label className="text-xs text-gray-300 font-medium block mb-1">{t('studios.video.imageToVideo.durationLabel')}</label>
-              <div className="grid grid-cols-2 gap-1.5">
-                {[5, 10].map(s => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setDuration(s)}
-                    className={`py-1.5 rounded-lg text-xs font-medium border text-center transition-all ${
-                      duration === s
-                        ? 'bg-violet-600/20 border-violet-500 text-violet-300'
-                        : 'bg-ide-panel border-ide-border text-gray-400 hover:text-white'
-                    }`}
-                  >
-                    {s}s
-                  </button>
-                ))}
+              <div className="flex items-center justify-between text-xs text-gray-300 mb-1.5">
+                <label className="font-medium flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-violet-400" />
+                  <span>{t('studios.video.imageToVideo.durationLabel')}</span>
+                </label>
+                <span className="font-mono text-violet-400 font-semibold text-xs">
+                  {t('studios.video.imageToVideo.durationSeconds', { seconds: duration })}
+                </span>
+              </div>
+
+              <input
+                type="range"
+                min={durationLimits.min}
+                max={durationLimits.max}
+                step={durationLimits.step}
+                value={duration}
+                disabled={durationLimits.min === durationLimits.max}
+                onChange={(e) => setDuration(Number(e.target.value))}
+                className={`w-full h-1.5 bg-ide-panel rounded-lg appearance-none accent-violet-500 ${
+                  durationLimits.min === durationLimits.max ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                }`}
+              />
+
+              <div className="flex justify-between items-center text-[10px] text-gray-400 mt-1">
+                <span>
+                  {durationLimits.min === durationLimits.max
+                    ? t('studios.video.imageToVideo.durationLimitFixed', { seconds: durationLimits.min })
+                    : t('studios.video.imageToVideo.durationLimitRange', { min: durationLimits.min, max: durationLimits.max })}
+                </span>
+                {Array.isArray(durationLimits.allowed) && durationLimits.allowed.length > 1 && (
+                  <div className="flex gap-1">
+                    {durationLimits.allowed.map(sec => (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() => setDuration(sec)}
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer ${
+                          duration === sec
+                            ? 'bg-violet-600/30 text-violet-300 border border-violet-500/40 font-bold'
+                            : 'bg-ide-panel hover:bg-ide-subpanel text-gray-400'
+                        }`}
+                      >
+                        {sec}s
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>

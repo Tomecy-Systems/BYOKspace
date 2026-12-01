@@ -891,7 +891,8 @@ export default function ApiProfileModal({ isOpen, onClose, endpoint = null }) {
         list.push({
           value: m.id,
           label: m.name || m.label || m.id,
-          sublabel: m.desc || m.category || t('settings.apiProfileModal.loadedFromProvider')
+          sublabel: m.desc || m.category || t('settings.apiProfileModal.loadedFromProvider'),
+          pricing: m.pricing
         });
       }
     });

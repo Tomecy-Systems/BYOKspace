@@ -66,7 +66,10 @@ export default function SettingsView() {
     permissions,
     providerModelsCache,
     syncProviderModels,
-    isLoadingModels
+    isLoadingModels,
+    dailyPricingCache,
+    isSyncingDailyPrices,
+    syncDailyPrices
   } = useApp();
 
   const [activeMenuTab, setActiveMenuTab] = useAreaTab('settings', 'api'); // 'api' | 'plugins' | 'permissions' | panelId
@@ -916,6 +919,39 @@ export default function SettingsView() {
           ) : (
             /* CASE B: PROFILE CARDS GRID */
             <div className="space-y-4">
+              {/* Daily Pricing Status Banner */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-ide-card/60 border border-ide-border text-xs">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 font-bold shrink-0">
+                    💰
+                  </div>
+                  <div>
+                    <div className="font-semibold text-white flex items-center gap-2">
+                      <span>{t('settings.view.dailyPricing.title')}</span>
+                      <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
+                        {t('settings.view.dailyPricing.badge24h')}
+                      </span>
+                    </div>
+                    <div className="text-gray-400 text-[11px] mt-0.5">
+                      {t('settings.view.dailyPricing.statusDesc', {
+                        count: Object.keys(dailyPricingCache || {}).length,
+                        modelsCount: Object.values(dailyPricingCache || {}).reduce((acc, curr) => acc + Object.keys(curr?.models || {}).length, 0)
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => syncDailyPrices(true)}
+                  disabled={isSyncingDailyPrices}
+                  className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 hover:border-purple-500/50 transition-colors disabled:opacity-50 text-xs font-medium shrink-0"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncingDailyPrices ? 'animate-spin text-purple-400' : ''}`} />
+                  <span>{isSyncingDailyPrices ? t('settings.view.dailyPricing.syncing') : t('settings.view.dailyPricing.syncButton')}</span>
+                </button>
+              </div>
+
               <div className="flex items-center justify-between text-xs text-gray-400">
                 <span>{t('settings.view.editHintPrefix')} <strong>{t('settings.view.editHintAction')}</strong> {t('settings.view.editHintSuffix')}</span>
                 <span>{t('settings.view.profilesConfigured', { count: configuredEndpoints.length })}</span>
@@ -1004,6 +1040,15 @@ export default function SettingsView() {
                               title={ep.customPrompt}
                             >
                               {t('settings.view.promptActiveBadge')}
+                            </span>
+                          )}
+                          {dailyPricingCache?.[(ep.type || ep.id).toLowerCase()] && (
+                            <span
+                              className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium flex items-center gap-1"
+                              title={t('settings.view.dailyPricing.endpointActiveTooltip')}
+                            >
+                              <span>💰</span>
+                              <span>{t('settings.view.dailyPricing.endpointBadge', { count: Object.keys(dailyPricingCache[(ep.type || ep.id).toLowerCase()]?.models || {}).length })}</span>
                             </span>
                           )}
                         </div>

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import MusicPlayer from './MusicPlayer';
 import SearchableSelect from '../SearchableSelect';
+import ModelSelect from '../ModelSelect';
 import {
   generateMusicRequest,
   saveMusicToDB,
@@ -204,20 +205,17 @@ Living free without a care`);
               </label>
             </div>
 
-            <div className="flex items-center gap-2 min-w-[200px]">
+            <div className="flex items-center gap-2 min-w-[240px]">
               <label className="text-xs text-gray-400 shrink-0">{t('studios.music.textToMusic.aiModelLabel')}</label>
-              <SearchableSelect
+              <ModelSelect
                 value={selectedModel}
                 onChange={setSelectedModel}
-                options={availableModels.map(m => ({
-                  value: m.id,
-                  label: m.label || m.name || m.id,
-                  sublabel: m.desc || ''
-                }))}
-                colorTheme="amber"
-                searchPlaceholder={t('studios.music.textToMusic.searchModelPlaceholder')}
+                models={availableModels}
                 placeholder={t('studios.music.textToMusic.selectModelPlaceholder')}
-                className="w-48"
+                className="w-56"
+                buttonClassName="bg-ide-panel hover:bg-ide-card border border-ide-border text-white text-xs px-2.5 py-1 rounded-lg"
+                showPrice={true}
+                align="left"
               />
             </div>
           </div>
