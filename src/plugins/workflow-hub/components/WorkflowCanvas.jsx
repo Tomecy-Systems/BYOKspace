@@ -208,7 +208,6 @@ function CanvasInner({
         onEdgesDelete={onEdgesDelete}
         onDragOver={handleDragOver}
         onDrop={handleDrop}
-        colorMode="dark"
         fitView
         snapToGrid
         snapGrid={[15, 15]}

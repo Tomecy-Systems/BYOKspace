@@ -9,7 +9,8 @@ import {
   Tag,
   CheckCircle2,
   AlertTriangle,
-  FileAudio
+  FileAudio,
+  Loader2
 } from 'lucide-react';
 import {
   EMPTY_TAGS,
@@ -18,6 +19,11 @@ import {
   writeWavMetadata,
   dataUrlToBytes
 } from '../../utils/audioMetadataService';
+import {
+  decodeAndResampleAudio,
+  encodeWav24BitPcm,
+  encodeMp3
+} from '../../utils/audioExportService';
 
 export default function MusicMetadataEditorTab() {
   const [fileInfo, setFileInfo] = useState(null); // { name, size, type, arrayBuffer, format, writable, id3Version }
@@ -28,6 +34,9 @@ export default function MusicMetadataEditorTab() {
   const [originalCoverArt, setOriginalCoverArt] = useState(null);
   const [statusMsg, setStatusMsg] = useState(null); // { type: 'success' | 'error' | 'info', text }
   const [isDragging, setIsDragging] = useState(false);
+  const [exportFormat, setExportFormat] = useState('original'); // 'original' | 'mp3-320' | 'wav-24bit'
+  const [exportSampleRate, setExportSampleRate] = useState(48000);
+  const [isExporting, setIsExporting] = useState(false);
 
   const audioInputRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -96,18 +105,46 @@ export default function MusicMetadataEditorTab() {
     reader.readAsDataURL(file);
   };
 
-  const handleSaveAndDownload = () => {
-    if (!fileInfo || !fileInfo.writable) return;
+  const handleSaveAndDownload = async () => {
+    if (!fileInfo) return;
+    if (exportFormat === 'original' && !fileInfo.writable) return;
+
+    setIsExporting(true);
     try {
-      const isWav = fileInfo.format === 'wav';
-      const updatedBytes = isWav
-        ? writeWavMetadata(fileInfo.arrayBuffer, tags, coverArt)
-        : writeId3v2ToMp3(fileInfo.arrayBuffer, tags, coverArt);
-      const blob = new Blob([updatedBytes], { type: isWav ? 'audio/wav' : 'audio/mpeg' });
+      const baseName = fileInfo.name.replace(/\.[^.]+$/, '');
+      let updatedBytes;
+      let downloadName = fileInfo.name;
+      let mimeType = 'audio/mpeg';
+      let label = '';
+
+      if (exportFormat === 'mp3-320') {
+        const resampled = await decodeAndResampleAudio(fileInfo.arrayBuffer, exportSampleRate);
+        const mp3Raw = encodeMp3(resampled, 320);
+        updatedBytes = writeId3v2ToMp3(mp3Raw.buffer, tags, coverArt);
+        downloadName = `${baseName}.mp3`;
+        mimeType = 'audio/mpeg';
+        label = `MP3 320 kbps • ${exportSampleRate} Hz • ID3v2.3`;
+      } else if (exportFormat === 'wav-24bit') {
+        const resampled = await decodeAndResampleAudio(fileInfo.arrayBuffer, exportSampleRate);
+        const wavRaw = encodeWav24BitPcm(resampled);
+        updatedBytes = writeWavMetadata(wavRaw.buffer, tags, coverArt);
+        downloadName = `${baseName}.wav`;
+        mimeType = 'audio/wav';
+        label = `WAV Signed 24-bit PCM • ${exportSampleRate} Hz`;
+      } else {
+        const isWav = fileInfo.format === 'wav';
+        updatedBytes = isWav
+          ? writeWavMetadata(fileInfo.arrayBuffer, tags, coverArt)
+          : writeId3v2ToMp3(fileInfo.arrayBuffer, tags, coverArt);
+        mimeType = isWav ? 'audio/wav' : 'audio/mpeg';
+        label = isWav ? 'WAV RIFF + ID3v2.3' : 'ID3v2.3';
+      }
+
+      const blob = new Blob([updatedBytes], { type: mimeType });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = fileInfo.name;
+      a.download = downloadName;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -115,13 +152,15 @@ export default function MusicMetadataEditorTab() {
 
       setStatusMsg({
         type: 'success',
-        text: `Metadaten & Cover erfolgreich in "${fileInfo.name}" (${isWav ? 'WAV RIFF + ID3v2.3' : 'ID3v2.3'}) gespeichert und heruntergeladen!`
+        text: `Metadaten & Cover erfolgreich als "${downloadName}" (${label}) exportiert!`
       });
     } catch (err) {
       setStatusMsg({
         type: 'error',
-        text: `Fehler beim Speichern: ${err.message}`
+        text: `Fehler beim Exportieren: ${err.message}`
       });
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -429,16 +468,57 @@ export default function MusicMetadataEditorTab() {
             />
           </div>
 
-          {/* Save Button */}
-          <div className="pt-2 flex justify-end">
+          {/* Export Options & Save Button */}
+          <div className="pt-3 border-t border-ide-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={exportFormat}
+                onChange={(e) => setExportFormat(e.target.value)}
+                className="px-3 py-2 rounded-lg bg-ide-bg border border-ide-border text-xs text-white focus:outline-none focus:border-amber-500"
+                title="Export-Format"
+              >
+                <option value="original">Original (ohne Re-Encoding)</option>
+                <option value="mp3-320">MP3 (320 kbps CBR)</option>
+                <option value="wav-24bit">WAV (Signed 24-bit PCM)</option>
+              </select>
+
+              {exportFormat !== 'original' && (
+                <select
+                  value={exportSampleRate}
+                  onChange={(e) => setExportSampleRate(Number(e.target.value))}
+                  className="px-3 py-2 rounded-lg bg-ide-bg border border-ide-border text-xs text-white focus:outline-none focus:border-amber-500"
+                  title="Abtastrate (Sample Rate)"
+                >
+                  <option value={44100}>44100 Hz</option>
+                  <option value={48000}>48000 Hz</option>
+                  <option value={96000}>96000 Hz</option>
+                </select>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={handleSaveAndDownload}
-              disabled={!fileInfo || !fileInfo.writable}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black font-bold text-xs shadow-md disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+              disabled={!fileInfo || isExporting || (exportFormat === 'original' && !fileInfo.writable)}
+              className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black font-bold text-xs shadow-md disabled:opacity-40 disabled:cursor-not-allowed transition-all"
             >
-              <Download className="w-4 h-4" />
-              <span>Metadaten & Bild speichern ({fileInfo?.format === 'wav' ? 'WAV' : 'MP3'} Download)</span>
+              {isExporting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Exportiere...</span>
+                </>
+              ) : (
+                <>
+                  <Download className="w-4 h-4" />
+                  <span>
+                    {exportFormat === 'mp3-320'
+                      ? `Als MP3 (320 kbps / ${exportSampleRate} Hz) exportieren`
+                      : exportFormat === 'wav-24bit'
+                      ? `Als WAV (24-bit PCM / ${exportSampleRate} Hz) exportieren`
+                      : `Metadaten & Bild speichern (${fileInfo?.format === 'wav' ? 'WAV' : 'MP3'} Download)`}
+                  </span>
+                </>
+              )}
             </button>
           </div>
         </div>

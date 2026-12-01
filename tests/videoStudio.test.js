@@ -303,3 +303,22 @@ test('generateVideoRequest - Universal Driver supports direct URL and task polli
     globalThis.fetch = originalFetch;
   }
 });
+
+import { getVideoModelCapabilities } from '../src/utils/videoService.js';
+
+test('getVideoModelCapabilities returns accurate model-specific flags', () => {
+  const kling3 = getVideoModelCapabilities('kling-3.0/video');
+  assert.equal(kling3.requiresMultiShots, true);
+  assert.equal(kling3.supportsNegativePrompt, false);
+  assert.equal(kling3.supportsMotion, false);
+  assert.equal(kling3.supportsCfgScale, false);
+
+  const wan = getVideoModelCapabilities('wan/2-2-a14b-text-to-video-turbo');
+  assert.equal(wan.supportsNegativePrompt, true);
+  assert.equal(wan.defaultResolution, '720P');
+
+  const unknown = getVideoModelCapabilities('some-future-video-model');
+  assert.equal(unknown.supportsNegativePrompt, false);
+  assert.equal(unknown.supportsMotion, false);
+  assert.equal(unknown.requiresMultiShots, false);
+});

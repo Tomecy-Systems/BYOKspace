@@ -513,6 +513,28 @@ export function resolveKieVideoModel(model, isImageToVideo = false) {
 // 3. Video-Generierungs-Anfrage (Task-Polling)
 // ==========================================
 
+/**
+ * Returns model-specific capability flags so optional fields are only sent
+ * when supported by the target video model.
+ */
+export function getVideoModelCapabilities(modelId = '') {
+  const m = String(modelId || '').toLowerCase();
+  const isKling = m.includes('kling');
+  const isKling3 = m.includes('kling-3') || m.includes('kling_3');
+  const isWan = m.includes('wan');
+  const isHailuo = m.includes('hailuo') || m.includes('minimax');
+  const isRunway = m.includes('runway');
+
+  return {
+    supportsNegativePrompt: isWan || isRunway,
+    supportsMotion: isRunway,
+    supportsCfgScale: isKling && !isKling3,
+    requiresMultiShots: isKling,
+    supportsPromptOptimizer: isHailuo,
+    defaultResolution: isWan ? '720P' : null
+  };
+}
+
 export async function generateVideoRequest({
   prompt,
   negativePrompt = '',
@@ -553,33 +575,36 @@ export async function generateVideoRequest({
     const resolvedModel = resolveKieVideoModel(model, Boolean(referenceImage));
     const modelLower = (resolvedModel || '').toLowerCase();
 
+    const caps = getVideoModelCapabilities(modelLower);
     const inputPayload = {
       prompt: prompt.trim(),
       aspect_ratio: aspectRatio,
       duration: Number(duration) || 5
     };
 
-    if (motion !== undefined && motion !== null) {
-      inputPayload.motion = Number(motion) || 5;
-    }
-
-    if (modelLower.includes('kling')) {
+    if (caps.requiresMultiShots) {
       inputPayload.mode = 'pro';
-      if (cfgScale !== undefined && cfgScale !== null) {
-        inputPayload.cfg_scale = Number(cfgScale);
-      }
+      inputPayload.multi_shots = false;
     }
 
-    if (modelLower.includes('hailuo') || modelLower.includes('minimax')) {
+    if (caps.supportsCfgScale && cfgScale !== undefined && cfgScale !== null) {
+      inputPayload.cfg_scale = Number(cfgScale);
+    }
+
+    if (caps.supportsMotion && motion !== undefined && motion !== null) {
+      inputPayload.motion = Number(motion);
+    }
+
+    if (caps.supportsNegativePrompt && negativePrompt && negativePrompt.trim()) {
+      inputPayload.negative_prompt = negativePrompt.trim();
+    }
+
+    if (caps.supportsPromptOptimizer) {
       inputPayload.prompt_optimizer = true;
     }
 
-    if (modelLower.includes('wan')) {
-      inputPayload.resolution = '720P';
-    }
-
-    if (negativePrompt && negativePrompt.trim()) {
-      inputPayload.negative_prompt = negativePrompt.trim();
+    if (caps.defaultResolution) {
+      inputPayload.resolution = caps.defaultResolution;
     }
 
     if (referenceImage) {
@@ -614,44 +639,55 @@ export async function generateVideoRequest({
       onProgress({ state: 'submitting', percent: 20, message: i18nT('services.video.submittingCluster') });
     }
 
-    let res;
-    try {
-      res = await fetch(proxyUrl, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(taskPayload)
-      });
-    } catch (netErr) {
-      if (proxyUrl !== '/api/chat' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
-        proxyUrl = '/api/chat';
-        headers['x-api-endpoint'] = taskUrl;
-        res = await fetch('/api/chat', {
+    let json;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      let res;
+      try {
+        res = await fetch(proxyUrl, {
           method: 'POST',
           headers,
           body: JSON.stringify(taskPayload)
         });
-      } else {
-        throw netErr;
+      } catch (netErr) {
+        if (proxyUrl !== '/api/chat' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+          proxyUrl = '/api/chat';
+          headers['x-api-endpoint'] = taskUrl;
+          res = await fetch('/api/chat', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(taskPayload)
+          });
+        } else {
+          throw netErr;
+        }
       }
-    }
 
-    if (!res.ok) {
-      const errTxt = await res.text().catch(() => '');
-      throw new Error(i18nT('services.video.initFailed', { status: res.status, error: errTxt }));
-    }
+      if (!res.ok) {
+        const errTxt = await res.text().catch(() => '');
+        throw new Error(i18nT('services.video.initFailed', { status: res.status, error: errTxt }));
+      }
 
-    let json;
-    try {
-      json = await res.json();
-    } catch {
-      const errTxt = await res.text().catch(() => '');
-      throw new Error(i18nT('services.video.initFailed', { status: res.status, error: errTxt || 'Invalid response' }));
-    }
+      try {
+        json = await res.json();
+      } catch {
+        const errTxt = await res.text().catch(() => '');
+        throw new Error(i18nT('services.video.initFailed', { status: res.status, error: errTxt || 'Invalid response' }));
+      }
 
-    // Kie.ai returns HTTP 200 with { code: 400 | 401 | 402 | 422, msg: "..." }
-    if (json.code && json.code !== 200 && json.code !== '200') {
-      const errMsg = json.msg || json.message || json.error || (typeof json.data === 'string' ? json.data : JSON.stringify(json));
-      throw new Error(`Kie.ai Error (${json.code}): ${errMsg}`);
+      // Kie.ai returns HTTP 200 with { code: 400 | 401 | 402 | 422, msg: "..." }
+      if (json.code && json.code !== 200 && json.code !== '200') {
+        const errMsg = json.msg || json.message || json.error || (typeof json.data === 'string' ? json.data : JSON.stringify(json));
+        const unsupportedMatch = Number(json.code) === 422 && String(errMsg).match(/unsupported field:\s*([a-zA-Z0-9_]+)/i);
+        if (unsupportedMatch && attempt < 3) {
+          const badField = unsupportedMatch[1];
+          if (taskPayload.input && badField in taskPayload.input) {
+            delete taskPayload.input[badField];
+            continue;
+          }
+        }
+        throw new Error(`Kie.ai Error (${json.code}): ${errMsg}`);
+      }
+      break;
     }
 
     if (json.error || json.errorMessage) {
