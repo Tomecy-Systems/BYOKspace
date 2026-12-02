@@ -398,6 +398,7 @@ export default {
     step2Label: '2. Zugangsdaten & URLs',
     step3Label: '3. Können & Prompt',
     step4Label: '4. Test & Speichern',
+    step5Label: '5. Inspect',
     selectTemplateLabel: 'Provider-Vorlage auswählen ({{count}} Anbieter):',
     selectTemplateDesc: 'Wähle deinen Dienst aus dem durchsuchbaren Dropdown, um die passenden URLs und Modell-Standards automatisch vorzubereiten:',
     selectTemplatePlaceholder: 'Provider-Vorlage wählen...',
@@ -444,6 +445,10 @@ export default {
     summaryPrompt: 'Vorab-Prompt:',
     updateProfileBtn: 'Profil aktualisieren',
     saveProfileBtn: 'Als Profil speichern',
+    inspectNotSavedTitle: 'Profil noch nicht gespeichert',
+    inspectNotSavedDesc: 'Speichere das Profil zuerst, um alle verfügbaren Modelle dieses Providers zu inspizieren und zu verwalten.',
+    saveAndInspectBtn: 'Profil speichern & Inspect starten',
+    doneBtn: 'Fertig & Schließen',
     providerNames: {
       ollama: 'Ollama (Lokal)',
       lmstudio: 'LM Studio (Lokal)',

@@ -189,10 +189,10 @@ export default async function handler(req) {
       'Authorization': authHeader,
     };
 
-    if (customEndpoint.includes('anthropic.com')) {
+    if (customEndpoint.includes('anthropic.com') || customEndpoint.includes('mwapi.dev') || customEndpoint.endsWith('/v1/messages')) {
       const token = authHeader.replace(/^Bearer\s+/i, '');
-      outboundHeaders['x-api-key'] = token;
-      outboundHeaders['anthropic-version'] = '2023-06-01';
+      outboundHeaders['x-api-key'] = req.headers.get('x-api-key') || token;
+      outboundHeaders['anthropic-version'] = req.headers.get('anthropic-version') || '2023-06-01';
     }
 
     let upstreamBody = undefined;

@@ -1092,7 +1092,8 @@ export default function Chat() {
     }
   };
 
-  const currentModelId1 = epConfig1?.defaultModel || '';
+  const currentEpConfig1 = getEffectiveEndpointConfig(primaryEndpointId);
+  const currentModelId1 = primaryModel || currentEpConfig1?.defaultModel || '';
   const currentModelObj1 = activeChatModels?.find(m => m.id === currentModelId1) || currentModelId1;
   const isCurrentModelVision = isVisionCapableModel(currentModelObj1);
   const isVisionBlocked = attachedImages.length > 0 && !isCurrentModelVision;

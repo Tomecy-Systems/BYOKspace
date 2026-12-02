@@ -398,6 +398,7 @@ export default {
     step2Label: '2. Credentials & URLs',
     step3Label: '3. Capabilities & Prompt',
     step4Label: '4. Test & Save',
+    step5Label: '5. Inspect',
     selectTemplateLabel: 'Select provider template ({{count}} providers):',
     selectTemplateDesc: 'Choose your service from the searchable dropdown to automatically prepare matching URLs and model defaults:',
     selectTemplatePlaceholder: 'Select provider template...',
@@ -444,6 +445,10 @@ export default {
     summaryPrompt: 'Pre-Prompt:',
     updateProfileBtn: 'Update Profile',
     saveProfileBtn: 'Save as Profile',
+    inspectNotSavedTitle: 'Profile not saved yet',
+    inspectNotSavedDesc: 'Save the profile first to inspect and manage all available models for this provider.',
+    saveAndInspectBtn: 'Save Profile & Start Inspect',
+    doneBtn: 'Done & Close',
     providerNames: {
       ollama: 'Ollama (Local)',
       lmstudio: 'LM Studio (Local)',

@@ -676,7 +676,7 @@ export default function PartnerChat() {
   };
 
   const currentPartnerModelId = partnerModel || activeEpConfig?.defaultModel || '';
-  const currentPartnerModelObj = availableChatModels?.find(m => m.id === currentPartnerModelId) || currentPartnerModelId;
+  const currentPartnerModelObj = availableModels?.find(m => m.id === currentPartnerModelId) || currentPartnerModelId;
   const isCurrentModelVision = isVisionCapableModel(currentPartnerModelObj);
   const isVisionBlocked = attachedImages.length > 0 && !isCurrentModelVision;
 

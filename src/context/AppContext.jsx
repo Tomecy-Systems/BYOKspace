@@ -220,6 +220,18 @@ export const DEFAULT_PROVIDERS = [
     customPrompt: ''
   },
   {
+    id: 'mwapi',
+    name: 'MWAPI',
+    endpoint: 'https://api.mwapi.dev/v1/messages',
+    imgEndpoint: '',
+    apiKey: '',
+    defaultModel: 'claude-3-7-sonnet',
+    defaultImgModel: '',
+    type: 'mwapi',
+    capabilities: ['chat'],
+    customPrompt: ''
+  },
+  {
     id: 'elevenlabs',
     name: 'ElevenLabs',
     endpoint: 'https://api.elevenlabs.io/v1/text-to-speech',
@@ -416,7 +428,7 @@ export function AppProvider({ children }) {
     try { localStorage.setItem('vibe_music_endpoint_id', id || ''); } catch {}
   };
 
-  const addEndpoint = (newEp) => {
+  const addEndpoint = (newEp, options = {}) => {
     setEndpoints(prev => {
       const next = [...prev, newEp];
       try {
@@ -443,18 +455,21 @@ export function AppProvider({ children }) {
     }
 
     // 1. Vollautomatischer Autoscan im Hintergrund
-    setTimeout(() => {
-      if (typeof syncProviderModels === 'function') {
-        syncProviderModels(newEp.id, {
-          endpoint: newEp.endpoint,
-          apiKey: newEp.apiKey,
-          customModels: newEp.customModels || []
-        });
-      }
-    }, 150);
+    if (!options?.skipAutoSync) {
+      setTimeout(() => {
+        if (typeof syncProviderModels === 'function') {
+          syncProviderModels(newEp.id, {
+            endpoint: newEp.endpoint,
+            apiKey: newEp.apiKey,
+            type: newEp.type,
+            customModels: newEp.customModels || []
+          });
+        }
+      }, 150);
+    }
   };
 
-  const updateEndpoint = (id, updatedEp) => {
+  const updateEndpoint = (id, updatedEp, options = {}) => {
     setEndpoints(prev => {
       const next = prev.map(e => e.id === id ? { ...e, ...updatedEp } : e);
       try {
@@ -465,16 +480,19 @@ export function AppProvider({ children }) {
     });
 
     // 1. Vollautomatischer Autoscan bei Profiländerungen
-    setTimeout(() => {
-      if (typeof syncProviderModels === 'function') {
-        const fullEp = (endpoints || []).find(e => e.id === id) || updatedEp;
-        syncProviderModels(id, {
-          endpoint: updatedEp.endpoint || fullEp?.endpoint,
-          apiKey: updatedEp.apiKey || fullEp?.apiKey,
-          customModels: updatedEp.customModels || fullEp?.customModels || []
-        });
-      }
-    }, 150);
+    if (!options?.skipAutoSync) {
+      setTimeout(() => {
+        if (typeof syncProviderModels === 'function') {
+          const fullEp = (endpoints || []).find(e => e.id === id) || updatedEp;
+          syncProviderModels(id, {
+            endpoint: updatedEp.endpoint || fullEp?.endpoint,
+            apiKey: updatedEp.apiKey || fullEp?.apiKey,
+            type: updatedEp.type || fullEp?.type,
+            customModels: updatedEp.customModels || fullEp?.customModels || []
+          });
+        }
+      }, 150);
+    }
   };
 
   const deleteEndpoint = (id) => {
@@ -1230,8 +1248,8 @@ export function AppProvider({ children }) {
     const list = Array.isArray(endpoints) && endpoints.length > 0 ? endpoints : DEFAULT_PROVIDERS;
     const foundEp = list.find(e => e.id === targetProvider || e.type === targetProvider) || null;
     const pId = (foundEp?.id || targetProvider || activeProvider).toLowerCase();
-    const epType = (foundEp?.type || (foundEp?.endpoint?.includes('kie.ai') ? 'kie' : pId)).toLowerCase();
     const ep = overrides.endpoint || foundEp?.endpoint || settings.endpoint;
+    const epType = (overrides.type || foundEp?.type || (ep?.includes('kie.ai') ? 'kie' : pId)).toLowerCase();
     let key = overrides.apiKey || foundEp?.apiKey;
     if (!key) {
       if (pId === 'kie' || epType === 'kie') key = settings.keys?.kie || settings.apiKey;
@@ -1244,8 +1262,9 @@ export function AppProvider({ children }) {
       else key = settings.keys?.[pId] || settings.apiKey;
     }
 
+    const isLocalEp = ep && (ep.includes('localhost') || ep.includes('127.0.0.1'));
     if (!key || !key.trim()) {
-      if (pId === 'requesty' || epType === 'requesty' || (ep && ep.includes('requesty.ai'))) {
+      if (pId === 'requesty' || epType === 'requesty' || (ep && ep.includes('requesty.ai')) || isLocalEp) {
         key = '';
       } else {
         return { chatModels: [], imageModels: [] };

@@ -398,6 +398,7 @@ export default {
     step2Label: '2. Credenciales y URLs',
     step3Label: '3. Capacidades y Prompt',
     step4Label: '4. Probar y Guardar',
+    step5Label: '5. Inspect',
     selectTemplateLabel: 'Seleccionar plantilla de proveedor ({{count}} proveedores):',
     selectTemplateDesc: 'Elige tu servicio en el desplegable con búsqueda para preparar automáticamente las URLs y modelos predeterminados:',
     selectTemplatePlaceholder: 'Elegir plantilla de proveedor...',
@@ -444,6 +445,10 @@ export default {
     summaryPrompt: 'Prompt previo:',
     updateProfileBtn: 'Actualizar perfil',
     saveProfileBtn: 'Guardar como perfil',
+    inspectNotSavedTitle: 'Perfil aún no guardado',
+    inspectNotSavedDesc: 'Guarda el perfil primero para inspeccionar y gestionar todos los modelos disponibles de este proveedor.',
+    saveAndInspectBtn: 'Guardar perfil e iniciar Inspect',
+    doneBtn: 'Listo y Cerrar',
     providerNames: {
       ollama: 'Ollama (Local)',
       lmstudio: 'LM Studio (Local)',

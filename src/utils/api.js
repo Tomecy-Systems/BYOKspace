@@ -124,7 +124,7 @@ export function getImageProviderFromEndpoint(endpoint = '', defaultImgModel = ''
   if (ep.includes('cloudflare.com')) return 'cloudflare';
   if (ep.includes('stability.ai')) return 'stability';
   if (ep.includes('civitai.com')) return 'civitai';
-  if (ep.includes('anthropic.com')) return 'anthropic';
+  if (ep.includes('anthropic.com') || ep.includes('mwapi.dev')) return 'anthropic';
   if (ep.includes('deepseek.com')) return 'deepseek';
 
   if (m.includes('dall-e')) return 'openai';
@@ -360,7 +360,7 @@ export function checkImageModelSupport(model, endpoint, mode = 'txt2img') {
     };
   }
 
-  if (ep.includes('anthropic.com') || ep.includes('deepseek.com')) {
+  if (ep.includes('anthropic.com') || ep.includes('mwapi.dev') || ep.includes('deepseek.com')) {
     return {
       supported: false,
       reason: 'Der aktuelle Provider bietet keine native Bild-Generierung.'
@@ -1376,8 +1376,9 @@ export async function streamChatCompletion({
     }
   }
 
-  // Non-Kie (OpenAI, Cloudflare, Requesty, Ollama, LM Studio, etc.)
+  // Non-Kie (OpenAI, Anthropic / MWAPI, Cloudflare, Requesty, Ollama, LM Studio, etc.)
   const isLocal = rawEndpoint.includes('localhost') || rawEndpoint.includes('127.0.0.1');
+  const isAnthropicMessages = rawEndpoint.includes('anthropic.com') || rawEndpoint.includes('mwapi.dev') || rawEndpoint.endsWith('/v1/messages');
   let requestUrl = rawEndpoint;
   const headers = {
     'Content-Type': 'application/json',
@@ -1385,6 +1386,10 @@ export async function streamChatCompletion({
   };
   if (!cleanKey) {
     delete headers['Authorization'];
+  }
+  if (isAnthropicMessages) {
+    if (cleanKey) headers['x-api-key'] = cleanKey;
+    headers['anthropic-version'] = '2023-06-01';
   }
 
   if (!isLocal && (corsMode === 'proxy' || (corsMode === 'auto' && typeof window !== 'undefined' && window.location.protocol.startsWith('http')))) {
@@ -1397,7 +1402,17 @@ export async function streamChatCompletion({
     ...cleanMessages
   ];
 
-  const payload = {
+  const payload = isAnthropicMessages ? {
+    model: model || 'claude-3-7-sonnet',
+    stream: true,
+    temperature: 0.7,
+    max_tokens: resolveMaxTokens(model),
+    messages: cleanMessages.map(m => ({
+      role: m.role === 'assistant' ? 'assistant' : 'user',
+      content: m.content
+    })),
+    ...(effectiveSysPrompt ? { system: effectiveSysPrompt } : {})
+  } : {
     model: model || 'gpt-4o',
     stream: true,
     temperature: 0.7,
@@ -1406,8 +1421,12 @@ export async function streamChatCompletion({
   };
 
   if (Array.isArray(tools) && tools.length > 0) {
-    payload.tools = tools;
-    if (tool_choice) payload.tool_choice = tool_choice;
+    if (isAnthropicMessages) {
+      payload.tools = openaiToolsToAnthropicTools(tools);
+    } else {
+      payload.tools = tools;
+      if (tool_choice) payload.tool_choice = tool_choice;
+    }
   }
 
   return await executeStreamFetch({
@@ -2443,7 +2462,7 @@ export async function testProviderConnection({ endpoint, apiKey, model, defaultM
       } else {
         payload = { prompt: 'ping', max_tokens: 2 };
       }
-    } else if (endpoint.includes('api.anthropic.com')) {
+    } else if (endpoint.includes('api.anthropic.com') || endpoint.includes('mwapi.dev') || cleanEp.endsWith('/v1/messages')) {
       headers['x-api-key'] = cleanKey;
       headers['anthropic-version'] = '2023-06-01';
       payload = {
@@ -2932,8 +2951,9 @@ export async function fetchProviderModels({
   const cleanKey = (apiKey || '').trim();
   const id = providerId ? providerId.toLowerCase() : '';
   const ep = endpoint ? endpoint.toLowerCase() : '';
+  const isLocal = ep.includes('localhost') || ep.includes('127.0.0.1');
 
-  if (!cleanKey) {
+  if (!cleanKey && !isLocal) {
     if (id === 'requesty' || ep.includes('requesty.ai')) {
       return fetchRequestyApprovedModels({ apiKey: '', corsMode });
     }
@@ -2942,9 +2962,9 @@ export async function fetchProviderModels({
 
   const getProxyFetch = async (url, customHeaders = {}) => {
     const isBrowser = typeof window !== 'undefined';
-    const isLocal = url.includes('localhost') || url.includes('127.0.0.1');
+    const isUrlLocal = url.includes('localhost') || url.includes('127.0.0.1');
     const headers = {
-      'Authorization': `Bearer ${cleanKey}`,
+      ...(cleanKey ? { 'Authorization': `Bearer ${cleanKey}` } : {}),
       ...customHeaders
     };
 
@@ -2967,7 +2987,7 @@ export async function fetchProviderModels({
     };
 
     // Bei externen URLs im Browser mit proxy-Modus direkt Proxy nutzen
-    if (!isLocal && isBrowser && corsMode === 'proxy') {
+    if (!isUrlLocal && isBrowser && corsMode === 'proxy') {
       const pData = await tryProxy();
       if (pData) return pData;
     }
@@ -2979,7 +2999,7 @@ export async function fetchProviderModels({
         return await directRes.json();
       }
       // Falls 403 / 401 im Browser auftritt: Proxy-Fallback prüfen
-      if (!isLocal && isBrowser && (directRes.status === 403 || directRes.status === 401 || directRes.status === 405)) {
+      if (!isUrlLocal && isBrowser && (directRes.status === 403 || directRes.status === 401 || directRes.status === 405)) {
         const pData = await tryProxy();
         if (pData) return pData;
       }

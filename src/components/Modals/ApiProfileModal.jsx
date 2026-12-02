@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { useTranslation } from '../../context/I18nContext';
 import { testProviderConnection } from '../../utils/api';
 import SearchableSelect from '../SearchableSelect';
+import { ModelInspectorContent } from './ModelInspectorModal';
 import {
   X,
   Key,
@@ -21,7 +22,8 @@ import {
   ArrowLeft,
   Image as ImageIcon,
   MessageSquare,
-  ShieldCheck
+  ShieldCheck,
+  Layers
 } from 'lucide-react';
 
 export const PROVIDER_OPTIONS = [
@@ -76,6 +78,19 @@ export const PROVIDER_OPTIONS = [
     defaultCapabilities: ['chat'],
     docsUrl: 'https://console.anthropic.com',
     keyHint: 'Anthropic API-Key (sk-ant-...)'
+  },
+  {
+    id: 'mwapi',
+    name: 'MWAPI',
+    tag: 'Claude / Multi-LLM Gateway',
+    icon: '🔌',
+    endpoint: 'https://api.mwapi.dev/v1/messages',
+    imgEndpoint: '',
+    defaultModel: 'claude-3-7-sonnet',
+    defaultImgModel: '',
+    defaultCapabilities: ['chat'],
+    docsUrl: 'https://mwapi.dev',
+    keyHint: 'MWAPI API-Key aus deinem mwapi.dev Dashboard.'
   },
   {
     id: 'gemini',
@@ -637,6 +652,32 @@ export const PROVIDER_OPTIONS = [
     keyHint: 'Kein API-Key erforderlich (Standard: http://localhost:1234).'
   },
   {
+    id: 'opencode',
+    name: 'OpenCode Inference API',
+    tag: 'OpenCode Console',
+    icon: '⚡',
+    endpoint: 'https://opencode.ai/inference/openai/v1/chat/completions',
+    imgEndpoint: '',
+    defaultModel: 'glm-5.3',
+    defaultImgModel: '',
+    defaultCapabilities: ['chat'],
+    docsUrl: 'https://opencode.ai/docs/console/api/inference',
+    keyHint: 'OpenCode Console API-Key (oc_sk_...) aus opencode.ai/docs/console/api/inference.'
+  },
+  {
+    id: 'opencode-local',
+    name: 'OpenCode (Lokal / Free)',
+    tag: 'Lokale Ausführung',
+    icon: '⚡',
+    endpoint: 'http://127.0.0.1:4096/v1/chat/completions',
+    imgEndpoint: '',
+    defaultModel: 'opencode/big-pickle',
+    defaultImgModel: '',
+    defaultCapabilities: ['chat'],
+    docsUrl: 'https://opencode.ai/docs',
+    keyHint: 'Kein API-Key erforderlich. Starte lokal: opencode serve --port 4096 --cors http://localhost:5173'
+  },
+  {
     id: 'demucs',
     name: 'Demucs / UVR API (Lokal oder Server)',
     tag: 'Stem Separation API',
@@ -682,6 +723,11 @@ export const PROVIDER_MODEL_PRESETS = {
     { value: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet', sublabel: 'Modernste Hybrid Reasoning & Code-Architektur' , sublabelKey: 'services.apiProfile.modelSublabels.claude37'},
     { value: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet', sublabel: 'Exzellent für Code & System-Architektur' , sublabelKey: 'services.apiProfile.modelSublabels.claude35Sonnet'},
     { value: 'claude-3-5-haiku', label: 'Claude 3.5 Haiku', sublabel: 'Ultraschnell & kompakt' , sublabelKey: 'services.apiProfile.modelSublabels.claude35Haiku'}
+  ],
+  mwapi: [
+    { value: 'claude-3-7-sonnet', label: 'Claude 3.7 Sonnet', sublabel: 'Über MWAPI Gateway' },
+    { value: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet', sublabel: 'Über MWAPI Gateway' },
+    { value: 'claude-3-5-haiku', label: 'Claude 3.5 Haiku', sublabel: 'Schnell & kompakt über MWAPI' }
   ],
   kie: [
     { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', sublabel: 'Neuestes Hochleistungs-Modell auf Kie.ai' , sublabelKey: 'services.apiProfile.modelSublabels.gpt62Sol'},
@@ -795,6 +841,16 @@ export const PROVIDER_MODEL_PRESETS = {
     { value: 'universal-2', label: 'Universal-2', sublabel: 'Präzise Spracherkennung' },
     { value: 'slam-1', label: 'SLAM-1', sublabel: 'Spezialisiertes Audio-Modell' }
   ],
+  opencode: [
+    { value: 'glm-5.3', label: 'GLM 5.3', sublabel: 'OpenCode Inference (OpenAI-kompatibel)' },
+    { value: 'kimi-k2.5', label: 'Kimi K2.5', sublabel: 'OpenCode Inference' },
+    { value: 'minimax-m2.5', label: 'MiniMax M2.5', sublabel: 'OpenCode Inference' }
+  ],
+  'opencode-local': [
+    { value: 'opencode/big-pickle', label: 'Big Pickle (Free)', sublabel: 'Kostenloses OpenCode-Modell (lokaler Server)' },
+    { value: 'opencode/glm-4.7-free', label: 'GLM 4.7 Free', sublabel: 'Kostenloses OpenCode-Modell (lokaler Server)' },
+    { value: 'opencode/kimi-k2.5-free', label: 'Kimi K2.5 Free', sublabel: 'Kostenloses OpenCode-Modell (lokaler Server)' }
+  ],
   custom: [
     { value: 'gpt-4o', label: 'GPT-4o', sublabel: 'Omni Multimodal' , sublabelKey: 'services.apiProfile.modelSublabels.gpt4o'},
     { value: 'gpt-4o-audio-preview', label: 'GPT-4o Audio Preview', sublabel: 'Audio-Verständnis' , sublabelKey: 'services.apiProfile.modelSublabels.gpt4oAudio'},
@@ -819,9 +875,11 @@ export default function ApiProfileModal({ isOpen, onClose, endpoint = null }) {
   const {
     settings,
     updateSettings,
+    endpoints,
     addEndpoint,
     updateEndpoint,
-    providerModelsCache
+    providerModelsCache,
+    syncProviderModels
   } = useApp();
 
   const getProviderDisplayName = (prov) => {
@@ -842,7 +900,8 @@ export default function ApiProfileModal({ isOpen, onClose, endpoint = null }) {
     return translated !== key ? translated : prov.keyHint;
   };
 
-  const isEditing = Boolean(endpoint?.id);
+  const [savedEndpointId, setSavedEndpointId] = useState(endpoint?.id || null);
+  const isEditing = Boolean(endpoint?.id || savedEndpointId);
   const [wizardStep, setWizardStep] = useState(1);
   const [showKey, setShowKey] = useState(false);
   const [isCustomModelMode, setIsCustomModelMode] = useState(false);
@@ -917,6 +976,7 @@ export default function ApiProfileModal({ isOpen, onClose, endpoint = null }) {
     if (isOpen) {
       if (endpoint) {
         // Edit mode
+        setSavedEndpointId(endpoint.id || null);
         setSelectedProviderId(endpoint.type || (endpoint.endpoint?.includes('kie.ai') ? 'kie' : 'custom'));
         setFormName(endpoint.name || t('settings.apiProfileModal.defaultEndpointName'));
         setFormEndpoint(endpoint.endpoint || '');
@@ -929,12 +989,19 @@ export default function ApiProfileModal({ isOpen, onClose, endpoint = null }) {
         setWizardStep(1);
       } else {
         // New mode: Default to OpenAI template
+        setSavedEndpointId(null);
         applyProviderTemplate('openai');
         setWizardStep(1);
       }
       setTestStatus(null);
     }
   }, [isOpen, endpoint]);
+
+  const liveEndpoint = useMemo(() => {
+    const targetId = savedEndpointId || endpoint?.id;
+    if (!targetId) return null;
+    return (endpoints || []).find(e => e.id === targetId) || endpoint || null;
+  }, [endpoints, savedEndpointId, endpoint]);
 
   if (!isOpen) return null;
 
@@ -969,6 +1036,50 @@ export default function ApiProfileModal({ isOpen, onClose, endpoint = null }) {
     });
   };
 
+  const upsertProfile = ({ skipAutoSync = false } = {}) => {
+    if (!formEndpoint || !formEndpoint.trim()) {
+      alert(t('settings.apiProfileModal.enterValidUrlAlert'));
+      return null;
+    }
+
+    const targetId = savedEndpointId || endpoint?.id || `${selectedProviderId}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const existingEp = (endpoints || []).find(e => e.id === targetId) || endpoint;
+
+    const endpointObj = {
+      ...(existingEp || {}),
+      id: targetId,
+      name: (formName || t('settings.apiProfileModal.defaultEndpointName')).trim(),
+      endpoint: formEndpoint.trim(),
+      imgEndpoint: (formImgEndpoint || '').trim(),
+      apiKey: (formApiKey || '').trim(),
+      defaultModel: formDefaultModel || 'gpt-4o',
+      defaultImgModel: formDefaultImgModel || '4o-image-api',
+      type: selectedProviderId,
+      capabilities: formCapabilities,
+      customPrompt: formCustomPrompt.trim()
+    };
+
+    if (savedEndpointId || endpoint?.id) {
+      updateEndpoint(targetId, endpointObj, { skipAutoSync });
+    } else {
+      addEndpoint(endpointObj, { skipAutoSync });
+    }
+    setSavedEndpointId(targetId);
+
+    // Also sync key into global settings if applicable
+    if (endpointObj.apiKey) {
+      updateSettings({
+        ...settings,
+        keys: {
+          ...settings?.keys,
+          [selectedProviderId]: endpointObj.apiKey
+        }
+      });
+    }
+
+    return endpointObj;
+  };
+
   const handleTestConnection = async () => {
     if (!formEndpoint) {
       setTestStatus({ loading: false, success: false, message: t('settings.apiProfileModal.enterUrlFirst') });
@@ -991,6 +1102,21 @@ export default function ApiProfileModal({ isOpen, onClose, endpoint = null }) {
         message: res.message,
         latencyMs: res.latencyMs
       });
+
+      if (res.success) {
+        const savedEp = upsertProfile({ skipAutoSync: true });
+        if (savedEp) {
+          setWizardStep(5);
+          if (typeof syncProviderModels === 'function') {
+            syncProviderModels(savedEp.id, {
+              endpoint: savedEp.endpoint,
+              apiKey: savedEp.apiKey,
+              type: savedEp.type,
+              customModels: savedEp.customModels || []
+            });
+          }
+        }
+      }
     } catch (err) {
       setTestStatus({
         loading: false,
@@ -1001,42 +1127,23 @@ export default function ApiProfileModal({ isOpen, onClose, endpoint = null }) {
   };
 
   const handleSave = () => {
-    if (!formEndpoint || !formEndpoint.trim()) {
-      alert(t('settings.apiProfileModal.enterValidUrlAlert'));
-      return;
-    }
+    const savedEp = upsertProfile();
+    if (!savedEp) return;
+    onClose();
+  };
 
-    const endpointObj = {
-      id: endpoint?.id || `${selectedProviderId}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      name: (formName || t('settings.apiProfileModal.defaultEndpointName')).trim(),
-      endpoint: formEndpoint.trim(),
-      imgEndpoint: (formImgEndpoint || '').trim(),
-      apiKey: (formApiKey || '').trim(),
-      defaultModel: formDefaultModel || 'gpt-4o',
-      defaultImgModel: formDefaultImgModel || '4o-image-api',
-      type: selectedProviderId,
-      capabilities: formCapabilities,
-      customPrompt: formCustomPrompt.trim()
-    };
-
-    if (isEditing) {
-      updateEndpoint(endpoint.id, endpointObj);
-    } else {
-      addEndpoint(endpointObj);
-    }
-
-    // Also sync key into global settings if applicable
-    if (endpointObj.apiKey) {
-      updateSettings({
-        ...settings,
-        keys: {
-          ...settings?.keys,
-          [selectedProviderId]: endpointObj.apiKey
-        }
+  const handleSaveAndInspect = () => {
+    const savedEp = upsertProfile({ skipAutoSync: true });
+    if (!savedEp) return;
+    setWizardStep(5);
+    if (typeof syncProviderModels === 'function') {
+      syncProviderModels(savedEp.id, {
+        endpoint: savedEp.endpoint,
+        apiKey: savedEp.apiKey,
+        type: savedEp.type,
+        customModels: savedEp.customModels || []
       });
     }
-
-    onClose();
   };
 
   const currentProviderObj = PROVIDER_OPTIONS.find(p => p.id === selectedProviderId) || PROVIDER_OPTIONS[0];
@@ -1044,12 +1151,11 @@ export default function ApiProfileModal({ isOpen, onClose, endpoint = null }) {
 
   return (
     <div
-      onClick={onClose}
       className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fade-in select-none"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-[#101118] border border-ide-border rounded-2xl w-full max-w-3xl max-h-[90vh] shadow-2xl overflow-hidden flex flex-col"
+        className={`bg-[#101118] border border-ide-border rounded-2xl w-full ${wizardStep === 5 ? 'max-w-4xl' : 'max-w-3xl'} max-h-[90vh] shadow-2xl overflow-hidden flex flex-col transition-all`}
       >
         {/* Modal Header */}
         <div className="px-5 py-3.5 border-b border-ide-border/80 bg-ide-panel/90 flex items-center justify-between flex-shrink-0">
@@ -1089,7 +1195,8 @@ export default function ApiProfileModal({ isOpen, onClose, endpoint = null }) {
               { step: 1, label: t('settings.apiProfileModal.step1Label') },
               { step: 2, label: t('settings.apiProfileModal.step2Label') },
               { step: 3, label: t('settings.apiProfileModal.step3Label') },
-              { step: 4, label: t('settings.apiProfileModal.step4Label') }
+              { step: 4, label: t('settings.apiProfileModal.step4Label') },
+              { step: 5, label: t('settings.apiProfileModal.step5Label') }
             ].map(tab => (
               <button
                 key={tab.step}
@@ -1497,6 +1604,67 @@ export default function ApiProfileModal({ isOpen, onClose, endpoint = null }) {
                 >
                   <Check className="w-4 h-4" />
                   <span>{isEditing ? t('settings.apiProfileModal.updateProfileBtn') : t('settings.apiProfileModal.saveProfileBtn')}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 5: INSPECT MODELS & OPTIONS */}
+          {wizardStep === 5 && (
+            <div className="space-y-4 animate-fade-in">
+              {liveEndpoint ? (
+                <div className="border border-ide-border/80 rounded-xl overflow-hidden bg-ide-panel">
+                  <ModelInspectorContent
+                    endpoint={liveEndpoint}
+                    onClose={onClose}
+                    embedded={true}
+                  />
+                </div>
+              ) : (
+                <div className="p-6 rounded-xl bg-ide-card/40 border border-ide-border text-center space-y-3">
+                  <Layers className="w-8 h-8 mx-auto text-purple-400 opacity-80" />
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-semibold text-white">
+                      {t('settings.apiProfileModal.inspectNotSavedTitle')}
+                    </h3>
+                    <p className="text-xs text-gray-400 max-w-md mx-auto">
+                      {t('settings.apiProfileModal.inspectNotSavedDesc')}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSaveAndInspect}
+                    className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shadow-sm"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>{t('settings.apiProfileModal.saveAndInspectBtn')}</span>
+                  </button>
+                </div>
+              )}
+
+              {/* Step 5 Footer */}
+              <div className="flex items-center justify-between pt-1">
+                <button
+                  type="button"
+                  onClick={() => setWizardStep(4)}
+                  className="px-3.5 py-2 rounded-lg bg-ide-card hover:bg-ide-subpanel text-gray-300 text-xs font-medium flex items-center gap-1.5 transition-colors"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>{t('settings.apiProfileModal.backBtn')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (liveEndpoint) {
+                      upsertProfile({ skipAutoSync: true });
+                    }
+                    onClose();
+                  }}
+                  className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{t('settings.apiProfileModal.doneBtn')}</span>
                 </button>
               </div>
             </div>

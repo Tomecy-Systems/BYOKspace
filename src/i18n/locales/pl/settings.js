@@ -398,6 +398,7 @@ export default {
     step2Label: '2. Klucze i adresy URL',
     step3Label: '3. Możliwości i Prompt',
     step4Label: '4. Test i Zapis',
+    step5Label: '5. Inspect',
     selectTemplateLabel: 'Wybierz szablon dostawcy ({{count}} dostawców):',
     selectTemplateDesc: 'Wybierz usługę z przeszukiwalnej listy rozwijanej, aby automatycznie przygotować pasujące adresy URL i domyślne modele:',
     selectTemplatePlaceholder: 'Wybierz szablon dostawcy...',
@@ -444,6 +445,10 @@ export default {
     summaryPrompt: 'Prompt wstępny:',
     updateProfileBtn: 'Aktualizuj profil',
     saveProfileBtn: 'Zapisz jako profil',
+    inspectNotSavedTitle: 'Profil nie został jeszcze zapisany',
+    inspectNotSavedDesc: 'Zapisz najpierw profil, aby sprawdzić i zarządzać wszystkimi dostępnymi modelami tego dostawcy.',
+    saveAndInspectBtn: 'Zapisz profil i uruchom Inspect',
+    doneBtn: 'Gotowe i Zamknij',
     providerNames: {
       ollama: 'Ollama (Lokalnie)',
       lmstudio: 'LM Studio (Lokalnie)',

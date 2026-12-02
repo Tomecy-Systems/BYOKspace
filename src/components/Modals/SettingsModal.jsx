@@ -128,6 +128,19 @@ export const PROVIDER_OPTIONS = [
     keyHint: 'Anthropic API-Key (sk-ant-...)'
   },
   {
+    id: 'mwapi',
+    name: 'MWAPI',
+    tag: 'Claude / Multi-LLM Gateway',
+    icon: '🔌',
+    endpoint: 'https://api.mwapi.dev/v1/messages',
+    imgEndpoint: '',
+    defaultModel: 'claude-3-7-sonnet',
+    defaultImgModel: '',
+    defaultCapabilities: ['chat'],
+    docsUrl: 'https://mwapi.dev',
+    keyHint: 'MWAPI API-Key aus deinem mwapi.dev Dashboard.'
+  },
+  {
     id: 'openrouter',
     name: 'OpenRouter',
     tag: 'Multi-LLM Hub',

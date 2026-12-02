@@ -34,7 +34,7 @@ const CATEGORIES = [
   { id: 'music', labelKey: 'settings.modelInspectorModal.categories.music', icon: Music, color: 'text-rose-400', listKey: 'musicModels' }
 ];
 
-export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
+export function ModelInspectorContent({ endpoint, onClose, embedded = false }) {
   const { t } = useTranslation();
   const {
     providerModelsCache,
@@ -56,11 +56,9 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
   const [customCategories, setCustomCategories] = useState(['chat']);
   const [customDescription, setCustomDescription] = useState('');
 
-  if (!isOpen || !endpoint) return null;
-
-  const epId = endpoint.id;
-  const epType = (endpoint.type || (endpoint.endpoint?.includes('kie.ai') ? 'kie' : epId)).toLowerCase();
-  const disabledModels = Array.isArray(endpoint.disabledModels) ? endpoint.disabledModels : [];
+  const epId = endpoint?.id || '';
+  const epType = (endpoint?.type || (endpoint?.endpoint?.includes('kie.ai') ? 'kie' : epId)).toLowerCase();
+  const disabledModels = Array.isArray(endpoint?.disabledModels) ? endpoint.disabledModels : [];
 
   // Cache entry for this endpoint
   const cached = providerModelsCache[epId] || providerModelsCache[epType] || {
@@ -127,9 +125,11 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
   }, [allModelsWithCategory, activeTab, statusFilter, searchQuery, disabledModels]);
 
   const handleTriggerDeepScan = async () => {
+    if (!endpoint?.id) return;
     await syncProviderModels(endpoint.id, {
       endpoint: endpoint.endpoint,
       apiKey: endpoint.apiKey,
+      type: endpoint.type,
       customModels: endpoint.customModels || []
     });
   };
@@ -171,17 +171,38 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
   };
   const totalGenerative = counts.chat + counts.image + counts.voice + counts.video + counts.music;
 
+  if (!endpoint) return null;
+
   return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-4xl max-h-[90vh] bg-ide-panel border border-ide-border rounded-2xl shadow-2xl flex flex-col overflow-hidden text-gray-200 font-sans"
-      >
-        
-        {/* 1. Header */}
+    <div className={embedded ? 'flex flex-col text-gray-200 font-sans' : 'relative w-full max-w-4xl max-h-[90vh] bg-ide-panel border border-ide-border rounded-2xl shadow-2xl flex flex-col overflow-hidden text-gray-200 font-sans'}>
+      {/* 1. Header */}
+      {embedded ? (
+        <div className="px-4 py-3 rounded-t-xl border border-ide-border/80 bg-ide-card/60 flex items-center justify-between gap-3 flex-shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="text-xs font-bold text-white truncate">
+              {t('settings.modelInspectorModal.title', { name: endpoint.name })}
+            </span>
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-ide-subpanel border border-ide-border text-gray-400 font-mono">
+              {endpoint.type || t('settings.modelInspectorModal.customTypeFallback')}
+            </span>
+            {disabledModels.length > 0 && (
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-500/10 border border-red-500/30 text-red-300 font-medium">
+                {t('settings.modelInspectorModal.disabledCountBadge', { count: disabledModels.length })}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={handleTriggerDeepScan}
+            disabled={isLoadingModels}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-medium transition-all shadow-sm shrink-0"
+            title={t('settings.modelInspectorModal.deepScanTooltip')}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoadingModels ? 'animate-spin' : ''}`} />
+            <span>{isLoadingModels ? t('settings.modelInspectorModal.scanningBtn') : t('settings.modelInspectorModal.repeatDeepScanBtn')}</span>
+          </button>
+        </div>
+      ) : (
         <div className="p-5 border-b border-ide-border/80 bg-ide-card/60 flex items-start justify-between gap-4 flex-shrink-0">
           <div className="flex items-start gap-3.5 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-xl shrink-0 shadow-sm">
@@ -229,6 +250,7 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
             </button>
           </div>
         </div>
+      )}
 
         {/* 2. Stats Bar: Modality Badges & Filter Overview */}
         <div className="px-5 py-3 border-b border-ide-border/60 bg-ide-subpanel/40 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -596,23 +618,41 @@ export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
         </div>
 
         {/* 6. Footer */}
-        <div className="p-4 border-t border-ide-border/80 bg-ide-panel/80 flex items-center justify-between text-xs text-gray-400 flex-shrink-0">
-          <div className="flex items-center gap-1.5 text-[11px]">
-            <Info className="w-3.5 h-3.5 text-purple-400" />
-            <span>
-              {t('settings.modelInspectorModal.footerInfo')}
-            </span>
+        {!embedded && (
+          <div className="p-4 border-t border-ide-border/80 bg-ide-panel/80 flex items-center justify-between text-xs text-gray-400 flex-shrink-0">
+            <div className="flex items-center gap-1.5 text-[11px]">
+              <Info className="w-3.5 h-3.5 text-purple-400" />
+              <span>
+                {t('settings.modelInspectorModal.footerInfo')}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-1.5 rounded-xl bg-ide-card hover:bg-ide-subpanel border border-ide-border text-xs text-white transition-all shadow-sm"
+            >
+              {t('settings.modelInspectorModal.closeBtn')}
+            </button>
           </div>
+        )}
+    </div>
+  );
+}
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-xl bg-ide-card hover:bg-ide-subpanel border border-ide-border text-xs text-white transition-all shadow-sm"
-          >
-            {t('settings.modelInspectorModal.closeBtn')}
-          </button>
-        </div>
+export default function ModelInspectorModal({ endpoint, isOpen, onClose }) {
+  if (!isOpen || !endpoint) return null;
 
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-4xl"
+      >
+        <ModelInspectorContent endpoint={endpoint} onClose={onClose} embedded={false} />
       </div>
     </div>
   );
