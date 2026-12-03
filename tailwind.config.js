@@ -26,6 +26,9 @@ export default {
       fontFamily: {
         mono: ['JetBrains Mono', 'Fira Code', 'Consolas', 'monospace'],
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+      },
+      fontSize: {
+        xs: ['1rem', { lineHeight: '1.5rem' }]
       }
     },
   },

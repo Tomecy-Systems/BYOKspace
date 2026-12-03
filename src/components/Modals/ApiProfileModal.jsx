@@ -665,17 +665,17 @@ export const PROVIDER_OPTIONS = [
     keyHint: 'OpenCode Console API-Key (oc_sk_...) aus opencode.ai/docs/console/api/inference.'
   },
   {
-    id: 'opencode-local',
-    name: 'OpenCode (Lokal / Free)',
-    tag: 'Lokale Ausführung',
-    icon: '⚡',
-    endpoint: 'http://127.0.0.1:4096/v1/chat/completions',
+    id: 'orcarouter',
+    name: 'OrcaRouter',
+    tag: 'Adaptive Multi-LLM Router',
+    icon: '🐋',
+    endpoint: 'https://api.orcarouter.ai/v1/chat/completions',
     imgEndpoint: '',
-    defaultModel: 'opencode/big-pickle',
+    defaultModel: 'orcarouter/auto',
     defaultImgModel: '',
     defaultCapabilities: ['chat'],
-    docsUrl: 'https://opencode.ai/docs',
-    keyHint: 'Kein API-Key erforderlich. Starte lokal: opencode serve --port 4096 --cors http://localhost:5173'
+    docsUrl: 'https://orcarouter.ai',
+    keyHint: 'OrcaRouter API-Key aus deinem OrcaRouter Dashboard (orcarouter.ai).'
   },
   {
     id: 'demucs',
@@ -846,10 +846,12 @@ export const PROVIDER_MODEL_PRESETS = {
     { value: 'kimi-k2.5', label: 'Kimi K2.5', sublabel: 'OpenCode Inference' },
     { value: 'minimax-m2.5', label: 'MiniMax M2.5', sublabel: 'OpenCode Inference' }
   ],
-  'opencode-local': [
-    { value: 'opencode/big-pickle', label: 'Big Pickle (Free)', sublabel: 'Kostenloses OpenCode-Modell (lokaler Server)' },
-    { value: 'opencode/glm-4.7-free', label: 'GLM 4.7 Free', sublabel: 'Kostenloses OpenCode-Modell (lokaler Server)' },
-    { value: 'opencode/kimi-k2.5-free', label: 'Kimi K2.5 Free', sublabel: 'Kostenloses OpenCode-Modell (lokaler Server)' }
+  orcarouter: [
+    { value: 'orcarouter/auto', label: 'OrcaRouter Auto', sublabel: 'Adaptive Routing • Automatische Modellwahl' },
+    { value: 'openai/gpt-5.1', label: 'GPT-5.1 (OrcaRouter)', sublabel: 'OpenAI Flagship' },
+    { value: 'anthropic/claude-sonnet-5', label: 'Claude Sonnet 5 (OrcaRouter)', sublabel: 'Anthropic' },
+    { value: 'google/gemini-4-argon', label: 'Gemini 4 Argon (OrcaRouter)', sublabel: 'Google' },
+    { value: 'deepseek/deepseek-chat', label: 'DeepSeek Chat (OrcaRouter)', sublabel: 'DeepSeek' }
   ],
   custom: [
     { value: 'gpt-4o', label: 'GPT-4o', sublabel: 'Omni Multimodal' , sublabelKey: 'services.apiProfile.modelSublabels.gpt4o'},
