@@ -56,6 +56,8 @@ describe('Navigation Router & URL Path Routing', () => {
       { path: '/Music/sfx', expectedTab: 'sfx', expectedCanonical: '/Music/Sound-FX' },
       { path: '/Music/Stems', expectedTab: 'stems', expectedCanonical: '/Music/Stems' },
       { path: '/Music/stem-splitter', expectedTab: 'stems', expectedCanonical: '/Music/Stems' },
+      { path: '/Music/Metadata-Editor', expectedTab: 'metadata', expectedCanonical: '/Music/Metadata-Editor' },
+      { path: '/Music/meta-editor', expectedTab: 'metadata', expectedCanonical: '/Music/Metadata-Editor' },
       { path: '/Music/Music-Archive', expectedTab: 'history', expectedCanonical: '/Music/Music-Archive' }
     ];
 

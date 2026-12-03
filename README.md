@@ -9,6 +9,8 @@
 [![i18n](https://img.shields.io/badge/i18n-EN%20%7C%20DE%20%7C%20PL%20%7C%20ES-success)](#-multilingual-support-i18n)
 [![License: Source-Available](https://img.shields.io/badge/License-Source--Available%20(Non--Commercial)-blue.svg)](LICENSE)
 [![Security Policy](https://img.shields.io/badge/Security-Policy%20%26%20Architecture-emerald.svg)](SECURITY.md)
+[![Features (DE)](https://img.shields.io/badge/Features-Overview%20(DE)-purple.svg)](features.md)
+[![Plugin Guide](https://img.shields.io/badge/Plugins-Developer%20Guide-orange.svg)](PLUGINS.md)
 
 ---
 
@@ -58,6 +60,11 @@
 - [Installation & Local Development](#-installation--local-development)
 - [Deployment (Vercel) & Edge Relay](#-deployment-vercel--edge-relay)
 - [License](#-license)
+
+### 📚 Further Documentation
+- **[features.md](features.md)** — Complete feature overview (German)
+- **[PLUGINS.md](PLUGINS.md)** — Plugin developer guide, sandboxing, permissions & API reference
+- **[SECURITY.md](SECURITY.md)** — Security architecture, SSRF defense & responsible disclosure policy
 
 ---
 

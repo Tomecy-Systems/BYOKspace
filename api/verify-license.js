@@ -1,43 +1,35 @@
+import { getSafeCorsHeaders } from './_security.js';
+import { rateLimit, rateLimitHeaders } from './_rateLimit.js';
+
 export const config = {
   runtime: 'edge',
 };
+
+// License verification is the most brute-force-sensitive endpoint: without a
+// limit an attacker could try license keys at machine speed. The window is
+// tight enough to make guessing impractical while leaving ample room for a
+// real user retrying a typo. Fail-open like the other limiters.
+const RL_BUCKET = 'verify-license';
+const RL_LIMIT = 20;
+const RL_WINDOW = 60;
+const UPSTREAM_TIMEOUT_MS = 10_000;
+
+async function fetchWithTimeout(url, options, timeoutMs = UPSTREAM_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
 
 /**
  * Stateless license verification relay for LemonSqueezy and Gumroad Pro plugins.
  * Never logs or persists user license keys.
  */
-function getSafeCorsHeaders(req) {
-  const origin = req.headers.get('origin');
-  const host = req.headers.get('host');
-
-  let allowOrigin = origin || '*';
-  if (origin) {
-    try {
-      const originUrl = new URL(origin);
-      if (
-        originUrl.host === host ||
-        originUrl.hostname === 'localhost' ||
-        originUrl.hostname === '127.0.0.1' ||
-        originUrl.hostname.endsWith('.vercel.app')
-      ) {
-        allowOrigin = origin;
-      }
-    } catch {
-      allowOrigin = 'null';
-    }
-  }
-
-  return {
-    'Access-Control-Allow-Origin': allowOrigin,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
-  };
-}
-
 export default async function handler(req) {
-  const corsHeaders = getSafeCorsHeaders(req);
+  const corsHeaders = getSafeCorsHeaders(req, 'POST, OPTIONS');
 
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders });
@@ -48,6 +40,23 @@ export default async function handler(req) {
       status: 405,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
+  }
+
+  // Brute-force speed bump. A limiter hiccup must never block a legitimate
+  // verification, so this stays fail-open by design.
+  const rl = await rateLimit(req, { bucket: RL_BUCKET, limit: RL_LIMIT, windowSec: RL_WINDOW });
+  if (!rl.allowed) {
+    return new Response(
+      JSON.stringify({ valid: false, error: 'Zu viele Anfragen. Bitte kurz warten und erneut versuchen.' }),
+      {
+        status: 429,
+        headers: {
+          ...corsHeaders,
+          ...rateLimitHeaders(rl, RL_LIMIT),
+          'Content-Type': 'application/json',
+        },
+      }
+    );
   }
 
   try {
@@ -68,7 +77,7 @@ export default async function handler(req) {
       const params = new URLSearchParams({ license_key: licenseKey });
       if (instanceName) params.set('instance_name', instanceName);
 
-      const upstream = await fetch('https://api.lemonsqueezy.com/v1/licenses/validate', {
+      const upstream = await fetchWithTimeout('https://api.lemonsqueezy.com/v1/licenses/validate', {
         method: 'POST',
         headers: {
           Accept: 'application/json',
@@ -114,7 +123,7 @@ export default async function handler(req) {
         increment_uses_count: 'false',
       });
 
-      const upstream = await fetch('https://api.gumroad.com/v2/licenses/verify', {
+      const upstream = await fetchWithTimeout('https://api.gumroad.com/v2/licenses/verify', {
         method: 'POST',
         headers: {
           Accept: 'application/json',
@@ -146,6 +155,15 @@ export default async function handler(req) {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (err) {
+    if (err?.name === 'AbortError') {
+      return new Response(
+        JSON.stringify({ valid: false, error: 'Lizenz-Server antwortet nicht rechtzeitig (Timeout).' }),
+        {
+          status: 504,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        }
+      );
+    }
     return new Response(JSON.stringify({ valid: false, error: `Lizenzprüfung fehlgeschlagen: ${err.message}` }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

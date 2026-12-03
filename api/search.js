@@ -1,41 +1,21 @@
 import { searchWeb } from './_searchHelper.js';
+import { getSafeCorsHeaders } from './_security.js';
+import { rateLimit, rateLimitHeaders } from './_rateLimit.js';
 
 export const config = {
   runtime: 'edge',
 };
 
-function getSafeCorsHeaders(req) {
-  const origin = req.headers.get('origin');
-  const host = req.headers.get('host');
-
-  let allowOrigin = origin || '*';
-  if (origin) {
-    try {
-      const originUrl = new URL(origin);
-      if (
-        originUrl.host === host ||
-        originUrl.hostname === 'localhost' ||
-        originUrl.hostname === '127.0.0.1' ||
-        originUrl.hostname.endsWith('.vercel.app')
-      ) {
-        allowOrigin = origin;
-      }
-    } catch {
-      allowOrigin = 'null';
-    }
-  }
-
-  return {
-    'Access-Control-Allow-Origin': allowOrigin,
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
-  };
-}
+// Each search fans out to outbound requests (DuckDuckGo + Wikipedia fallback),
+// so an unlimited endpoint is a free scraping proxy and risks the deployment
+// IP getting blocked upstream. The window is generous for real interactive use
+// but caps automated abuse. Fail-open like the other limiters.
+const RL_BUCKET = 'search';
+const RL_LIMIT = 30;
+const RL_WINDOW = 60;
 
 export default async function handler(req) {
-  const corsHeaders = getSafeCorsHeaders(req);
+  const corsHeaders = getSafeCorsHeaders(req, 'GET, POST, OPTIONS');
 
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders });
@@ -46,6 +26,23 @@ export default async function handler(req) {
       status: 405,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
+  }
+
+  // Fail-open rate limit. A limiter hiccup must never bounce a legitimate
+  // search, so any limiter error allows the request through.
+  const rl = await rateLimit(req, { bucket: RL_BUCKET, limit: RL_LIMIT, windowSec: RL_WINDOW });
+  if (!rl.allowed) {
+    return new Response(
+      JSON.stringify({ error: 'Rate limit exceeded. Please slow down and retry shortly.', results: [] }),
+      {
+        status: 429,
+        headers: {
+          ...corsHeaders,
+          ...rateLimitHeaders(rl, RL_LIMIT),
+          'Content-Type': 'application/json',
+        },
+      }
+    );
   }
 
   try {

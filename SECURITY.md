@@ -88,7 +88,7 @@ Wir nehmen die Sicherheit von Byokspace sehr ernst. Wenn Sie eine Sicherheitslü
 2. **Manipulierte Drittanbieter-Plugins:** Ein Community-Plugin könnte versuchen, auf Host-DOM oder Speicher zuzugreifen ➔ **Abgewehrt durch `iframe sandbox="allow-scripts"` ohne `allow-same-origin` + DOM-Sanitization**.
 3. **Server-Side Request Forgery (SSRF):** Ein Angreifer versucht über `/api/chat` interne Netzwerke oder Cloud-Metadaten abzufragen ➔ **Abgewehrt durch mehrstufige IP- und Host-Validierung**.
 4. **Klartext-Exfiltration:** API-Keys werden über unsicheres HTTP gesendet ➔ **Abgewehrt durch strikte HTTPS-Validierung**.
-5. **Clickjacking:** Byokspace wird in einem fremden Iframe eingebettet ➔ **Abgewehrt durch `X-Frame-Options: DENY`**.
+5. **Clickjacking:** Einbettung von Byokspace in fremde Iframes ➔ **Empfehlung: `X-Frame-Options: DENY` bzw. `frame-ancestors 'none'` am Hosting-/Proxy-Layer setzen** (derzeit nicht über `vercel.json` erzwungen).
 
 ---
 
@@ -203,15 +203,17 @@ Dateizugriffe erfolgen über die standardisierte Chromium `File System Access AP
 
 ## 10. HTTP-Sicherheitsheader (CSP, Anti-Clickjacking)
 
-Über `vercel.json` werden bei jeder Auslieferung der Web-App folgende HTTP-Sicherheitsheader gesetzt:
+In der aktuellen `vercel.json` sind ausschließlich SPA-Rewrites (`/api/(.*)` und `/(.*)`) konfiguriert; restriktive Security-Header wurden entfernt, da sie das Laden externer Provider-/Media-Ressourcen blockiert haben.
 
-| Header | Wert / Zweck |
+Für produktive Deployments empfiehlt sich bei Bedarf die gezielte Konfiguration folgender Header auf Hosting- oder Reverse-Proxy-Ebene:
+
+| Header | Empfohlener Wert / Zweck |
 | :--- | :--- |
 | **`X-Frame-Options`** | `DENY` — Verhindert Clickjacking-Angriffe durch Einbettung in fremde Iframes. |
 | **`X-Content-Type-Options`** | `nosniff` — Verhindert MIME-Type-Sniffing im Browser. |
 | **`Referrer-Policy`** | `strict-origin-when-cross-origin` — Verhindert Leakage von Pfadparametern. |
 | **`Permissions-Policy`** | `camera=(), geolocation=(), microphone=(self)` — Schränkt ungenutzte Hardware ein. |
-| **`Content-Security-Policy`** | Restriktive Richtlinie für Skripte, Styles, Frames (`blob:`/`data:` für Sandbox-Iframes) und Connects. |
+| **`Content-Security-Policy`** | Auf die genutzten Provider-Endpunkte und `blob:`/`data:`-Sandbox-Iframes abgestimmte Richtlinie. |
 
 ---
 

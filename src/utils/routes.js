@@ -45,6 +45,7 @@ export const AREA_ROUTE_CONFIG = {
       'audio-to-prompt': { canonical: 'Audio-to-Prompt', aliases: ['audio-to-prompt', 'audio2prompt', 'analyse', 'analysis'] },
       'sfx': { canonical: 'Sound-FX', aliases: ['sound-fx', 'soundfx', 'sfx', 'jingles', 'effects'] },
       'stems': { canonical: 'Stems', aliases: ['stems', 'stems-remix', 'splitter', 'stem-splitter', 'remix'] },
+      'metadata': { canonical: 'Metadata-Editor', aliases: ['metadata', 'meta-editor', 'metadata-editor', 'tags', 'id3', 'tag-editor'] },
       'history': { canonical: 'Music-Archive', aliases: ['music-archive', 'history', 'archiv', 'archive', 'tracks'] }
     }
   },

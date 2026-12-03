@@ -6,6 +6,26 @@
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
+// Highest valid Unicode code point. Anything above this makes
+// String.fromCodePoint throw a RangeError, so we must reject it.
+const MAX_CODE_POINT = 0x10ffff;
+
+/**
+ * Safely converts a numeric character reference to its string form.
+ * Out-of-range or malformed values collapse to an empty string instead of
+ * throwing, so a manipulated upstream response cannot crash the parser.
+ */
+function safeFromCodePoint(code) {
+  if (!Number.isFinite(code) || code < 0 || code > MAX_CODE_POINT) return '';
+  // Surrogate range is not a valid standalone code point.
+  if (code >= 0xd800 && code <= 0xdfff) return '';
+  try {
+    return String.fromCodePoint(code);
+  } catch {
+    return '';
+  }
+}
+
 export function decodeHtmlEntities(str = '') {
   if (!str) return '';
   return str
@@ -15,14 +35,8 @@ export function decodeHtmlEntities(str = '') {
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
     .replace(/&nbsp;/g, ' ')
-    .replace(/&#(\d+);/g, (_, dec) => {
-      const code = parseInt(dec, 10);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : '';
-    })
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
-      const code = parseInt(hex, 16);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : '';
-    });
+    .replace(/&#(\d+);/g, (_, dec) => safeFromCodePoint(parseInt(dec, 10)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => safeFromCodePoint(parseInt(hex, 16)));
 }
 
 function cleanText(html = '') {
