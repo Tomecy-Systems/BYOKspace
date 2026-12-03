@@ -3,7 +3,6 @@ import { imageStudioPlugin } from './imageStudioPlugin';
 import { voiceStudioPlugin } from './voiceStudioPlugin';
 import { videoStudioPlugin } from './videoStudioPlugin';
 import { musicStudioPlugin } from './musicStudioPlugin';
-import { musicMetadataEditorPlugin } from './musicMetadataEditorPlugin';
 import { workflowHubPlugin } from './workflowHubPlugin';
 
 export {
@@ -12,7 +11,6 @@ export {
   voiceStudioPlugin,
   videoStudioPlugin,
   musicStudioPlugin,
-  musicMetadataEditorPlugin,
   workflowHubPlugin
 };
 
@@ -22,6 +20,5 @@ export const BUILTIN_CORE_PLUGINS = [
   voiceStudioPlugin,
   videoStudioPlugin,
   musicStudioPlugin,
-  musicMetadataEditorPlugin,
   workflowHubPlugin
 ];

@@ -28,7 +28,7 @@ export default {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
       },
       fontSize: {
-        xs: ['1rem', { lineHeight: '1.5rem' }]
+        xs: ['0.8rem', { lineHeight: '1.5rem' }]
       }
     },
   },
