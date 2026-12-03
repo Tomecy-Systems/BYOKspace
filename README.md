@@ -1,4 +1,4 @@
-# <img src="byokspace_logo.png" alt="Byokspace Logo" width="36" height="36" style="vertical-align: middle; display: inline-block; margin-right: 8px; border-radius: 8px;" /> Byokspace v0.25 (Beta)
+# <img src="public/byokspace_logo_white.png" alt="Byokspace Logo" width="36" height="36" style="vertical-align: middle; display: inline-block; margin-right: 8px; border-radius: 8px;" /> Byokspace v0.25 (Beta)
 
 > **Portable Web-based AI Operating Environment & Creative Studio** featuring native local file system access (Chromium File System Access API), an AI Pair Programmer with native **Tool Calling (`write_file`)**, automatic **Token Limit Continuation**, **Snapshot Undo System**, visual **Workflow Hub (Node DAG Engine / n8n Adapter)**, and a complete creative suite for **Image, Voice, Video & Music Studio**.
 
@@ -39,7 +39,6 @@
 
 - [Privacy & Transparency (Zero Third-Party Access)](#-100-privacy--transparency-where-are-your-keys--data-stored)
 - [Overview & Highlights](#-overview--highlights)
-- [Architecture & Modules](#-architecture--modules)
   - [1. Code (Code Studio & AI Pair Programmer)](#1-code-code-studio--ai-pair-programmer)
   - [2. Chat (Multi-Model Chat)](#2-chat-multi-model-chat)
   - [3. Images (Creative Image Studio)](#3-images-creative-image-studio)
@@ -74,82 +73,7 @@ Byokspace unifies cutting-edge generative AI models and production developer too
 6. **Video (Video Studio):** Cinematics and video generation (Kling, Runway, Luma, MiniMax, Wan 2.1).
 7. **Music (Music & SFX Studio):** Text-to-Song generation via Suno AI, Stem Separation, and audio analysis.
 8. **BYOK (Bring Your Own Key):** No mandatory subscriptions. Use your own API keys or run completely free and offline with Ollama or LM Studio.
-9. **100% Multilingual (i18n):** Fully localized in English, German, Polish, and Spanish with live language switching.
-
----
-
-## 🚀 Architecture & Modules
-
-Switch seamlessly between all modules and studios using the top navigation header:
-
-```mermaid
-flowchart TD
-    Nav["🌌 Byokspace Navigation Header"]
-
-    subgraph CodeArea["💻 1. Code (Code Studio & AI Pair Programmer)"]
-        direction TB
-        B["Code Studio & Editor"] --> B1["Chromium File System API"]
-        B --> B2["CodeMirror 6 Multi-Tab Editor"]
-        B --> B3["Direct Local Read/Write Engine"]
-        B --> CP["AI Pair Programmer"]
-        CP --> CP1["Autonomous Tool Calling (write_file)"]
-        CP --> CP2["Snapshot Undo & Revert History"]
-        CP --> CP3["Automatic Token Limit Continuation"]
-        CP --> CP4["In-Editor Split View & Diffs"]
-    end
-
-    subgraph ChatArea["💬 2. Chat (Multi-Model Chat)"]
-        direction TB
-        PC["Chat"] --> PC1["Multi-Model Roles & Personas"]
-        PC --> PC2["Architecture Planning & Strategy"]
-        PC --> PC3["Dual Mode (Architect ➔ Coder Handoff)"]
-        PC --> PC4["Parallel Mode (Side-by-Side Model Duel)"]
-    end
-
-    subgraph ImageArea["🎨 3. Images (Creative Image Studio)"]
-        direction TB
-        C["Images"] --> C1["txt2img & img2img"]
-        C --> C2["Inpainting & Auto-Masking"]
-        C --> C3["Virtual Wardrobe (Clothes Swap)"]
-        C --> C4["LoRA & Safetensors"]
-    end
-
-    subgraph FlowArea["⚡ 4. Workflows (Workflow Hub)"]
-        direction TB
-        G["Workflows"] --> G1["React Flow Canvas"]
-        G --> G2["n8n Workflow Adapter (Import/Export)"]
-        G --> G3["Autonomous DAG Runner Engine"]
-    end
-
-    subgraph VoiceArea["🎙️ 5. Voice (Voice Studio)"]
-        direction TB
-        D["Voice"] --> D1["Whisper Speech-to-Text"]
-        D --> D2["ElevenLabs & Cloud TTS"]
-        D --> D3["Voice Archive & History"]
-    end
-
-    subgraph VideoArea["🎬 6. Video (Video Studio)"]
-        direction TB
-        E["Video"] --> E1["Text-to-Video & Image-to-Video"]
-        E --> E2["Kling / Runway / Luma / MiniMax"]
-        E --> E3["Task Polling & Cinema Player"]
-    end
-
-    subgraph MusicArea["🎵 7. Music (Music & SFX Studio)"]
-        direction TB
-        F["Music"] --> F1["Suno AI Text-to-Song (v3.5 / v4)"]
-        F --> F2["AI Lyrics Generator & Suno Tags"]
-        F --> F3["Stem Splitter & Audio Analysis"]
-    end
-
-    Nav --> CodeArea
-    CodeArea --> ChatArea
-    ChatArea --> ImageArea
-    ImageArea --> FlowArea
-    FlowArea --> VoiceArea
-    VoiceArea --> VideoArea
-    VideoArea --> MusicArea
-```
+9. **100% Multilingual (i18n) & Mobile-Friendly:** Fully localized in English, German, Polish, and Spanish with live language switching, responsive drawer, swipeable tabs, and a dedicated Mobile Bottom Navigation bar.
 
 ---
 
@@ -168,6 +92,7 @@ flowchart TD
   * Standard keyboard shortcuts (e.g. `Ctrl + S` to save immediately).
 * **Integrated AI Pair Programmer:**
   * **Autonomous Tool Calling:** Directly invokes native workspace functions (`write_file`, `read_file`, `list_files`) to generate and modify files on disk.
+  * **Image Import & Clipboard Paste (`Ctrl + V`):** Attach screenshots or reference images directly in the Pair Programmer with automatic Vision model enforcement.
   * **Snapshot Undo System:** Takes instant memory snapshots before modifying or creating files. One-click rollback via **`↩️ Revert All Changes`** or individual file revert badges.
   * **Automatic Token Limit Continuation:** Seamlessly detects `finish_reason: "length"` during extensive file writes and auto-continues generating without interrupting the flow.
 * **Flexible Layout Options:** Run in **Full Stage** mode for a maximized, distraction-free code editor, or combine with the Pair Programmer in **Split View** side-by-side.
@@ -189,6 +114,7 @@ flowchart TD
 * **Multi-Model Collaboration Modes:**
   * **Dual Mode (Handoff):** The Architect model crafts the plan and seamlessly hands it over to the Lead Developer model to implement.
   * **Parallel Mode (Model Duel):** Send the exact same prompt simultaneously to two different frontier models (e.g., Claude 3.7 vs. DeepSeek V3) to compare reasoning and outputs side-by-side.
+* **Image Import & Vision Enforcement:** Attach images or paste screenshots (`Ctrl + V`) directly into conversations with automatic Vision-capable model checks.
 * **Standalone Core Plugin:** Can be toggled on or off at any time in the Plugin Manager (`🧩`).
 
 ---
@@ -278,6 +204,7 @@ Generate dynamic cinematics from text descriptions or still images:
 * **Text-to-Video & Image-to-Video:**
   * Supported state-of-the-art models: **Kling 1.5 Video**, **Runway Gen-3 Alpha**, **Luma Dream Machine**, **Hailuo MiniMax**, and **Wan 2.1**.
   * Motion parameters: Prompt, Negative Prompt, Aspect Ratio (`16:9`, `9:16`, `1:1`), duration (5s / 10s), and camera motion dynamics.
+  * Automatic base64 reference & last-frame image upload, capability-aware payloads, and automatic 422 retry handling.
 * **Asynchronous Task Polling:**
   * Non-blocking background status checking using task IDs.
 * **Cinema Video Player:**
@@ -299,6 +226,9 @@ A dedicated environment for song composition and audio engineering:
   * Short sound effects and ambient atmospheric layers for apps, games, or videos (AudioGen, Stable Audio).
 * **Stem Separator (Demucs Integration):**
   * Split full audio tracks into isolated stems: Vocals, Drums, Bass, and Other Instruments.
+* **Music Metadata Editor & High-Quality Export:**
+  * Edit **MP3 ID3v2.3** and **WAV RIFF/ID3** metadata, embed cover art, and export JSON/cover files.
+  * High-quality audio export in **MP3 (320 kbps / 48 kHz)** and **WAV (24-bit / 48 kHz)**.
 * **Audio-to-Prompt & Music Analysis:**
   * Analyze existing tracks for tempo (BPM), musical key, mood, and instrument composition to craft matching prompts.
 
@@ -363,9 +293,12 @@ All credentials remain stored strictly on your local browser (`localStorage`) an
 * 🐳 **DeepSeek:** `deepseek-chat` (V3), `deepseek-reasoner` (R1) with native tool calling
 * 🧠 **Anthropic Claude:** `claude-3-7-sonnet`, `claude-3-5-sonnet`, `claude-3-5-haiku`
 * ⚡ **Cloudflare Workers AI:** SDXL Base, SDXL Lightning, Flux Schnell, SD 1.5 Inpainting, Llama 3.3, Qwen 2.5 Coder
-* 🌐 **Requesty AI:** Universal multi-model router for all leading models
+* 🌐 **Requesty AI & MWAPI:** Universal multi-model routers for leading cloud models
+* 🎬 **Kie.ai:** Unified gateway for image, video, voice, and Suno music generation
 * 🎨 **Civitai & Stability AI:** Checkpoints (SD 1.5 / SDXL) and REST endpoints
 * 💻 **Local & Custom Endpoints (100% Offline):** Full compatibility with **Ollama**, **LM Studio**, **LocalAI**, **vLLM**
+
+Models are automatically hidden when no matching API is connected, and API profile setup includes a dedicated **Model Inspect** step to verify capabilities and pricing upfront.
 
 ---
 
@@ -472,12 +405,13 @@ Byokspace/
 │   │   ├── ImageStudio/          # Image Studio (Canvas, Inpainting, Wardrobe, LoRA)
 │   │   ├── VoiceStudio/          # Voice Studio (Whisper STT, ElevenLabs TTS, Player)
 │   │   ├── VideoStudio/          # Video Studio (Kling, Runway, Luma, Cinema Player)
-│   │   ├── MusicStudio/          # Music Studio (Suno AI, Stem Separator, Lyrics Gen)
-│   │   ├── Modals/               # Settings, Profiles, Plugins & FAQ dialogs
-│   │   ├── Chat.jsx              # AI Pair Programmer (Tool Calling & Undo in Code module)
+│   │   ├── MusicStudio/          # Music Studio (Suno AI, Stem Separator, Metadata Editor, Lyrics Gen)
+│   │   ├── Modals/               # Settings, Profiles (with Model Inspect), Plugins & FAQ dialogs
+│   │   ├── Chat.jsx              # AI Pair Programmer (Tool Calling, Vision Paste & Undo in Code module)
 │   │   ├── Editor.jsx            # CodeMirror 6 Multi-Tab Editor
 │   │   ├── Header.jsx            # Brand Navigation, Studio switchers & Language selector
-│   │   ├── PartnerChat.jsx       # Chat module component (Multi-Model & Roles)
+│   │   ├── MobileBottomNav.jsx   # Responsive mobile bottom navigation bar
+│   │   ├── PartnerChat.jsx       # Chat module component (Multi-Model, Vision Paste & Roles)
 │   │   └── Sidebar.jsx           # File tree, Workflow Explorer & Navigation
 │   ├── context/
 │   │   ├── AppContext.jsx        # Global State (Keys, Endpoints, Snapshots)
@@ -494,7 +428,9 @@ Byokspace/
 │   ├── utils/
 │   │   ├── aiTools.js            # Workspace tool calling (write_file, read_file)
 │   │   ├── api.js                # Multi-provider streaming AI client
+│   │   ├── audioExportService.js # High-quality MP3 (320kbps) & WAV (24-bit) audio export
 │   │   ├── fileSystem.js         # Chromium File System Access API wrapper
+│   │   ├── imageAttachment.js    # Image import & Ctrl+V paste with Vision enforcement
 │   │   ├── localDB.js            # IndexedDB persistent storage
 │   │   ├── musicService.js       # Suno AI & audio processing helpers
 │   │   ├── videoService.js       # Video generation polling engine
@@ -503,7 +439,9 @@ Byokspace/
 │   └── main.jsx                  # React 18 entry point
 ├── tests/                        # Node.js test suites
 ├── package.json                  # Dependencies & scripts
+├── features.md                   # German feature overview
 ├── PLUGINS.md                    # In-depth Plugin Developer Guide
+├── SECURITY.md                   # Security policy & architecture
 └── README.md                     # Documentation
 ```
 

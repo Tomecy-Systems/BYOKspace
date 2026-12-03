@@ -15,6 +15,7 @@
   - Tastaturkürzel (z. B. `Ctrl + S` zum direkten Speichern).
 - **Integrierter AI Pair Programmer:**
   - **Autonomes Tool Calling:** Native Workspace-Funktionen (`write_file`, `read_file`, `list_files`) zum direkten Erstellen und Bearbeiten von Dateien.
+  - **Bildanhänge & Vision-Erzwingung:** Direkter Bildimport sowie `Ctrl + V`-Paste aus der Zwischenablage mit automatischer Prüfung/Erzwingung eines Vision-fähigen Modells.
   - **Snapshot Undo System:** Automatische In-Memory-Snapshots vor jeder KI-Änderung mit Ein-Klick-Rollback (`Revert All Changes`) oder dateiweisem Zurücksetzen.
   - **Automatic Token Limit Continuation:** Erkennt automatisch `finish_reason: "length"` bei großen Dateien und setzt die Generierung nahtlos fort.
 - **Flexible Layouts:** Wechsel zwischen **Full Stage** (maximierter Editor) und **Split View** (Editor + Pair Programmer nebeneinander).
@@ -32,7 +33,7 @@
 - **Multi-Model-Kollaboration:**
   - **Dual Mode (Handoff):** Ein Architect-Modell erstellt den Plan und übergibt ihn nahtlos an das Coder-Modell zur Umsetzung.
   - **Parallel Mode (Model Duel):** Sendet denselben Prompt gleichzeitig an zwei verschiedene Modelle (z. B. Claude vs. DeepSeek) für den direkten Side-by-Side-Vergleich.
-- **Web-Suche & Bildanhänge:** Unterstützung für Web-Search-Integration und Multimodale Eingaben (Bilder im Chat).
+- **Web-Suche & Bildanhänge:** Unterstützung für Web-Search-Integration sowie multimodale Eingaben (Bildimport und `Ctrl + V`-Paste mit automatischer Vision-Modell-Erzwingung).
 
 ---
 
@@ -61,8 +62,8 @@
 ---
 
 ## 6. 🎬 Video Studio
-- **Text-to-Video & Image-to-Video:** Erstellung von Videos aus Textprompts oder Referenzbildern.
-- **Unterstützte Modelle/Provider:** Kling, Runway, Luma, MiniMax, Wan 2.1 u. a.
+- **Text-to-Video & Image-to-Video:** Erstellung von Videos aus Textprompts oder Referenz- bzw. Last-Frame-Bildern (inkl. automatischem Upload von Base64-Bildern vor der Generierung).
+- **Unterstützte Modelle/Provider:** Kling, Runway, Luma, MiniMax, Wan 2.1 u. a. mit capability-aware Payloads und automatischem 422-Retry.
 - **Task Polling & Cinema Player:** Asynchrone Statusabfrage laufender Render-Jobs, Video-Historie und integrierter Cinema Player.
 
 ---
@@ -71,7 +72,8 @@
 - **Text-to-Song (Suno AI):** Musikgenerierung (u. a. Suno v3.5 / v4) inklusive Sound-FX-Tab.
 - **AI Lyrics Generator & Suno Tags:** KI-gestützte Songtext-Erstellung mit passenden Struktur- und Stil-Tags.
 - **Stem Splitter:** Auftrennung von Musikstücken in einzelne Spuren (Vocals, Drums, Bass, Instrumente).
-- **Audio-to-Prompt, Metadaten-Editor & Audio-Analyse:** Analyse bestehender Audiodateien, Prompt-Extraktion, Tag-Bearbeitung und Export-Funktionen.
+- **Music Metadata Editor & High-Quality Export:** Bearbeitung von **MP3 ID3v2.3**- und **WAV RIFF/ID3**-Metadaten inkl. Cover-Art, JSON-/Cover-Export sowie Audio-Export in **MP3 (320 kbps / 48 kHz)** und **WAV (24-bit / 48 kHz)**.
+- **Audio-to-Prompt & Audio-Analyse:** Analyse bestehender Audiodateien, Prompt-Extraktion und Export-Funktionen.
 
 ---
 
@@ -82,8 +84,8 @@
 ---
 
 ## 9. 🔑 BYOK, Provider, Pricing & Datenschutz
-- **Bring Your Own Key (BYOK):** Keine Pflicht-Abonnements; Nutzung eigener API-Keys (OpenAI, Anthropic, DeepSeek, Kie, ElevenLabs u. v. m.) oder komplett kostenlos und offline mit lokalen Endpunkten (**Ollama**, **LM Studio**).
-- **Transparentes Model Pricing & Daily Sync:** Tägliche Synchronisation aktueller Modellpreise sowie ein **Model Inspector** zur Einsicht von Fähigkeiten und Kosten.
+- **Bring Your Own Key (BYOK):** Keine Pflicht-Abonnements; Nutzung eigener API-Keys (**OpenAI**, **Anthropic**, **DeepSeek**, **Kie.ai**, **MWAPI**, **ElevenLabs**, **Requesty**, **Cloudflare** u. v. m.) oder komplett kostenlos und offline mit lokalen Endpunkten (**Ollama**, **LM Studio**). Modelle werden automatisch ausgeblendet, solange keine passende API verbunden ist.
+- **API-Profile & Model Inspector:** Integrierter **Model-Inspect-Schritt** direkt bei der Einrichtung von API-Profilen sowie tägliche Synchronisation aktueller Modellpreise zur Einsicht von Fähigkeiten und Kosten.
 - **100 % Clientseitiger Datenschutz:**
   - API-Keys liegen ausschließlich im lokalen Browser (`localStorage`).
   - Chats, Snapshots und generierte Medien liegen lokal in `IndexedDB`.
@@ -94,5 +96,5 @@
 
 ## 10. 🌍 Mehrsprachigkeit (i18n) & UI/UX
 - **Live-Sprachwechsel:** Vollständig lokalisiert in **Deutsch (DE)**, **Englisch (EN)**, **Polnisch (PL)** und **Spanisch (ES)**.
-- **Responsive Design:** Desktop-Navigation über den Header sowie angepasste **Mobile Bottom Navigation** für kleinere Bildschirme.
+- **Responsive Design & Mobile UX:** Desktop-Navigation über den Header sowie angepasste **Mobile Bottom Navigation**, responsiver Drawer, wischbare Tabs (Swipeable Tabs) und Touch-Steuerung für kleinere Bildschirme.
 - **Import/Export & Backup:** Lokale Sicherung und Wiederherstellung von Einstellungen, API-Profilen und Projekten.
