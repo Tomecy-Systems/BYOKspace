@@ -11,6 +11,7 @@ import SettingsView from './components/Settings/SettingsView';
 import ApiProfileModal from './components/Modals/ApiProfileModal';
 import PermissionModal from './components/Modals/PermissionModal';
 import FaqModal from './components/Modals/FaqModal';
+import RecommendedAiModal from './components/Modals/RecommendedAiModal';
 import ImportExportModal from './components/Modals/ImportExportModal';
 import PluginsModal from './components/Modals/PluginsModal';
 import ImageModal from './components/Modals/ImageModal';
@@ -370,6 +371,7 @@ function AppContent() {
       />
       <PermissionModal />
       <FaqModal />
+      <RecommendedAiModal />
       <ImportExportModal />
       <PluginsModal />
       <ImageModal />

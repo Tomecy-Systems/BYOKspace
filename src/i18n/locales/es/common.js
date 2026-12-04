@@ -66,6 +66,8 @@ export default {
     accessTooltip: 'Haz clic para gestionar permisos de disco',
     settings: 'Ajustes',
     settingsTooltip: 'Ajustes y configuración de API',
+    recommendedAiApi: 'Recommended AI-API',
+    recommendedAiApiTooltip: 'APIs de IA recomendadas',
     languageTooltip: 'Cambiar idioma de la aplicación',
     languageMenuLabel: 'Idioma'
   },

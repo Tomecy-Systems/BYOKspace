@@ -513,5 +513,11 @@ export default {
       demucs: 'Optional API key (Bearer Token) for your Demucs server.',
       custom: 'API key for your custom endpoint.'
     }
+  },
+  recommendedAiModal: {
+    title: 'Recommended AI-API',
+    subtitle: 'Recommended AI APIs for BYOKspace.',
+    openWebsite: 'Open Website',
+    closeTooltip: 'Close'
   }
 };

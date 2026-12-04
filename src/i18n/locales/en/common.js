@@ -66,6 +66,8 @@ export default {
     accessTooltip: 'Click to manage disk permissions',
     settings: 'Settings',
     settingsTooltip: 'Settings & API Configuration',
+    recommendedAiApi: 'Recommended AI-API',
+    recommendedAiApiTooltip: 'Recommended AI APIs',
     languageTooltip: 'Change application language',
     languageMenuLabel: 'Language'
   },

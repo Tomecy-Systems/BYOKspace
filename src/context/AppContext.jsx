@@ -2093,6 +2093,7 @@ export function AppProvider({ children }) {
 
   const [isPermissionsOpen, setIsPermissionsOpen] = useState(false);
   const [isFaqOpen, setIsFaqOpen] = useState(false);
+  const [isRecommendedAiOpen, setIsRecommendedAiOpen] = useState(false);
   const [isImportExportOpen, setIsImportExportOpen] = useState(false);
   const [isLoraModalOpen, setIsLoraModalOpen] = useState(false);
   const [previewImageModal, setPreviewImageModal] = useState(null); // Selected image item to display in modal
@@ -2783,6 +2784,7 @@ export function AppProvider({ children }) {
       apiProfileModalState, openApiProfileModal, closeApiProfileModal,
       isPermissionsOpen, setIsPermissionsOpen,
       isFaqOpen, setIsFaqOpen,
+      isRecommendedAiOpen, setIsRecommendedAiOpen,
       isImportExportOpen, setIsImportExportOpen,
       isLoraModalOpen, setIsLoraModalOpen,
       imagePrompt, setImagePrompt, insertTriggerWords,

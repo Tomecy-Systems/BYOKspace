@@ -45,6 +45,7 @@ export default function Header() {
     permissions,
     setIsPermissionsOpen,
     setIsFaqOpen,
+    setIsRecommendedAiOpen,
     setIsImportExportOpen,
     setIsSettingsOpen,
     projectName,
@@ -213,6 +214,17 @@ export default function Header() {
 
         {/* Desktop Actions (hidden on mobile, moved into Mobile Menu) */}
         <div className="hidden md:flex items-center gap-2">
+          {/* Recommended AI-API Button */}
+          <button
+            type="button"
+            onClick={() => setIsRecommendedAiOpen(true)}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-orange-600 hover:bg-orange-500 text-white border border-orange-500 shadow-sm transition-colors whitespace-nowrap"
+            title={t('common.header.recommendedAiApiTooltip')}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-white" />
+            <span>{t('common.header.recommendedAiApi')}</span>
+          </button>
+
           {/* Language Switcher */}
           <LanguageSelector variant="compact" />
 
@@ -316,6 +328,19 @@ export default function Header() {
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
+
+              {/* Recommended AI-API */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsRecommendedAiOpen(true);
+                  setIsMobileMenuOpen(false);
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl bg-orange-600/20 hover:bg-orange-600/30 text-orange-300 border border-orange-500/40 text-xs font-semibold text-left transition-colors"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-orange-400" />
+                <span>{t('common.header.recommendedAiApi')}</span>
+              </button>
 
               {/* Language Selector */}
               <div className="px-2 py-1 flex items-center justify-between">

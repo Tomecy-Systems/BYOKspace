@@ -66,6 +66,8 @@ export default {
     accessTooltip: 'Klicken, um Dateisystem-Berechtigungen zu verwalten',
     settings: 'Einstellungen',
     settingsTooltip: 'Einstellungen & API-Konfiguration',
+    recommendedAiApi: 'Recommended AI-API',
+    recommendedAiApiTooltip: 'Empfohlene AI-APIs',
     languageTooltip: 'App-Sprache ändern',
     languageMenuLabel: 'Sprache'
   },
