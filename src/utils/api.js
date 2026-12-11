@@ -745,7 +745,7 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
   };
 
   const messageList = [
-    ...(effectiveSysPrompt ? [{ role: 'system', content: effectiveSysPrompt }] : []),
+    ...(sysPrompt ? [{ role: 'system', content: sysPrompt }] : []),
     ...cleanMessages
   ];
 
@@ -1078,6 +1078,10 @@ async function executeStreamFetch({
             || json.response?.output?.[0]?.content?.[0]?.text
             || '';
           if (delta) {
+            // Skip duplicate full-message chunks emitted by some gateways (e.g. Kie.ai Grok)
+            if (delta.length >= 20 && accumulated.endsWith(delta)) {
+              continue;
+            }
             accumulated += delta;
 
             // Repetition Loop Protection: intercept runaway token degeneration
@@ -1398,7 +1402,7 @@ export async function streamChatCompletion({
   }
 
   const messageList = [
-    ...(effectiveSysPrompt ? [{ role: 'system', content: effectiveSysPrompt }] : []),
+    ...(sysPrompt ? [{ role: 'system', content: sysPrompt }] : []),
     ...cleanMessages
   ];
 
