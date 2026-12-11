@@ -184,6 +184,19 @@ export const PROVIDER_OPTIONS = [
     keyHint: 'OpenRouter API-Key (sk-or-...)'
   },
   {
+    id: '1min-ai',
+    name: '1min.AI',
+    tag: 'All-in-One AI Hub',
+    icon: '⚡',
+    endpoint: 'https://api.1min.ai/openai/v1/chat/completions',
+    imgEndpoint: '',
+    defaultModel: 'gpt-4o-mini',
+    defaultImgModel: '',
+    defaultCapabilities: ['chat'],
+    docsUrl: 'https://docs.1min.ai/docs/api',
+    keyHint: '1min.AI API-Key (für OpenAI-kompatiblen /openai/v1 Endpunkt)'
+  },
+  {
     id: 'together',
     name: 'Together AI',
     tag: 'Open-Weights Cloud',
@@ -756,6 +769,12 @@ export const PROVIDER_MODEL_PRESETS = {
     { value: 'qwen/qwen-2-audio-7b-instruct', label: 'Qwen 2 Audio 7B Instruct', sublabel: 'Audio-Analyse & Verstehen' },
     { value: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash', sublabel: 'OpenRouter' },
     { value: 'openai/gpt-4o', label: 'GPT-4o', sublabel: 'OpenRouter' }
+  ],
+  '1min-ai': [
+    { value: 'gpt-4o-mini', label: 'GPT-4o mini', sublabel: '1min.AI' },
+    { value: 'gpt-4o', label: 'GPT-4o', sublabel: '1min.AI' },
+    { value: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet', sublabel: '1min.AI' },
+    { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', sublabel: '1min.AI' }
   ],
   ollama: [
     { value: 'llama3.3', label: 'Llama 3.3', sublabel: 'Lokales Standardmodell' },

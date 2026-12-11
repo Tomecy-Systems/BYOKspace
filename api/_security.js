@@ -176,6 +176,7 @@ const DEFAULT_ALLOWED_CHAT_HOSTS = [
   'ai21.com',
   'voyageai.com',
   'jina.ai',
+  '1min.ai',
 ];
 
 function getAllowedChatHosts() {
