@@ -778,17 +778,26 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
       messages: messageList
     };
   }
-  // Route 2: DeepSeek Reasoner & Chat (OpenAI chat completions)
+  // Route 2: DeepSeek V4+ (uses /openai/v1/responses) & legacy DeepSeek (OpenAI chat completions)
   else if (mLower.includes('deepseek')) {
-    requestUrl = 'https://api.kie.ai/openai/v1/chat/completions';
     targetModel = cleanModel;
-    payload = {
-      model: targetModel,
-      stream: true,
-      temperature: 0.7,
-      max_tokens: maxTokens,
-      messages: messageList
-    };
+    if (mLower.includes('v4')) {
+      requestUrl = 'https://api.kie.ai/openai/v1/responses';
+      payload = {
+        model: targetModel,
+        stream: true,
+        input: messageList
+      };
+    } else {
+      requestUrl = 'https://api.kie.ai/openai/v1/chat/completions';
+      payload = {
+        model: targetModel,
+        stream: true,
+        temperature: 0.7,
+        max_tokens: maxTokens,
+        messages: messageList
+      };
+    }
   }
   // Route 3: Claude Anthropic Models (uses Anthropic Messages API on Kie.ai)
   else if (mLower.includes('claude')) {
