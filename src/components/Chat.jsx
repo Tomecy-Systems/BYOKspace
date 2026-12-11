@@ -5,7 +5,7 @@ import { useTranslation } from '../context/I18nContext';
 import { streamChatCompletion, isVisionCapableModel } from '../utils/api';
 import { readImageFileAsDataUrl, extractClipboardImages } from '../utils/imageAttachment';
 import { parseMessageFiles, buildAgenticSystemPrompt } from '../utils/fileParser';
-import { readAllProjectFiles, readFileFromPath } from '../utils/fileSystem';
+import { readAllProjectFiles, readAllProjectFilesWithMeta, readFileFromPath } from '../utils/fileSystem';
 import { WORKSPACE_TOOLS, extractFilesFromToolCalls, executeWorkspaceToolCall } from '../utils/aiTools';
 import { pluginBus } from '../plugins/pluginBus';
 import ModelSelect from './ModelSelect';
@@ -536,10 +536,8 @@ export default function Chat() {
   }, [aiTools]);
 
   const coderTools = useMemo(() => {
-    // For coding/implementation, pass only write_file tool.
-    // read_file and list_files are omitted because full project files are already
-    // injected in the system prompt, preventing models from halting with an unfulfilled read request.
-    const writeFileTool = WORKSPACE_TOOLS.find(t => t.function?.name === 'write_file');
+    // Include all workspace tools (write_file, read_file, list_files) so the model
+    // can still inspect files on demand if any were skipped or modified.
     const customDefs = (aiTools || []).map(t => ({
       type: 'function',
       function: {
@@ -548,7 +546,7 @@ export default function Chat() {
         parameters: t.parameters || { type: 'object', properties: {} }
       }
     }));
-    return [writeFileTool, ...customDefs].filter(Boolean);
+    return [...WORKSPACE_TOOLS, ...customDefs].filter(Boolean);
   }, [aiTools]);
 
   const runPluginToolCalls = async (toolCalls, targetMsgId) => {
@@ -1328,11 +1326,25 @@ export default function Chat() {
       // Dynamic Prompt context injected by active plugins
       const injectedContext = await getInjectedPromptContext();
 
-      // Read ALL project files from disk for full directory read access
+      // Read project files from disk; warn and let user decide if limits are exceeded
       let projectFilesContext = '';
       if (effectiveHandle && fileTree && fileTree.length > 0) {
         try {
-          projectFilesContext = await readAllProjectFiles(effectiveHandle, fileTree);
+          const meta = await readAllProjectFilesWithMeta(effectiveHandle, fileTree);
+          if (meta.limitReasons.length > 0) {
+            const loadAll = window.confirm(
+              t('chat.coderChat.contextLimitConfirm', { count: meta.skippedFiles })
+            );
+            projectFilesContext = loadAll
+              ? await readAllProjectFiles(effectiveHandle, fileTree, {
+                  maxFiles: Infinity,
+                  maxSizeBytes: Infinity,
+                  maxTotalBytes: Infinity
+                })
+              : meta.content;
+          } else {
+            projectFilesContext = meta.content;
+          }
         } catch (rfErr) {
           console.warn('[DirectRead] Could not read project files:', rfErr);
         }
@@ -1962,8 +1974,8 @@ export default function Chat() {
         {/* Row 2 (and Row 3): Provider + Model rows */}
         {/* Mode 1: Single Mode */}
         {codingMode === 'single' && (
-          <div className="flex items-center justify-between gap-2 pt-0.5">
-            <div className="flex items-center gap-1.5 bg-ide-card/90 border border-purple-500/30 rounded-lg px-2 py-1 text-[11px] min-w-0">
+          <div className="flex flex-col gap-1.5 pt-0.5">
+            <div className="flex items-center gap-1.5 bg-ide-card/90 border border-purple-500/30 rounded-lg px-2 py-1 text-[11px] min-w-0 w-full">
               <select
                 value={primaryEndpointId}
                 onChange={(e) => handleEndpointChange('primary', e.target.value)}
@@ -1992,7 +2004,8 @@ export default function Chat() {
                 badge={t('chat.coderChat.ui.modelBadge')}
                 badgeColor="text-purple-400"
                 title={t('chat.coderChat.ui.activeModelTooltip', { model: primaryModel })}
-                buttonClassName="bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded max-w-[290px] sm:max-w-[360px]"
+                className="flex-1 min-w-0"
+                buttonClassName="w-full bg-transparent hover:bg-purple-500/10 text-white font-mono text-[11px] px-1.5 py-0.5 rounded"
                 showPrice={true}
                 align="left"
               />
@@ -2011,7 +2024,7 @@ export default function Chat() {
               </select>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 flex-wrap">
               {/* Zero-Retention Toggle */}
               <label
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer select-none transition-colors shrink-0 ${
@@ -2155,7 +2168,7 @@ export default function Chat() {
                 </select>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 flex-wrap">
                 {/* Ask Before Coder Handover Toggle */}
                 <label
                   className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-ide-card/80 border border-ide-border hover:border-blue-500/40 text-[11px] text-gray-300 hover:text-white cursor-pointer select-none transition-colors shrink-0"

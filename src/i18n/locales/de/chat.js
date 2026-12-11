@@ -55,6 +55,7 @@ export default {
     filesystemReadOnlyShort: 'Dateisystem ist schreibgeschützt.'
   },
   coderChat: {
+    contextLimitConfirm: 'Hinweis: Dein Projektordner ist größer als die Standard-Kontextlimits ({{count}} Datei(en) würden sonst ausgelassen).\n\nDie Limits schützen normalerweise vor zu hohen Token-Kosten und Gateway-/Modell-Limits.\n\nMöchtest du trotzdem ALLE Dateien ohne Limits laden? (OK = Alle laden, Abbrechen = Nur innerhalb der Limits)',
     codeBlock: {
       applyTooltip: 'Code an aktive Editor-Datei anhängen',
       applyBtn: 'In Editor übernehmen',

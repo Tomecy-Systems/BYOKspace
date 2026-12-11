@@ -184,22 +184,36 @@ const BINARY_EXTENSIONS = new Set([
 ]);
 
 /**
- * Reads all text files from the project directory and returns a formatted context string.
- * Skips binary files, files > maxSizeBytes, and respects the maxFiles cap.
+ * Reads all text files from the project directory and returns content + limit metadata.
+ * Skips binary files, files > maxSizeBytes, and respects the maxFiles / maxTotalBytes caps.
  */
-export async function readAllProjectFiles(rootHandle, fileTree, {
+export async function readAllProjectFilesWithMeta(rootHandle, fileTree, {
   maxFiles = 25,
   maxSizeBytes = 12000,  // 12KB per file
   maxTotalBytes = 35000  // 35KB total (~8,500 tokens, perfectly safe for all LLM gateways)
 } = {}) {
-  if (!rootHandle || !fileTree || fileTree.length === 0) return '';
+  if (!rootHandle || !fileTree || fileTree.length === 0) {
+    return { content: '', loadedFiles: 0, skippedFiles: 0, totalBytes: 0, limitReasons: [] };
+  }
 
-  const paths = flattenFileTree(fileTree, maxFiles);
+  const allPaths = flattenFileTree(fileTree, Infinity);
+  const paths = allPaths.slice(0, maxFiles);
   const blocks = [];
   let totalBytes = 0;
+  let loadedFiles = 0;
+  let skippedFiles = Math.max(0, allPaths.length - paths.length);
+  const limitReasons = new Set();
+
+  if (allPaths.length > maxFiles) {
+    limitReasons.add(`maxFiles (${allPaths.length} > ${maxFiles})`);
+  }
 
   for (const relPath of paths) {
-    if (totalBytes >= maxTotalBytes) break;
+    if (totalBytes >= maxTotalBytes) {
+      limitReasons.add(`maxTotalBytes (${Math.round(maxTotalBytes / 1000)} KB)`);
+      skippedFiles++;
+      continue;
+    }
 
     const ext = relPath.split('.').pop().toLowerCase();
     if (BINARY_EXTENSIONS.has(ext)) continue;
@@ -209,17 +223,41 @@ export async function readAllProjectFiles(rootHandle, fileTree, {
       if (!content || typeof content !== 'string') continue;
 
       const byteLen = new Blob([content]).size;
-      if (byteLen > maxSizeBytes) continue;
-      if (totalBytes + byteLen > maxTotalBytes) break;
+      if (byteLen > maxSizeBytes) {
+        limitReasons.add(`maxSizeBytes (${relPath}: ${Math.round(byteLen / 1024)} KB > ${Math.round(maxSizeBytes / 1024)} KB)`);
+        skippedFiles++;
+        continue;
+      }
+      if (totalBytes + byteLen > maxTotalBytes) {
+        limitReasons.add(`maxTotalBytes (${Math.round(maxTotalBytes / 1000)} KB)`);
+        skippedFiles++;
+        continue;
+      }
 
       totalBytes += byteLen;
+      loadedFiles++;
       blocks.push(`--- DATEI: ${relPath} ---\n${content}\n--- ENDE DATEI: ${relPath} ---`);
     } catch {
       // File may have been deleted or is inaccessible — skip silently
     }
   }
 
-  return blocks.join('\n\n');
+  return {
+    content: blocks.join('\n\n'),
+    loadedFiles,
+    skippedFiles,
+    totalBytes,
+    limitReasons: Array.from(limitReasons)
+  };
+}
+
+/**
+ * Reads all text files from the project directory and returns a formatted context string.
+ * Skips binary files, files > maxSizeBytes, and respects the maxFiles cap.
+ */
+export async function readAllProjectFiles(rootHandle, fileTree, options = {}) {
+  const { content } = await readAllProjectFilesWithMeta(rootHandle, fileTree, options);
+  return content;
 }
 
 /**

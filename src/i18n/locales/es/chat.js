@@ -55,6 +55,7 @@ export default {
     filesystemReadOnlyShort: 'El sistema de archivos es de solo lectura.'
   },
   coderChat: {
+    contextLimitConfirm: 'Nota: Tu carpeta de proyecto supera los límites de contexto estándar (se omitirían {{count}} archivo(s)).\n\nEstos límites normalmente protegen contra altos costos de tokens y límites del modelo o gateway.\n\n¿Aún así deseas cargar TODOS los archivos sin límites? (Aceptar = Cargar todo, Cancelar = Mantener los límites)',
     codeBlock: {
       applyTooltip: 'Añadir código al archivo activo en el editor',
       applyBtn: 'Aplicar al editor',

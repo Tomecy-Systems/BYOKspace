@@ -55,6 +55,7 @@ export default {
     filesystemReadOnlyShort: 'Filesystem is read-only.'
   },
   coderChat: {
+    contextLimitConfirm: 'Note: Your project folder exceeds the default context limits ({{count}} file(s) would otherwise be skipped).\n\nThese limits normally protect against high token costs and gateway/model limits.\n\nDo you still want to load ALL files without limits? (OK = Load all, Cancel = Stay within limits)',
     codeBlock: {
       applyTooltip: 'Append code to active editor file',
       applyBtn: 'Apply to Editor',

@@ -55,6 +55,7 @@ export default {
     filesystemReadOnlyShort: 'System plików jest tylko do odczytu.'
   },
   coderChat: {
+    contextLimitConfirm: 'Uwaga: Twój folder projektu przekracza domyślne limity kontekstu ({{count}} plik(ów) zostałoby pominiętych).\n\nLimity te zazwyczaj chronią przed wysokimi kosztami tokenów oraz limitami modeli/bramek.\n\nCzy mimo to chcesz załadować WSZYSTKIE pliki bez limitów? (OK = Załaduj wszystko, Anuluj = Zachowaj limity)',
     codeBlock: {
       applyTooltip: 'Dopisz kod do aktywnego pliku w edytorze',
       applyBtn: 'Wstaw do edytora',
