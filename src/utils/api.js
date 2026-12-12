@@ -983,6 +983,13 @@ async function executeStreamFetch({
   let loopTerminated = false;
   const activeToolCalls = {};
   let lastFinishReason = null;
+  // Diagnostics: remember what the upstream actually sent so an empty turn can be explained.
+  let sawSseData = false;
+  let sawAnyEvent = false;
+  let sawTextDelta = false;
+  let sawToolDelta = false;
+  let lastEventType = '';
+  let lastEventKeys = '';
 
   // Repetition Loop Protection helper:
   // Detects if the model gets stuck in a genuine runaway repetition loop (generating identical blocks 3+ times consecutively).
@@ -1060,12 +1067,17 @@ async function executeStreamFetch({
       const trimmed = line.trim();
       if (!trimmed || trimmed === 'data: [DONE]' || trimmed.startsWith('event: ')) continue;
       if (trimmed.startsWith('data: ')) {
+        sawSseData = true;
         try {
           const json = JSON.parse(trimmed.slice(6));
+          sawAnyEvent = true;
+          if (json.type) lastEventType = String(json.type);
+          lastEventKeys = Object.keys(json).slice(0, 8).join(',');
 
           // 1. Extract streaming Tool Calls (OpenAI / DeepSeek / Ollama format)
           const deltaToolCalls = json.choices?.[0]?.delta?.tool_calls;
           if (Array.isArray(deltaToolCalls)) {
+            sawToolDelta = true;
             for (const tc of deltaToolCalls) {
               const idx = tc.index ?? 0;
               if (!activeToolCalls[idx]) {
@@ -1130,6 +1142,7 @@ async function executeStreamFetch({
             || (json.type === 'content_block_delta' && json.delta?.type === 'text_delta' ? json.delta.text : '')
             || '';
           if (delta) {
+            sawTextDelta = true;
             // Skip duplicate full-message chunks emitted by some gateways (e.g. Kie.ai Grok)
             if (delta.length >= 20 && accumulated.endsWith(delta)) {
               continue;
@@ -1333,7 +1346,23 @@ async function executeStreamFetch({
 
   if (!accumulated && toolCallsList.length === 0) {
     const providerLabel = isKie ? i18nT('services.api.providerKie') : i18nT('services.api.providerSelectedEndpoint');
-    throw new Error(i18nT('services.api.noTextOrToolResponse', { provider: providerLabel }));
+    // Explain WHY the turn was empty instead of a generic "no response" message.
+    const diag = {
+      status: response.status,
+      contentType: response.headers.get('content-type') || '',
+      sawSseData,
+      sawAnyEvent,
+      sawTextDelta,
+      sawToolDelta,
+      lastEventType,
+      lastEventKeys,
+      finishReason: lastFinishReason,
+      rawPreview: (rawBodyText || buffer || '').trim().slice(0, 300)
+    };
+    console.warn('[executeStreamFetch] Empty turn diagnostics:', diag);
+    const err = new Error(i18nT('services.api.noTextOrToolResponse', { provider: providerLabel }));
+    err.diagnostics = diag;
+    throw err;
   }
 
   const resultObj = {
