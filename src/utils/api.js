@@ -1121,6 +1121,14 @@ async function executeStreamFetch({
                 onToolDelta(Object.values(activeToolCalls));
               }
             }
+          } else if (json.type === 'content_block_start' && json.content_block?.type === 'text' && json.content_block?.text) {
+            // Anthropic may deliver the first text chunk inline in content_block_start.
+            const startText = json.content_block.text;
+            if (startText) {
+              sawTextDelta = true;
+              accumulated += startText;
+              onDelta(accumulated, startText);
+            }
           }
 
           // 3. Track finish reason
@@ -1518,6 +1526,12 @@ async function runChunkedMapReduce({
         ...buildChunkedMessages(subMessages, isAnthropicMessages)
       };
 
+      // Anthropic requires max_tokens to be a positive integer and rejects
+      // requests without it; keep the sub-chat budget explicit and bounded.
+      if (isAnthropicMessages) {
+        subPayload.max_tokens = Math.max(256, Math.min(subPayload.max_tokens || 4096, 4096));
+      }
+
       try {
         await executeStreamFetch({
           requestUrl,
@@ -1538,7 +1552,7 @@ async function runChunkedMapReduce({
         if (chunkErr?.name === 'AbortError' || signal?.aborted) throw chunkErr;
         // A single failing sub-chat must not abort the whole request: fall back
         // to a compact raw excerpt so the reduce step still receives context.
-        console.warn(`[runChunkedMapReduce] Sub-chat ${i + 1}/${chunks.length} failed:`, chunkErr?.message);
+        console.warn(`[runChunkedMapReduce] Sub-chat ${i + 1}/${chunks.length} failed:`, chunkErr?.message, chunkErr?.diagnostics || '');
         chunkResult = chunkResult.trim() || chunks[i].slice(0, 4000);
       }
 
