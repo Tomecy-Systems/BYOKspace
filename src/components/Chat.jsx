@@ -10,36 +10,19 @@ import { WORKSPACE_TOOLS, extractFilesFromToolCalls, executeWorkspaceToolCall } 
 import { pluginBus } from '../plugins/pluginBus';
 import ModelSelect from './ModelSelect';
 
-const ANNOUNCEMENT_PATTERN = /(ich (?:beginne|starte|fange|werde|setze|prüfe|pruefe|schaue|analysiere|sehe|nehme|mache|gehe|kümmere|kuemmere|übernehme|uebernehme|korrigiere|behebe|implementiere|ändere|aendere|führe|fuehre|erstelle|schreibe|lese|öffne|oeffne|durchsuche|verifiziere|kontrolliere|überprüfe|ueberpruefe|gucke|schaue)|ich habe (?:zuerst|nun|jetzt|bereits|den)|lass mich|einen moment|gleich|als nächstes|als naechstes|zunächst|zunaechst|bestandsaufnahme|i(?:'ll| will| am going to| have| begin| start| need to| should| must)|let me|first,? i|one moment|next,? i|voy a|empiezo|comienzo|primero|zacznę|zaczynam|najpierw)/i;
 const ACTION_PATTERN = /(<<<FILE:|<file\s+path=|```[\w+-]*\s*[:{ ]|write_file|read_file|list_files|function\s+\w+\s*\(|class\s+\w+|import\s+[\w{*]|export\s+(?:default|const|function|class)|def\s+\w+\s*\(|public\s+(?:class|void|static)|#include\s*<|SELECT\s+.+\s+FROM)/i;
 
 /**
- * Detects a "pure announcement" reply: the model only says what it is about to do,
- * without emitting any tool call, file block or code. Such a turn must be retried,
- * otherwise the chat silently stalls (see issue: model announces work and stops).
+ * Language-neutral check: did this turn actually produce something actionable?
+ * A tool call, a file block or a code block counts as work – plain prose does not.
+ * This deliberately avoids any keyword/verb matching so it works for every language.
  */
-function isAnnouncementOnly(text, toolCalls) {
-  if (Array.isArray(toolCalls) && toolCalls.length > 0) return false;
+function hasActionableOutput(text, toolCalls) {
+  if (Array.isArray(toolCalls) && toolCalls.length > 0) return true;
   const raw = typeof text === 'string' ? text : String(text || '');
   const clean = raw.trim();
   if (!clean) return false;
-  if (ACTION_PATTERN.test(clean)) return false;
-  if (clean.length > 1200) return false;
-  return ANNOUNCEMENT_PATTERN.test(clean);
-}
-
-/**
- * Detects a reply that promises work but delivers nothing actionable: no tool call,
- * no file block, no code. Unlike isAnnouncementOnly this also catches longer prose
- * ("Ich prüfe zuerst den tatsächlichen Code, bevor ich Änderungen vornehme, weil ...").
- */
-function isNonActionableReply(text, toolCalls) {
-  if (Array.isArray(toolCalls) && toolCalls.length > 0) return false;
-  const raw = typeof text === 'string' ? text : String(text || '');
-  const clean = raw.trim();
-  if (!clean) return false;
-  if (ACTION_PATTERN.test(clean)) return false;
-  return ANNOUNCEMENT_PATTERN.test(clean);
+  return ACTION_PATTERN.test(clean);
 }
 
 
@@ -1058,10 +1041,11 @@ export default function Chat() {
         model2Tools = res2.toolCalls;
       }
 
-      // Guard: the coder only announced the work without producing any file/tool call.
-      // Retry once with an explicit nudge so the turn does not silently stall.
-      if (isNonActionableReply(model2Output, model2Tools) && !abortControllerRef.current?.signal?.aborted) {
-        console.warn('[DualMode] Coder announced work without acting – retrying with nudge.');
+      // Guard: the coder produced no file/tool call at all. Retry once with an explicit
+      // nudge so the turn does not silently stall. Language-neutral: only the presence
+      // of actionable output is checked, never the wording of the reply.
+      if (!hasActionableOutput(model2Output, model2Tools) && !abortControllerRef.current?.signal?.aborted) {
+        console.warn('[DualMode] Coder produced no actionable output – retrying with nudge.');
         const nudgeMessages = [
           ...partnerPromptMessages,
           { role: 'assistant', content: model2Output },
@@ -1653,10 +1637,10 @@ export default function Chat() {
           model1Tools = res1.toolCalls;
         }
 
-        // Guard: the model only announced the work without producing any file/tool call.
-        // Retry once with an explicit nudge so the turn does not silently stall.
-        if (isNonActionableReply(model1Output, model1Tools) && !abortControllerRef.current?.signal?.aborted) {
-          console.warn('[Chat] Model announced work without acting – retrying with nudge.');
+        // Guard: no file/tool call at all. Retry once with an explicit nudge so the turn
+        // does not silently stall. Language-neutral: only actionable output is checked.
+        if (!hasActionableOutput(model1Output, model1Tools) && !abortControllerRef.current?.signal?.aborted) {
+          console.warn('[Chat] Model produced no actionable output – retrying with nudge.');
           const nudgeMessages = [
             ...chatHistory1,
             { role: 'assistant', content: model1Output },
