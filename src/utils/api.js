@@ -949,6 +949,27 @@ async function executeStreamFetch({
       }
     }
 
+    if (payload?.temperature !== undefined && (response.status === 400 || response.status === 422)) {
+      const lowerErr = errMsg.toLowerCase();
+      if (lowerErr.includes('omit temperature') || (lowerErr.includes('temperature') && (lowerErr.includes('unsupported') || lowerErr.includes('not supported') || lowerErr.includes('not allowed')))) {
+        console.warn('[executeStreamFetch] Upstream model rejected temperature parameter, retrying without temperature:', errMsg);
+        const fallbackPayload = { ...payload };
+        delete fallbackPayload.temperature;
+        return await executeStreamFetch({
+          requestUrl,
+          headers,
+          payload: fallbackPayload,
+          cleanKey,
+          isKie,
+          corsMode,
+          signal,
+          onDelta,
+          onToolDelta,
+          autoContinueOnLength
+        });
+      }
+    }
+
     const err = new Error(errMsg);
     err.code = errCode;
     throw err;
@@ -1002,7 +1023,28 @@ async function executeStreamFetch({
         }
         if (errJson.error) {
           const errMsg = errJson.error?.message || errJson.error;
-          const err = new Error(errMsg);
+          if (payload?.temperature !== undefined && (response.status === 400 || response.status === 422)) {
+      const lowerErr = errMsg.toLowerCase();
+      if (lowerErr.includes('omit temperature') || (lowerErr.includes('temperature') && (lowerErr.includes('unsupported') || lowerErr.includes('not supported') || lowerErr.includes('not allowed')))) {
+        console.warn('[executeStreamFetch] Upstream model rejected temperature parameter, retrying without temperature:', errMsg);
+        const fallbackPayload = { ...payload };
+        delete fallbackPayload.temperature;
+        return await executeStreamFetch({
+          requestUrl,
+          headers,
+          payload: fallbackPayload,
+          cleanKey,
+          isKie,
+          corsMode,
+          signal,
+          onDelta,
+          onToolDelta,
+          autoContinueOnLength
+        });
+      }
+    }
+
+    const err = new Error(errMsg);
           err.rawJson = errJson;
           throw err;
         }
@@ -1172,7 +1214,28 @@ async function executeStreamFetch({
         }
         if (fullJson.error) {
           const errMsg = fullJson.error?.message || fullJson.error;
-          const err = new Error(errMsg);
+          if (payload?.temperature !== undefined && (response.status === 400 || response.status === 422)) {
+      const lowerErr = errMsg.toLowerCase();
+      if (lowerErr.includes('omit temperature') || (lowerErr.includes('temperature') && (lowerErr.includes('unsupported') || lowerErr.includes('not supported') || lowerErr.includes('not allowed')))) {
+        console.warn('[executeStreamFetch] Upstream model rejected temperature parameter, retrying without temperature:', errMsg);
+        const fallbackPayload = { ...payload };
+        delete fallbackPayload.temperature;
+        return await executeStreamFetch({
+          requestUrl,
+          headers,
+          payload: fallbackPayload,
+          cleanKey,
+          isKie,
+          corsMode,
+          signal,
+          onDelta,
+          onToolDelta,
+          autoContinueOnLength
+        });
+      }
+    }
+
+    const err = new Error(errMsg);
           err.rawJson = fullJson;
           throw err;
         }
@@ -1300,6 +1363,19 @@ async function executeStreamFetch({
   return resultObj;
 }
 
+function shouldOmitTemperature(model = '') {
+  const m = String(model || '').toLowerCase();
+  return (
+    /(^|\/)o[134](-|$)/.test(m) ||
+    m.includes('gpt-5') ||
+    m.includes('gpt-6') ||
+    m.includes('deepseek-r1') ||
+    m.includes('deepseek-reasoner') ||
+    m.includes('deepseek-4-pro') ||
+    m.includes('deepseek-v4-pro')
+  );
+}
+
 const ONE_MIN_MAX_CHUNK_CHARS = 85000;
 const ONE_MIN_TRIGGER_CHARS = 90000;
 const GENERAL_MAX_CHUNK_CHARS = 350000;
@@ -1364,7 +1440,7 @@ async function run1MinAiChunkedMapReduce({
       const subPayload = {
         model: model || 'gpt-4o',
         stream: true,
-        temperature: 0.4,
+        ...(shouldOmitTemperature(model) ? {} : { temperature: 0.4 }),
         max_tokens: resolveMaxTokens(model),
         messages: [
           {
@@ -1403,7 +1479,7 @@ async function run1MinAiChunkedMapReduce({
   const finalPayload = {
     model: model || 'gpt-4o',
     stream: true,
-    temperature: 0.7,
+    ...(shouldOmitTemperature(model) ? {} : { temperature: 0.7 }),
     max_tokens: resolveMaxTokens(model),
     messages: reducedMessages
   };
@@ -1541,10 +1617,11 @@ export async function streamChatCompletion({
     ...cleanMessages
   ];
 
+  const omitTemp = shouldOmitTemperature(model);
   const payload = isAnthropicMessages ? {
     model: model || 'claude-3-7-sonnet',
     stream: true,
-    temperature: 0.7,
+    ...(omitTemp ? {} : { temperature: 0.7 }),
     max_tokens: resolveMaxTokens(model),
     messages: cleanMessages.map(m => ({
       role: m.role === 'assistant' ? 'assistant' : 'user',
@@ -1554,7 +1631,7 @@ export async function streamChatCompletion({
   } : {
     model: model || 'gpt-4o',
     stream: true,
-    temperature: 0.7,
+    ...(omitTemp ? {} : { temperature: 0.7 }),
     max_tokens: resolveMaxTokens(model),
     messages: messageList
   };
