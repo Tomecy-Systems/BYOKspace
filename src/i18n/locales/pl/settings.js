@@ -515,7 +515,7 @@ export default {
     }
   },
   recommendedAiModal: {
-    title: 'Recommended AI-API',
+    title: 'Polecane AI-API',
     subtitle: 'Polecane AI-API dla BYOKspace.',
     openWebsite: 'Otwórz stronę',
     closeTooltip: 'Zamknij'

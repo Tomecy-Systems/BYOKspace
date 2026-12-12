@@ -102,6 +102,7 @@ Byokspace unifies cutting-edge generative AI models and production developer too
   * **Image Import & Clipboard Paste (`Ctrl + V`):** Attach screenshots or reference images directly in the Pair Programmer with automatic Vision model enforcement.
   * **Snapshot Undo System:** Takes instant memory snapshots before modifying or creating files. One-click rollback via **`↩️ Revert All Changes`** or individual file revert badges.
   * **Automatic Token Limit Continuation:** Seamlessly detects `finish_reason: "length"` during extensive file writes and auto-continues generating without interrupting the flow.
+  * **Automatic Hidden Sub-Chat Chunking (Map-Reduce):** Automatically splits oversized files and prompts along line boundaries (`1min.ai` >90k chars into 85k chunks; all other providers >400k chars into 350k chunks), processes them invisibly in hidden sub-chats, and synthesizes a single unified response in the main chat.
 * **Flexible Layout Options:** Run in **Full Stage** mode for a maximized, distraction-free code editor, or combine with the Pair Programmer in **Split View** side-by-side.
 
 ---

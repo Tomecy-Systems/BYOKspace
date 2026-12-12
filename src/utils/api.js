@@ -1300,6 +1300,132 @@ async function executeStreamFetch({
   return resultObj;
 }
 
+const ONE_MIN_MAX_CHUNK_CHARS = 85000;
+const ONE_MIN_TRIGGER_CHARS = 90000;
+const GENERAL_MAX_CHUNK_CHARS = 350000;
+const GENERAL_TRIGGER_CHARS = 400000;
+
+function splitTextIntoChunks(text, maxChars = ONE_MIN_MAX_CHUNK_CHARS) {
+  const chunks = [];
+  let start = 0;
+  while (start < text.length) {
+    if (text.length - start <= maxChars) {
+      chunks.push(text.slice(start));
+      break;
+    }
+    let end = start + maxChars;
+    const minBreak = start + Math.floor(maxChars * 0.8);
+    const lastNewline = text.lastIndexOf('\n', end);
+    if (lastNewline >= minBreak) {
+      end = lastNewline + 1;
+    }
+    chunks.push(text.slice(start, end));
+    start = end;
+  }
+  return chunks;
+}
+
+async function run1MinAiChunkedMapReduce({
+  requestUrl,
+  headers,
+  model,
+  messageList,
+  tools,
+  tool_choice,
+  cleanKey,
+  corsMode,
+  signal,
+  onDelta,
+  onToolDelta,
+  autoContinueOnLength,
+  triggerChars = ONE_MIN_TRIGGER_CHARS,
+  maxChunkChars = ONE_MIN_MAX_CHUNK_CHARS
+}) {
+  const lastUserMsg = [...messageList].reverse().find(m => m.role === 'user' && typeof m.content === 'string');
+  const taskHint = lastUserMsg
+    ? lastUserMsg.content.slice(0, 500)
+    : 'Analysiere und bearbeite den folgenden Inhalt.';
+
+  const reducedMessages = [];
+  for (const msg of messageList) {
+    if (typeof msg.content !== 'string' || msg.content.length <= triggerChars) {
+      reducedMessages.push(msg);
+      continue;
+    }
+
+    const chunks = splitTextIntoChunks(msg.content, maxChunkChars);
+    const partialResults = [];
+
+    for (let i = 0; i < chunks.length; i++) {
+      if (signal?.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+      let chunkResult = '';
+      const subPayload = {
+        model: model || 'gpt-4o',
+        stream: true,
+        temperature: 0.4,
+        max_tokens: resolveMaxTokens(model),
+        messages: [
+          {
+            role: 'system',
+            content: `Du bist ein versteckter Analyse-Unterchat (Teil ${i + 1} von ${chunks.length}). Extrahiere und bearbeite alle relevanten Informationen, Code-Stellen und Details aus diesem Abschnitt für die Hauptaufgabe. Antworte präzise und kompakt.`
+          },
+          {
+            role: 'user',
+            content: `Hauptaufgabe (Kontext):\n${taskHint}\n\n---\nAbschnitt ${i + 1}/${chunks.length}:\n${chunks[i]}`
+          }
+        ]
+      };
+
+      await executeStreamFetch({
+        requestUrl,
+        headers,
+        payload: subPayload,
+        cleanKey,
+        isKie: false,
+        corsMode,
+        signal,
+        onDelta: (delta) => { chunkResult += delta; },
+        autoContinueOnLength: false
+      });
+
+      partialResults.push(`### Teil ${i + 1}/${chunks.length}\n${chunkResult.trim()}`);
+    }
+
+    let combined = `Die ursprüngliche Nachricht (${msg.content.length.toLocaleString()} Zeichen) wurde über ${chunks.length} versteckte Unterchats analysiert. Hier sind die Teilergebnisse:\n\n${partialResults.join('\n\n')}`;
+    if (combined.length > triggerChars) {
+      combined = combined.slice(0, triggerChars);
+    }
+    reducedMessages.push({ role: msg.role, content: combined });
+  }
+
+  const finalPayload = {
+    model: model || 'gpt-4o',
+    stream: true,
+    temperature: 0.7,
+    max_tokens: resolveMaxTokens(model),
+    messages: reducedMessages
+  };
+  if (Array.isArray(tools) && tools.length > 0) {
+    finalPayload.tools = tools;
+    if (tool_choice) finalPayload.tool_choice = tool_choice;
+  }
+
+  return await executeStreamFetch({
+    requestUrl,
+    headers,
+    payload: finalPayload,
+    cleanKey,
+    isKie: false,
+    corsMode,
+    signal,
+    onDelta,
+    onToolDelta,
+    autoContinueOnLength
+  });
+}
+
 export async function streamChatCompletion({
   messages,
   endpoint,
@@ -1440,6 +1566,29 @@ export async function streamChatCompletion({
       payload.tools = tools;
       if (tool_choice) payload.tool_choice = tool_choice;
     }
+  }
+
+  const is1MinAi = rawEndpoint.includes('1min.ai');
+  const triggerChars = is1MinAi ? ONE_MIN_TRIGGER_CHARS : GENERAL_TRIGGER_CHARS;
+  const maxChunkChars = is1MinAi ? ONE_MIN_MAX_CHUNK_CHARS : GENERAL_MAX_CHUNK_CHARS;
+
+  if (messageList.some(m => typeof m.content === 'string' && m.content.length > triggerChars)) {
+    return await run1MinAiChunkedMapReduce({
+      requestUrl,
+      headers,
+      model,
+      messageList,
+      tools,
+      tool_choice,
+      cleanKey,
+      corsMode,
+      signal,
+      onDelta,
+      onToolDelta,
+      autoContinueOnLength,
+      triggerChars,
+      maxChunkChars
+    });
   }
 
   return await executeStreamFetch({

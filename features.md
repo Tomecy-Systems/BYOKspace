@@ -18,6 +18,7 @@
   - **Bildanhänge & Vision-Erzwingung:** Direkter Bildimport sowie `Ctrl + V`-Paste aus der Zwischenablage mit automatischer Prüfung/Erzwingung eines Vision-fähigen Modells.
   - **Snapshot Undo System:** Automatische In-Memory-Snapshots vor jeder KI-Änderung mit Ein-Klick-Rollback (`Revert All Changes`) oder dateiweisem Zurücksetzen.
   - **Automatic Token Limit Continuation:** Erkennt automatisch `finish_reason: "length"` bei großen Dateien und setzt die Generierung nahtlos fort.
+  - **Automatic Hidden Sub-Chat Chunking (Map-Reduce):** Teilt übergroße Dateien und Prompts automatisch an Zeilenumbrüchen auf (`1min.ai` ab >90k Zeichen in 85k-Chunks, alle anderen Provider ab >400k Zeichen in 350k-Chunks), verarbeitet sie unsichtbar in versteckten Unterchats und setzt die Ergebnisse im Hauptchat zu einer einzigen Antwort zusammen.
 - **Flexible Layouts:** Wechsel zwischen **Full Stage** (maximierter Editor) und **Split View** (Editor + Pair Programmer nebeneinander).
 - **Projekt-Templates:** Schneller Start neuer Projekte über vordefinierte Vorlagen.
 

@@ -330,7 +330,7 @@ export default function ModelSelect({
         disabled={disabled}
         onClick={() => setIsOpen(prev => !prev)}
         className={`flex items-center justify-between gap-1.5 focus:outline-none transition-all select-none ${
-          isFullWidth ? 'w-full' : ''
+          isFullWidth ? 'w-full' : 'max-w-full'
         } ${
           buttonClassName || 'bg-ide-panel hover:bg-ide-card text-white text-xs px-2.5 py-1 rounded-lg border border-ide-border'
         } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}

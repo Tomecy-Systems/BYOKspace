@@ -515,8 +515,8 @@ export default {
     }
   },
   recommendedAiModal: {
-    title: 'Recommended AI-API',
-    subtitle: 'Empfohlene AI-APIs für BYOKspace.',
+    title: 'Empfohlene KI-API',
+    subtitle: 'Empfohlene KI-APIs für BYOKspace.',
     openWebsite: 'Website öffnen',
     closeTooltip: 'Schließen'
   }
