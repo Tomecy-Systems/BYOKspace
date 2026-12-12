@@ -887,11 +887,11 @@ export default function Chat() {
 
   const executeCoderPhase = async (handoverData, userAdjustmentText = '') => {
     if (!handoverData) return;
-    console.info('[Byokspace] executeCoderPhase started', {
+    console.info('[Byokspace] executeCoderPhase started', JSON.stringify({
       parentMsgId: handoverData.parentMsgId,
       model: handoverData.m2,
       endpoint: handoverData.epConfig2?.endpoint
-    });
+    }));
     const {
       parentMsgId,
       planContent,
@@ -1046,12 +1046,12 @@ export default function Chat() {
         model2Tools = res2.toolCalls;
       }
 
-      console.info('[Byokspace] Coder stream finished', {
+      console.info('[Byokspace] Coder stream finished', JSON.stringify({
         chars: model2Output.length,
         toolCalls: model2Tools.length,
         finishReason: res2?.finishReason,
         preview: model2Output.slice(0, 200)
-      });
+      }));
 
       // Guard: the coder produced no file/tool call at all. Retry with an explicit nudge
       // so the turn does not silently stall. Language-neutral: only the presence of
@@ -1098,11 +1098,11 @@ export default function Chat() {
 
       // Still nothing actionable after the nudges: make it visible instead of silent.
       if (!hasActionableOutput(model2Output, model2Tools) && activeMsgId2) {
-        console.warn('[Byokspace] Coder produced no actionable output after nudges', {
+        console.warn('[Byokspace] Coder produced no actionable output after nudges', JSON.stringify({
           chars: model2Output.length,
           toolCalls: model2Tools.length,
           preview: model2Output.slice(0, 300)
-        });
+        }));
         setMessages(prev =>
           prev.map(m => (m.id === activeMsgId2 ? { ...m, noActionableOutput: true } : m))
         );
@@ -1663,12 +1663,12 @@ export default function Chat() {
           model1Tools = res1.toolCalls;
         }
 
-        console.info('[Byokspace] Model 1 stream finished', {
+        console.info('[Byokspace] Model 1 stream finished', JSON.stringify({
           chars: model1Output.length,
           toolCalls: model1Tools.length,
           finishReason: res1?.finishReason,
           preview: model1Output.slice(0, 200)
-        });
+        }));
 
         // Guard: no file/tool call at all. Retry with an explicit nudge so the turn does
         // not silently stall. Language-neutral: only actionable output is checked.
@@ -1714,11 +1714,11 @@ export default function Chat() {
 
         // Still nothing actionable after the nudges: make it visible instead of silent.
         if (!hasActionableOutput(model1Output, model1Tools)) {
-          console.warn('[Byokspace] Model 1 produced no actionable output after nudges', {
-            chars: model1Output.length,
-            toolCalls: model1Tools.length,
-            preview: model1Output.slice(0, 300)
-          });
+        console.warn('[Byokspace] Model 1 produced no actionable output after nudges', JSON.stringify({
+          chars: model1Output.length,
+          toolCalls: model1Tools.length,
+          preview: model1Output.slice(0, 300)
+        }));
           setMessages(prev =>
             prev.map(m => (m.id === msgId1 ? { ...m, noActionableOutput: true } : m))
           );
