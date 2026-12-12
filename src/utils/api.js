@@ -1066,10 +1066,10 @@ async function executeStreamFetch({
     for (const line of lines) {
       const trimmed = line.trim();
       if (!trimmed || trimmed === 'data: [DONE]' || trimmed.startsWith('event: ')) continue;
-      if (trimmed.startsWith('data: ')) {
+      if (trimmed.startsWith('data:')) {
         sawSseData = true;
         try {
-          const json = JSON.parse(trimmed.slice(6));
+          const json = JSON.parse(trimmed.slice(5).trim());
           sawAnyEvent = true;
           if (json.type) lastEventType = String(json.type);
           lastEventKeys = Object.keys(json).slice(0, 8).join(',');
@@ -1187,9 +1187,9 @@ async function executeStreamFetch({
         const sseLines = candidateText.split('\n');
         for (const l of sseLines) {
           const tr = l.trim();
-          if (tr.startsWith('data: ') && tr !== 'data: [DONE]') {
+          if (tr.startsWith('data:') && tr !== 'data: [DONE]') {
             try {
-              const j = JSON.parse(tr.slice(6));
+              const j = JSON.parse(tr.slice(5).trim());
               const d = j.choices?.[0]?.delta?.content 
                 || j.choices?.[0]?.delta?.reasoning_content 
                 || j.choices?.[0]?.text 
