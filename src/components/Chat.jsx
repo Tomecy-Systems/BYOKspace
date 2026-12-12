@@ -25,6 +25,18 @@ function hasActionableOutput(text, toolCalls) {
   return ACTION_PATTERN.test(clean);
 }
 
+/** Turns executed tool results into a plain-text user message the model can act on. */
+function formatToolResultsForModel(results) {
+  const parts = results.map(({ name, res }) => {
+    const body = res?.files
+      ? res.files.join('\n')
+      : (res?.message || res?.content || '');
+    const status = res?.isError ? 'ERROR' : (res?.written ? 'WRITTEN' : 'OK');
+    return `[${name}] ${status}${res?.path ? ` ${res.path}` : ''}\n${body}`;
+  });
+  return `Tool results:\n\n${parts.join('\n\n')}\n\nContinue the task now. Call further tools if needed, or give the final answer when done.`;
+}
+
 
 import {
   Send,
@@ -627,6 +639,7 @@ export default function Chat() {
         message: r.res?.message || r.res?.content
       }))
     ));
+    return results;
   };
 
   const [input, setInput] = useState('');
@@ -1719,8 +1732,48 @@ export default function Chat() {
 
         // Execute built-in workspace tools (write_file/read_file/list_files) – a model
         // that answers with a tool call instead of a <<<FILE>>> block must still write.
-        if (model1Tools.length > 0) {
-          await runWorkspaceToolCalls(model1Tools, msgId1, effectiveHandle);
+        // Tool results are fed back as text so the model can continue (up to 4 rounds).
+        for (let round = 1; round <= 4 && model1Tools.length > 0; round++) {
+          if (abortControllerRef.current?.signal?.aborted) break;
+          const toolResults = await runWorkspaceToolCalls(model1Tools, msgId1, effectiveHandle);
+          if (!toolResults?.length) break;
+          let roundText = '';
+          const followUp = await streamChatCompletion({
+            messages: [
+              ...chatHistory1,
+              { role: 'assistant', content: model1Output },
+              { role: 'user', content: formatToolResultsForModel(toolResults) }
+            ],
+            endpoint: epConfig1.endpoint,
+            apiKey: epConfig1.apiKey,
+            model: m1,
+            sysPrompt: effectiveSysPrompt1,
+            censorshipEnabled,
+            tools: role1.id !== 'planner' ? (role1.id === 'coder' ? coderTools : effectiveTools) : (aiTools?.length ? effectiveTools.slice(WORKSPACE_TOOLS.length) : undefined),
+            tool_choice: (role1.id !== 'planner' || aiTools?.length) ? 'auto' : undefined,
+            corsMode: epConfig1.corsMode,
+            signal: abortControllerRef.current.signal,
+            onDelta: (accumulated) => {
+              roundText = accumulated;
+              const combined = model1Output ? `${model1Output}\n\n${roundText}` : roundText;
+              setMessages(prev =>
+                prev.map(m => (m.id === msgId1 ? { ...m, content: combined } : m))
+              );
+              saveParsedFilesStream(combined, msgId1, false, model1Tools);
+            },
+            onToolDelta: (currentTools) => {
+              setMessages(prev =>
+                prev.map(m => (m.id === msgId1 ? { ...m, toolCalls: currentTools } : m))
+              );
+            }
+          });
+          if (roundText) model1Output = model1Output ? `${model1Output}\n\n${roundText}` : roundText;
+          model1Tools = followUp?.toolCalls?.length ? followUp.toolCalls : [];
+          console.info('[Byokspace] Tool follow-up round', round, JSON.stringify({
+            chars: roundText.length,
+            toolCalls: model1Tools.length,
+            finishReason: followUp?.finishReason
+          }));
         }
 
         // Guard: no file/tool call at all. Retry with an explicit nudge so the turn does
