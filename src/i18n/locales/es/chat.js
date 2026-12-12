@@ -158,6 +158,8 @@ export default {
       generatingResponse: 'Generando respuesta...',
       noResponseFromModel: '[No se recibió respuesta de {{model}}]',
       noResponseGeneric: '[No se recibió respuesta del modelo]',
+      noActionableOutput: 'El modelo solo describió lo que pretende hacer: no se escribió ningún archivo ni se llamó a ninguna herramienta.',
+      noActionableOutputRetry: 'Reintentar',
       handoverTitle: 'Plan de arquitectura listo',
       handoverInteractiveBadge: 'Selección interactiva',
       handoverBody: 'El Arquitecto ha diseñado la estructura. ¿Debe el Lead Developer ({{model}}) implementar este plan en código listo para producción ahora, o tienes preguntas o ajustes sobre la arquitectura?',

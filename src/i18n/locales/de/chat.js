@@ -158,6 +158,8 @@ export default {
       generatingResponse: 'Antwort wird generiert...',
       noResponseFromModel: '[Keine Antwort von {{model}} empfangen]',
       noResponseGeneric: '[Keine Antwort vom Modell empfangen]',
+      noActionableOutput: 'Das Modell hat nur beschrieben, was es tun will – es wurde keine Datei geschrieben und kein Tool aufgerufen.',
+      noActionableOutputRetry: 'Erneut versuchen',
       handoverTitle: 'Architektur-Plan bereit',
       handoverInteractiveBadge: 'Interaktive Auswahl',
       handoverBody: 'Der Architekt hat die Struktur ausgearbeitet. Soll der Lead Developer ({{model}}) diesen Plan jetzt in produktionsreifen Code umsetzen, oder hast du noch Fragen bzw. Anpassungswünsche zur Architektur?',

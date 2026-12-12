@@ -1041,11 +1041,13 @@ export default function Chat() {
         model2Tools = res2.toolCalls;
       }
 
-      // Guard: the coder produced no file/tool call at all. Retry once with an explicit
-      // nudge so the turn does not silently stall. Language-neutral: only the presence
-      // of actionable output is checked, never the wording of the reply.
-      if (!hasActionableOutput(model2Output, model2Tools) && !abortControllerRef.current?.signal?.aborted) {
-        console.warn('[DualMode] Coder produced no actionable output – retrying with nudge.');
+      // Guard: the coder produced no file/tool call at all. Retry with an explicit nudge
+      // so the turn does not silently stall. Language-neutral: only the presence of
+      // actionable output is checked, never the wording of the reply.
+      // Up to 2 attempts – some models need a second push before they actually write.
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        if (hasActionableOutput(model2Output, model2Tools) || abortControllerRef.current?.signal?.aborted) break;
+        console.warn(`[DualMode] Coder produced no actionable output – nudge attempt ${attempt}/2.`);
         const nudgeMessages = [
           ...partnerPromptMessages,
           { role: 'assistant', content: model2Output },
@@ -1080,6 +1082,13 @@ export default function Chat() {
         if (nudgeRes?.toolCalls?.length) {
           model2Tools = nudgeRes.toolCalls;
         }
+      }
+
+      // Still nothing actionable after the nudges: make it visible instead of silent.
+      if (!hasActionableOutput(model2Output, model2Tools) && activeMsgId2) {
+        setMessages(prev =>
+          prev.map(m => (m.id === activeMsgId2 ? { ...m, noActionableOutput: true } : m))
+        );
       }
 
       if ((model2Output || model2Tools.length > 0) && activeMsgId2) {
@@ -1637,10 +1646,12 @@ export default function Chat() {
           model1Tools = res1.toolCalls;
         }
 
-        // Guard: no file/tool call at all. Retry once with an explicit nudge so the turn
-        // does not silently stall. Language-neutral: only actionable output is checked.
-        if (!hasActionableOutput(model1Output, model1Tools) && !abortControllerRef.current?.signal?.aborted) {
-          console.warn('[Chat] Model produced no actionable output – retrying with nudge.');
+        // Guard: no file/tool call at all. Retry with an explicit nudge so the turn does
+        // not silently stall. Language-neutral: only actionable output is checked.
+        // Up to 2 attempts – some models need a second push before they actually write.
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          if (hasActionableOutput(model1Output, model1Tools) || abortControllerRef.current?.signal?.aborted) break;
+          console.warn(`[Chat] Model produced no actionable output – nudge attempt ${attempt}/2.`);
           const nudgeMessages = [
             ...chatHistory1,
             { role: 'assistant', content: model1Output },
@@ -1675,6 +1686,13 @@ export default function Chat() {
           if (nudgeRes?.toolCalls?.length) {
             model1Tools = nudgeRes.toolCalls;
           }
+        }
+
+        // Still nothing actionable after the nudges: make it visible instead of silent.
+        if (!hasActionableOutput(model1Output, model1Tools)) {
+          setMessages(prev =>
+            prev.map(m => (m.id === msgId1 ? { ...m, noActionableOutput: true } : m))
+          );
         }
 
         // Save any final file blocks when stream concludes
@@ -2608,6 +2626,26 @@ export default function Chat() {
                   <span className="text-gray-400 italic text-[11px] select-none">
                     {msg.model ? t('chat.coderChat.ui.noResponseFromModel', { model: msg.model }) : t('chat.coderChat.ui.noResponseGeneric')}
                   </span>
+                )}
+
+                {/* Model answered with prose only – no file, no tool call, no code */}
+                {!isUser && msg.content && msg.noActionableOutput && !isGeneratingChat && (
+                  <div className="mt-2 flex items-start gap-2 p-2 rounded-lg bg-amber-950/40 border border-amber-500/40 text-[11px] text-amber-200 select-none">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
+                    <div className="flex-1">
+                      <span>{t('chat.coderChat.ui.noActionableOutput')}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInput(t('chat.coderChat.prompts.actionNudge'));
+                          textareaRef.current?.focus();
+                        }}
+                        className="ml-2 underline hover:text-amber-100 cursor-pointer"
+                      >
+                        {t('chat.coderChat.ui.noActionableOutputRetry')}
+                      </button>
+                    </div>
+                  </div>
                 )}
 
                 {/* Message Content: User plain text or Assistant with Agent File Cards */}
