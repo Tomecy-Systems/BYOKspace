@@ -588,6 +588,47 @@ export default function Chat() {
     }
   };
 
+  // Executes the built-in workspace tools (write_file / read_file / list_files).
+  // Without this, a model that answers with a tool call instead of a <<<FILE>>> block
+  // never writes anything – the turn looks successful but nothing happens on disk.
+  const runWorkspaceToolCalls = async (toolCalls, targetMsgId, handle) => {
+    if (!Array.isArray(toolCalls) || toolCalls.length === 0) return;
+    const results = [];
+    for (const tc of toolCalls) {
+      const fnName = tc?.function?.name || tc?.name;
+      if (!['write_file', 'read_file', 'list_files'].includes(fnName)) continue;
+      try {
+        const res = await executeWorkspaceToolCall({
+          toolCall: tc,
+          rootHandle: handle,
+          effectiveHandle: handle,
+          fileTree,
+          permissions,
+          saveFileToProject,
+          readFileFromPath,
+          captureFileSnapshotBeforeWrite
+        });
+        results.push({ name: fnName, res });
+        if (fnName === 'write_file' && res && !res.isError && res.written && targetMsgId) {
+          const statusKey = `${targetMsgId}_${res.path}`;
+          setFileSaveStatuses(prev => ({ ...prev, [statusKey]: 'saved' }));
+        }
+      } catch (toolErr) {
+        console.warn('[WorkspaceTool] Execution failed:', fnName, toolErr);
+        results.push({ name: fnName, res: { isError: true, content: toolErr.message } });
+      }
+    }
+    console.info('[Byokspace] Workspace tool calls executed', JSON.stringify(
+      results.map(r => ({
+        name: r.name,
+        isError: !!r.res?.isError,
+        written: !!r.res?.written,
+        path: r.res?.path,
+        message: r.res?.message || r.res?.content
+      }))
+    ));
+  };
+
   const [input, setInput] = useState('');
 
   // Check for prefilled text from Voice Studio or other components
@@ -1052,6 +1093,12 @@ export default function Chat() {
         finishReason: res2?.finishReason,
         preview: model2Output.slice(0, 200)
       }));
+
+      // Execute built-in workspace tools (write_file/read_file/list_files) – a model
+      // that answers with a tool call instead of a <<<FILE>>> block must still write.
+      if (model2Tools.length > 0) {
+        await runWorkspaceToolCalls(model2Tools, activeMsgId2, effectiveHandle);
+      }
 
       // Guard: the coder produced no file/tool call at all. Retry with an explicit nudge
       // so the turn does not silently stall. Language-neutral: only the presence of
@@ -1669,6 +1716,12 @@ export default function Chat() {
           finishReason: res1?.finishReason,
           preview: model1Output.slice(0, 200)
         }));
+
+        // Execute built-in workspace tools (write_file/read_file/list_files) – a model
+        // that answers with a tool call instead of a <<<FILE>>> block must still write.
+        if (model1Tools.length > 0) {
+          await runWorkspaceToolCalls(model1Tools, msgId1, effectiveHandle);
+        }
 
         // Guard: no file/tool call at all. Retry with an explicit nudge so the turn does
         // not silently stall. Language-neutral: only actionable output is checked.
