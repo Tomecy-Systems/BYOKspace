@@ -196,6 +196,7 @@ REGLAS ESTRICTAS PARA ESTA RESPUESTA:
 5. Todos los archivos y rutas existentes ya están en tu prompt de sistema — no necesitas volver a leerlos con read_file.`,
       partnerFollowupInstruction: '[Instrucción para modelo asociado ({{model}} - {{role}}) en {{endpoint}}]: Analiza, revisa o continúa el borrador del Modelo 1 ({{m1}} - {{role1}}) según tu rol ({{role}}).{{extraNote}}',
       pluginToolOutput: '🔌 **Herramienta de plugin `{{name}}`:**\n```\n{{output}}\n```',
+      actionNudge: 'Solo has anunciado el trabajo, pero aún no has escrito ningún archivo ni llamado a ninguna herramienta. Ejecuta la tarea AHORA: llama a write_file(path, content) para cada archivo necesario o emite bloques completos <<<FILE: ruta>>>…<<<END_FILE>>>. Sin más anuncios ni preguntas: entrega el código.',
       clearedAssistantMessage: 'Historial de chat limpiado. ¿En qué puedo ayudarte?'
     },
     confirmsErrors: {

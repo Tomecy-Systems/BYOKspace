@@ -9,6 +9,25 @@ import { readAllProjectFiles, readAllProjectFilesWithMeta, readFileFromPath } fr
 import { WORKSPACE_TOOLS, extractFilesFromToolCalls, executeWorkspaceToolCall } from '../utils/aiTools';
 import { pluginBus } from '../plugins/pluginBus';
 import ModelSelect from './ModelSelect';
+
+const ANNOUNCEMENT_PATTERN = /(ich (?:beginne|starte|fange|werde|setze|prüfe|schaue|analysiere)|ich habe (?:zuerst|nun|jetzt|bereits)|lass mich|einen moment|gleich|als nächstes|zunächst|bestandsaufnahme|i(?:'ll| will| am going to| have| begin| start)|let me|first,? i|one moment|next,? i|voy a|empiezo|comienzo|primero|zacznę|zaczynam|najpierw)/i;
+const ACTION_PATTERN = /(<<<FILE:|<file\s+path=|```[\w+-]*\s*[:{ ]|write_file|read_file|list_files|function\s+\w+\s*\(|class\s+\w+|import\s+[\w{*]|export\s+(?:default|const|function|class)|def\s+\w+\s*\(|public\s+(?:class|void|static)|#include\s*<|SELECT\s+.+\s+FROM)/i;
+
+/**
+ * Detects a "pure announcement" reply: the model only says what it is about to do,
+ * without emitting any tool call, file block or code. Such a turn must be retried,
+ * otherwise the chat silently stalls (see issue: model announces work and stops).
+ */
+function isAnnouncementOnly(text, toolCalls) {
+  if (Array.isArray(toolCalls) && toolCalls.length > 0) return false;
+  const raw = typeof text === 'string' ? text : String(text || '');
+  const clean = raw.trim();
+  if (!clean) return false;
+  if (ACTION_PATTERN.test(clean)) return false;
+  if (clean.length > 1200) return false;
+  return ANNOUNCEMENT_PATTERN.test(clean);
+}
+
 import {
   Send,
   Square,
@@ -1024,6 +1043,46 @@ export default function Chat() {
         model2Tools = res2.toolCalls;
       }
 
+      // Guard: the coder only announced the work without producing any file/tool call.
+      // Retry once with an explicit nudge so the turn does not silently stall.
+      if (isAnnouncementOnly(model2Output, model2Tools) && !abortControllerRef.current?.signal?.aborted) {
+        console.warn('[DualMode] Coder announced work without acting – retrying with nudge.');
+        const nudgeMessages = [
+          ...partnerPromptMessages,
+          { role: 'assistant', content: model2Output },
+          { role: 'user', content: t('chat.coderChat.prompts.actionNudge') }
+        ];
+        const nudgeRes = await streamChatCompletion({
+          messages: nudgeMessages,
+          endpoint: epConfig2.endpoint,
+          apiKey: epConfig2.apiKey,
+          model: m2,
+          sysPrompt: effectiveSysPrompt2,
+          censorshipEnabled,
+          tools: role2.id === 'coder' ? coderTools : (aiTools?.length ? effectiveTools.slice(WORKSPACE_TOOLS.length) : undefined),
+          tool_choice: (role2.id === 'coder' || aiTools?.length) ? 'auto' : undefined,
+          corsMode: epConfig2.corsMode,
+          signal: abortControllerRef.current.signal,
+          onDelta: (accumulated) => {
+            model2Output = accumulated;
+            setMessages(prev =>
+              prev.map(m => (m.id === activeMsgId2 ? { ...m, content: accumulated } : m))
+            );
+            saveParsedFilesStream(accumulated, activeMsgId2, false, model2Tools);
+          },
+          onToolDelta: (currentTools) => {
+            model2Tools = currentTools;
+            setMessages(prev =>
+              prev.map(m => (m.id === activeMsgId2 ? { ...m, toolCalls: currentTools } : m))
+            );
+            saveParsedFilesStream(model2Output, activeMsgId2, false, currentTools);
+          }
+        });
+        if (nudgeRes?.toolCalls?.length) {
+          model2Tools = nudgeRes.toolCalls;
+        }
+      }
+
       if ((model2Output || model2Tools.length > 0) && activeMsgId2) {
         await saveParsedFilesStream(model2Output, activeMsgId2, true, model2Tools);
         await runPluginToolCalls(model2Tools, activeMsgId2);
@@ -1577,6 +1636,46 @@ export default function Chat() {
 
         if (res1?.toolCalls?.length) {
           model1Tools = res1.toolCalls;
+        }
+
+        // Guard: the model only announced the work without producing any file/tool call.
+        // Retry once with an explicit nudge so the turn does not silently stall.
+        if (isAnnouncementOnly(model1Output, model1Tools) && !abortControllerRef.current?.signal?.aborted) {
+          console.warn('[Chat] Model announced work without acting – retrying with nudge.');
+          const nudgeMessages = [
+            ...chatHistory1,
+            { role: 'assistant', content: model1Output },
+            { role: 'user', content: t('chat.coderChat.prompts.actionNudge') }
+          ];
+          const nudgeRes = await streamChatCompletion({
+            messages: nudgeMessages,
+            endpoint: epConfig1.endpoint,
+            apiKey: epConfig1.apiKey,
+            model: m1,
+            sysPrompt: effectiveSysPrompt1,
+            censorshipEnabled,
+            tools: role1.id !== 'planner' ? (role1.id === 'coder' ? coderTools : effectiveTools) : (aiTools?.length ? effectiveTools.slice(WORKSPACE_TOOLS.length) : undefined),
+            tool_choice: (role1.id !== 'planner' || aiTools?.length) ? 'auto' : undefined,
+            corsMode: epConfig1.corsMode,
+            signal: abortControllerRef.current.signal,
+            onDelta: (accumulated) => {
+              model1Output = accumulated;
+              setMessages(prev =>
+                prev.map(m => (m.id === msgId1 ? { ...m, content: accumulated } : m))
+              );
+              saveParsedFilesStream(accumulated, msgId1, false, model1Tools);
+            },
+            onToolDelta: (currentTools) => {
+              model1Tools = currentTools;
+              setMessages(prev =>
+                prev.map(m => (m.id === msgId1 ? { ...m, toolCalls: currentTools } : m))
+              );
+              saveParsedFilesStream(model1Output, msgId1, false, currentTools);
+            }
+          });
+          if (nudgeRes?.toolCalls?.length) {
+            model1Tools = nudgeRes.toolCalls;
+          }
         }
 
         // Save any final file blocks when stream concludes

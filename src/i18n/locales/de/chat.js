@@ -196,6 +196,7 @@ STRENGE REGELN FÜR DIESE ANTWORT:
 5. Alle bestehenden Dateien und Pfade liegen dir bereits im Systemprompt vor – du musst keine Dateien mit read_file nachladen.`,
       partnerFollowupInstruction: '[Anweisung an Partner-Modell ({{model}} - {{role}}) auf {{endpoint}}]: Analysiere, überprüfe oder setze die Ausarbeitung von Modell 1 ({{m1}} - {{role1}}) gemäß deiner Rolle ({{role}}) fort.{{extraNote}}',
       pluginToolOutput: '🔌 **Plugin-Tool `{{name}}`:**\n```\n{{output}}\n```',
+      actionNudge: 'Du hast deine Umsetzung nur angekündigt, aber noch keine Datei geschrieben und kein Tool aufgerufen. Führe die Aufgabe JETZT aus: Rufe write_file(path, content) für jede benötigte Datei auf oder gib vollständige <<<FILE: pfad>>>…<<<END_FILE>>>-Blöcke aus. Keine weitere Ankündigung, keine Rückfrage – liefere den Code.',
       clearedAssistantMessage: 'Chatverlauf wurde geleert. Wie kann ich dir helfen?'
     },
     confirmsErrors: {

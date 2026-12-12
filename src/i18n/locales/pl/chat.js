@@ -196,6 +196,7 @@ Zaimplementuj teraz ten plan KOMPLETNIE i BEZPOŚREDNIO w czystym, modularnym ko
 5. Wszystkie istniejące pliki i ścieżki znajdują się już w Twoim prompcie systemowym – nie musisz ich ponownie pobierać przez read_file.`,
       partnerFollowupInstruction: '[Instrukcja dla modelu partnerskiego ({{model}} - {{role}}) w {{endpoint}}]: Przeanalizuj, zweryfikuj lub kontynuuj opracowanie Modelu 1 ({{m1}} - {{role1}}) zgodnie ze swoją rolą ({{role}}).{{extraNote}}',
       pluginToolOutput: '🔌 **Narzędzie wtyczki `{{name}}`:**\n```\n{{output}}\n```',
+      actionNudge: 'Tylko zapowiedziałeś pracę, ale nie zapisałeś jeszcze żadnego pliku ani nie wywołałeś żadnego narzędzia. Wykonaj zadanie TERAZ: wywołaj write_file(path, content) dla każdego potrzebnego pliku lub wygeneruj kompletne bloki <<<FILE: ścieżka>>>…<<<END_FILE>>>. Bez kolejnych zapowiedzi i pytań – dostarcz kod.',
       clearedAssistantMessage: 'Historia czatu została wyczyszczona. W czym mogę pomóc?'
     },
     confirmsErrors: {
