@@ -713,8 +713,8 @@ export function resolveMaxTokens(model = '') {
   if (m.includes('gpt-4o') || m.includes('gpt-5') || m.includes('codex') || m.includes('terra')) {
     return 16384;
   }
-  // Claude 3.5 / 3.7 Sonnet & Opus
-  if (m.includes('claude') || m.includes('sonnet') || m.includes('opus')) {
+  // Claude 3.5 / 3.7 Sonnet & Opus (Haiku included – it is a Claude model)
+  if (m.includes('claude') || m.includes('sonnet') || m.includes('opus') || m.includes('haiku')) {
     return 8192;
   }
   // DeepSeek V3 / R1 (R1 uses several thousand tokens for reasoning before emitting code)
@@ -1112,7 +1112,7 @@ async function executeStreamFetch({
           }
 
           // 3. Track finish reason
-          const finish = json.choices?.[0]?.finish_reason || json.finish_reason || json.delta?.stop_reason;
+          const finish = json.choices?.[0]?.finish_reason || json.finish_reason || json.delta?.stop_reason || json.stop_reason;
           if (finish) {
             lastFinishReason = finish === 'max_tokens' ? 'length' : finish;
           }
@@ -1127,6 +1127,7 @@ async function executeStreamFetch({
             || json.part?.text
             || json.item?.content?.[0]?.text
             || json.response?.output?.[0]?.content?.[0]?.text
+            || (json.type === 'content_block_delta' && json.delta?.type === 'text_delta' ? json.delta.text : '')
             || '';
           if (delta) {
             // Skip duplicate full-message chunks emitted by some gateways (e.g. Kie.ai Grok)
@@ -1174,6 +1175,7 @@ async function executeStreamFetch({
                 || j.delta?.text
                 || j.text
                 || j.response?.output?.[0]?.content?.[0]?.text
+                || (j.type === 'content_block_delta' && j.delta?.type === 'text_delta' ? j.delta.text : '')
                 || '';
               if (d) accumulated += d;
 
