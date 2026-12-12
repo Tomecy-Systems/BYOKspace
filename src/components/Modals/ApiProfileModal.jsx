@@ -773,8 +773,11 @@ export const PROVIDER_MODEL_PRESETS = {
   '1min-ai': [
     { value: 'gpt-4o-mini', label: 'GPT-4o mini', sublabel: '1min.AI' },
     { value: 'gpt-4o', label: 'GPT-4o', sublabel: '1min.AI' },
-    { value: 'claude-3-5-sonnet', label: 'Claude 3.5 Sonnet', sublabel: '1min.AI' },
-    { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', sublabel: '1min.AI' }
+    { value: 'gpt-4.1-mini', label: 'GPT-4.1 mini', sublabel: '1min.AI' },
+    { value: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro', sublabel: '1min.AI' },
+    { value: 'deepseek-flash', label: 'DeepSeek Flash', sublabel: '1min.AI' },
+    { value: 'qwen3-max', label: 'Qwen3 Max', sublabel: '1min.AI' },
+    { value: 'glm-5', label: 'GLM-5', sublabel: '1min.AI' }
   ],
   ollama: [
     { value: 'llama3.3', label: 'Llama 3.3', sublabel: 'Lokales Standardmodell' },

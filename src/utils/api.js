@@ -1369,10 +1369,8 @@ function shouldOmitTemperature(model = '') {
     /(^|\/)o[134](-|$)/.test(m) ||
     m.includes('gpt-5') ||
     m.includes('gpt-6') ||
-    m.includes('deepseek-r1') ||
-    m.includes('deepseek-reasoner') ||
-    m.includes('deepseek-4-pro') ||
-    m.includes('deepseek-v4-pro')
+    m.includes('deepseek') ||
+    m.includes('glm')
   );
 }
 
@@ -1401,7 +1399,22 @@ function splitTextIntoChunks(text, maxChars = ONE_MIN_MAX_CHUNK_CHARS) {
   return chunks;
 }
 
-async function run1MinAiChunkedMapReduce({
+function buildChunkedMessages(messageArray, isAnthropicMessages) {
+  if (!isAnthropicMessages) {
+    return { messages: messageArray };
+  }
+  const systemText = messageArray
+    .filter(m => m.role === 'system' && m.content)
+    .map(m => (typeof m.content === 'string' ? m.content : ''))
+    .filter(Boolean)
+    .join('\n\n');
+  const messages = messageArray
+    .filter(m => m.role !== 'system')
+    .map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }));
+  return systemText ? { messages, system: systemText } : { messages };
+}
+
+async function runChunkedMapReduce({
   requestUrl,
   headers,
   model,
@@ -1414,15 +1427,19 @@ async function run1MinAiChunkedMapReduce({
   onDelta,
   onToolDelta,
   autoContinueOnLength,
+  isAnthropicMessages = false,
+  maxRequestChars = Infinity,
   triggerChars = ONE_MIN_TRIGGER_CHARS,
   maxChunkChars = ONE_MIN_MAX_CHUNK_CHARS
 }) {
+  const fallbackModel = isAnthropicMessages ? 'claude-3-7-sonnet' : 'gpt-4o';
   const lastUserMsg = [...messageList].reverse().find(m => m.role === 'user' && typeof m.content === 'string');
   const taskHint = lastUserMsg
     ? lastUserMsg.content.slice(0, 500)
     : 'Analysiere und bearbeite den folgenden Inhalt.';
 
   const reducedMessages = [];
+  const chunkedEntries = [];
   for (const msg of messageList) {
     if (typeof msg.content !== 'string' || msg.content.length <= triggerChars) {
       reducedMessages.push(msg);
@@ -1436,56 +1453,96 @@ async function run1MinAiChunkedMapReduce({
       if (signal?.aborted) {
         throw new DOMException('Aborted', 'AbortError');
       }
+      // executeStreamFetch invokes onDelta(accumulated, delta) — assign the
+      // accumulated buffer rather than concatenating it (prevents quadratic
+      // growth and garbled/repeated sub-chat output).
       let chunkResult = '';
+      const subMessages = [
+        {
+          role: 'system',
+          content: `Du bist ein versteckter Analyse-Unterchat (Teil ${i + 1} von ${chunks.length}). Extrahiere und bearbeite alle relevanten Informationen, Code-Stellen und Details aus diesem Abschnitt für die Hauptaufgabe. Antworte präzise und kompakt.`
+        },
+        {
+          role: 'user',
+          content: `Hauptaufgabe (Kontext):\n${taskHint}\n\n---\nAbschnitt ${i + 1}/${chunks.length}:\n${chunks[i]}`
+        }
+      ];
       const subPayload = {
-        model: model || 'gpt-4o',
+        model: model || fallbackModel,
         stream: true,
         ...(shouldOmitTemperature(model) ? {} : { temperature: 0.4 }),
         max_tokens: resolveMaxTokens(model),
-        messages: [
-          {
-            role: 'system',
-            content: `Du bist ein versteckter Analyse-Unterchat (Teil ${i + 1} von ${chunks.length}). Extrahiere und bearbeite alle relevanten Informationen, Code-Stellen und Details aus diesem Abschnitt für die Hauptaufgabe. Antworte präzise und kompakt.`
-          },
-          {
-            role: 'user',
-            content: `Hauptaufgabe (Kontext):\n${taskHint}\n\n---\nAbschnitt ${i + 1}/${chunks.length}:\n${chunks[i]}`
-          }
-        ]
+        ...buildChunkedMessages(subMessages, isAnthropicMessages)
       };
 
-      await executeStreamFetch({
-        requestUrl,
-        headers,
-        payload: subPayload,
-        cleanKey,
-        isKie: false,
-        corsMode,
-        signal,
-        onDelta: (delta) => { chunkResult += delta; },
-        autoContinueOnLength: false
-      });
+      try {
+        await executeStreamFetch({
+          requestUrl,
+          headers,
+          payload: subPayload,
+          cleanKey,
+          isKie: false,
+          corsMode,
+          signal,
+          onDelta: (accumulated) => {
+            chunkResult = typeof accumulated === 'string'
+              ? accumulated
+              : (accumulated?.content || String(accumulated || ''));
+          },
+          autoContinueOnLength: false
+        });
+      } catch (chunkErr) {
+        if (chunkErr?.name === 'AbortError' || signal?.aborted) throw chunkErr;
+        // A single failing sub-chat must not abort the whole request: fall back
+        // to a compact raw excerpt so the reduce step still receives context.
+        console.warn(`[runChunkedMapReduce] Sub-chat ${i + 1}/${chunks.length} failed:`, chunkErr?.message);
+        chunkResult = chunkResult.trim() || chunks[i].slice(0, 4000);
+      }
 
       partialResults.push(`### Teil ${i + 1}/${chunks.length}\n${chunkResult.trim()}`);
     }
 
     let combined = `Die ursprüngliche Nachricht (${msg.content.length.toLocaleString()} Zeichen) wurde über ${chunks.length} versteckte Unterchats analysiert. Hier sind die Teilergebnisse:\n\n${partialResults.join('\n\n')}`;
-    if (combined.length > triggerChars) {
-      combined = combined.slice(0, triggerChars);
+    if (combined.length > maxChunkChars) {
+      combined = combined.slice(0, maxChunkChars);
     }
-    reducedMessages.push({ role: msg.role, content: combined });
+    const reducedMsg = { role: msg.role, content: combined };
+    reducedMessages.push(reducedMsg);
+    chunkedEntries.push(reducedMsg);
+  }
+
+  // 1min.ai caps the whole request (messages + serialized tools) at 100k chars.
+  // Shrink the synthesized results so the reduce request stays under that limit.
+  if (Number.isFinite(maxRequestChars)) {
+    const toolsChars = Array.isArray(tools) ? JSON.stringify(tools).length : 0;
+    const chunkedChars = chunkedEntries.reduce((sum, m) => sum + m.content.length, 0);
+    const otherChars = reducedMessages.reduce((sum, m) => {
+      if (chunkedEntries.includes(m)) return sum;
+      return sum + (typeof m.content === 'string' ? m.content.length : 0);
+    }, 0);
+    const budget = Math.max(20000, maxRequestChars - toolsChars - otherChars - 2000);
+    if (chunkedChars > budget) {
+      const per = Math.floor(budget / Math.max(1, chunkedEntries.length));
+      for (const m of chunkedEntries) {
+        if (m.content.length > per) m.content = m.content.slice(0, per);
+      }
+    }
   }
 
   const finalPayload = {
-    model: model || 'gpt-4o',
+    model: model || fallbackModel,
     stream: true,
     ...(shouldOmitTemperature(model) ? {} : { temperature: 0.7 }),
     max_tokens: resolveMaxTokens(model),
-    messages: reducedMessages
+    ...buildChunkedMessages(reducedMessages, isAnthropicMessages)
   };
   if (Array.isArray(tools) && tools.length > 0) {
-    finalPayload.tools = tools;
-    if (tool_choice) finalPayload.tool_choice = tool_choice;
+    if (isAnthropicMessages) {
+      finalPayload.tools = openaiToolsToAnthropicTools(tools);
+    } else {
+      finalPayload.tools = tools;
+      if (tool_choice) finalPayload.tool_choice = tool_choice;
+    }
   }
 
   return await executeStreamFetch({
@@ -1650,7 +1707,7 @@ export async function streamChatCompletion({
   const maxChunkChars = is1MinAi ? ONE_MIN_MAX_CHUNK_CHARS : GENERAL_MAX_CHUNK_CHARS;
 
   if (messageList.some(m => typeof m.content === 'string' && m.content.length > triggerChars)) {
-    return await run1MinAiChunkedMapReduce({
+    return await runChunkedMapReduce({
       requestUrl,
       headers,
       model,
@@ -1663,6 +1720,8 @@ export async function streamChatCompletion({
       onDelta,
       onToolDelta,
       autoContinueOnLength,
+      isAnthropicMessages,
+      maxRequestChars: is1MinAi ? 98000 : Infinity,
       triggerChars,
       maxChunkChars
     });
