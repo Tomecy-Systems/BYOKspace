@@ -1140,6 +1140,7 @@ async function executeStreamFetch({
             || json.item?.content?.[0]?.text
             || json.response?.output?.[0]?.content?.[0]?.text
             || (json.type === 'content_block_delta' && json.delta?.type === 'text_delta' ? json.delta.text : '')
+            || (json.type === 'content_block_delta' && json.delta?.type === 'thinking_delta' ? json.delta.thinking : '')
             || '';
           if (delta) {
             sawTextDelta = true;
@@ -1189,6 +1190,7 @@ async function executeStreamFetch({
                 || j.text
                 || j.response?.output?.[0]?.content?.[0]?.text
                 || (j.type === 'content_block_delta' && j.delta?.type === 'text_delta' ? j.delta.text : '')
+                || (j.type === 'content_block_delta' && j.delta?.type === 'thinking_delta' ? j.delta.thinking : '')
                 || '';
               if (d) accumulated += d;
 
@@ -1281,9 +1283,19 @@ async function executeStreamFetch({
         }
       } catch (e) {
         if (e.code || e.rawJson || e.message.includes('Kie.ai') || e.message.includes('Fehler') || e.message.includes('meldete')) throw e;
-        console.warn('[streamChatCompletion] Raw non-JSON response received:', candidateText);
-        const providerLabel = isKie ? 'Kie.ai' : 'dem API-Endpunkt';
-        throw new Error(i18nT('services.api.unexpectedResponse', { provider: providerLabel, preview: candidateText.slice(0, 150) }));
+        // The body is an SSE stream (event:/data: lines) that simply could not be parsed
+        // as a single JSON object – that is not a "raw non-JSON response" error.
+        if (candidateText.includes('data:') || candidateText.startsWith('event:')) {
+          console.warn('[streamChatCompletion] SSE body could not be reduced to a single JSON object; keeping streamed content.', {
+            chars: accumulated.length,
+            toolCalls: Object.keys(activeToolCalls).length,
+            preview: candidateText.slice(0, 200)
+          });
+        } else {
+          console.warn('[streamChatCompletion] Raw non-JSON response received:', candidateText);
+          const providerLabel = isKie ? 'Kie.ai' : 'dem API-Endpunkt';
+          throw new Error(i18nT('services.api.unexpectedResponse', { provider: providerLabel, preview: candidateText.slice(0, 150) }));
+        }
       }
     }
   }
