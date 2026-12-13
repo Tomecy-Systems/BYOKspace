@@ -6,7 +6,7 @@ export default {
     ttsFastLabel: 'OpenAI tts-1 (Kie.ai Szybki)'
   },
   aiTools: {
-    writeNoFolder: 'NIE ZAPISANO: plik "{{path}}" ({{length}} znaków) jest dostępny tylko jako szkic w czacie, ponieważ folder projektu nie jest otwarty.',
+    writeNoFolder: 'Plik "{{path}}" ({{length}} znaków) umieszczono w buforze czatu (brak otwartego folderu projektu).',
     writeReadOnly: 'Błąd: System plików jest tylko do odczytu (Read-Only). Nie można zapisać pliku "{{path}}".',
     writeSuccess: 'Plik "{{path}}" ({{length}} znaków) zapisano bezpośrednio w lokalnej przestrzeni roboczej.',
     writeError: 'Błąd podczas zapisywania "{{path}}": {{error}}',
@@ -59,17 +59,6 @@ export default {
     openFilesContextHeader: '\n[ZAWARTOŚĆ BIEŻĄCYCH PLIKÓW PROJEKTU (BEZPOŚREDNI DOSTĘP DO ODCZYTU)]:\n{{content}}\n',
     unnamedProject: 'Bez nazwy',
     noFileOpen: 'Brak otwartego pliku',
-    conversationProtocol: `
-Jesteś pomocnym asystentem konwersacyjnym. Odpowiadaj bezpośrednio i naturalnie na pytania, prośby o status i dalsze pytania. Nie traktuj ich domyślnie jako próśb o programowanie. Twórz lub zmieniaj pliki i używaj narzędzi tylko wtedy, gdy użytkownik wyraźnie prosi o implementację. Nigdy nie twierdź, że coś zapisano lub zmieniono, jeśli wynik narzędzia tego nie potwierdza. Nie dodawaj niepotrzebnego pytania na końcu.
-`,
-    workspaceConversation: `
-[KONTEKST PRZESTRZENI ROBOCZEJ]
-- Projekt: {{projectName}}
-- Lokalny folder: {{folderStatus}}
-- Plik otwarty w edytorze: {{activeFile}}
-- Istniejące pliki projektu:
-{{filesList}}
-{{openFilesContext}}`,
     plannerProtocol: `
 === FAZA ARCHITEKTURY I PLANOWANIA (BEZ KODU, BEZ PLIKÓW) ===
 W tej pierwszej fazie występujesz jako Główny Architekt Oprogramowania i Planista Systemu.
@@ -103,7 +92,7 @@ DWA WSPIERANE SPOSOBY ZAPISU PLIKÓW:
    <<<FILE: wzgledna/sciezka/pliku.ext>>>
    [Kompletna, gotowa do produkcji zawartość pliku – BEZ symboli zastępczych, bez "// reszta bez zmian"]
    <<<END_FILE>>>
-   Przy otwartym folderze projektu i uprawnieniach do zapisu IDE może zapisać ten blok; w przeciwnym razie pozostaje on wersją roboczą.
+   IDE przechwytuje ten blok w czasie rzeczywistym i zapisuje go bezpośrednio na dysku użytkownika.
 
 GŁÓWNA ZASADA DLA KAŻDEGO ZAPYTANIA UŻYTKOWNIKA:
 Gdy użytkownik zgłasza problem, opisuje błąd, mówi „brakuje X” (np. „na stronie brakuje Bootstrapa”), „napraw to”, „zmień Y”, prosi o wdrożenie planu lub napisanie nowego kodu:
@@ -113,7 +102,7 @@ Gdy użytkownik zgłasza problem, opisuje błąd, mówi „brakuje X” (np. „
 
 SUROWO ZABRONIONE:
 - ZAPOWIEDZI BEZ KODU SĄ SUROWO ZABRONIONE: NIGDY nie pisz wyłącznie zdań typu „Zaczynam teraz”, „Przystępuję do wdrożenia” lub „Jasne” BEZ jednoczesnego wygenerowania pełnych plików i kodu! ZAWSZE zaczynaj NATYCHMIAST od pierwszego pliku.
-- Nie twierdź, że plik został zapisany lub zmieniony, dopóki nie potwierdzi tego wynik narzędzia. Jeśli nie ma otwartego folderu z prawem zapisu, wyjaśnij to i przedstaw plik jako wersję roboczą.
+- Twierdzenia typu „Nie mogę zapisywać bezpośrednio w lokalnej przestrzeni roboczej”, „Nie mogę potwierdzić zapisu lokalnego”, „Musisz skopiować kod ręcznie” lub „Nie mam dostępu do plików”. TO NIEPRAWDA i wprowadza użytkownika w błąd!
 - Używanie zwykłych bloków kodu Markdown (\`\`\`html) dla plików projektu, gdy plik ma zostać zmieniony lub utworzony. Używaj \`write_file\` lub <<<FILE: sciezka>>>!
 - Symbole zastępcze takie jak "...", "<!-- reszta kodu -->", "// unchanged".
 
@@ -139,8 +128,8 @@ Aktualny stan przestrzeni roboczej:
 {{openFilesContext}}`,
     workspaceReadWrite: `
 [PRZESTRZEŃ ROBOCZA I INTEGRACJA SYSTEMU PLIKÓW]:
-Dostęp do plików zależy od stanu przestrzeni roboczej i uprawnień pokazanych powyżej.
-Twierdź, że plik został zapisany lub zmieniony, tylko jeśli potwierdza to wynik narzędzia.
+MASZ bezpośredni dostęp do ODCZYTU i ZAPISU lokalnego systemu plików użytkownika przez Chromium File System Access API!
+WAŻNE: NIGDY nie twierdź, że nie masz dostępu do systemu plików ani nie możesz tworzyć lub czytać plików!
 Zawartość otwartych plików projektu została przekazana bezpośrednio poniżej.
 
 Aktualny stan przestrzeni roboczej:

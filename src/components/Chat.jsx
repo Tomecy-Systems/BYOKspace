@@ -7,7 +7,6 @@ import { readImageFileAsDataUrl, extractClipboardImages } from '../utils/imageAt
 import { parseMessageFiles, buildAgenticSystemPrompt } from '../utils/fileParser';
 import { readAllProjectFiles, readAllProjectFilesWithMeta, readFileFromPath } from '../utils/fileSystem';
 import { WORKSPACE_TOOLS, extractFilesFromToolCalls, executeWorkspaceToolCall } from '../utils/aiTools';
-import { isImplementationRequest } from '../utils/chatIntent';
 import { pluginBus } from '../plugins/pluginBus';
 import ModelSelect from './ModelSelect';
 
@@ -32,7 +31,7 @@ function formatToolResultsForModel(results) {
     const body = res?.files
       ? res.files.join('\n')
       : (res?.message || res?.content || '');
-    const status = res?.isError ? 'ERROR' : (res?.written ? 'WRITTEN' : (name === 'write_file' ? 'NOT_SAVED' : 'OK'));
+    const status = res?.isError ? 'ERROR' : (res?.written ? 'WRITTEN' : 'OK');
     return `[${name}] ${status}${res?.path ? ` ${res.path}` : ''}\n${body}`;
   });
   return `Tool results:\n\n${parts.join('\n\n')}\n\nContinue the task now. Call further tools if needed, or give the final answer when done.`;
@@ -668,7 +667,6 @@ export default function Chat() {
     };
   }, []);
   const [copiedMessageIdx, setCopiedMessageIdx] = useState(null);
-  const [copiedChatHistory, setCopiedChatHistory] = useState(false);
   const [fileSaveStatuses, setFileSaveStatuses] = useState({});
   const [fileErrors, setFileErrors] = useState({});
   const [autoWrite, setAutoWrite] = useState(() => {
@@ -1282,7 +1280,6 @@ export default function Chat() {
     }
 
     setPendingCoderHandover(null);
-    const implementationRequested = isImplementationRequest(userText, messages);
 
     // Check for registered Plugin Slash Commands
     if (userText.startsWith('/')) {
@@ -1479,10 +1476,8 @@ export default function Chat() {
         try {
           const meta = await readAllProjectFilesWithMeta(effectiveHandle, fileTree);
           if (meta.limitReasons.length > 0) {
-            const contextLimitBehavior = settings?.projectContextLimitBehavior || 'ask';
-            const loadAll = contextLimitBehavior === 'all' || (
-              contextLimitBehavior === 'ask' &&
-              window.confirm(t('chat.coderChat.contextLimitConfirm', { count: meta.skippedFiles }))
+            const loadAll = window.confirm(
+              t('chat.coderChat.contextLimitConfirm', { count: meta.skippedFiles })
             );
             projectFilesContext = loadAll
               ? await readAllProjectFiles(effectiveHandle, fileTree, {
@@ -1503,7 +1498,6 @@ export default function Chat() {
       const baseSysPrompt1 = buildAgenticSystemPrompt({
         roleId: role1.id,
         rolePrefix: role1.promptPrefix,
-        taskType: implementationRequested ? 'implementation' : 'conversation',
         userSysPrompt: settings.sysPrompt,
         projectName,
         rootHandle: effectiveHandle,
@@ -1546,7 +1540,7 @@ export default function Chat() {
       let model2Tools = [];
       const writtenFilesMap = new Set();
       const saveParsedFilesStream = async (textChunk, parentMsgId, isFinal = false, currentTools = null) => {
-        if (!implementationRequested || !autoWrite || !effectiveHandle || permissions !== 'rw') return;
+        if (!autoWrite || !effectiveHandle || permissions !== 'rw') return;
         // Safeguard: Never write files to disk if the output comes from the planner role
         if (parentMsgId === msgId1 && role1.id === 'planner') return;
         const activeTools = currentTools || (parentMsgId === msgId1 ? model1Tools : model2Tools);
@@ -1577,7 +1571,6 @@ export default function Chat() {
         ? buildAgenticSystemPrompt({
             roleId: role2.id,
             rolePrefix: role2.promptPrefix,
-            taskType: implementationRequested ? 'implementation' : 'conversation',
             userSysPrompt: settings.sysPrompt,
             projectName,
             rootHandle: effectiveHandle,
@@ -1598,7 +1591,6 @@ export default function Chat() {
             base: baseSysPrompt2
           })
         : baseSysPrompt2;
-      const pluginTools = aiTools?.length ? effectiveTools.slice(WORKSPACE_TOOLS.length) : undefined;
 
       if (isParallelMode) {
         // Parallel / Simultaneous Mode: Query both API endpoints concurrently
@@ -1609,8 +1601,8 @@ export default function Chat() {
           model: m1,
           sysPrompt: effectiveSysPrompt1,
           censorshipEnabled,
-          tools: implementationRequested ? coderTools : pluginTools,
-          tool_choice: implementationRequested || pluginTools?.length ? 'auto' : undefined,
+          tools: coderTools,
+          tool_choice: 'auto',
           corsMode: epConfig1.corsMode,
           signal: abortControllerRef.current.signal,
           onDelta: (accumulated) => {
@@ -1636,8 +1628,8 @@ export default function Chat() {
           model: m2,
           sysPrompt: effectiveSysPrompt2,
           censorshipEnabled,
-          tools: implementationRequested ? coderTools : pluginTools,
-          tool_choice: implementationRequested || pluginTools?.length ? 'auto' : undefined,
+          tools: coderTools,
+          tool_choice: 'auto',
           corsMode: epConfig2.corsMode,
           signal: abortControllerRef.current.signal,
           onDelta: (accumulated) => {
@@ -1706,10 +1698,8 @@ export default function Chat() {
           model: m1,
           sysPrompt: effectiveSysPrompt1,
           censorshipEnabled,
-          tools: implementationRequested && role1.id !== 'planner'
-            ? (role1.id === 'coder' ? coderTools : effectiveTools)
-            : pluginTools,
-          tool_choice: (implementationRequested && role1.id !== 'planner') || pluginTools?.length ? 'auto' : undefined,
+          tools: role1.id !== 'planner' ? (role1.id === 'coder' ? coderTools : effectiveTools) : (aiTools?.length ? effectiveTools.slice(WORKSPACE_TOOLS.length) : undefined),
+          tool_choice: (role1.id !== 'planner' || aiTools?.length) ? 'auto' : undefined,
           corsMode: epConfig1.corsMode,
           signal: abortControllerRef.current.signal,
           onDelta: (accumulated) => {
@@ -1789,7 +1779,7 @@ export default function Chat() {
         // Guard: no file/tool call at all. Retry with an explicit nudge so the turn does
         // not silently stall. Language-neutral: only actionable output is checked.
         // Up to 2 attempts – some models need a second push before they actually write.
-        for (let attempt = 1; implementationRequested && role1.id !== 'planner' && attempt <= 2; attempt++) {
+        for (let attempt = 1; attempt <= 2; attempt++) {
           if (hasActionableOutput(model1Output, model1Tools) || abortControllerRef.current?.signal?.aborted) break;
           console.warn(`[Chat] Model produced no actionable output – nudge attempt ${attempt}/2.`);
           const nudgeMessages = [
@@ -1804,10 +1794,8 @@ export default function Chat() {
             model: m1,
             sysPrompt: effectiveSysPrompt1,
             censorshipEnabled,
-            tools: implementationRequested && role1.id !== 'planner'
-              ? (role1.id === 'coder' ? coderTools : effectiveTools)
-              : pluginTools,
-            tool_choice: (implementationRequested && role1.id !== 'planner') || pluginTools?.length ? 'auto' : undefined,
+            tools: role1.id !== 'planner' ? (role1.id === 'coder' ? coderTools : effectiveTools) : (aiTools?.length ? effectiveTools.slice(WORKSPACE_TOOLS.length) : undefined),
+            tool_choice: (role1.id !== 'planner' || aiTools?.length) ? 'auto' : undefined,
             corsMode: epConfig1.corsMode,
             signal: abortControllerRef.current.signal,
             onDelta: (accumulated) => {
@@ -1831,12 +1819,12 @@ export default function Chat() {
         }
 
         // Still nothing actionable after the nudges: make it visible instead of silent.
-        if (implementationRequested && role1.id !== 'planner' && !hasActionableOutput(model1Output, model1Tools)) {
-          console.warn('[Byokspace] Model 1 produced no actionable output after nudges', JSON.stringify({
-            chars: model1Output.length,
-            toolCalls: model1Tools.length,
-            preview: model1Output.slice(0, 300)
-          }));
+        if (!hasActionableOutput(model1Output, model1Tools)) {
+        console.warn('[Byokspace] Model 1 produced no actionable output after nudges', JSON.stringify({
+          chars: model1Output.length,
+          toolCalls: model1Tools.length,
+          preview: model1Output.slice(0, 300)
+        }));
           setMessages(prev =>
             prev.map(m => (m.id === msgId1 ? { ...m, noActionableOutput: true } : m))
           );
@@ -1852,7 +1840,7 @@ export default function Chat() {
         }
 
         // Phase 2: If Dual-Model mode is active, run Model 2 (Partner) on Endpoint 2
-        if (codingMode === 'dual' && implementationRequested && !abortControllerRef.current.signal.aborted && (model1Output.trim() || model1Tools.length > 0)) {
+        if (codingMode === 'dual' && !abortControllerRef.current.signal.aborted && (model1Output.trim() || model1Tools.length > 0)) {
           const handoverData = {
             parentMsgId: msgId1,
             planContent: model1Output,
@@ -1977,7 +1965,7 @@ export default function Chat() {
   const handleExportChat = () => {
     if (!messages || messages.length === 0) return;
     const content = messages
-      .map(m => `### ${m.role === 'user' ? t('chat.coderChat.ui.exportUserHeading') : t('chat.coderChat.ui.exportAssistantHeading')} (${m.timestamp || ''})\n\n${m.content || ''}\n`)
+      .map(m => `### ${m.role === 'user' ? t('chat.coderChat.ui.exportUserHeading') : t('chat.coderChat.ui.exportAssistantHeading')} (${m.timestamp || ''})\n\n${m.content}\n`)
       .join('\n---\n\n');
     const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
     const a = document.createElement('a');
@@ -1986,20 +1974,6 @@ export default function Chat() {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-  };
-
-  const handleCopyChatHistory = async () => {
-    if (!messages || messages.length === 0) return;
-    const content = messages
-      .map(m => `### ${m.role === 'user' ? t('chat.coderChat.ui.exportUserHeading') : t('chat.coderChat.ui.exportAssistantHeading')} (${m.timestamp || ''})\n\n${m.content || ''}`)
-      .join('\n\n---\n\n');
-    try {
-      await navigator.clipboard.writeText(content);
-      setCopiedChatHistory(true);
-      setTimeout(() => setCopiedChatHistory(false), 2000);
-    } catch (error) {
-      console.warn('[Chat] Could not copy chat history:', error);
-    }
   };
 
   return (
@@ -2228,15 +2202,6 @@ export default function Chat() {
               title={t('chat.coderChat.ui.syncModelsTooltip', { provider: (activeProvider || 'API').toUpperCase() })}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoadingModels || isSyncingDailyPrices ? 'animate-spin text-purple-400' : ''}`} />
-            </button>
-            <button
-              type="button"
-              onClick={handleCopyChatHistory}
-              disabled={!messages?.length}
-              className="p-1.5 rounded text-gray-400 hover:text-purple-300 hover:bg-ide-card transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-              title={copiedChatHistory ? t('chat.coderChat.ui.copiedHistoryTooltip') : t('chat.coderChat.ui.copyHistoryTooltip')}
-            >
-              {copiedChatHistory ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
             </button>
             <button
               type="button"

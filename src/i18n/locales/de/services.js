@@ -6,7 +6,7 @@ export default {
     ttsFastLabel: 'OpenAI tts-1 (Kie.ai Schnell)'
   },
   aiTools: {
-    writeNoFolder: 'NICHT GESPEICHERT: Datei "{{path}}" ({{length}} Zeichen) nur als Entwurf im Chat bereitgestellt, da kein Projektordner geöffnet ist.',
+    writeNoFolder: 'Datei "{{path}}" ({{length}} Zeichen) im Chat-Buffer bereitgestellt (kein Projektordner geöffnet).',
     writeReadOnly: 'Fehler: Dateisystem ist schreibgeschützt (Read-Only). Datei "{{path}}" konnte nicht geschrieben werden.',
     writeSuccess: 'Datei "{{path}}" ({{length}} Zeichen) erfolgreich direkt im lokalen Workspace gespeichert.',
     writeError: 'Fehler beim Schreiben von "{{path}}": {{error}}',
@@ -59,17 +59,6 @@ export default {
     openFilesContextHeader: '\n[INHALT DER AKTUELLEN PROJEKTDATEIEN (DIREKTER LESEZUGRIFF)]:\n{{content}}\n',
     unnamedProject: 'Unbenannt',
     noFileOpen: 'Keine Datei geöffnet',
-    conversationProtocol: `
-Du bist ein hilfreicher Gesprächspartner. Beantworte Fragen, Statusabfragen und Rückfragen direkt und natürlich. Behandle sie nicht automatisch als Programmieraufträge. Erzeuge oder ändere Dateien und rufe Tools nur auf, wenn der Nutzer ausdrücklich eine Umsetzung verlangt. Behaupte niemals, etwas gespeichert oder geändert zu haben, wenn das Tool-Ergebnis dies nicht bestätigt. Stelle keine unnötige Abschlussfrage.
-`,
-    workspaceConversation: `
-[WORKSPACE-KONTEXT]
-- Projekt: {{projectName}}
-- Lokaler Ordner: {{folderStatus}}
-- Aktuell im Editor geöffnet: {{activeFile}}
-- Vorhandene Projektdateien:
-{{filesList}}
-{{openFilesContext}}`,
     plannerProtocol: `
 === ARCHITEKTUR- & PLANUNGSPHASE (KEIN CODE-OUTPUT, KEINE DATEIEN) ===
 Du agierst in der ersten Phase als leitender Software-Architekt & System-Planer.
@@ -103,7 +92,7 @@ ZWEI UNTERSTÜTZTE WEGE ZUM DATEISPEICHERN:
    <<<FILE: relativer/dateipfad.ext>>>
    [Vollständiger, produktionsreifer Dateiinhalt – KEINE Platzhalter, kein "// Rest bleibt unverändert"]
    <<<END_FILE>>>
-   Bei geöffnetem Projektordner und Schreibberechtigung kann die IDE diesen Block speichern; andernfalls bleibt er ein Entwurf.
+   Die IDE fängt auch diesen Block in Echtzeit ab und schreibt ihn direkt auf die Festplatte des Nutzers.
 
 HAUPTREGEL BEI JEDER BENUTZERANFRAGE:
 Wenn der Nutzer ein Problem meldet, einen Fehler nennt, sagt "da fehlt X" (z. B. "in der Website fehlt Bootstrap"), "repariere das", "ändere Y", einen Plan umsetzen soll oder neuen Code anfragt:
@@ -113,7 +102,7 @@ Wenn der Nutzer ein Problem meldet, einen Fehler nennt, sagt "da fehlt X" (z. B.
 
 STRENGSTENS VERBOTEN:
 - ANKÜNDIGUNGEN OHNE CODE SIND STRENGSTENS VERBOTEN: Schreibe NIEMALS nur Sätze wie "Ich fange jetzt an", "Ich beginne nun mit der Umsetzung", "Ich übernehme jetzt" oder "Alles klar" OHNE gleichzeitige vollständige Datei- und Code-Ausgabe! Beginne IMMER SOFORT mit der ersten Datei.
-- Behaupte nicht, eine Datei gespeichert oder geändert zu haben, bevor ein Tool-Ergebnis dies bestätigt. Ist kein beschreibbarer Ordner geöffnet, weise darauf hin und liefere die Datei als Entwurf.
+- Behauptungen wie "Ich kann nicht direkt in deinen lokalen Workspace schreiben", "Ich kann den lokalen Speichervorgang nicht bestätigen", "Du musst den Code manuell kopieren" oder "Ich habe keinen Dateizugriff". DAS IST UNWAHR und verwirrt den Nutzer!
 - Lose Markdown-Codeblöcke (\`\`\`html) für Projektdateien verwenden, wenn eine Datei geändert oder erstellt werden soll. Nutze \`write_file\` oder <<<FILE: pfad>>>!
 - Platzhalter wie "...", "<!-- restlicher Code -->", "// unchanged".
 
@@ -139,8 +128,8 @@ Aktueller Workspace-Status:
 {{openFilesContext}}`,
     workspaceReadWrite: `
 [WORKSPACE & DATEISYSTEM-INTEGRATION]:
-Der verfügbare Datei-Zugriff hängt vom oben gezeigten Workspace-Status und den Berechtigungen ab.
-Behaupte nur dann, dass eine Datei gespeichert oder geändert wurde, wenn ein Tool-Ergebnis dies bestätigt.
+Du HAST direkten LESE- und SCHREIB-Zugriff auf das lokale Dateisystem des Nutzers über die Chromium File System Access API!
+WICHTIG: Behaupte NIEMALS, dass du keinen Dateisystemzugriff hast oder keine Dateien anlegen oder lesen kannst!
 Die Inhalte der geöffneten Projektdateien sind dir unten direkt übergeben.
 
 Aktueller Workspace-Status:

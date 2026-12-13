@@ -213,7 +213,6 @@ export function parseMessageFiles(text = '', context = {}) {
 export function buildAgenticSystemPrompt({
   roleId = '',
   rolePrefix = '',
-  taskType = 'implementation',
   userSysPrompt = '',
   projectName = '',
   rootHandle = null,
@@ -265,12 +264,10 @@ export function buildAgenticSystemPrompt({
     }
   }
 
-  const isConversation = taskType === 'conversation';
   const isPlanner = roleId === 'planner';
 
   const plannerProtocol = i18nT('services.fileParser.plannerProtocol');
   const fileProtocol = i18nT('services.fileParser.fileProtocol');
-  const conversationProtocol = i18nT('services.fileParser.conversationProtocol');
 
   const statusVars = {
     projectName: projectName || i18nT('services.fileParser.unnamedProject'),
@@ -280,15 +277,13 @@ export function buildAgenticSystemPrompt({
     openFilesContext: openFilesContextStr
   };
 
-  const agenticInstructions = isConversation
-    ? i18nT('services.fileParser.workspaceConversation', statusVars)
-    : isPlanner
-      ? i18nT('services.fileParser.workspaceReadOnly', statusVars)
-      : i18nT('services.fileParser.workspaceReadWrite', statusVars);
+  const agenticInstructions = isPlanner
+    ? i18nT('services.fileParser.workspaceReadOnly', statusVars)
+    : i18nT('services.fileParser.workspaceReadWrite', statusVars);
 
   return [
-    isConversation ? conversationProtocol : (isPlanner ? plannerProtocol : fileProtocol),
-    isConversation ? '' : rolePrefix,
+    isPlanner ? plannerProtocol : fileProtocol,
+    rolePrefix,
     userSysPrompt,
     agenticInstructions,
     injectedContext ? i18nT('services.fileParser.pluginContextHeader', { context: injectedContext }) : ''

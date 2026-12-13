@@ -622,7 +622,6 @@ export function AppProvider({ children }) {
     const savedImgModel = (rawImgModel && rawImgModel.trim())
       ? rawImgModel.trim()
       : '4o-image-api';
-    const savedProjectContextLimitBehavior = localStorage.getItem('vibe_project_context_limit_behavior');
 
     return {
       endpoint: savedEndpoint,
@@ -645,9 +644,6 @@ export function AppProvider({ children }) {
       model: savedModel,
       defaultImgModel: savedImgModel,
       corsMode: 'auto',
-      projectContextLimitBehavior: ['ask', 'limited', 'all'].includes(savedProjectContextLimitBehavior)
-        ? savedProjectContextLimitBehavior
-        : 'ask',
       sysPrompt: localStorage.getItem('vibe_sysprompt') || t('chat.appContext.defaultSysPrompt'),
       partnerMasterPrompts: (() => {
         try {
@@ -2128,10 +2124,7 @@ export function AppProvider({ children }) {
 
   // Persist Settings
   const updateSettings = (newSettings) => {
-    const projectContextLimitBehavior = ['ask', 'limited', 'all'].includes(newSettings.projectContextLimitBehavior)
-      ? newSettings.projectContextLimitBehavior
-      : 'ask';
-    setSettings({ ...newSettings, projectContextLimitBehavior });
+    setSettings(newSettings);
     const isKie = !newSettings.endpoint || newSettings.endpoint.includes('kie.ai');
     localStorage.setItem('vibe_endpoint', newSettings.endpoint || 'https://api.kie.ai/openai/v1/chat/completions');
     localStorage.setItem('vibe_img_endpoint', newSettings.imgEndpoint || 'https://api.kie.ai/api/v1/jobs/createTask');
@@ -2154,10 +2147,6 @@ export function AppProvider({ children }) {
       try { localStorage.setItem('vibe_primary_model', newSettings.model); } catch {}
     }
     localStorage.setItem('vibe_default_img_model', newSettings.defaultImgModel);
-    localStorage.setItem(
-      'vibe_project_context_limit_behavior',
-      projectContextLimitBehavior
-    );
     localStorage.setItem('vibe_sysprompt', newSettings.sysPrompt);
     if (newSettings.partnerMasterPrompts !== undefined) {
       try {

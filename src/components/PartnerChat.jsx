@@ -551,7 +551,6 @@ export default function PartnerChat() {
     });
   };
   const [copiedMessageIdx, setCopiedMessageIdx] = useState(null);
-  const [copiedChatHistory, setCopiedChatHistory] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [editingSessionId, setEditingSessionId] = useState(null);
   const [editSessionTitle, setEditSessionTitle] = useState('');
@@ -628,7 +627,7 @@ export default function PartnerChat() {
   const handleExportChat = () => {
     if (!partnerMessages || partnerMessages.length === 0) return;
     const content = partnerMessages
-      .map(m => `### ${m.role === 'user' ? t('chat.partner.ui.exportUserHeading') : t('chat.partner.ui.exportPartnerHeading')} (${m.timestamp || ''})\n\n${m.content || ''}\n`)
+      .map(m => `### ${m.role === 'user' ? t('chat.partner.ui.exportUserHeading') : t('chat.partner.ui.exportPartnerHeading')} (${m.timestamp || ''})\n\n${m.content}\n`)
       .join('\n---\n\n');
     const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
     const a = document.createElement('a');
@@ -637,20 +636,6 @@ export default function PartnerChat() {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-  };
-
-  const handleCopyChatHistory = async () => {
-    if (!partnerMessages || partnerMessages.length === 0) return;
-    const content = partnerMessages
-      .map(m => `### ${m.role === 'user' ? t('chat.partner.ui.exportUserHeading') : t('chat.partner.ui.exportPartnerHeading')} (${m.timestamp || ''})\n\n${m.content || ''}`)
-      .join('\n\n---\n\n');
-    try {
-      await navigator.clipboard.writeText(content);
-      setCopiedChatHistory(true);
-      setTimeout(() => setCopiedChatHistory(false), 2000);
-    } catch (error) {
-      console.warn('[PartnerChat] Could not copy chat history:', error);
-    }
   };
 
   const handleClear = () => {
@@ -1235,15 +1220,6 @@ export default function PartnerChat() {
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={handleCopyChatHistory}
-              disabled={!partnerMessages?.length}
-              className="p-1.5 rounded text-gray-400 hover:text-blue-300 hover:bg-ide-card transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-              title={copiedChatHistory ? t('chat.partner.ui.copiedHistoryTooltip') : t('chat.partner.ui.copyHistoryTooltip')}
-            >
-              {copiedChatHistory ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-            </button>
             <button
               type="button"
               onClick={handleExportChat}
