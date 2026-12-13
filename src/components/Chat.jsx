@@ -642,6 +642,56 @@ export default function Chat() {
     return results;
   };
 
+  /**
+   * Executes workspace tools and feeds their results back to the model until it stops
+   * calling tools (max 4 rounds). Used by the parallel mode where both models run at once.
+   */
+  const runToolFollowUpLoop = async ({ tools, output, msgId, history, endpoint, model, sysPrompt, toolsDef, handle, label }) => {
+    let currentTools = tools;
+    let currentOutput = output;
+    for (let round = 1; round <= 4 && currentTools.length > 0; round++) {
+      if (abortControllerRef.current?.signal?.aborted) break;
+      const toolResults = await runWorkspaceToolCalls(currentTools, msgId, handle);
+      if (!toolResults?.length) break;
+      let roundText = '';
+      const followUp = await streamChatCompletion({
+        messages: [
+          ...history,
+          { role: 'assistant', content: currentOutput },
+          { role: 'user', content: formatToolResultsForModel(toolResults) }
+        ],
+        endpoint: endpoint.endpoint,
+        apiKey: endpoint.apiKey,
+        model,
+        sysPrompt,
+        censorshipEnabled,
+        tools: toolsDef,
+        tool_choice: 'auto',
+        corsMode: endpoint.corsMode,
+        signal: abortControllerRef.current.signal,
+        onDelta: (accumulated) => {
+          roundText = accumulated;
+          const combined = currentOutput ? `${currentOutput}\n\n${roundText}` : roundText;
+          setMessages(prev =>
+            prev.map(m => (m.id === msgId ? { ...m, content: combined } : m))
+          );
+        },
+        onToolDelta: (nextTools) => {
+          setMessages(prev =>
+            prev.map(m => (m.id === msgId ? { ...m, toolCalls: nextTools } : m))
+          );
+        }
+      });
+      if (roundText) currentOutput = currentOutput ? `${currentOutput}\n\n${roundText}` : roundText;
+      currentTools = followUp?.toolCalls?.length ? followUp.toolCalls : [];
+      console.info(`[Byokspace] ${label} tool follow-up round`, round, JSON.stringify({
+        chars: roundText.length,
+        toolCalls: currentTools.length,
+        finishReason: followUp?.finishReason
+      }));
+    }
+  };
+
   const [input, setInput] = useState('');
 
   // Check for prefilled text from Voice Studio or other components
@@ -687,6 +737,13 @@ export default function Chat() {
     }
   });
   const [pendingCoderHandover, setPendingCoderHandover] = useState(null);
+  const pendingCoderHandoverRef = useRef(null);
+  const messagesRef = useRef([]);
+  messagesRef.current = messages;
+  const setPendingHandover = (value) => {
+    pendingCoderHandoverRef.current = value;
+    setPendingCoderHandover(value);
+  };
   const [attachedImages, setAttachedImages] = useState([]);
   const imageInputRef = useRef(null);
   const textareaRef = useRef(null);
@@ -988,7 +1045,7 @@ export default function Chat() {
       }
     ]);
 
-    setPendingCoderHandover(null);
+    setPendingHandover(null);
 
     let effectiveHandle = rootHandle;
     if (!effectiveHandle && pendingStoredHandle) {
@@ -1109,8 +1166,48 @@ export default function Chat() {
 
       // Execute built-in workspace tools (write_file/read_file/list_files) – a model
       // that answers with a tool call instead of a <<<FILE>>> block must still write.
-      if (model2Tools.length > 0) {
-        await runWorkspaceToolCalls(model2Tools, activeMsgId2, effectiveHandle);
+      // Tool results are fed back as text so the coder can continue (up to 4 rounds).
+      for (let round = 1; round <= 4 && model2Tools.length > 0; round++) {
+        if (abortControllerRef.current?.signal?.aborted) break;
+        const toolResults = await runWorkspaceToolCalls(model2Tools, activeMsgId2, effectiveHandle);
+        if (!toolResults?.length) break;
+        let roundText = '';
+        const followUp = await streamChatCompletion({
+          messages: [
+            ...partnerPromptMessages,
+            { role: 'assistant', content: model2Output },
+            { role: 'user', content: formatToolResultsForModel(toolResults) }
+          ],
+          endpoint: epConfig2.endpoint,
+          apiKey: epConfig2.apiKey,
+          model: m2,
+          sysPrompt: effectiveSysPrompt2,
+          censorshipEnabled,
+          tools: role2.id === 'coder' ? coderTools : (aiTools?.length ? effectiveTools.slice(WORKSPACE_TOOLS.length) : undefined),
+          tool_choice: (role2.id === 'coder' || aiTools?.length) ? 'auto' : undefined,
+          corsMode: epConfig2.corsMode,
+          signal: abortControllerRef.current.signal,
+          onDelta: (accumulated) => {
+            roundText = accumulated;
+            const combined = model2Output ? `${model2Output}\n\n${roundText}` : roundText;
+            setMessages(prev =>
+              prev.map(m => (m.id === activeMsgId2 ? { ...m, content: combined } : m))
+            );
+            saveParsedFilesStream(combined, activeMsgId2, false, model2Tools);
+          },
+          onToolDelta: (currentTools) => {
+            setMessages(prev =>
+              prev.map(m => (m.id === activeMsgId2 ? { ...m, toolCalls: currentTools } : m))
+            );
+          }
+        });
+        if (roundText) model2Output = model2Output ? `${model2Output}\n\n${roundText}` : roundText;
+        model2Tools = followUp?.toolCalls?.length ? followUp.toolCalls : [];
+        console.info('[Byokspace] Coder tool follow-up round', round, JSON.stringify({
+          chars: roundText.length,
+          toolCalls: model2Tools.length,
+          finishReason: followUp?.finishReason
+        }));
       }
 
       // Guard: the coder produced no file/tool call at all. Retry with an explicit nudge
@@ -1268,9 +1365,9 @@ export default function Chat() {
       return false;
     };
 
-    if (pendingCoderHandover && isHandoverConfirmation(userText)) {
-      const handover = pendingCoderHandover;
-      setPendingCoderHandover(null);
+    if (pendingCoderHandoverRef.current && isHandoverConfirmation(userText)) {
+      const handover = pendingCoderHandoverRef.current;
+      setPendingHandover(null);
       setMessages(prev => [
         ...prev.map(m => m.id === handover.parentMsgId ? { ...m, awaitingCoderConfirmation: false, coderStarted: true } : m),
         { role: 'user', content: userText, timestamp: new Date().toLocaleTimeString() }
@@ -1279,7 +1376,7 @@ export default function Chat() {
       return;
     }
 
-    setPendingCoderHandover(null);
+    setPendingHandover(null);
 
     // Check for registered Plugin Slash Commands
     if (userText.startsWith('/')) {
@@ -1290,7 +1387,7 @@ export default function Chat() {
 
         if (slashCommands[cmdName]) {
           const newMessages = [
-            ...messages,
+            ...messagesRef.current,
             { role: 'user', content: userText, timestamp: new Date().toLocaleTimeString() }
           ];
           setMessages(newMessages);
@@ -1338,7 +1435,7 @@ export default function Chat() {
     }
 
     const newMessages = [
-      ...messages,
+      ...messagesRef.current,
       {
         role: 'user',
         content: userText,
@@ -1668,6 +1765,18 @@ export default function Chat() {
           if (model1Output) {
             pluginBus.emit('ai:response', { content: model1Output, model: m1, role: role1.id });
           }
+          await runToolFollowUpLoop({
+            tools: model1Tools,
+            output: model1Output,
+            msgId: msgId1,
+            history: chatHistory1,
+            endpoint: epConfig1,
+            model: m1,
+            sysPrompt: effectiveSysPrompt1,
+            toolsDef: coderTools,
+            handle: effectiveHandle,
+            label: 'Parallel model 1'
+          });
         }
 
         if (parallelResults[1].status === 'rejected') {
@@ -1688,6 +1797,18 @@ export default function Chat() {
           if (model2Output) {
             pluginBus.emit('ai:response', { content: model2Output, model: m2, role: role2.id });
           }
+          await runToolFollowUpLoop({
+            tools: model2Tools,
+            output: model2Output,
+            msgId: activeMsgId2,
+            history: chatHistory1,
+            endpoint: epConfig2,
+            model: m2,
+            sysPrompt: effectiveSysPrompt2,
+            toolsDef: coderTools,
+            handle: effectiveHandle,
+            label: 'Parallel model 2'
+          });
         }
       } else {
         // Single or Duo Mode: Stream Model 1 first
@@ -1856,7 +1977,7 @@ export default function Chat() {
 
           if (askBeforeCoder && role1.id === 'planner') {
             // Interactive Handover: Pause and display choice card in Chat
-            setPendingCoderHandover(handoverData);
+            setPendingHandover(handoverData);
             setMessages(prev =>
               prev.map(m =>
                 m.id === msgId1
