@@ -160,7 +160,7 @@ export default {
       generatingResponse: 'Generando respuesta...',
       noResponseFromModel: '[No se recibió respuesta de {{model}}]',
       noResponseGeneric: '[No se recibió respuesta del modelo]',
-      noActionableOutput: 'El modelo solo describió lo que pretende hacer: no se escribió ningún archivo ni se llamó a ninguna herramienta.',
+      noActionableOutput: 'Esta solicitud de implementación aún no ha producido ningún archivo ni resultado de herramienta.',
       noActionableOutputRetry: 'Reintentar',
       handoverTitle: 'Plan de arquitectura listo',
       handoverInteractiveBadge: 'Selección interactiva',
@@ -200,7 +200,7 @@ REGLAS ESTRICTAS PARA ESTA RESPUESTA:
 5. Todos los archivos y rutas existentes ya están en tu prompt de sistema — no necesitas volver a leerlos con read_file.`,
       partnerFollowupInstruction: '[Instrucción para modelo asociado ({{model}} - {{role}}) en {{endpoint}}]: Analiza, revisa o continúa el borrador del Modelo 1 ({{m1}} - {{role1}}) según tu rol ({{role}}).{{extraNote}}',
       pluginToolOutput: '🔌 **Herramienta de plugin `{{name}}`:**\n```\n{{output}}\n```',
-      actionNudge: 'Solo has anunciado el trabajo, pero aún no has escrito ningún archivo ni llamado a ninguna herramienta. Ejecuta la tarea AHORA: llama a write_file(path, content) para cada archivo necesario o emite bloques completos <<<FILE: ruta>>>…<<<END_FILE>>>. Sin más anuncios ni preguntas: entrega el código.',
+      actionNudge: 'Esta es una solicitud de implementación. Continúa implementándola y usa herramientas de archivo o bloques completos cuando haya que modificar archivos. No afirmes que se guardó algo salvo que el resultado lo confirme. Después, informa brevemente del resultado real.',
       clearedAssistantMessage: 'Historial de chat limpiado. ¿En qué puedo ayudarte?'
     },
     confirmsErrors: {

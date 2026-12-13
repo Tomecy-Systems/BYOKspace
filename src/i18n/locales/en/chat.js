@@ -160,7 +160,7 @@ export default {
       generatingResponse: 'Generating response...',
       noResponseFromModel: '[No response received from {{model}}]',
       noResponseGeneric: '[No response received from model]',
-      noActionableOutput: 'The model only described what it intends to do – no file was written and no tool was called.',
+      noActionableOutput: 'This implementation request has not produced a file or tool result yet.',
       noActionableOutputRetry: 'Try again',
       handoverTitle: 'Architecture Plan Ready',
       handoverInteractiveBadge: 'Interactive Choice',
@@ -200,7 +200,7 @@ STRICT RULES FOR THIS RESPONSE:
 5. All existing files and paths are already in your system prompt — no need to re-fetch them with read_file.`,
       partnerFollowupInstruction: '[Instruction for Partner Model ({{model}} - {{role}}) on {{endpoint}}]: Analyze, review, or continue the draft from Model 1 ({{m1}} - {{role1}}) according to your role ({{role}}).{{extraNote}}',
       pluginToolOutput: '🔌 **Plugin Tool `{{name}}`:**\n```\n{{output}}\n```',
-      actionNudge: 'You only announced the work but have not written any file or called any tool yet. Execute the task NOW: call write_file(path, content) for every required file or emit complete <<<FILE: path>>>…<<<END_FILE>>> blocks. No further announcement, no questions – deliver the code.',
+      actionNudge: 'This is an implementation request. Continue implementing it, using file tools or complete file blocks where files need to change. Do not claim anything was saved unless a result confirms it. Then briefly report the actual outcome.',
       clearedAssistantMessage: 'Chat history cleared. How can I help you?'
     },
     confirmsErrors: {

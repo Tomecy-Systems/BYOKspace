@@ -160,7 +160,7 @@ export default {
       generatingResponse: 'Generowanie odpowiedzi...',
       noResponseFromModel: '[Nie otrzymano odpowiedzi od {{model}}]',
       noResponseGeneric: '[Nie otrzymano odpowiedzi od modelu]',
-      noActionableOutput: 'Model tylko opisał, co zamierza zrobić – nie zapisano żadnego pliku i nie wywołano żadnego narzędzia.',
+      noActionableOutput: 'To zlecenie implementacji nie wygenerowało jeszcze pliku ani wyniku narzędzia.',
       noActionableOutputRetry: 'Spróbuj ponownie',
       handoverTitle: 'Plan architektury gotowy',
       handoverInteractiveBadge: 'Wybór interaktywny',
@@ -200,7 +200,7 @@ Zaimplementuj teraz ten plan KOMPLETNIE i BEZPOŚREDNIO w czystym, modularnym ko
 5. Wszystkie istniejące pliki i ścieżki znajdują się już w Twoim prompcie systemowym – nie musisz ich ponownie pobierać przez read_file.`,
       partnerFollowupInstruction: '[Instrukcja dla modelu partnerskiego ({{model}} - {{role}}) w {{endpoint}}]: Przeanalizuj, zweryfikuj lub kontynuuj opracowanie Modelu 1 ({{m1}} - {{role1}}) zgodnie ze swoją rolą ({{role}}).{{extraNote}}',
       pluginToolOutput: '🔌 **Narzędzie wtyczki `{{name}}`:**\n```\n{{output}}\n```',
-      actionNudge: 'Tylko zapowiedziałeś pracę, ale nie zapisałeś jeszcze żadnego pliku ani nie wywołałeś żadnego narzędzia. Wykonaj zadanie TERAZ: wywołaj write_file(path, content) dla każdego potrzebnego pliku lub wygeneruj kompletne bloki <<<FILE: ścieżka>>>…<<<END_FILE>>>. Bez kolejnych zapowiedzi i pytań – dostarcz kod.',
+      actionNudge: 'To prośba o implementację. Kontynuuj pracę i użyj narzędzi plikowych lub kompletnych bloków, jeśli trzeba zmienić pliki. Nie twierdź, że coś zapisano, jeśli nie potwierdza tego wynik. Następnie krótko opisz faktyczny rezultat.',
       clearedAssistantMessage: 'Historia czatu została wyczyszczona. W czym mogę pomóc?'
     },
     confirmsErrors: {
