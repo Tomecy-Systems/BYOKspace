@@ -667,6 +667,7 @@ export default function Chat() {
     };
   }, []);
   const [copiedMessageIdx, setCopiedMessageIdx] = useState(null);
+  const [copiedChatHistory, setCopiedChatHistory] = useState(false);
   const [fileSaveStatuses, setFileSaveStatuses] = useState({});
   const [fileErrors, setFileErrors] = useState({});
   const [autoWrite, setAutoWrite] = useState(() => {
@@ -1476,8 +1477,10 @@ export default function Chat() {
         try {
           const meta = await readAllProjectFilesWithMeta(effectiveHandle, fileTree);
           if (meta.limitReasons.length > 0) {
-            const loadAll = window.confirm(
-              t('chat.coderChat.contextLimitConfirm', { count: meta.skippedFiles })
+            const contextLimitBehavior = settings?.projectContextLimitBehavior || 'ask';
+            const loadAll = contextLimitBehavior === 'all' || (
+              contextLimitBehavior === 'ask' &&
+              window.confirm(t('chat.coderChat.contextLimitConfirm', { count: meta.skippedFiles }))
             );
             projectFilesContext = loadAll
               ? await readAllProjectFiles(effectiveHandle, fileTree, {
@@ -1965,7 +1968,7 @@ export default function Chat() {
   const handleExportChat = () => {
     if (!messages || messages.length === 0) return;
     const content = messages
-      .map(m => `### ${m.role === 'user' ? t('chat.coderChat.ui.exportUserHeading') : t('chat.coderChat.ui.exportAssistantHeading')} (${m.timestamp || ''})\n\n${m.content}\n`)
+      .map(m => `### ${m.role === 'user' ? t('chat.coderChat.ui.exportUserHeading') : t('chat.coderChat.ui.exportAssistantHeading')} (${m.timestamp || ''})\n\n${m.content || ''}\n`)
       .join('\n---\n\n');
     const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
     const a = document.createElement('a');
@@ -1974,6 +1977,20 @@ export default function Chat() {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+  };
+
+  const handleCopyChatHistory = async () => {
+    if (!messages || messages.length === 0) return;
+    const content = messages
+      .map(m => `### ${m.role === 'user' ? t('chat.coderChat.ui.exportUserHeading') : t('chat.coderChat.ui.exportAssistantHeading')} (${m.timestamp || ''})\n\n${m.content || ''}`)
+      .join('\n\n---\n\n');
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedChatHistory(true);
+      setTimeout(() => setCopiedChatHistory(false), 2000);
+    } catch (error) {
+      console.warn('[Chat] Could not copy chat history:', error);
+    }
   };
 
   return (
@@ -2202,6 +2219,15 @@ export default function Chat() {
               title={t('chat.coderChat.ui.syncModelsTooltip', { provider: (activeProvider || 'API').toUpperCase() })}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoadingModels || isSyncingDailyPrices ? 'animate-spin text-purple-400' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyChatHistory}
+              disabled={!messages?.length}
+              className="p-1.5 rounded text-gray-400 hover:text-purple-300 hover:bg-ide-card transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              title={copiedChatHistory ? t('chat.coderChat.ui.copiedHistoryTooltip') : t('chat.coderChat.ui.copyHistoryTooltip')}
+            >
+              {copiedChatHistory ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
             </button>
             <button
               type="button"
