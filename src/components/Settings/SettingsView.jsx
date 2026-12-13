@@ -397,6 +397,21 @@ export default function SettingsView() {
 
             <button
               type="button"
+              onClick={() => setActiveMenuTab('context')}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all ${
+                activeMenuTab === 'context'
+                  ? 'bg-purple-600/20 text-white border border-purple-500/40 shadow-sm'
+                  : 'text-gray-400 hover:text-gray-200 hover:bg-ide-card/60'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <Layers className={`w-4 h-4 ${activeMenuTab === 'context' ? 'text-purple-400' : 'text-gray-500'}`} />
+                <span>{t('settings.view.navContext')}</span>
+              </div>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 setActiveMenuTab('permissions');
                 if (typeof setIsPermissionsOpen === 'function') {
@@ -524,6 +539,16 @@ export default function SettingsView() {
         </button>
         <button
           type="button"
+          onClick={() => setActiveMenuTab('context')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
+            activeMenuTab === 'context' ? 'bg-purple-600 text-white shadow-sm' : 'bg-ide-subpanel text-gray-300'
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5" />
+          <span>{t('settings.view.navContext')}</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setActiveMenuTab('permissions')}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap flex-shrink-0 transition-all ${
             activeMenuTab === 'permissions' ? 'bg-purple-600 text-white shadow-sm' : 'bg-ide-subpanel text-gray-300'
@@ -580,6 +605,46 @@ export default function SettingsView() {
               className="flex-1 overflow-y-auto p-6"
               label="PluginSettingsPanel"
             />
+          </>
+        ) : activeMenuTab === 'context' ? (
+          <>
+            <div className="px-6 py-4 border-b border-ide-border/80 bg-ide-panel/50 flex-shrink-0">
+              <div className="flex items-center gap-2 text-[11px] text-gray-400 mb-1">
+                <span>{t('settings.view.breadcrumbSettings')}</span>
+                <span>›</span>
+                <span className="text-purple-400 font-medium">{t('settings.view.breadcrumbContext')}</span>
+              </div>
+              <h1 className="text-lg font-bold text-white flex items-center gap-2.5">
+                <Layers className="w-5 h-5 text-purple-400" />
+                <span>{t('settings.view.contextSectionTitle')}</span>
+              </h1>
+              <p className="text-xs text-gray-400 mt-0.5">
+                {t('settings.view.contextSectionDesc')}
+              </p>
+            </div>
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="max-w-3xl p-5 rounded-2xl bg-ide-panel/80 border border-ide-border space-y-3">
+                <label htmlFor="project-context-limit-behavior" className="block text-sm font-semibold text-white">
+                  {t('settings.view.contextLimitBehaviorLabel')}
+                </label>
+                <select
+                  id="project-context-limit-behavior"
+                  value={settings?.projectContextLimitBehavior || 'ask'}
+                  onChange={e => updateSettings({
+                    ...settings,
+                    projectContextLimitBehavior: e.target.value
+                  })}
+                  className="w-full max-w-xl bg-ide-card border border-ide-border rounded-xl px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-purple-500/80"
+                >
+                  <option value="ask">{t('settings.view.contextLimitBehaviorAsk')}</option>
+                  <option value="limited">{t('settings.view.contextLimitBehaviorLimited')}</option>
+                  <option value="all">{t('settings.view.contextLimitBehaviorAll')}</option>
+                </select>
+                <p className="text-xs text-gray-400">
+                  {t('settings.view.contextLimitBehaviorNote')}
+                </p>
+              </div>
+            </div>
           </>
         ) : activeMenuTab === 'prompts' ? (
           <>
