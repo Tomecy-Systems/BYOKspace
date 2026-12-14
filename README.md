@@ -302,6 +302,8 @@ All credentials remain stored strictly on your local browser (`localStorage`) an
 * 🧠 **Anthropic Claude:** `claude-3-7-sonnet`, `claude-3-5-sonnet`, `claude-3-5-haiku`
 * ⚡ **Cloudflare Workers AI:** SDXL Base, SDXL Lightning, Flux Schnell, SD 1.5 Inpainting, Llama 3.3, Qwen 2.5 Coder
 * 🌐 **Requesty AI & MWAPI:** Universal multi-model routers for leading cloud models
+* 🔁 **LLMsRelay:** Claude & OpenAI models through an OpenAI-compatible gateway
+* 🟩 **NVIDIA NIM (build.nvidia.com):** Llama, Nemotron, DeepSeek & Qwen via NVIDIA NIM
 * 🎬 **Kie.ai:** Unified gateway for image, video, voice, and Suno music generation
 * 🎨 **Civitai & Stability AI:** Checkpoints (SD 1.5 / SDXL) and REST endpoints
 * 💻 **Local & Custom Endpoints (100% Offline):** Full compatibility with **Ollama**, **LM Studio**, **LocalAI**, **vLLM**

@@ -154,6 +154,32 @@ export const PROVIDER_OPTIONS = [
     keyHint: 'OpenRouter API-Key (sk-or-...)'
   },
   {
+    id: 'llmsrelay',
+    name: 'LLMsRelay',
+    tag: 'Claude & OpenAI Gateway',
+    icon: '🔁',
+    endpoint: 'https://api.llmsrelay.com/v1/chat/completions',
+    imgEndpoint: '',
+    defaultModel: 'claude-sonnet-5',
+    defaultImgModel: '',
+    defaultCapabilities: ['chat'],
+    docsUrl: 'https://llmsrelay.com',
+    keyHint: 'LLMsRelay API-Key (sk-cs4-...) aus deinem LLMsRelay Dashboard.'
+  },
+  {
+    id: 'nvidia',
+    name: 'NVIDIA NIM (build.nvidia.com)',
+    tag: 'NIM Inference Cloud',
+    icon: '🟩',
+    endpoint: 'https://integrate.api.nvidia.com/v1/chat/completions',
+    imgEndpoint: '',
+    defaultModel: 'meta/llama-3.3-70b-instruct',
+    defaultImgModel: '',
+    defaultCapabilities: ['chat', 'embeddings'],
+    docsUrl: 'https://build.nvidia.com',
+    keyHint: 'NVIDIA API-Key (nvapi-...) von build.nvidia.com.'
+  },
+  {
     id: 'ollama',
     name: 'Ollama (Lokal)',
     tag: 'Lokale Ausführung',

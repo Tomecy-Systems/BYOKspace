@@ -184,6 +184,19 @@ export const PROVIDER_OPTIONS = [
     keyHint: 'OpenRouter API-Key (sk-or-...)'
   },
   {
+    id: 'llmsrelay',
+    name: 'LLMsRelay',
+    tag: 'Claude & OpenAI Gateway',
+    icon: '🔁',
+    endpoint: 'https://api.llmsrelay.com/v1/chat/completions',
+    imgEndpoint: '',
+    defaultModel: 'claude-sonnet-5',
+    defaultImgModel: '',
+    defaultCapabilities: ['chat'],
+    docsUrl: 'https://llmsrelay.com',
+    keyHint: 'LLMsRelay API-Key (sk-cs4-...) aus deinem LLMsRelay Dashboard.'
+  },
+  {
     id: '1min-ai',
     name: '1min.AI',
     tag: 'All-in-One AI Hub',
@@ -247,6 +260,19 @@ export const PROVIDER_OPTIONS = [
     defaultCapabilities: ['chat', 'image', 'audio', 'embeddings'],
     docsUrl: 'https://huggingface.co/settings/tokens',
     keyHint: 'Hugging Face User Access Token (hf_...).'
+  },
+  {
+    id: 'nvidia',
+    name: 'NVIDIA NIM (build.nvidia.com)',
+    tag: 'NIM Inference Cloud',
+    icon: '🟩',
+    endpoint: 'https://integrate.api.nvidia.com/v1/chat/completions',
+    imgEndpoint: '',
+    defaultModel: 'meta/llama-3.3-70b-instruct',
+    defaultImgModel: '',
+    defaultCapabilities: ['chat', 'embeddings'],
+    docsUrl: 'https://build.nvidia.com',
+    keyHint: 'NVIDIA API-Key (nvapi-...) von build.nvidia.com.'
   },
   {
     id: 'replicate',
@@ -770,6 +796,12 @@ export const PROVIDER_MODEL_PRESETS = {
     { value: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash', sublabel: 'OpenRouter' },
     { value: 'openai/gpt-4o', label: 'GPT-4o', sublabel: 'OpenRouter' }
   ],
+  llmsrelay: [
+    { value: 'claude-sonnet-5', label: 'Claude Sonnet 5', sublabel: 'LLMsRelay' },
+    { value: 'claude-opus-5', label: 'Claude Opus 5', sublabel: 'LLMsRelay' },
+    { value: 'claude-haiku-4.5', label: 'Claude Haiku 4.5', sublabel: 'LLMsRelay' },
+    { value: 'gpt-5.5', label: 'GPT-5.5', sublabel: 'LLMsRelay' }
+  ],
   '1min-ai': [
     { value: 'gpt-4o-mini', label: 'GPT-4o mini', sublabel: '1min.AI' },
     { value: 'gpt-4o', label: 'GPT-4o', sublabel: '1min.AI' },
@@ -817,6 +849,13 @@ export const PROVIDER_MODEL_PRESETS = {
     { value: 'meta-llama/Llama-3.3-70B-Instruct-Turbo', label: 'Llama 3.3 70B Turbo', sublabel: 'Schnell & leistungsstark' },
     { value: 'deepseek-ai/DeepSeek-R1', label: 'DeepSeek R1', sublabel: 'Open Reasoning' },
     { value: 'Qwen/Qwen2.5-Coder-32B-Instruct', label: 'Qwen 2.5 Coder 32B', sublabel: 'Coding Spezialist' }
+  ],
+  nvidia: [
+    { value: 'meta/llama-3.3-70b-instruct', label: 'Llama 3.3 70B Instruct', sublabel: 'NVIDIA NIM' },
+    { value: 'nvidia/llama-3.1-nemotron-70b-instruct', label: 'Llama 3.1 Nemotron 70B Instruct', sublabel: 'NVIDIA NIM' },
+    { value: 'deepseek-ai/deepseek-r1', label: 'DeepSeek R1', sublabel: 'NVIDIA NIM' },
+    { value: 'qwen/qwen2.5-coder-32b-instruct', label: 'Qwen 2.5 Coder 32B', sublabel: 'NVIDIA NIM' },
+    { value: 'microsoft/phi-4', label: 'Phi-4', sublabel: 'Microsoft über NVIDIA NIM' }
   ],
   fireworks: [
     { value: 'accounts/fireworks/models/llama-v3p3-70b-instruct', label: 'Llama 3.3 70B Instruct', sublabel: 'Fireworks Fast Inference' },

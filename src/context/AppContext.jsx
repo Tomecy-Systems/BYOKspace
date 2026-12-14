@@ -220,6 +220,30 @@ export const DEFAULT_PROVIDERS = [
     customPrompt: ''
   },
   {
+    id: 'llmsrelay',
+    name: 'LLMsRelay',
+    endpoint: 'https://api.llmsrelay.com/v1/chat/completions',
+    imgEndpoint: '',
+    apiKey: '',
+    defaultModel: 'claude-sonnet-5',
+    defaultImgModel: '',
+    type: 'llmsrelay',
+    capabilities: ['chat'],
+    customPrompt: ''
+  },
+  {
+    id: 'nvidia',
+    name: 'NVIDIA NIM (build.nvidia.com)',
+    endpoint: 'https://integrate.api.nvidia.com/v1/chat/completions',
+    imgEndpoint: '',
+    apiKey: '',
+    defaultModel: 'meta/llama-3.3-70b-instruct',
+    defaultImgModel: '',
+    type: 'nvidia',
+    capabilities: ['chat', 'embeddings'],
+    customPrompt: ''
+  },
+  {
     id: 'mwapi',
     name: 'MWAPI',
     endpoint: 'https://api.mwapi.dev/v1/messages',
