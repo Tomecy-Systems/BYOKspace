@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, ChevronDown, Check, X } from 'lucide-react';
 import { useTranslation } from '../context/I18nContext';
+import { useApp } from '../context/AppContext';
+import { isFreeModel } from '../utils/api';
 
 /**
  * SearchableSelect
@@ -32,6 +34,13 @@ export default function SearchableSelect({
   showPrice = false
 }) {
   const { t } = useTranslation();
+  let freeModelsOnly = false;
+  let toggleFreeModelsOnly = () => {};
+  try {
+    const appCtx = useApp();
+    freeModelsOnly = Boolean(appCtx?.freeModelsOnly);
+    toggleFreeModelsOnly = appCtx?.toggleFreeModelsOnly || (() => {});
+  } catch {}
   const effectivePlaceholder = placeholder ?? t('common.select.placeholder');
   const effectiveSearchPlaceholder = searchPlaceholder ?? t('common.select.searchPlaceholder');
   const [isOpen, setIsOpen] = useState(false);
@@ -84,6 +93,13 @@ export default function SearchableSelect({
     });
   }, [normalizedOptions]);
 
+  const hasPricingData = useMemo(() => {
+    return normalizedOptions.some(opt => {
+      const p = opt.pricing || opt.raw?.pricing;
+      return Boolean(p && (p.input || p.output || p.credits || p.summary));
+    });
+  }, [normalizedOptions]);
+
   const shouldShowPricing = Boolean(showPrice || hasAnyPricing);
 
   // Determine if search should be shown
@@ -92,17 +108,23 @@ export default function SearchableSelect({
     return normalizedOptions.length > searchThreshold;
   }, [searchable, normalizedOptions.length, searchThreshold]);
 
+  // Free-only filter (only applies when the provider exposes pricing data)
+  const visibleOptions = useMemo(() => {
+    if (!freeModelsOnly || !hasPricingData) return normalizedOptions;
+    return normalizedOptions.filter(opt => isFreeModel(opt));
+  }, [normalizedOptions, freeModelsOnly, hasPricingData]);
+
   // Filter options based on search query
   const filteredOptions = useMemo(() => {
-    if (!search.trim()) return normalizedOptions;
+    if (!search.trim()) return visibleOptions;
     const query = search.trim().toLowerCase();
-    return normalizedOptions.filter(opt => {
+    return visibleOptions.filter(opt => {
       const labelMatch = (opt.label || '').toLowerCase().includes(query);
       const valueMatch = (opt.value || '').toLowerCase().includes(query);
       const sublabelMatch = (opt.sublabel || '').toLowerCase().includes(query);
       return labelMatch || valueMatch || sublabelMatch;
     });
-  }, [normalizedOptions, search]);
+  }, [visibleOptions, search]);
 
   // Selected item object
   const selectedItem = useMemo(() => {
@@ -383,6 +405,24 @@ export default function SearchableSelect({
             </div>
           )}
 
+          {/* Free-only filter (only when pricing metadata is available) */}
+          {hasPricingData && (
+            <label
+              className="flex items-center gap-1.5 px-3 py-1.5 border-b border-ide-border/60 bg-ide-subpanel/90 text-[10px] text-gray-400 hover:text-white cursor-pointer select-none transition-colors"
+              title={t('common.modelSelect.freeOnlyTooltip')}
+            >
+              <input
+                type="checkbox"
+                checked={freeModelsOnly}
+                onChange={(e) => toggleFreeModelsOnly(e.target.checked)}
+                className="w-3 h-3 rounded accent-emerald-500 cursor-pointer"
+              />
+              <span className="font-medium text-emerald-300">
+                {t('common.modelSelect.freeOnlyLabel')}
+              </span>
+            </label>
+          )}
+
           {/* Options list */}
           <div
             ref={listRef}
@@ -390,7 +430,11 @@ export default function SearchableSelect({
           >
             {filteredOptions.length === 0 ? (
               <div className="px-3 py-4 text-center text-xs text-gray-400">
-                {search.trim() ? t('common.select.noMatchesFor', { query: search }) : t('common.select.noOptions')}
+                {search.trim()
+                  ? t('common.select.noMatchesFor', { query: search })
+                  : (freeModelsOnly && visibleOptions.length === 0
+                    ? t('common.modelSelect.noFreeModels')
+                    : t('common.select.noOptions'))}
               </div>
             ) : (
               filteredOptions.map((opt, idx) => {

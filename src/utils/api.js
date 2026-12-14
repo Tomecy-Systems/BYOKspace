@@ -110,6 +110,43 @@ export function isVisionCapableModel(modelOrId) {
 }
 
 /**
+ * Checks whether a model is free based on the pricing metadata returned by the
+ * provider. Unknown/missing pricing is never treated as free.
+ */
+export function isFreeModel(modelOrPricing) {
+  if (!modelOrPricing || typeof modelOrPricing !== 'object') return false;
+
+  const pricing = modelOrPricing.pricing && typeof modelOrPricing.pricing === 'object'
+    ? modelOrPricing.pricing
+    : modelOrPricing;
+  if (!pricing || typeof pricing !== 'object') return false;
+
+  const text = [pricing.input, pricing.output, pricing.credits, pricing.summary, modelOrPricing.price]
+    .filter(value => typeof value === 'string')
+    .join(' ')
+    .toLowerCase();
+  if (/(^|[^a-z])(free|kostenlos|gratis|free tier)([^a-z]|$)/i.test(text)) return true;
+
+  const fields = [pricing.input, pricing.output, pricing.credits];
+  let sawNumber = false;
+  let allZero = true;
+
+  for (const field of fields) {
+    if (field === null || field === undefined || field === '') continue;
+    const matches = String(field).match(/\d+(?:[.,]\d+)?/g);
+    if (!matches) continue;
+    for (const raw of matches) {
+      const num = parseFloat(raw.replace(',', '.'));
+      if (!Number.isFinite(num)) continue;
+      sawNumber = true;
+      if (num > 0) allZero = false;
+    }
+  }
+
+  return sawNumber && allZero;
+}
+
+/**
  * Detects the active image provider from endpoint and/or model ID
  */
 export function getImageProviderFromEndpoint(endpoint = '', defaultImgModel = '') {
@@ -868,6 +905,33 @@ export function resolveKieChatConfig({ endpoint, model, apiKey, sysPrompt, clean
   return { requestUrl, targetModel, headers, payload };
 }
 
+function extractReasoningDelta(json) {
+  if (!json || typeof json !== 'object') return '';
+  const delta = json.choices?.[0]?.delta;
+  const candidates = [
+    typeof delta?.reasoning_content === 'string' ? delta.reasoning_content : '',
+    typeof delta?.reasoning === 'string' ? delta.reasoning : '',
+    json.type === 'content_block_delta' && json.delta?.type === 'thinking_delta' && typeof json.delta.thinking === 'string'
+      ? json.delta.thinking
+      : '',
+    json.type === 'content_block_start' && json.content_block?.type === 'thinking' && typeof json.content_block.thinking === 'string'
+      ? json.content_block.thinking
+      : ''
+  ];
+  return candidates.find(Boolean) || '';
+}
+
+export function hasIncompleteCodeOutput(text) {
+  if (!text || typeof text !== 'string') return false;
+  const openFileBlocks = (text.match(/<<<FILE:/g) || []).length;
+  const closeFileBlocks = (text.match(/<<<END_FILE>>>/g) || []).length;
+  const openXmlFiles = (text.match(/<file\s+path=/gi) || []).length;
+  const closeXmlFiles = (text.match(/<\/file>/gi) || []).length;
+  if (openFileBlocks > closeFileBlocks || openXmlFiles > closeXmlFiles) return true;
+  const fenceLines = (text.match(/^\s*```/gm) || []).length;
+  return fenceLines % 2 === 1;
+}
+
 async function executeStreamFetch({
   requestUrl,
   headers,
@@ -878,6 +942,7 @@ async function executeStreamFetch({
   signal,
   onDelta,
   onToolDelta,
+  onReasoning,
   autoContinueOnLength = true,
   continuationCount = 0
 }) {
@@ -944,6 +1009,7 @@ async function executeStreamFetch({
           signal,
           onDelta,
           onToolDelta,
+          onReasoning,
           autoContinueOnLength
         });
       }
@@ -965,6 +1031,7 @@ async function executeStreamFetch({
           signal,
           onDelta,
           onToolDelta,
+          onReasoning,
           autoContinueOnLength
         });
       }
@@ -978,6 +1045,8 @@ async function executeStreamFetch({
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let accumulated = '';
+  let accumulatedReasoning = '';
+  let sawReasoningDelta = false;
   let buffer = '';
   let rawBodyText = '';
   let loopTerminated = false;
@@ -1046,6 +1115,7 @@ async function executeStreamFetch({
           signal,
           onDelta,
           onToolDelta,
+          onReasoning,
           autoContinueOnLength
         });
       }
@@ -1137,10 +1207,19 @@ async function executeStreamFetch({
             lastFinishReason = finish === 'max_tokens' ? 'length' : finish;
           }
 
-          // 4. Extract streaming text content
-          const delta = json.choices?.[0]?.delta?.content 
-            || json.choices?.[0]?.delta?.reasoning_content 
-            || json.choices?.[0]?.text 
+          // 4. Extract reasoning/thinking separately so it never mixes with the visible answer
+          const reasoningDelta = extractReasoningDelta(json);
+          if (reasoningDelta) {
+            sawReasoningDelta = true;
+            accumulatedReasoning += reasoningDelta;
+            if (typeof onReasoning === 'function') {
+              onReasoning(accumulatedReasoning, reasoningDelta);
+            }
+          }
+
+          // 5. Extract streaming text content (final answer only)
+          const delta = json.choices?.[0]?.delta?.content
+            || json.choices?.[0]?.text
             || (typeof json.delta === 'string' ? json.delta : '')
             || json.delta?.text
             || json.text
@@ -1148,7 +1227,6 @@ async function executeStreamFetch({
             || json.item?.content?.[0]?.text
             || json.response?.output?.[0]?.content?.[0]?.text
             || (json.type === 'content_block_delta' && json.delta?.type === 'text_delta' ? json.delta.text : '')
-            || (json.type === 'content_block_delta' && json.delta?.type === 'thinking_delta' ? json.delta.thinking : '')
             || '';
           if (delta) {
             sawTextDelta = true;
@@ -1184,21 +1262,25 @@ async function executeStreamFetch({
     if (candidateText) {
       // 1. Check if candidateText is an SSE stream (e.g. buffered or delayed events)
       if (candidateText.includes('data:')) {
+        const collectReasoning = !sawReasoningDelta;
         const sseLines = candidateText.split('\n');
         for (const l of sseLines) {
           const tr = l.trim();
           if (tr.startsWith('data:') && tr !== 'data: [DONE]') {
             try {
               const j = JSON.parse(tr.slice(5).trim());
-              const d = j.choices?.[0]?.delta?.content 
-                || j.choices?.[0]?.delta?.reasoning_content 
-                || j.choices?.[0]?.text 
+              const rd = collectReasoning ? extractReasoningDelta(j) : '';
+              if (rd) {
+                sawReasoningDelta = true;
+                accumulatedReasoning += rd;
+              }
+              const d = j.choices?.[0]?.delta?.content
+                || j.choices?.[0]?.text
                 || (typeof j.delta === 'string' ? j.delta : '')
                 || j.delta?.text
                 || j.text
                 || j.response?.output?.[0]?.content?.[0]?.text
                 || (j.type === 'content_block_delta' && j.delta?.type === 'text_delta' ? j.delta.text : '')
-                || (j.type === 'content_block_delta' && j.delta?.type === 'thinking_delta' ? j.delta.thinking : '')
                 || '';
               if (d) accumulated += d;
 
@@ -1218,6 +1300,9 @@ async function executeStreamFetch({
               }
             } catch {}
           }
+        }
+        if (collectReasoning && accumulatedReasoning && typeof onReasoning === 'function') {
+          onReasoning(accumulatedReasoning, accumulatedReasoning);
         }
         if (accumulated || Object.keys(activeToolCalls).length > 0) {
           if (accumulated) onDelta(accumulated, accumulated);
@@ -1255,6 +1340,7 @@ async function executeStreamFetch({
           signal,
           onDelta,
           onToolDelta,
+          onReasoning,
           autoContinueOnLength
         });
       }
@@ -1275,11 +1361,22 @@ async function executeStreamFetch({
           }
         }
 
-        const reply = fullJson.choices?.[0]?.message?.content 
-          || fullJson.choices?.[0]?.text 
+        const msgReasoning = typeof msg?.reasoning_content === 'string'
+          ? msg.reasoning_content
+          : (typeof msg?.reasoning === 'string' ? msg.reasoning : '');
+        if (!sawReasoningDelta && msgReasoning) {
+          sawReasoningDelta = true;
+          accumulatedReasoning = msgReasoning;
+          if (typeof onReasoning === 'function') {
+            onReasoning(accumulatedReasoning, accumulatedReasoning);
+          }
+        }
+
+        const reply = fullJson.choices?.[0]?.message?.content
+          || fullJson.choices?.[0]?.text
           || fullJson.response?.output?.[0]?.content?.[0]?.text
-          || fullJson.response 
-          || fullJson.data?.content 
+          || fullJson.response
+          || fullJson.data?.content
           || '';
         if (reply) {
           accumulated = reply;
@@ -1310,9 +1407,13 @@ async function executeStreamFetch({
 
   let toolCallsList = Object.values(activeToolCalls);
 
-  // Auto-Continue Loop: If the model reached maximum output token limit (finish_reason === 'length')
-  if (lastFinishReason === 'length' && autoContinueOnLength && continuationCount < 2 && !signal?.aborted) {
-    console.warn(`[executeStreamFetch] Output token limit hit (finish_reason: length). Auto-continuing generation (Pass ${continuationCount + 1})...`);
+  // Auto-Continue Loop: Output hit the token limit or a file/code block was left unclosed.
+  const incompleteCodeOutput = hasIncompleteCodeOutput(accumulated);
+  if ((lastFinishReason === 'length' || incompleteCodeOutput) && autoContinueOnLength && continuationCount < 2 && !signal?.aborted) {
+    const continueReason = lastFinishReason === 'length'
+      ? 'Output token limit hit (finish_reason: length)'
+      : 'Incomplete file/code block detected';
+    console.warn(`[executeStreamFetch] ${continueReason}. Auto-continuing generation (Pass ${continuationCount + 1})...`);
     try {
       const continuationMessages = [
         ...(payload.messages || []),
@@ -1348,12 +1449,18 @@ async function executeStreamFetch({
             onToolDelta(combinedTools);
           }
         },
+        onReasoning: (subReasoning, reasoningDelta) => {
+          if (typeof onReasoning === 'function') {
+            onReasoning(accumulatedReasoning + subReasoning, reasoningDelta);
+          }
+        },
         autoContinueOnLength: true,
         continuationCount: continuationCount + 1
       });
 
       if (continuationResult) {
         accumulated += (continuationResult.content || String(continuationResult));
+        accumulatedReasoning += (continuationResult.reasoning || '');
         if (continuationResult.toolCalls && Array.isArray(continuationResult.toolCalls)) {
           toolCallsList = [...toolCallsList, ...continuationResult.toolCalls];
         }
@@ -1364,7 +1471,7 @@ async function executeStreamFetch({
     }
   }
 
-  if (!accumulated && toolCallsList.length === 0) {
+  if (!accumulated && !accumulatedReasoning && toolCallsList.length === 0) {
     const providerLabel = isKie ? i18nT('services.api.providerKie') : i18nT('services.api.providerSelectedEndpoint');
     // Explain WHY the turn was empty instead of a generic "no response" message.
     const diag = {
@@ -1387,6 +1494,7 @@ async function executeStreamFetch({
 
   const resultObj = {
     content: accumulated,
+    reasoning: accumulatedReasoning,
     toolCalls: toolCallsList,
     tool_calls: toolCallsList,
     finishReason: lastFinishReason,
@@ -1477,6 +1585,7 @@ async function runChunkedMapReduce({
   signal,
   onDelta,
   onToolDelta,
+  onReasoning,
   autoContinueOnLength,
   isAnthropicMessages = false,
   maxRequestChars = Infinity,
@@ -1612,6 +1721,7 @@ async function runChunkedMapReduce({
     signal,
     onDelta,
     onToolDelta,
+    onReasoning,
     autoContinueOnLength
   });
 }
@@ -1627,6 +1737,7 @@ export async function streamChatCompletion({
   corsMode = 'auto',
   onDelta,
   onToolDelta,
+  onReasoning,
   autoContinueOnLength = true,
   signal,
   censorshipEnabled = false
@@ -1692,6 +1803,7 @@ export async function streamChatCompletion({
         signal,
         onDelta,
         onToolDelta,
+        onReasoning,
         autoContinueOnLength
       });
     } catch (err) {
@@ -1776,6 +1888,7 @@ export async function streamChatCompletion({
       signal,
       onDelta,
       onToolDelta,
+      onReasoning,
       autoContinueOnLength,
       isAnthropicMessages,
       maxRequestChars: is1MinAi ? 98000 : Infinity,
@@ -1794,6 +1907,7 @@ export async function streamChatCompletion({
     signal,
     onDelta,
     onToolDelta,
+    onReasoning,
     autoContinueOnLength
   });
 }

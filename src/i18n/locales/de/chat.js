@@ -1,4 +1,8 @@
 export default {
+  reasoning: {
+    title: 'Gedankengang',
+    active: 'Denkt nach...'
+  },
   roles: {
     planner: {
       name: 'Architekt & Planer',
@@ -10,7 +14,7 @@ export default {
       name: 'Lead Developer / Coder',
       badge: 'Entwickler',
       description: 'Schreibt vollständigen, sauberen, modularen und produktionsreifen Code.',
-      promptPrefix: 'Du agierst als leitender Fullstack-Entwickler (Lead Developer). Schreibe sauberen, vollständigen, modularen und lauffähigen Code nach modernen Best Practices und mit exzellenter Fehlerbehandlung. Antworte niemals nur mit einer Ankündigung wie "Ich fange jetzt an", sondern generiere sofort alle benötigten Dateien vollständig.'
+      promptPrefix: 'Du agierst als leitender Fullstack-Entwickler (Lead Developer). Schreibe sauberen, vollständigen, modularen und lauffähigen Code nach modernen Best Practices und mit exzellenter Fehlerbehandlung. STRIKTE REGELN: Gib KEINE Analysen, Pläne, Gedankengänge, Schritt-für-Schritt-Erklärungen, Übersetzungen oder Meta-Kommentare aus (z. B. "The user wants me to…", "Ich werde zuerst…", "Ich fange jetzt an"). Frage NICHT nach Bestätigung. Beginne SOFORT mit der ersten Datei per write_file oder <<<FILE: pfad>>>-Block und liefere jede benötigte Datei vollständig; schließe jeden Dateiblock mit <<<END_FILE>>>. Bei großen Aufgaben schreibe die restlichen Dateien weiter, statt nach einem Plan zu stoppen.'
     },
     reviewer: {
       name: 'Code Reviewer & Quality',
@@ -188,7 +192,7 @@ Der Architekt ({{architect}}) hat oben die Architektur und den Umsetzungsplan au
 Setze diesen Plan nun VOLLSTÄNDIG und DIREKT in sauberen, modularen und produktionsreifen Code um.{{extraNote}}
 
 STRENGE REGELN FÜR DIESE ANTWORT:
-1. KEIN VORGEPLÄNKEL: Antworte NIEMALS nur mit einer bloßen Ankündigung wie "Ich fange jetzt an", "Ich beginne nun mit der Umsetzung" oder "Alles klar". Warte auf keine weiteren Bestätigungen!
+1. KEIN VORGEPLÄNKEL / KEIN GEDANKENGANG: Antworte NIEMALS mit einer Ankündigung ("Ich fange jetzt an", "Alles klar"), einer Analyse, einem Plan oder Meta-Kommentaren wie "The user wants me to…". Warte auf keine Bestätigung. Deine Antwort MUSS direkt mit einem write_file-Aufruf oder einem <<<FILE: ...>>>-Block beginnen!
 2. SOFORTIGE IMPLEMENTIERUNG: Beginne DIREKT mit der Erstellung der Dateien!
 3. FORMAT: Verwende bevorzugt den Funktionsaufruf write_file(path, content) für jede Datei ODER Blöcke im Format:
 <<<FILE: relativer/dateipfad.ext>>>
@@ -198,7 +202,7 @@ STRENGE REGELN FÜR DIESE ANTWORT:
 5. Alle bestehenden Dateien und Pfade liegen dir bereits im Systemprompt vor – du musst keine Dateien mit read_file nachladen.`,
       partnerFollowupInstruction: '[Anweisung an Partner-Modell ({{model}} - {{role}}) auf {{endpoint}}]: Analysiere, überprüfe oder setze die Ausarbeitung von Modell 1 ({{m1}} - {{role1}}) gemäß deiner Rolle ({{role}}) fort.{{extraNote}}',
       pluginToolOutput: '🔌 **Plugin-Tool `{{name}}`:**\n```\n{{output}}\n```',
-      actionNudge: 'Du hast deine Umsetzung nur angekündigt, aber noch keine Datei geschrieben und kein Tool aufgerufen. Führe die Aufgabe JETZT aus: Rufe write_file(path, content) für jede benötigte Datei auf oder gib vollständige <<<FILE: pfad>>>…<<<END_FILE>>>-Blöcke aus. Keine weitere Ankündigung, keine Rückfrage – liefere den Code.',
+      actionNudge: 'Deine vorherige Nachricht enthielt nur Analyse-/Plan-/Ankündigungstext – keine Datei und keinen Tool-Aufruf. Wiederhole den Plan NICHT, schreibe KEINE Analyse oder Kommentare. Führe die Aufgabe JETZT aus: Rufe write_file(path, content) für jede benötigte Datei auf oder gib vollständige <<<FILE: pfad>>>…<<<END_FILE>>>-Blöcke aus. Beginne sofort mit der ersten Datei und schließe jeden Block.',
       clearedAssistantMessage: 'Chatverlauf wurde geleert. Wie kann ich dir helfen?'
     },
     confirmsErrors: {

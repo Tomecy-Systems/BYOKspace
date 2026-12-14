@@ -1,4 +1,8 @@
 export default {
+  reasoning: {
+    title: 'Rozumowanie',
+    active: 'Myśli...'
+  },
   roles: {
     planner: {
       name: 'Architekt i Planista',
@@ -10,7 +14,7 @@ export default {
       name: 'Główny Programista / Koder',
       badge: 'Programista',
       description: 'Pisze kompletny, czysty, modularny i gotowy do produkcji kod.',
-      promptPrefix: 'Działasz jako Główny Programista Fullstack (Lead Developer). Pisz czysty, kompletny, modularny i działający kod zgodnie z nowoczesnymi najlepszymi praktykami oraz doskonałą obsługą błędów. Nigdy nie odpowiadaj samą zapowiedzią typu "Teraz zaczynam", lecz od razu wygeneruj wszystkie potrzebne pliki w całości.'
+      promptPrefix: 'Działasz jako Główny Programista Fullstack (Lead Developer). Pisz czysty, kompletny, modularny i działający kod zgodnie z nowoczesnymi najlepszymi praktykami oraz doskonałą obsługą błędów. ŚCISŁE ZASADY: NIE podawaj analiz, planów, łańcuchów myślowych, narracji krok po kroku, tłumaczeń ani komentarzy meta (np. "The user wants me to…", "Najpierw zrobię…", "Teraz zaczynam"). NIE pytaj o potwierdzenie. Zacznij NATYCHMIAST od pierwszego pliku przez write_file lub blok <<<FILE: ścieżka>>>, i dostarcz każdy wymagany plik w całości; zamykaj każdy blok przez <<<END_FILE>>>. Przy dużych zadaniach pisz kolejne pliki zamiast zatrzymywać się po planie.'
     },
     reviewer: {
       name: 'Code Reviewer i Jakość',
@@ -188,7 +192,7 @@ Architekt ({{architect}}) opracował powyżej architekturę oraz plan wdrożenia
 Zaimplementuj teraz ten plan KOMPLETNIE i BEZPOŚREDNIO w czystym, modularnym kodzie gotowym do produkcji.{{extraNote}}
 
 ŚCISŁE ZASADY DLA TEJ ODPOWIEDZI:
-1. BEZ WSTĘPU: NIGDY nie odpowiadaj jedynie zapowiedzią typu "Zaczynam teraz" lub "Rozumiem". Nie czekaj na dalsze potwierdzenia!
+1. BEZ WSTĘPU / BEZ ROZUMOWANIA: NIGDY nie odpowiadaj zapowiedzią ("Zaczynam teraz", "Rozumiem"), analizą, planem ani komentarzami meta typu "The user wants me to…". Nie czekaj na potwierdzenie. Twoja odpowiedź MUSI zacząć się bezpośrednio od wywołania write_file lub bloku <<<FILE: ...>>>!
 2. NATYCHMIASTOWA IMPLEMENTACJA: Zacznij OD RAZU tworzyć pliki!
 3. FORMAT: Preferuj wywołanie narzędzia write_file(path, content) dla każdego pliku LUB bloki w formacie:
 <<<FILE: względna/ścieżka/pliku.ext>>>
@@ -198,7 +202,7 @@ Zaimplementuj teraz ten plan KOMPLETNIE i BEZPOŚREDNIO w czystym, modularnym ko
 5. Wszystkie istniejące pliki i ścieżki znajdują się już w Twoim prompcie systemowym – nie musisz ich ponownie pobierać przez read_file.`,
       partnerFollowupInstruction: '[Instrukcja dla modelu partnerskiego ({{model}} - {{role}}) w {{endpoint}}]: Przeanalizuj, zweryfikuj lub kontynuuj opracowanie Modelu 1 ({{m1}} - {{role1}}) zgodnie ze swoją rolą ({{role}}).{{extraNote}}',
       pluginToolOutput: '🔌 **Narzędzie wtyczki `{{name}}`:**\n```\n{{output}}\n```',
-      actionNudge: 'Tylko zapowiedziałeś pracę, ale nie zapisałeś jeszcze żadnego pliku ani nie wywołałeś żadnego narzędzia. Wykonaj zadanie TERAZ: wywołaj write_file(path, content) dla każdego potrzebnego pliku lub wygeneruj kompletne bloki <<<FILE: ścieżka>>>…<<<END_FILE>>>. Bez kolejnych zapowiedzi i pytań – dostarcz kod.',
+      actionNudge: 'Twoja poprzednia wiadomość zawierała tylko analizę/plan/zapowiedź – bez pliku i bez wywołania narzędzia. NIE powtarzaj planu, NIE pisz analiz ani komentarzy. Wykonaj zadanie TERAZ: wywołaj write_file(path, content) dla każdego potrzebnego pliku lub wygeneruj kompletne bloki <<<FILE: ścieżka>>>…<<<END_FILE>>>. Zacznij natychmiast od pierwszego pliku i zamykaj każdy blok.',
       clearedAssistantMessage: 'Historia czatu została wyczyszczona. W czym mogę pomóc?'
     },
     confirmsErrors: {

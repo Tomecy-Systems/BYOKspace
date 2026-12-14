@@ -9,6 +9,7 @@ import { buildWebSearchContextPrompt } from '../utils/webSearch';
 import { pluginBus } from '../plugins/pluginBus';
 import { readAllProjectFiles } from '../utils/fileSystem';
 import ModelSelect from './ModelSelect';
+import ReasoningBlock from './ReasoningBlock';
 import { isWorkflowJson, parseN8nWorkflow } from '../plugins/workflow-hub/adapters/n8nAdapter';
 import {
   Send,
@@ -885,6 +886,11 @@ export default function PartnerChat() {
         sysPrompt: effectiveSysPrompt,
         corsMode: activeEpConfig.corsMode,
         signal: abortControllerRef.current.signal,
+        onReasoning: (reasoning) => {
+          setPartnerMessages(prev =>
+            prev.map(item => (item.id === assistantMsgId ? { ...item, reasoning } : item))
+          );
+        },
         onDelta: (accumulated) => {
           accumulatedOutput = accumulated;
           setPartnerMessages(prev =>
@@ -1380,12 +1386,13 @@ export default function PartnerChat() {
                   </div>
                 )}
 
-                {!isUser && !msg.content && !isGenerating && (
+                {!isUser && !msg.content && !msg.reasoning && !isGenerating && (
                   <span className="text-gray-400 italic text-[11px] select-none">
                     {t('chat.partner.ui.noResponse')}
                   </span>
                 )}
 
+                <ReasoningBlock text={msg.reasoning} isStreaming={isGenerating && idx === partnerMessages.length - 1} />
                 <FormattedContent text={msg.content} onTransferWorkflow={handleTransferToWorkflow} />
                 {!isUser && (
                   <WebSourcesCard sources={msg.webSources} query={msg.webSearchQuery} />

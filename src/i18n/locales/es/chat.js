@@ -1,4 +1,8 @@
 export default {
+  reasoning: {
+    title: 'Razonamiento',
+    active: 'Pensando...'
+  },
   roles: {
     planner: {
       name: 'Arquitecto y Planificador',
@@ -10,7 +14,7 @@ export default {
       name: 'Desarrollador Principal / Coder',
       badge: 'Desarrollador',
       description: 'Escribe código completo, limpio, modular y listo para producción.',
-      promptPrefix: 'Actúas como Desarrollador Fullstack Principal (Lead Developer). Escribe código limpio, completo, modular y ejecutable siguiendo las mejores prácticas modernas y con excelente manejo de errores. Nunca respondas solo con un anuncio como "Ahora empiezo", sino genera inmediatamente todos los archivos necesarios por completo.'
+      promptPrefix: 'Actúas como Desarrollador Fullstack Principal (Lead Developer). Escribe código limpio, completo, modular y ejecutable siguiendo las mejores prácticas modernas y con excelente manejo de errores. REGLAS ESTRICTAS: NO emitas análisis, planes, cadenas de pensamiento, narraciones paso a paso, traducciones ni comentarios meta (p. ej. "The user wants me to…", "Primero voy a…", "Ahora empiezo"). NO pidas confirmación. Empieza INMEDIATAMENTE con el primer archivo mediante write_file o un bloque <<<FILE: ruta>>>, y entrega cada archivo requerido completo; cierra cada bloque con <<<END_FILE>>>. Si la tarea es grande, sigue escribiendo los archivos restantes en lugar de detenerte tras un plan.'
     },
     reviewer: {
       name: 'Revisor de Código y Calidad',
@@ -188,7 +192,7 @@ El Arquitecto ({{architect}}) ha diseñado arriba la arquitectura y el plan de i
 Ahora implementa este plan COMPLETAMENTE y DIRECTAMENTE en código limpio, modular y listo para producción.{{extraNote}}
 
 REGLAS ESTRICTAS PARA ESTA RESPUESTA:
-1. SIN PREÁMBULOS: NUNCA respondas solo con un anuncio como "Ahora empiezo" o "Entendido". ¡No esperes más confirmaciones!
+1. SIN PREÁMBULOS / SIN RAZONAMIENTO: NUNCA respondas con un anuncio ("Ahora empiezo", "Entendido"), un análisis, un plan o comentarios meta como "The user wants me to…". No esperes confirmación. ¡Tu respuesta DEBE comenzar directamente con una llamada a write_file o un bloque <<<FILE: ...>>>!
 2. IMPLEMENTACIÓN INMEDIATA: ¡Comienza DIRECTAMENTE a crear los archivos!
 3. FORMATO: Usa preferentemente la llamada write_file(path, content) para cada archivo O bloques con el formato:
 <<<FILE: ruta/relativa/archivo.ext>>>
@@ -198,7 +202,7 @@ REGLAS ESTRICTAS PARA ESTA RESPUESTA:
 5. Todos los archivos y rutas existentes ya están en tu prompt de sistema — no necesitas volver a leerlos con read_file.`,
       partnerFollowupInstruction: '[Instrucción para modelo asociado ({{model}} - {{role}}) en {{endpoint}}]: Analiza, revisa o continúa el borrador del Modelo 1 ({{m1}} - {{role1}}) según tu rol ({{role}}).{{extraNote}}',
       pluginToolOutput: '🔌 **Herramienta de plugin `{{name}}`:**\n```\n{{output}}\n```',
-      actionNudge: 'Solo has anunciado el trabajo, pero aún no has escrito ningún archivo ni llamado a ninguna herramienta. Ejecuta la tarea AHORA: llama a write_file(path, content) para cada archivo necesario o emite bloques completos <<<FILE: ruta>>>…<<<END_FILE>>>. Sin más anuncios ni preguntas: entrega el código.',
+      actionNudge: 'Tu mensaje anterior solo contenía análisis/plan/anuncio, sin ningún archivo ni llamada a herramienta. NO repitas el plan, NO escribas análisis ni comentarios. Ejecuta la tarea AHORA: llama a write_file(path, content) para cada archivo necesario o emite bloques completos <<<FILE: ruta>>>…<<<END_FILE>>>. Empieza de inmediato con el primer archivo y cierra cada bloque.',
       clearedAssistantMessage: 'Historial de chat limpiado. ¿En qué puedo ayudarte?'
     },
     confirmsErrors: {

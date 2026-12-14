@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, ChevronDown, Check, X, Sparkles, ArrowUpDown, ArrowUp, ArrowDown, ShieldCheck, Eye } from 'lucide-react';
 import { useTranslation } from '../context/I18nContext';
 import { useApp } from '../context/AppContext';
-import { isVisionCapableModel } from '../utils/api';
+import { isVisionCapableModel, isFreeModel } from '../utils/api';
 
 /**
  * ModelSelect:
@@ -32,9 +32,13 @@ export default function ModelSelect({
 }) {
   const { t, localeBcp47 } = useTranslation();
   let zeroRetentionOnly = false;
+  let freeModelsOnly = false;
+  let toggleFreeModelsOnly = () => {};
   try {
     const appCtx = useApp();
     zeroRetentionOnly = Boolean(appCtx?.zeroRetentionOnly);
+    freeModelsOnly = Boolean(appCtx?.freeModelsOnly);
+    toggleFreeModelsOnly = appCtx?.toggleFreeModelsOnly || (() => {});
   } catch {}
   const effectivePlaceholder = placeholder ?? (
     models.length === 0
@@ -57,10 +61,19 @@ export default function ModelSelect({
     });
   }, [models, showPrice]);
 
+  const hasPricingData = useMemo(() => {
+    return models.some(m => {
+      const p = m?.pricing;
+      return Boolean(p && (p.input || p.output || p.credits || p.summary));
+    });
+  }, [models]);
+
   // Detect whether any model has credits (common in image models)
   const hasAnyCredits = useMemo(() => {
     return showPrice && models.some(m => Boolean(m?.pricing?.credits));
   }, [models, showPrice]);
+
+  const freeModelCount = useMemo(() => models.filter(isFreeModel).length, [models]);
 
   // Detect whether models set is primarily image models
   const isImageModelSet = useMemo(() => {
@@ -142,9 +155,15 @@ export default function ModelSelect({
     }
   };
 
+  // Free-only filter (only applies when the provider exposes pricing data)
+  const visibleModels = useMemo(() => {
+    if (!freeModelsOnly || !hasPricingData) return models;
+    return models.filter(m => isFreeModel(m));
+  }, [models, freeModelsOnly, hasPricingData]);
+
   // 1. Sort models by Name or by Price
   const sortedModels = useMemo(() => {
-    return [...models].sort((a, b) => {
+    return [...visibleModels].sort((a, b) => {
       if (sortBy === 'price') {
         const priceA = getNumericPrice(a);
         const priceB = getNumericPrice(b);
@@ -173,7 +192,7 @@ export default function ModelSelect({
       const recLow = rec.toLowerCase();
 
       // Look for exact match or model containing the keyword
-      const matched = models.find(m => {
+      const matched = visibleModels.find(m => {
         const id = (m.id || '').toLowerCase();
         const label = (m.label || m.name || '').toLowerCase();
         return (id === recLow || id.includes(recLow) || label.includes(recLow)) && !usedIds.has(m.id);
@@ -186,7 +205,7 @@ export default function ModelSelect({
     }
 
     return recs.slice(0, 3);
-  }, [models, recommendedModelIds]);
+  }, [visibleModels, recommendedModelIds]);
 
   // 3. Filter by search query
   const filteredModels = useMemo(() => {
@@ -397,6 +416,24 @@ export default function ModelSelect({
               )}
             </div>
 
+            {hasPricingData && (
+              <label
+                className="flex items-center gap-1.5 mt-1.5 px-1 text-[10px] text-gray-400 hover:text-white cursor-pointer select-none transition-colors"
+                title={t('common.modelSelect.freeOnlyTooltip')}
+              >
+                <input
+                  type="checkbox"
+                  checked={freeModelsOnly}
+                  onChange={(e) => toggleFreeModelsOnly(e.target.checked)}
+                  className="w-3 h-3 rounded accent-emerald-500 cursor-pointer"
+                />
+                <span className="font-medium text-emerald-300">
+                  {t('common.modelSelect.freeOnlyLabel')}
+                </span>
+                <span className="font-mono text-gray-500">({freeModelCount})</span>
+              </label>
+            )}
+
             {/* Table Header: Clickable Sort by Model or Input/Generation Price */}
             <div className="flex items-center justify-between mt-2 px-3 py-1 bg-ide-card/50 rounded-lg text-[10px] text-gray-400 font-mono border border-ide-border/30">
               <button
@@ -460,7 +497,9 @@ export default function ModelSelect({
                 <div className="text-xs text-gray-400">
                   {models.length === 0
                     ? (zeroRetentionOnly ? t('common.modelSelect.noZeroRetentionModels') : t('common.modelSelect.noApiConnected'))
-                    : t('common.modelSelect.noModelFoundFor', { query: search })}
+                    : (freeModelsOnly && visibleModels.length === 0)
+                      ? t('common.modelSelect.noFreeModels')
+                      : t('common.modelSelect.noModelFoundFor', { query: search })}
                 </div>
                 {search.trim() && (
                   <button

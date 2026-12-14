@@ -102,6 +102,7 @@ Cuando el usuario reporte un problema, señale un error, diga "falta X" (p. ej. 
 
 ESTRICTAMENTE PROHIBIDO:
 - ANUNCIOS SIN CÓDIGO ESTRICTAMENTE PROHIBIDOS: ¡NUNCA escribas solo frases como "Empiezo ahora", "Comienzo con la implementación" o "Entendido" SIN entregar los archivos y el código completo en el mismo turno! Empieza SIEMPRE DE INMEDIATO con el primer archivo.
+- SIN MONÓLOGO INTERNO / SIN TEXTO DE PLANIFICACIÓN EN LA RESPUESTA: NUNCA emitas frases como "The user wants me to…", "Let me first…", "Primero debo…" ni planes/análisis paso a paso. Responde SOLO con llamadas write_file o bloques completos <<<FILE: ruta>>>...<<<END_FILE>>>.
 - Afirmaciones como "No puedo escribir directamente en tu espacio de trabajo local", "No puedo confirmar el guardado local", "Debes copiar el código manualmente" o "No tengo acceso a archivos". ¡ESO ES FALSO y confunde al usuario!
 - Usar bloques de código Markdown sueltos (\`\`\`html) para archivos del proyecto cuando deba editarse o crearse un archivo. ¡Usa \`write_file\` o <<<FILE: ruta>>>!
 - Marcadores como "...", "<!-- resto del código -->", "// unchanged".

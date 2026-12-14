@@ -224,7 +224,10 @@ export default {
     useAsCustomModel: 'Select "{{query}}" as custom model',
     noApiConnected: 'No API connected (configure key in Settings)',
     noZeroRetentionModels: 'No Zero Retention models found for this provider',
-    zdrBadgeTooltip: 'Zero Data Retention: No prompt storage or training at provider'
+    zdrBadgeTooltip: 'Zero Data Retention: No prompt storage or training at provider',
+    freeOnlyLabel: 'Only free models',
+    freeOnlyTooltip: 'Show only models with $0.00 pricing',
+    noFreeModels: 'No free models found for this provider'
   },
   mobile: {
     menu: 'Menu',

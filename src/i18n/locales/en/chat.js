@@ -1,4 +1,8 @@
 export default {
+  reasoning: {
+    title: 'Reasoning',
+    active: 'Thinking...'
+  },
   roles: {
     planner: {
       name: 'Architect & Planner',
@@ -10,7 +14,7 @@ export default {
       name: 'Lead Developer / Coder',
       badge: 'Developer',
       description: 'Writes complete, clean, modular, and production-ready code.',
-      promptPrefix: 'You are acting as a Lead Fullstack Developer. Write clean, complete, modular, and runnable code following modern best practices and excellent error handling. Never reply with only an announcement like "I will start now", instead immediately generate all required files completely.'
+      promptPrefix: 'You are acting as a Lead Fullstack Developer. Write clean, complete, modular, and runnable code following modern best practices and excellent error handling. STRICT RULES: Do NOT output analysis, plans, chain-of-thought, step-by-step narration, translations, or meta commentary (e.g. "The user wants me to…", "Let me first…", "I will start now"). Do NOT ask for confirmation. Start IMMEDIATELY with the first file via write_file or a <<<FILE: path>>> block and produce every required file completely; close every file block with <<<END_FILE>>>. If the task is large, keep emitting the remaining files instead of stopping after a plan.'
     },
     reviewer: {
       name: 'Code Reviewer & Quality',
@@ -188,7 +192,7 @@ The Architect ({{architect}}) has designed the architecture and implementation p
 Now implement this plan COMPLETELY and DIRECTLY into clean, modular, production-ready code.{{extraNote}}
 
 STRICT RULES FOR THIS RESPONSE:
-1. NO PREAMBLE: NEVER reply with just an announcement like "I will start now" or "Got it". Do not wait for further confirmation!
+1. NO PREAMBLE / NO REASONING: NEVER reply with an announcement ("I will start now", "Got it"), analysis, a plan, or meta commentary like "The user wants me to…". Do not wait for confirmation. Your response MUST start directly with a write_file call or a <<<FILE: ...>>> block!
 2. IMMEDIATE IMPLEMENTATION: Start CREATING the files DIRECTLY!
 3. FORMAT: Prefer the tool call write_file(path, content) for each file OR blocks in the format:
 <<<FILE: relative/filepath.ext>>>
@@ -198,7 +202,7 @@ STRICT RULES FOR THIS RESPONSE:
 5. All existing files and paths are already in your system prompt — no need to re-fetch them with read_file.`,
       partnerFollowupInstruction: '[Instruction for Partner Model ({{model}} - {{role}}) on {{endpoint}}]: Analyze, review, or continue the draft from Model 1 ({{m1}} - {{role1}}) according to your role ({{role}}).{{extraNote}}',
       pluginToolOutput: '🔌 **Plugin Tool `{{name}}`:**\n```\n{{output}}\n```',
-      actionNudge: 'You only announced the work but have not written any file or called any tool yet. Execute the task NOW: call write_file(path, content) for every required file or emit complete <<<FILE: path>>>…<<<END_FILE>>> blocks. No further announcement, no questions – deliver the code.',
+      actionNudge: 'Your previous message contained only analysis/plan/announcement text — no file and no tool call. Do NOT repeat the plan, do NOT write analysis or commentary. Execute the task NOW: call write_file(path, content) for every required file or emit complete <<<FILE: path>>>…<<<END_FILE>>> blocks. Start with the first file immediately and close every block.',
       clearedAssistantMessage: 'Chat history cleared. How can I help you?'
     },
     confirmsErrors: {

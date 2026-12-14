@@ -952,6 +952,25 @@ export function AppProvider({ children }) {
     });
   }, []);
 
+  // Free-only model filter (shown only when the API provides pricing data)
+  const [freeModelsOnly, setFreeModelsOnly] = useState(() => {
+    try {
+      return localStorage.getItem('vibe_free_models_only') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleFreeModelsOnly = useCallback((val) => {
+    setFreeModelsOnly(prev => {
+      const next = typeof val === 'boolean' ? val : !prev;
+      try {
+        localStorage.setItem('vibe_free_models_only', String(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
   // Retrieve available chat models for any endpoint ID
   const getEndpointChatModels = useCallback((endpointId, options = {}) => {
     const list = (Array.isArray(endpoints) && endpoints.length > 0) ? endpoints : DEFAULT_PROVIDERS;
@@ -2752,6 +2771,7 @@ export function AppProvider({ children }) {
       getEndpointVideoModels, getEndpointMusicModels, getEndpointVoiceModels,
       primaryChatModels, secondaryChatModels,
       zeroRetentionOnly, setZeroRetentionOnly, toggleZeroRetentionOnly,
+      freeModelsOnly, setFreeModelsOnly, toggleFreeModelsOnly,
       activeProviderId, setActiveProviderId,
       settings, updateSettings,
       activeProvider, activeChatModels, activeImageModels,

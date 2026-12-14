@@ -2,19 +2,21 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { useApp } from '../context/AppContext';
 import { usePlugins } from '../context/PluginContext';
 import { useTranslation } from '../context/I18nContext';
-import { streamChatCompletion, isVisionCapableModel } from '../utils/api';
+import { streamChatCompletion, isVisionCapableModel, hasIncompleteCodeOutput } from '../utils/api';
 import { readImageFileAsDataUrl, extractClipboardImages } from '../utils/imageAttachment';
 import { parseMessageFiles, buildAgenticSystemPrompt } from '../utils/fileParser';
 import { readAllProjectFiles, readAllProjectFilesWithMeta, readFileFromPath } from '../utils/fileSystem';
 import { WORKSPACE_TOOLS, extractFilesFromToolCalls, executeWorkspaceToolCall } from '../utils/aiTools';
 import { pluginBus } from '../plugins/pluginBus';
 import ModelSelect from './ModelSelect';
+import ReasoningBlock from './ReasoningBlock';
 
-const ACTION_PATTERN = /(<<<FILE:|<file\s+path=|```[\w+-]*\s*[:{ ]|write_file|read_file|list_files|function\s+\w+\s*\(|class\s+\w+|import\s+[\w{*]|export\s+(?:default|const|function|class)|def\s+\w+\s*\(|public\s+(?:class|void|static)|#include\s*<|SELECT\s+.+\s+FROM)/i;
+const ACTION_PATTERN = /(<<<FILE:|<file\s+path=|```[\w+-]*\s*[:{ ]|function\s+\w+\s*\(|class\s+\w+|import\s+[\w{*]|export\s+(?:default|const|function|class)|def\s+\w+\s*\(|public\s+(?:class|void|static)|#include\s*<|SELECT\s+.+\s+FROM)/i;
 
 /**
  * Language-neutral check: did this turn actually produce something actionable?
- * A tool call, a file block or a code block counts as work – plain prose does not.
+ * A tool call, a complete file block or a closed code block counts as work –
+ * plain prose, plans and truncated code do not.
  * This deliberately avoids any keyword/verb matching so it works for every language.
  */
 function hasActionableOutput(text, toolCalls) {
@@ -22,7 +24,12 @@ function hasActionableOutput(text, toolCalls) {
   const raw = typeof text === 'string' ? text : String(text || '');
   const clean = raw.trim();
   if (!clean) return false;
-  return ACTION_PATTERN.test(clean);
+  if (!ACTION_PATTERN.test(clean)) return false;
+  return !hasIncompleteCodeOutput(clean);
+}
+
+function roleWritesFiles(roleId) {
+  return roleId === 'coder' || roleId === 'tester';
 }
 
 /** Turns executed tool results into a plain-text user message the model can act on. */
@@ -338,7 +345,8 @@ function AssistantMessageBody({
   fileSaveStatuses,
   fileErrors,
   activeFilePath,
-  fileTree
+  fileTree,
+  isStreaming = false
 }) {
   const { t } = useTranslation();
   const { segments, files } = parseMessageFiles(message.content || '', {
@@ -348,7 +356,12 @@ function AssistantMessageBody({
   });
 
   if (files.length === 0) {
-    return <FormattedContent text={message.content} />;
+    return (
+      <div className="space-y-1.5">
+        <ReasoningBlock text={message.reasoning} isStreaming={isStreaming} />
+        {message.content && <FormattedContent text={message.content} />}
+      </div>
+    );
   }
 
   const allSaved = files.every(f => fileSaveStatuses[`${msgId}_${f.path}`] === 'saved');
@@ -359,6 +372,7 @@ function AssistantMessageBody({
 
   return (
     <div className="space-y-3">
+      <ReasoningBlock text={message.reasoning} isStreaming={isStreaming} />
       {/* Batch Files Summary Banner */}
       <div className="p-2.5 rounded-xl bg-purple-950/40 border border-purple-500/30 flex items-center justify-between gap-2 flex-wrap shadow-sm">
         <div className="flex items-center gap-2">
@@ -544,6 +558,11 @@ export default function Chat() {
     formatRelativeTime
   } = useTranslation();
 
+  const attachReasoning = (msgId) => (reasoning) => {
+    if (!msgId || !reasoning) return;
+    setMessages(prev => prev.map(m => (m.id === msgId ? { ...m, reasoning } : m)));
+  };
+
   const {
     slashCommands,
     executeSlashCommand,
@@ -669,6 +688,7 @@ export default function Chat() {
         tool_choice: 'auto',
         corsMode: endpoint.corsMode,
         signal: abortControllerRef.current.signal,
+        onReasoning: attachReasoning(msgId),
         onDelta: (accumulated) => {
           roundText = accumulated;
           const combined = currentOutput ? `${currentOutput}\n\n${roundText}` : roundText;
@@ -1065,6 +1085,7 @@ export default function Chat() {
 
     let model2Output = '';
     let model2Tools = [];
+    let wroteFilesViaTools = false;
     const writtenFilesMap = new Set();
     const saveParsedFilesStream = async (textChunk, parentId, isFinal = false, toolCallsList = null) => {
       if (!autoWrite || !effectiveHandle || permissions !== 'rw') return;
@@ -1137,6 +1158,7 @@ export default function Chat() {
         tool_choice: (role2.id === 'coder' || aiTools?.length) ? 'auto' : undefined,
         corsMode: epConfig2.corsMode,
         signal: abortControllerRef.current.signal,
+        onReasoning: attachReasoning(activeMsgId2),
         onDelta: (accumulated) => {
           model2Output = accumulated;
           setMessages(prev =>
@@ -1171,6 +1193,7 @@ export default function Chat() {
         if (abortControllerRef.current?.signal?.aborted) break;
         const toolResults = await runWorkspaceToolCalls(model2Tools, activeMsgId2, effectiveHandle);
         if (!toolResults?.length) break;
+        if (toolResults.some(r => r.res?.written)) wroteFilesViaTools = true;
         let roundText = '';
         const followUp = await streamChatCompletion({
           messages: [
@@ -1187,6 +1210,7 @@ export default function Chat() {
           tool_choice: (role2.id === 'coder' || aiTools?.length) ? 'auto' : undefined,
           corsMode: epConfig2.corsMode,
           signal: abortControllerRef.current.signal,
+          onReasoning: attachReasoning(activeMsgId2),
           onDelta: (accumulated) => {
             roundText = accumulated;
             const combined = model2Output ? `${model2Output}\n\n${roundText}` : roundText;
@@ -1214,8 +1238,9 @@ export default function Chat() {
       // so the turn does not silently stall. Language-neutral: only the presence of
       // actionable output is checked, never the wording of the reply.
       // Up to 2 attempts – some models need a second push before they actually write.
-      for (let attempt = 1; attempt <= 2; attempt++) {
-        if (hasActionableOutput(model2Output, model2Tools) || abortControllerRef.current?.signal?.aborted) break;
+      const shouldNudgeFiles = roleWritesFiles(role2.id);
+      for (let attempt = 1; shouldNudgeFiles && attempt <= 2; attempt++) {
+        if (wroteFilesViaTools || hasActionableOutput(model2Output, model2Tools) || abortControllerRef.current?.signal?.aborted) break;
         console.warn(`[DualMode] Coder produced no actionable output – nudge attempt ${attempt}/2.`);
         const nudgeMessages = [
           ...partnerPromptMessages,
@@ -1233,6 +1258,7 @@ export default function Chat() {
           tool_choice: (role2.id === 'coder' || aiTools?.length) ? 'auto' : undefined,
           corsMode: epConfig2.corsMode,
           signal: abortControllerRef.current.signal,
+          onReasoning: attachReasoning(activeMsgId2),
           onDelta: (accumulated) => {
             model2Output = accumulated;
             setMessages(prev =>
@@ -1250,11 +1276,16 @@ export default function Chat() {
         });
         if (nudgeRes?.toolCalls?.length) {
           model2Tools = nudgeRes.toolCalls;
+          const nudgeToolResults = await runWorkspaceToolCalls(model2Tools, activeMsgId2, effectiveHandle);
+          if (nudgeToolResults?.some(r => r.res?.written)) {
+            wroteFilesViaTools = true;
+            break;
+          }
         }
       }
 
       // Still nothing actionable after the nudges: make it visible instead of silent.
-      if (!hasActionableOutput(model2Output, model2Tools) && activeMsgId2) {
+      if (shouldNudgeFiles && !wroteFilesViaTools && !hasActionableOutput(model2Output, model2Tools) && activeMsgId2) {
         console.warn('[Byokspace] Coder produced no actionable output after nudges', JSON.stringify({
           chars: model2Output.length,
           toolCalls: model2Tools.length,
@@ -1635,6 +1666,7 @@ export default function Chat() {
 
       let model1Tools = [];
       let model2Tools = [];
+      let wroteFilesViaTools = false;
       const writtenFilesMap = new Set();
       const saveParsedFilesStream = async (textChunk, parentMsgId, isFinal = false, currentTools = null) => {
         if (!autoWrite || !effectiveHandle || permissions !== 'rw') return;
@@ -1702,6 +1734,7 @@ export default function Chat() {
           tool_choice: 'auto',
           corsMode: epConfig1.corsMode,
           signal: abortControllerRef.current.signal,
+          onReasoning: attachReasoning(msgId1),
           onDelta: (accumulated) => {
             model1Output = accumulated;
             setMessages(prev =>
@@ -1729,6 +1762,7 @@ export default function Chat() {
           tool_choice: 'auto',
           corsMode: epConfig2.corsMode,
           signal: abortControllerRef.current.signal,
+          onReasoning: attachReasoning(activeMsgId2),
           onDelta: (accumulated) => {
             model2Output = accumulated;
             setMessages(prev =>
@@ -1823,6 +1857,7 @@ export default function Chat() {
           tool_choice: (role1.id !== 'planner' || aiTools?.length) ? 'auto' : undefined,
           corsMode: epConfig1.corsMode,
           signal: abortControllerRef.current.signal,
+          onReasoning: attachReasoning(msgId1),
           onDelta: (accumulated) => {
             model1Output = accumulated;
             setMessages(prev =>
@@ -1858,6 +1893,7 @@ export default function Chat() {
           if (abortControllerRef.current?.signal?.aborted) break;
           const toolResults = await runWorkspaceToolCalls(model1Tools, msgId1, effectiveHandle);
           if (!toolResults?.length) break;
+          if (toolResults.some(r => r.res?.written)) wroteFilesViaTools = true;
           let roundText = '';
           const followUp = await streamChatCompletion({
             messages: [
@@ -1874,6 +1910,7 @@ export default function Chat() {
             tool_choice: (role1.id !== 'planner' || aiTools?.length) ? 'auto' : undefined,
             corsMode: epConfig1.corsMode,
             signal: abortControllerRef.current.signal,
+            onReasoning: attachReasoning(msgId1),
             onDelta: (accumulated) => {
               roundText = accumulated;
               const combined = model1Output ? `${model1Output}\n\n${roundText}` : roundText;
@@ -1898,10 +1935,11 @@ export default function Chat() {
         }
 
         // Guard: no file/tool call at all. Retry with an explicit nudge so the turn does
-        // not silently stall. Language-neutral: only actionable output is checked.
+        // not silently stall. Planner role is intentionally read-only/planning-only.
         // Up to 2 attempts – some models need a second push before they actually write.
-        for (let attempt = 1; attempt <= 2; attempt++) {
-          if (hasActionableOutput(model1Output, model1Tools) || abortControllerRef.current?.signal?.aborted) break;
+        const shouldNudgeFiles = roleWritesFiles(role1.id);
+        for (let attempt = 1; shouldNudgeFiles && attempt <= 2; attempt++) {
+          if (wroteFilesViaTools || hasActionableOutput(model1Output, model1Tools) || abortControllerRef.current?.signal?.aborted) break;
           console.warn(`[Chat] Model produced no actionable output – nudge attempt ${attempt}/2.`);
           const nudgeMessages = [
             ...chatHistory1,
@@ -1919,6 +1957,7 @@ export default function Chat() {
             tool_choice: (role1.id !== 'planner' || aiTools?.length) ? 'auto' : undefined,
             corsMode: epConfig1.corsMode,
             signal: abortControllerRef.current.signal,
+            onReasoning: attachReasoning(msgId1),
             onDelta: (accumulated) => {
               model1Output = accumulated;
               setMessages(prev =>
@@ -1936,11 +1975,16 @@ export default function Chat() {
           });
           if (nudgeRes?.toolCalls?.length) {
             model1Tools = nudgeRes.toolCalls;
+            const nudgeToolResults = await runWorkspaceToolCalls(model1Tools, msgId1, effectiveHandle);
+            if (nudgeToolResults?.some(r => r.res?.written)) {
+              wroteFilesViaTools = true;
+              break;
+            }
           }
         }
 
         // Still nothing actionable after the nudges: make it visible instead of silent.
-        if (!hasActionableOutput(model1Output, model1Tools)) {
+        if (shouldNudgeFiles && !wroteFilesViaTools && !hasActionableOutput(model1Output, model1Tools)) {
         console.warn('[Byokspace] Model 1 produced no actionable output after nudges', JSON.stringify({
           chars: model1Output.length,
           toolCalls: model1Tools.length,
@@ -2878,7 +2922,7 @@ export default function Chat() {
                 )}
 
                 {/* Fallback if finished without text */}
-                {!isUser && !msg.content && !isGeneratingChat && (
+                {!isUser && !msg.content && !msg.reasoning && !(Array.isArray(msg.toolCalls) && msg.toolCalls.length > 0) && !isGeneratingChat && (
                   <span className="text-gray-400 italic text-[11px] select-none">
                     {msg.model ? t('chat.coderChat.ui.noResponseFromModel', { model: msg.model }) : t('chat.coderChat.ui.noResponseGeneric')}
                   </span>
@@ -2936,6 +2980,7 @@ export default function Chat() {
                     fileErrors={fileErrors}
                     activeFilePath={activeFilePath}
                     fileTree={fileTree}
+                    isStreaming={isGeneratingChat && idx === messages.length - 1}
                   />
                 )}
 

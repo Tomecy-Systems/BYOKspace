@@ -224,7 +224,10 @@ export default {
     useAsCustomModel: 'Wybierz "{{query}}" jako własny model',
     noApiConnected: 'Brak połączonego API (skonfiguruj klucz w Ustawieniach)',
     noZeroRetentionModels: 'Nie znaleziono modeli z Zero Retention dla tego dostawcy',
-    zdrBadgeTooltip: 'Zero Data Retention: Brak przechowywania i trenowania u dostawcy'
+    zdrBadgeTooltip: 'Zero Data Retention: Brak przechowywania i trenowania u dostawcy',
+    freeOnlyLabel: 'Tylko darmowe modele',
+    freeOnlyTooltip: 'Pokaż tylko modele z ceną $0.00',
+    noFreeModels: 'Nie znaleziono darmowych modeli dla tego dostawcy'
   },
   mobile: {
     menu: 'Menu',

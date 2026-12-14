@@ -4,6 +4,7 @@ import {
   classifyModelId,
   generateProbeUrls,
   getDetailedPricing,
+  isFreeModel,
   isGenerativeUtilityModel,
   normalizeRawApiResponse,
   testProviderConnection
@@ -508,4 +509,16 @@ test('getDetailedPricing - accurately parses LiteLLM gateway price attributes fr
   assert.ok(pricingDirect);
   assert.equal(pricingDirect.input, '$2.50');
   assert.equal(pricingDirect.output, '$10.00');
+});
+
+test('isFreeModel - detects free models only from explicit zero pricing', () => {
+  assert.equal(isFreeModel({ id: 'free-chat', pricing: { input: '$0.00', output: '$0.00', credits: null } }), true);
+  assert.equal(isFreeModel({ id: 'local', pricing: { input: '$0.00', output: '$0.00', summary: 'Kostenlos (Lokal)' } }), true);
+  assert.equal(isFreeModel({ id: 'zero-credits', pricing: { credits: '0 Cr' } }), true);
+  assert.equal(isFreeModel({ id: 'free-word', pricing: { summary: 'Free tier' } }), true);
+  assert.equal(isFreeModel({ id: 'paid', pricing: { input: '$0.15', output: '$0.60' } }), false);
+  assert.equal(isFreeModel({ id: 'mixed', pricing: { input: '$0.00', output: '$0.60' } }), false);
+  assert.equal(isFreeModel({ id: 'unknown', pricing: { input: '-', output: '-' } }), false);
+  assert.equal(isFreeModel({ id: 'no-pricing' }), false);
+  assert.equal(isFreeModel(null), false);
 });
